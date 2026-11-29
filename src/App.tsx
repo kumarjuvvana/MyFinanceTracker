@@ -9837,7 +9837,7 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
   const [habitEditor, setHabitEditor] = useState<MindfulHabit | null | undefined>(undefined);
   const [targetExtensionHabit, setTargetExtensionHabit] = useState<MindfulHabit | null>(null);
   const [logEditor, setLogEditor] = useState<MindfulnessLog | null | undefined>(undefined);
-  const [trackingDate, setTrackingDate] = useState(() => savedHabitView.trackingDate ?? today());
+  const [trackingDate, setTrackingDate] = useState(today);
   const [search, setSearch] = useState(() => savedReflectionView.search ?? "");
   const [emotionFilter, setEmotionFilter] = useState(() => savedReflectionView.emotionFilter ?? "All emotions");
   const [reflectionDateFrom, setReflectionDateFrom] = useState(() => savedReflectionView.dateFrom ?? "");
@@ -9924,9 +9924,20 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
     return { startDate, targetDays, targetEndDate, elapsedDays, completedCount: completedDates.length, percent };
   }
 
+  function habitCheckInState(habit: MindfulHabit, progress = habitProgress(habit)) {
+    const reflectedOnDate = logs.some((log) => log.date === trackingDate && log.completedHabitIds.includes(habit.id));
+    const checked = isHabitCheckedOnTrackingDate(habit);
+    const canCheck = !!progress.startDate &&
+      trackingDate >= progress.startDate &&
+      trackingDate <= today() &&
+      (!progress.targetEndDate || trackingDate <= progress.targetEndDate) &&
+      !reflectedOnDate;
+    return { checked, reflectedOnDate, canCheck };
+  }
+
   function toggleHabitDate(habit: MindfulHabit) {
     const completedDates = habit.completedDates ?? [];
-    const isComplete = completedDates.includes(trackingDate);
+    const isComplete = isHabitCheckedOnTrackingDate(habit);
     onSaveHabit({
       ...habit,
       startDate: habit.startDate || trackingDate,
@@ -9955,11 +9966,11 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
   }
   function renderHabitRow(habit: MindfulHabit) {
     const progress = habitProgress(habit);
-    const completedDates = habit.completedDates ?? [];
-    const reflectedOnDate = logs.some((log) => log.date === trackingDate && log.completedHabitIds.includes(habit.id));
-    const checked = completedDates.includes(trackingDate) || reflectedOnDate;
+    const { checked, reflectedOnDate, canCheck } = habitCheckInState(habit, progress);
     const targetReached = progress.targetEndDate && trackingDate > progress.targetEndDate;
-    const canCheck = !!progress.startDate && trackingDate >= progress.startDate && trackingDate <= today() && !targetReached && !reflectedOnDate;
+    const checkInLabel = reflectedOnDate
+      ? `In reflection · ${dateLabel(trackingDate)}`
+      : `${checked ? "Done" : "Mark done"} · ${dateLabel(trackingDate)}`;
     return <div className="education-entry habit-tracker-row" key={habit.id}>
       <div className="habit-tracker-content">
         <strong>{habit.title}</strong>
@@ -9973,7 +9984,7 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
         {targetReached && <small className="habit-tracker-hint">The target period ended. Edit the duration or extend it to continue tracking.</small>}
       </div>
       <div className="habit-tracker-actions">
-        <label className="habit-day-check"><input type="checkbox" aria-label={`Mark ${habit.title} complete on ${trackingDate}`} checked={checked} disabled={!canCheck} onChange={() => toggleHabitDate(habit)} /><span>{reflectedOnDate ? "In reflection" : checked ? "Done" : "Done today"}</span></label>
+        <label className="habit-day-check"><input type="checkbox" aria-label={`Mark ${habit.title} complete on ${trackingDate}`} checked={checked} disabled={!canCheck} onChange={() => toggleHabitDate(habit)} /><span>{checkInLabel}</span></label>
         <div className="table-actions">
           <button className="icon-button" disabled={progress.targetDays === 3650} aria-label={progress.targetDays ? `Extend ${habit.title} target` : `Set a target for ${habit.title}`} title={progress.targetDays ? "Choose how many days to extend the target" : "Choose a target duration"} onClick={() => setTargetExtensionHabit(habit)}><Plus size={14} /></button>
           <button className="icon-button" aria-label={`Edit ${habit.title}`} onClick={() => setHabitEditor(habit)}><Pencil size={14} /></button>
@@ -9989,15 +10000,15 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
         <thead><tr><th>Habit</th><th>Progress</th><th>Started</th><th>Check-in</th><th><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>{entries.map((habit) => {
           const progress = habitProgress(habit);
-          const checked = isHabitCheckedOnTrackingDate(habit);
-          const canCheck = !!progress.startDate && trackingDate >= progress.startDate && trackingDate <= today() &&
-            (!progress.targetEndDate || trackingDate <= progress.targetEndDate) &&
-            !logs.some((log) => log.date === trackingDate && log.completedHabitIds.includes(habit.id));
+          const { checked, reflectedOnDate, canCheck } = habitCheckInState(habit, progress);
+          const checkInLabel = reflectedOnDate
+            ? `In reflection · ${dateLabel(trackingDate)}`
+            : `${checked ? "Done" : "Mark done"} · ${dateLabel(trackingDate)}`;
           return <tr key={habit.id}>
             <td data-label="Habit"><strong>{habit.title}</strong>{habit.description && <div>{habit.description}</div>}</td>
             <td data-label="Progress">{progress.completedCount} / {progress.targetDays ?? progress.elapsedDays} days ({progress.percent}%)</td>
             <td data-label="Started">{progress.startDate ? dateLabel(progress.startDate) : "Not set"}</td>
-            <td data-label="Check-in"><label className="habit-day-check"><input type="checkbox" checked={checked} disabled={!canCheck} onChange={() => toggleHabitDate(habit)} /><span>{checked ? "Done" : "Done today"}</span></label></td>
+            <td data-label="Check-in"><label className="habit-day-check"><input type="checkbox" aria-label={`Mark ${habit.title} complete on ${trackingDate}`} checked={checked} disabled={!canCheck} onChange={() => toggleHabitDate(habit)} /><span>{checkInLabel}</span></label></td>
             <td data-label="Actions"><div className="table-actions"><button className="icon-button" disabled={progress.targetDays === 3650} aria-label={`Extend ${habit.title} target`} onClick={() => setTargetExtensionHabit(habit)}><Plus size={14} /></button><button className="icon-button" aria-label={`Edit ${habit.title}`} onClick={() => setHabitEditor(habit)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Duplicate ${habit.title}`} onClick={() => onSaveHabit({ ...habit, title: `${habit.title.slice(0, 113)} (copy)`, startDate: today(), completedDates: [] })}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${habit.title}`} onClick={() => archiveHabit(habit)}><Archive size={14} /></button></div></td>
           </tr>;
         })}</tbody>
@@ -10045,7 +10056,7 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
         <FilterDrawer label="Apply filters" activeCount={habitSort !== "title" ? 1 : 0}>
           <Field label="Sort by"><Select aria-label="Sort habits" value={habitSort} onChange={(event) => setHabitSort(event.target.value)}><option value="title">Name</option><option value="started-newest">Start date (newest)</option></Select></Field>
         </FilterDrawer>
-        <RecordViewToggle value={habitView} onChange={setHabitView} label="Habits" screen="mind-habits" settings={{ search: habitSearch, statusFilter: habitStatusFilter, groupBy: habitGroupBy, sortBy: habitSort, trackingDate }} />
+        <RecordViewToggle value={habitView} onChange={setHabitView} label="Habits" screen="mind-habits" settings={{ search: habitSearch, statusFilter: habitStatusFilter, groupBy: habitGroupBy, sortBy: habitSort }} />
         <Badge>{visibleHabits.length} {visibleHabits.length === 1 ? "habit" : "habits"}</Badge>
       </div>
       <Card className="mindful-habits-card">
