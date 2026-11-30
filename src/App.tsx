@@ -30,7 +30,7 @@ import { decodeGmailMessage, parseGmailTransactionMessage, type GmailTransaction
 import type { BankTransaction } from "./types";
 import type { EncryptedVault } from "./types";
 import type { DocumentFileAttachment } from "./types";
-import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DARK_THEMES, DEFAULT_TRACKER_PREFERENCES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE_TYPES, EDUCATION_LEVELS, EXERCISE_DAYPARTS, EXERCISE_INTENSITIES, FAVORITABLE_PAGES, FONT_FAMILIES, ITEM_UNITS, MAX_EXTERNAL_APPS, MORNING_EXERCISE_OPTIONS, REMINDER_CATEGORIES, VISUAL_THEMES, type AccentColor, type ActivityChecklistItem, type ActivityChecklistLink, type ActivityChecklistSession, type ArchivedRecord, type ArchiveSnapshot, type AssetManagerVisibleType, type AssetPriceHistoryRecord, type AssetPriceSchedule, type AssetPriceUpdateRun, type AssetRecord, type AssetType, type BankAccount, type Category, type CookingInventoryItem, type CookingLog, type CookingRecipe, type CookingRecipeIngredient, type CookingStockMeasure, type CookedDish, type CredentialRecord, type Currency, type DailyPrayerLog, type DailyPrayerType, type DarkTheme, type DashboardWidget, type DevotionalEntry, type DevotionalResource, type DevotionalSong, type DocumentAttachment, type DocumentCategory, type EducationAttendanceStatus, type EducationAward, type EducationDailyAttendance, type EducationExam, type EducationExpense, type EducationExpenseType, type EducationFeeCharge, type EducationFeeType, type EducationHoliday, type EducationLeave, type EducationLevel, type EducationMonthlyAttendance, type EducationPayment, type EducationRecord, type EducationStatus, type EducationSubject, type ElectricityReading, type EncryptedCredentialVault, type ExerciseDaypart, type ExerciseIntensity, type ExternalAppLink, type FamilyMember, type FamilyRelationship, type FontFamily, type FontSize, type FontStyle, type ImportantDate, type ImportantDateCategory, type ImportantDateFeeling, type IssueArea, type IssueKind, type IssuePriority, type IssueRecord, type IssueStatus, type LearningLevel, type LearningRecord, type LearningStatus, type MenuSortOrder, type MindfulHabit, type MindfulnessEmotion, type MindfulnessLog, type MorningExerciseLog, type MutualFundNavSnapshot, type NpsNavSnapshot, type Page, type PersonalEducationRecord, type PersonalRecord, type PersonalRecordField, type PersonalRecordType, type PrayerPeriod, type PrayerRequest, type PrayerRequestStatus, type ProfessionalQualification, type ProfessionalSkill, type Product, type PromptRecord, type PromptType, type Purchase, type Reminder, type SavedReportSection, type SavedReportView, type ShoppingItem, type ShoppingTrip, type StockExchange, type StockQuoteSnapshot, type Store, type SubscriptionAccount, type SubscriptionBillingType, type SubscriptionCategory, type SubscriptionTransaction, type SubscriptionTransactionType, type TrackedStock, type TrackerData, type TrackerPreferences, type TrainingDeliveryMode, type TrainingSession, type Vehicle, type VehicleJourney, type VehicleMaintenance, type VisualTheme, type WorkExperience } from "./types";
+import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DARK_THEMES, DEFAULT_TRACKER_PREFERENCES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE_TYPES, EDUCATION_LEVELS, EXERCISE_DAYPARTS, EXERCISE_INTENSITIES, FAVORITABLE_PAGES, FONT_FAMILIES, ITEM_UNITS, MAX_EXTERNAL_APPS, MORNING_EXERCISE_OPTIONS, REMINDER_CATEGORIES, VISUAL_THEMES, type AccentColor, type ActivityChecklistItem, type ActivityChecklistLink, type ActivityChecklistSession, type ArchivedRecord, type ArchiveSnapshot, type AssetManagerVisibleType, type AssetPriceHistoryRecord, type AssetPriceSchedule, type AssetPriceUpdateRun, type AssetRecord, type AssetType, type BankAccount, type Category, type CookingInventoryItem, type CookingLog, type CookingRecipe, type CookingRecipeIngredient, type CookingStockMeasure, type CookedDish, type CredentialRecord, type Currency, type DailyPrayerLog, type DailyPrayerType, type DarkTheme, type DashboardWidget, type DevotionalEntry, type DevotionalResource, type DevotionalSong, type DocumentAttachment, type DocumentCategory, type EducationAssignment, type EducationAssignmentDetail, type EducationAttendanceStatus, type EducationAward, type EducationDailyAttendance, type EducationExam, type EducationExpense, type EducationExpenseType, type EducationFeeCharge, type EducationFeeType, type EducationHoliday, type EducationLeave, type EducationLevel, type EducationMonthlyAttendance, type EducationPayment, type EducationRecord, type EducationStatus, type EducationSubject, type ElectricityReading, type EncryptedCredentialVault, type ExerciseDaypart, type ExerciseIntensity, type ExternalAppLink, type FamilyMember, type FamilyRelationship, type FontFamily, type FontSize, type FontStyle, type ImportantDate, type ImportantDateCategory, type ImportantDateFeeling, type IssueArea, type IssueKind, type IssuePriority, type IssueRecord, type IssueStatus, type LearningLevel, type LearningRecord, type LearningStatus, type MenuSortOrder, type MindfulHabit, type MindfulnessEmotion, type MindfulnessLog, type MorningExerciseLog, type MutualFundNavSnapshot, type NpsNavSnapshot, type Page, type PersonalEducationRecord, type PersonalRecord, type PersonalRecordField, type PersonalRecordType, type PrayerPeriod, type PrayerRequest, type PrayerRequestStatus, type ProfessionalQualification, type ProfessionalSkill, type Product, type PromptRecord, type PromptType, type Purchase, type Reminder, type SavedReportSection, type SavedReportView, type ShoppingItem, type ShoppingTrip, type StockExchange, type StockQuoteSnapshot, type Store, type SubscriptionAccount, type SubscriptionBillingType, type SubscriptionCategory, type SubscriptionTransaction, type SubscriptionTransactionType, type TrackedStock, type TrackerData, type TrackerPreferences, type TrainingDeliveryMode, type TrainingSession, type Vehicle, type VehicleJourney, type VehicleMaintenance, type VisualTheme, type WorkExperience } from "./types";
 import { DESIGN_THEMES, type DesignTheme } from "./types";
 import { EDUCATION_PLAN_COST_CATEGORIES, type StudentEducationPlan, type StudentProfile } from "./types";
 import type { VehicleMaintenanceType } from "./types";
@@ -7888,6 +7888,80 @@ function EducationHolidayCopyModal({ source, targets, onClose, onCopy }: {
 }
 
 type EducationDateViewMode = "list" | "calendar-days" | "calendar";
+const DEFAULT_EDUCATION_ASSIGNMENT_TYPES = ["Reading", "Writing", "Drawing"];
+
+function EducationAssignmentModal({ initial, copyMode = false, subjects, types, onClose, onSave }: {
+  initial: EducationAssignment | null;
+  copyMode?: boolean;
+  subjects: string[];
+  types: string[];
+  onClose: () => void;
+  onSave: (assignment: Omit<EducationAssignment, "id">) => void;
+}) {
+  const [date, setDate] = useState(initial?.date ?? today());
+  const [subject, setSubject] = useState(initial?.subject ?? "");
+  const [customSubject, setCustomSubject] = useState("");
+  const [type, setType] = useState(initial?.type ?? DEFAULT_EDUCATION_ASSIGNMENT_TYPES[0]);
+  const [customType, setCustomType] = useState("");
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [completed, setCompleted] = useState(initial?.completed ?? false);
+  const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [details, setDetails] = useState<EducationAssignmentDetail[]>(() => initial?.details.map((detail) => ({ ...detail })) ?? []);
+  const [error, setError] = useState("");
+  const subjectNames = [...new Set([...subjects, ...(subject && subject !== "__custom" ? [subject] : [])])];
+  const assignmentTypes = [...new Set([...DEFAULT_EDUCATION_ASSIGNMENT_TYPES, ...types, ...(type && type !== "__custom" ? [type] : [])])];
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const selectedSubject = subject === "__custom" ? customSubject.trim() : subject.trim();
+    const selectedType = type === "__custom" ? customType.trim() : type.trim();
+    const normalizedDetails = details.map((detail) => ({ ...detail, label: detail.label.trim(), value: detail.value.trim() }));
+    if (!date || !selectedSubject || !selectedType || !title.trim()) {
+      setError("Enter a date, subject, assignment type, and assignment title.");
+      return;
+    }
+    if (selectedSubject.length > 120 || selectedType.length > 80 || title.trim().length > 200 ||
+      notes.length > 5000 || normalizedDetails.some((detail) => !detail.label || detail.label.length > 80 || detail.value.length > 1000)) {
+      setError("Check the field limits and complete or remove each assignment detail row.");
+      return;
+    }
+    onSave({ date, subject: selectedSubject, type: selectedType, title: title.trim(), completed, notes: notes.trim(), details: normalizedDetails });
+  }
+
+  return <Modal title={copyMode ? "Copy assignment" : initial ? "Edit assignment" : "Add assignment or homework"} onClose={onClose} wide>
+    <form onSubmit={submit}><div className="form-grid education-assignment-form">
+      <Field label="Assigned date"><DateInput autoFocus required value={date} onValueChange={setDate} /></Field>
+      <Field label="Subject">
+        <Select required value={subject} onChange={(event) => setSubject(event.target.value)}>
+          <option value="">Choose subject</option>
+          {subjectNames.map((name) => <option key={name} value={name}>{name}</option>)}
+          <option value="__custom">Add a subject…</option>
+        </Select>
+        {subject === "__custom" && <Input maxLength={120} aria-label="Custom subject name" placeholder="Enter a subject or activity" value={customSubject} onChange={(event) => setCustomSubject(event.target.value)} />}
+      </Field>
+      <Field label="Assignment type">
+        <Select required value={type} onChange={(event) => setType(event.target.value)}>
+          {assignmentTypes.map((name) => <option key={name} value={name}>{name}</option>)}
+          <option value="__custom">Add an assignment type…</option>
+        </Select>
+        {type === "__custom" && <Input maxLength={80} aria-label="Custom assignment type" placeholder="Enter assignment type" value={customType} onChange={(event) => setCustomType(event.target.value)} />}
+      </Field>
+      <Field className="full" label="Assignment / homework"><Input required maxLength={200} placeholder="e.g. Complete fractions worksheet" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
+      <section className="full education-assignment-details">
+        <div className="education-assignment-details-head"><div><strong>Extra details</strong><span>Add flexible details such as chapters, pages, or specific reading and writing tasks.</span></div><Button type="button" size="sm" variant="outline" onClick={() => setDetails((current) => [...current, { id: createId(), label: "", value: "" }])}><Plus size={12} />Add detail</Button></div>
+        {details.map((detail, index) => <div className="education-assignment-detail-row" key={detail.id}>
+          <Input maxLength={80} aria-label={`Detail ${index + 1} name`} placeholder="Detail name (e.g. Chapter)" value={detail.label} onChange={(event) => setDetails((current) => current.map((entry) => entry.id === detail.id ? { ...entry, label: event.target.value } : entry))} />
+          <Input maxLength={1000} aria-label={`Detail ${index + 1} value`} placeholder="Value (e.g. Chapter 4, pages 20–25)" value={detail.value} onChange={(event) => setDetails((current) => current.map((entry) => entry.id === detail.id ? { ...entry, value: event.target.value } : entry))} />
+          <button type="button" className="icon-button" aria-label={`Remove detail ${index + 1}`} onClick={() => setDetails((current) => current.filter((entry) => entry.id !== detail.id))}><X size={14} /></button>
+        </div>)}
+      </section>
+      <Field className="full" label="Notes (optional)"><textarea className="field textarea" maxLength={5000} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Add any other instructions or information" /></Field>
+      <label className="education-assignment-completed"><input type="checkbox" checked={completed} onChange={(event) => setCompleted(event.target.checked)} />Completed</label>
+    </div>
+    {error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
+    <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{copyMode ? "Save copy" : initial ? "Save changes" : "Add assignment"}</Button></div></form>
+  </Modal>;
+}
 
 function EducationDateViews<T extends { id: string }>({ items, view, getDate, describe, renderList }: {
   items: T[];
@@ -7954,6 +8028,118 @@ function EducationDateViews<T extends { id: string }>({ items, view, getDate, de
       </div>;
     })}
   </div>;
+}
+
+function EducationAssignmentsSection({ record, onUpdate }: {
+  record: EducationRecord;
+  onUpdate: (record: EducationRecord) => void;
+}) {
+  const savedView = useSavedScreenView("schools-colleges-assignments");
+  const [view, setView] = useState<RecordViewMode>(() =>
+    savedScreenSetting<RecordViewMode>(savedView, "view", "list", ["grid", "list", "table"]));
+  const [expanded, setExpanded] = useState(true);
+  const [editor, setEditor] = useState<{ initial: EducationAssignment | null; copyMode: boolean } | null>(null);
+  const assignments = record.assignments ?? [];
+  const subjects = [...new Set([...(record.subjects ?? []).map((subject) => subject.name), ...(record.assignmentSubjects ?? [])])]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  const assignmentTypes = record.assignmentTypes ?? [];
+  const sortedAssignments = [...assignments].sort((a, b) => b.date.localeCompare(a.date) || a.subject.localeCompare(b.subject));
+
+  useEffect(() => {
+    setView(savedScreenSetting<RecordViewMode>(savedView, "view", "list", ["grid", "list", "table"]));
+  }, [savedView.view]);
+
+  function saveAssignment(assignment: Omit<EducationAssignment, "id">) {
+    const current = editor?.copyMode ? null : editor?.initial;
+    const saved: EducationAssignment = { ...assignment, id: current?.id ?? createId() };
+    const savedSubjectNames = new Set((record.subjects ?? []).map((subject) => subject.name.toLocaleLowerCase()));
+    const nextSubjects = savedSubjectNames.has(saved.subject.toLocaleLowerCase()) ||
+      (record.assignmentSubjects ?? []).some((subject) => subject.toLocaleLowerCase() === saved.subject.toLocaleLowerCase())
+      ? record.assignmentSubjects ?? []
+      : [...(record.assignmentSubjects ?? []), saved.subject];
+    const knownTypes = [...DEFAULT_EDUCATION_ASSIGNMENT_TYPES, ...(record.assignmentTypes ?? [])];
+    const nextTypes = knownTypes.some((type) => type.toLocaleLowerCase() === saved.type.toLocaleLowerCase())
+      ? record.assignmentTypes ?? []
+      : [...(record.assignmentTypes ?? []), saved.type];
+    onUpdate({
+      ...record,
+      assignments: current
+        ? assignments.map((entry) => entry.id === current.id ? saved : entry)
+        : [saved, ...assignments],
+      assignmentSubjects: nextSubjects,
+      assignmentTypes: nextTypes,
+    });
+    setEditor(null);
+  }
+
+  function updateAssignment(assignment: EducationAssignment, patch: Partial<EducationAssignment>) {
+    onUpdate({ ...record, assignments: assignments.map((entry) => entry.id === assignment.id ? { ...entry, ...patch } : entry) });
+  }
+
+  function removeAssignment(assignment: EducationAssignment) {
+    if (window.confirm(`Delete "${assignment.title}" for ${dateLabel(assignment.date)}?`)) {
+      onUpdate({ ...record, assignments: assignments.filter((entry) => entry.id !== assignment.id) });
+    }
+  }
+
+  function copyAssignment(assignment: EducationAssignment) {
+    setEditor({
+      initial: { ...assignment, id: createId(), date: today(), completed: false, details: assignment.details.map((detail) => ({ ...detail, id: createId() })) },
+      copyMode: true,
+    });
+  }
+
+  function assignmentActions(assignment: EducationAssignment) {
+    return <div className="table-actions">
+      <button type="button" className="icon-button" aria-label={`Edit ${assignment.title}`} title="Edit assignment" onClick={() => setEditor({ initial: assignment, copyMode: false })}><Pencil size={13} /></button>
+      <button type="button" className="icon-button" aria-label={`Copy ${assignment.title} to today`} title="Copy to today" onClick={() => copyAssignment(assignment)}><Copy size={13} /></button>
+      <button type="button" className="icon-button" aria-label={`Delete ${assignment.title}`} title="Delete assignment" onClick={() => removeAssignment(assignment)}><Trash2 size={13} /></button>
+    </div>;
+  }
+
+  function assignmentDetails(assignment: EducationAssignment) {
+    return <>
+      {assignment.details.length > 0 && <div className="education-assignment-card-details">{assignment.details.map((detail) =>
+        <span key={detail.id}><strong>{detail.label}</strong>{detail.value ? `: ${detail.value}` : ""}</span>)}</div>}
+      {assignment.notes && <p className="education-assignment-notes">{assignment.notes}</p>}
+    </>;
+  }
+
+  return <section className="education-section">
+    <div className="education-section-head">
+      <button type="button" className="education-section-toggle" aria-expanded={expanded} onClick={() => setExpanded((current) => !current)}>
+        <ChevronRight size={14} className={expanded ? "is-expanded" : ""} />
+        <span><h3><ClipboardList size={14} />Assignments &amp; homework</h3><p>{assignments.length} records for {record.academicYear} · {expanded ? "Hide details" : "Show details"}</p></span>
+      </button>
+      <Button size="sm" variant="outline" onClick={() => setEditor({ initial: null, copyMode: false })}><Plus size={12} />Add assignment</Button>
+    </div>
+    {expanded && <>
+      <div className="education-assignment-toolbar">
+        <RecordViewToggle value={view} onChange={setView} label={`Assignments for ${record.studentName}`} screen="schools-colleges-assignments" settings={{ academicYear: record.academicYear }} />
+      </div>
+      {assignments.length ? view === "table" ? <div className="education-results-scroll">
+        <table className="data-table education-assignments-table">
+          <thead><tr><th>Date</th><th>Subject</th><th>Assignment</th><th>Details / notes</th><th>Complete</th><th>Actions</th></tr></thead>
+          <tbody>{sortedAssignments.map((assignment) => <tr key={assignment.id}>
+            <td data-label="Date">{dateLabel(assignment.date)}</td>
+            <td data-label="Subject">{assignment.subject}</td>
+            <td data-label="Assignment"><strong>{assignment.title}</strong><small>{assignment.type}</small></td>
+            <td data-label="Details / notes">{[...assignment.details.map((detail) => `${detail.label}: ${detail.value}`), assignment.notes].filter(Boolean).join(" · ") || "—"}</td>
+            <td data-label="Complete"><label className="education-assignment-completed"><input type="checkbox" checked={assignment.completed} onChange={(event) => updateAssignment(assignment, { completed: event.target.checked })} />{assignment.completed ? "Completed" : "Not completed"}</label></td>
+            <td data-label="Actions">{assignmentActions(assignment)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div> : view === "grid" ? <div className="education-assignment-grid">{sortedAssignments.map((assignment) => <Card className="education-assignment-card" key={assignment.id}>
+        <div className="education-assignment-card-head"><div><strong>{assignment.title}</strong><span>{dateLabel(assignment.date)} · {assignment.subject} · {assignment.type}</span></div>{assignmentActions(assignment)}</div>
+        {assignmentDetails(assignment)}
+        <label className="education-assignment-completed"><input type="checkbox" checked={assignment.completed} onChange={(event) => updateAssignment(assignment, { completed: event.target.checked })} />{assignment.completed ? "Completed" : "Not completed"}</label>
+      </Card>)}</div> : <div className="education-entry-list education-assignment-list">{sortedAssignments.map((assignment) => <div className="education-entry education-assignment-entry" key={assignment.id}>
+        <div><strong>{dateLabel(assignment.date)} · {assignment.subject} · {assignment.title}</strong><span>{assignment.type}</span>{assignmentDetails(assignment)}</div>
+        <div className="education-assignment-entry-actions"><label className="education-assignment-completed"><input type="checkbox" checked={assignment.completed} onChange={(event) => updateAssignment(assignment, { completed: event.target.checked })} />{assignment.completed ? "Completed" : "Not completed"}</label>{assignmentActions(assignment)}</div>
+      </div>)}</div> : <Card><EmptyState icon={<ClipboardList size={18} />} title="No assignments yet" description="Record an assignment or homework and track when it is completed." /></Card>}
+    </>}
+    {editor && <EducationAssignmentModal key={editor.copyMode ? `copy-${editor.initial?.id}` : editor.initial?.id ?? "new-assignment"} initial={editor.initial} copyMode={editor.copyMode} subjects={subjects} types={assignmentTypes} onClose={() => setEditor(null)} onSave={saveAssignment} />}
+  </section>;
 }
 
 function EducationRecordCard({ record, allRecords, defaultExpanded = true, onEdit, onCopy, onDelete, onUpdate }: {
@@ -8369,6 +8555,7 @@ function EducationRecordCard({ record, allRecords, defaultExpanded = true, onEdi
       {monthlyAttendance.some((month) => dailyAttendance.some((day) => day.date.startsWith(month.month))) && <p className="section-description">Monthly summaries include months that also have daily entries; avoid adding the same attendance twice to any totals.</p>}
       </div>
     </section>
+    <EducationAssignmentsSection record={record} onUpdate={onUpdate} />
     <section className="education-section">
       <div className="education-section-head">
         <button type="button" className="education-section-toggle" aria-expanded={holidaysExpanded} onClick={() => setHolidaysExpanded((value) => !value)}>

@@ -1646,6 +1646,34 @@ button.fleet-bar-row:disabled{cursor:default}
 .education-calendar-month-head strong{font-size:11px;color:#414a42}
 .education-calendar-month-head span{font-size:9px;color:#858d83;white-space:nowrap}
 .education-calendar-count-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.education-assignment-toolbar{display:flex;justify-content:flex-end;margin-top:8px}
+.education-assignment-toolbar .document-view-switch{flex-wrap:wrap}
+.education-assignment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px;margin-top:10px}
+.education-assignment-card{display:grid;gap:10px;min-width:0;padding:13px}
+.education-assignment-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.education-assignment-card-head>div:first-child{display:grid;gap:4px;min-width:0}
+.education-assignment-card-head>div:first-child>strong{font-size:12px;overflow-wrap:anywhere}
+.education-assignment-card-head>div:first-child>span,.education-assignment-card-details,.education-assignment-notes{font-size:10px;line-height:1.5;color:#858d83;overflow-wrap:anywhere}
+.education-assignment-card-details{display:grid;gap:3px}
+.education-assignment-card-details strong{color:#5e675f}
+.education-assignment-notes{margin:0;white-space:pre-wrap}
+.education-assignment-completed{display:inline-flex;align-items:center;gap:6px;color:#606a60;font-size:10px;white-space:nowrap}
+.education-assignment-completed input{margin:0;accent-color:#4c8059}
+.education-assignment-entry{align-items:flex-start}
+.education-assignment-entry-actions{display:grid;justify-items:end;gap:6px;flex:none}
+.education-assignments-table{min-width:760px}
+.education-assignments-table td{vertical-align:top}
+.education-assignments-table td small{display:block;margin-top:3px;color:#858d83}
+.education-assignment-form>.field-wrap{min-width:0}
+.education-assignment-details{display:grid;gap:8px;min-width:0}
+.education-assignment-details-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.education-assignment-details-head>div{display:grid;gap:3px}
+.education-assignment-details-head>div>strong{font-size:11px;color:#46564a}
+.education-assignment-details-head>div>span{font-size:9px;color:#858d83}
+.education-assignment-detail-row{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) auto;align-items:center;gap:7px}
+.education-assignment-detail-row>.field{min-width:0}
+.app-shell.dark .education-assignment-card-head>div:first-child>span,.app-shell.dark .education-assignment-card-details,.app-shell.dark .education-assignment-notes,.app-shell.dark .education-assignment-completed,.app-shell.dark .education-assignment-details-head>div>span{color:#a7b0a7}
+.app-shell.dark .education-assignment-card-details strong,.app-shell.dark .education-assignment-details-head>div>strong{color:#d8e0d8}
 .education-calendar-count-card{display:flex;flex-direction:column;align-items:flex-start;gap:7px}
 .education-calendar-count{font-size:22px;line-height:1.2;color:#414a42}
 .education-calendar-count-label{font-size:9px;color:#858d83}

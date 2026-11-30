@@ -406,6 +406,23 @@ export interface EducationLeave {
   reason: string;
 }
 
+export interface EducationAssignmentDetail {
+  id: string;
+  label: string;
+  value: string;
+}
+
+export interface EducationAssignment {
+  id: string;
+  date: string;
+  subject: string;
+  type: string;
+  title: string;
+  completed: boolean;
+  notes: string;
+  details: EducationAssignmentDetail[];
+}
+
 export interface EducationFeeCharge {
   id: string;
   feeType: EducationFeeType;
@@ -483,6 +500,9 @@ export interface EducationRecord {
   schoolHolidays?: EducationHoliday[];
   awards?: EducationAward[];
   studentLeaves?: EducationLeave[];
+  assignments?: EducationAssignment[];
+  assignmentSubjects?: string[];
+  assignmentTypes?: string[];
   feeCharges?: EducationFeeCharge[];
 }
 

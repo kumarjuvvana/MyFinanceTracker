@@ -234,6 +234,26 @@ function isEducationRecord(value: unknown): boolean {
     typeof leave.date === "string" && !Number.isNaN(Date.parse(leave.date)) &&
     typeof leave.reason === "string" && Boolean(leave.reason.trim())))) return false;
 
+  if (value.assignments !== undefined && (!Array.isArray(value.assignments) || !value.assignments.every((assignment) =>
+    isRecord(assignment) && typeof assignment.id === "string" && Boolean(assignment.id) &&
+    typeof assignment.date === "string" && !Number.isNaN(Date.parse(assignment.date)) &&
+    typeof assignment.subject === "string" && Boolean(assignment.subject.trim()) && assignment.subject.length <= 120 &&
+    typeof assignment.type === "string" && Boolean(assignment.type.trim()) && assignment.type.length <= 80 &&
+    typeof assignment.title === "string" && Boolean(assignment.title.trim()) && assignment.title.length <= 200 &&
+    typeof assignment.completed === "boolean" &&
+    typeof assignment.notes === "string" && assignment.notes.length <= 5000 &&
+    Array.isArray(assignment.details) && assignment.details.every((detail) =>
+      isRecord(detail) && typeof detail.id === "string" && Boolean(detail.id) &&
+      typeof detail.label === "string" && Boolean(detail.label.trim()) && detail.label.length <= 80 &&
+      typeof detail.value === "string" && detail.value.length <= 1000) &&
+    new Set(assignment.details.map((detail) => isRecord(detail) ? detail.id : "")).size === assignment.details.length))) return false;
+  if (value.assignmentSubjects !== undefined && (!Array.isArray(value.assignmentSubjects) ||
+    !value.assignmentSubjects.every((subject) => typeof subject === "string" && Boolean(subject.trim()) && subject.length <= 120) ||
+    new Set(value.assignmentSubjects.map((subject) => typeof subject === "string" ? subject.toLocaleLowerCase() : "")).size !== value.assignmentSubjects.length)) return false;
+  if (value.assignmentTypes !== undefined && (!Array.isArray(value.assignmentTypes) ||
+    !value.assignmentTypes.every((type) => typeof type === "string" && Boolean(type.trim()) && type.length <= 80) ||
+    new Set(value.assignmentTypes.map((type) => typeof type === "string" ? type.toLocaleLowerCase() : "")).size !== value.assignmentTypes.length)) return false;
+
   return true;
 }
 
