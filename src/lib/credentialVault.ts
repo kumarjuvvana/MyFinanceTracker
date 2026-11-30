@@ -1,4 +1,4 @@
-import type { CredentialRecord, EncryptedCredentialVault, EncryptedVault } from "../types";
+import type { CredentialRecord, EncryptedCredentialVault, EncryptedVault } from "../types.js";
 
 const ITERATIONS = 310_000;
 const encoder = new TextEncoder();

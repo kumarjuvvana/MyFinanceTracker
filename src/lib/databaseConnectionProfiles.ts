@@ -1,5 +1,5 @@
 import { decryptVaultPayload, encryptVaultPayload, isEncryptedVault } from "./credentialVault.js";
-import type { EncryptedVault } from "../types";
+import type { EncryptedVault } from "../types.js";
 
 export interface DatabaseConnectionProfile {
   id: string;

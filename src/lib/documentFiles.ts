@@ -1,4 +1,4 @@
-import type { DocumentAttachment, DocumentFileAttachment } from "../types";
+import type { DocumentAttachment, DocumentFileAttachment } from "../types.js";
 
 export const MAX_DOCUMENT_FILE_BYTES = 13 * 1024 * 1024;
 export const MAX_DOCUMENT_ATTACHMENTS = 100;
