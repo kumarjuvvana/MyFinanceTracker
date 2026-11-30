@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
-  Archive, ArrowDownToLine, ArrowLeftRight, Award, Bell, BarChart3, BookOpen, Briefcase, CalendarDays, Car, Check, CheckCircle2, Dumbbell, History,
+  Archive, ArrowDown, ArrowDownToLine, ArrowLeftRight, ArrowUp, Award, Bell, BarChart3, BookOpen, Briefcase, CalendarDays, Car, Check, CheckCircle2, Dumbbell, History,
   ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock3, Database, Download,
   Copy, Eye, EyeOff, ExternalLink, FileDown, FileJson2, FileText, Filter, GraduationCap, KeyRound, Landmark, LayoutDashboard, Leaf, ListChecks, LockKeyhole, Mail, MapPin, Maximize2, Menu, Minimize2, Palette, Pencil, PlayCircle,
   ImagePlus, LoaderCircle, Moon, Music2, Plus, Search, Settings2, ShoppingBag, ShoppingBasket, ShoppingCart, Sparkles, ListTree, GripVertical,
@@ -80,7 +80,8 @@ import {
   type AssetPortfolioValuePoint,
 } from "./lib/assetAnalytics";
 import { projectLinearTrend, type MonthlyValue } from "./lib/forecastReport";
-import { createFamilyRelationshipPair, resolveFamilyRelationships } from "./lib/familyRelationships";
+import { createFamilyRelationshipPair, familyRelationshipLabel, resolveFamilyRelationships, suggestRootRelationshipLabel } from "./lib/familyRelationships";
+import type { FamilyEducationDetail, FamilyProfessionalDetail, FamilySex } from "./types";
 
 const APP_NAME = "Everyday Tracker";
 const PREFERENCES_KEY = "daybook-shopping-preferences";
@@ -14647,11 +14648,41 @@ function FamilyPersonPicker({ members, value, onChange, label, placeholder, allo
   </Field>;
 }
 
-function FamilyMemberModal({ initial, copySource, members, defaultAnchorPersonId, onClose, onSave }: {
+function familyEducationDetails(member: FamilyMember | null): FamilyEducationDetail[] {
+  if (member?.educationDetails) return member.educationDetails.map((detail) => ({ ...detail }));
+  return member?.education || member?.institution
+    ? [{ id: createId(), qualification: member.education, institution: member.institution }]
+    : [];
+}
+
+function familyProfessionalDetails(member: FamilyMember | null): FamilyProfessionalDetail[] {
+  if (member?.professionalDetails) return member.professionalDetails.map((detail) => ({ ...detail }));
+  return member?.occupation || member?.organization
+    ? [{ id: createId(), role: member.occupation, organization: member.organization }]
+    : [];
+}
+
+function familyAge(member: Pick<FamilyMember, "dateOfBirth" | "birthYear">, currentDate: string): string {
+  if (member.dateOfBirth) {
+    const [year, month, day] = member.dateOfBirth.split("-").map(Number);
+    const [currentYear, currentMonth, currentDay] = currentDate.split("-").map(Number);
+    let age = currentYear - year;
+    if (currentMonth < month || (currentMonth === month && currentDay < day)) age -= 1;
+    return `${age}`;
+  }
+  return member.birthYear === null ? "" : `~${Number(currentDate.slice(0, 4)) - member.birthYear}`;
+}
+
+function FamilyMemberModal({ initial, copySource, members, relationships, rootPersonId, defaultAnchorPersonId, defaultCategory, initialRootLabel, existingRootLabels, onClose, onSave }: {
   initial: FamilyMember | null;
   copySource: FamilyMember | null;
   members: FamilyMember[];
+  relationships: FamilyRelationshipLink[];
+  rootPersonId: string;
   defaultAnchorPersonId: string;
+  defaultCategory: FamilyRelationshipCategory;
+  initialRootLabel: string;
+  existingRootLabels: string[];
   onClose: () => void;
   onSave: (
     member: Omit<FamilyMember, "id">,
@@ -14662,20 +14693,38 @@ function FamilyMemberModal({ initial, copySource, members, defaultAnchorPersonId
   const [name, setName] = useState(copySource?.name ?? initial?.name ?? "");
   const [anchorPersonId, setAnchorPersonId] = useState(initial ? "" : defaultAnchorPersonId);
   const [relationship, setRelationship] = useState<FamilyRelationshipCategory>(
-    initial?.relationship === "Self" ? "Spouse" : initial?.relationship ?? (copySource ? "Other" : "Spouse"),
+    initial?.relationship === "Self" ? defaultCategory : initial?.relationship ?? defaultCategory,
   );
   const [relationshipDetail, setRelationshipDetail] = useState(initial?.relationshipDetail ?? "");
+  const [sex, setSex] = useState<FamilySex>(initial?.sex ?? copySource?.sex ?? "Unspecified");
   const [birthYear, setBirthYear] = useState((initial?.birthYear ?? copySource?.birthYear)?.toString() ?? "");
+  const [dateOfBirth, setDateOfBirth] = useState(initial?.dateOfBirth ?? copySource?.dateOfBirth ?? "");
   const [birthPlace, setBirthPlace] = useState(initial?.birthPlace ?? copySource?.birthPlace ?? "");
   const [currentResidence, setCurrentResidence] = useState(initial?.currentResidence ?? copySource?.currentResidence ?? "");
   const [phone, setPhone] = useState(initial?.phone ?? copySource?.phone ?? "");
   const [email, setEmail] = useState(initial?.email ?? copySource?.email ?? "");
-  const [education, setEducation] = useState(initial?.education ?? copySource?.education ?? "");
-  const [institution, setInstitution] = useState(initial?.institution ?? copySource?.institution ?? "");
-  const [occupation, setOccupation] = useState(initial?.occupation ?? copySource?.occupation ?? "");
-  const [organization, setOrganization] = useState(initial?.organization ?? copySource?.organization ?? "");
+  const [educationDetails, setEducationDetails] = useState<FamilyEducationDetail[]>(() => familyEducationDetails(initial ?? copySource));
+  const [professionalDetails, setProfessionalDetails] = useState<FamilyProfessionalDetail[]>(() => familyProfessionalDetails(initial ?? copySource));
+  const [showDetails, setShowDetails] = useState(() => {
+    const member = initial ?? copySource;
+    return Boolean(member?.education || member?.institution || member?.occupation || member?.organization ||
+      member?.educationDetails?.length || member?.professionalDetails?.length);
+  });
   const [notes, setNotes] = useState(initial?.notes ?? copySource?.notes ?? "");
+  const [rootRelationshipLabel, setRootRelationshipLabel] = useState(initial?.rootRelationshipLabel ?? initialRootLabel);
+  const [rootRelationshipTouched, setRootRelationshipTouched] = useState(Boolean(initial?.rootRelationshipLabel));
   const [error, setError] = useState("");
+  const suggestedRootLabel = !initial && anchorPersonId
+    ? suggestRootRelationshipLabel(rootPersonId, anchorPersonId, relationship, sex, members, relationships)
+    : initialRootLabel;
+
+  useEffect(() => {
+    if (!rootRelationshipTouched) setRootRelationshipLabel(suggestedRootLabel);
+  }, [rootRelationshipTouched, suggestedRootLabel]);
+
+  useEffect(() => {
+    if (dateOfBirth) setBirthYear(dateOfBirth.slice(0, 4));
+  }, [dateOfBirth]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -14694,21 +14743,36 @@ function FamilyMemberModal({ initial, copySource, members, defaultAnchorPersonId
       setError(`Enter a birth year from 1800 to ${new Date().getFullYear()}, or leave it blank.`);
       return;
     }
+    if (dateOfBirth && (Number.isNaN(Date.parse(`${dateOfBirth}T00:00:00`)) || dateOfBirth > today())) {
+      setError("Enter a valid date of birth that is not in the future.");
+      return;
+    }
+    const normalizedEducation = educationDetails
+      .map((detail) => ({ ...detail, qualification: detail.qualification.trim(), institution: detail.institution.trim() }))
+      .filter((detail) => detail.qualification || detail.institution);
+    const normalizedProfessional = professionalDetails
+      .map((detail) => ({ ...detail, role: detail.role.trim(), organization: detail.organization.trim() }))
+      .filter((detail) => detail.role || detail.organization);
     const legacyRelationship: FamilyRelationship = initial?.relationship ?? (anchorPersonId ? relationship : "Self");
     onSave({
       name: name.trim(),
       relationship: legacyRelationship,
       relationshipDetail: initial?.relationshipDetail ?? (anchorPersonId ? relationshipDetail.trim() : ""),
-      birthYear: parsedBirthYear,
+      rootRelationshipLabel: rootRelationshipLabel.trim(),
+      sex,
+      birthYear: dateOfBirth ? Number(dateOfBirth.slice(0, 4)) : parsedBirthYear,
+      dateOfBirth,
       birthPlace: birthPlace.trim(),
       currentResidence: currentResidence.trim(),
       phone: phone.trim(),
       email: email.trim(),
-      education: education.trim(),
-      institution: institution.trim(),
-      occupation: occupation.trim(),
-      organization: organization.trim(),
+      education: normalizedEducation[0]?.qualification ?? "",
+      institution: normalizedEducation[0]?.institution ?? "",
+      occupation: normalizedProfessional[0]?.role ?? "",
+      organization: normalizedProfessional[0]?.organization ?? "",
       notes: notes.trim(),
+      educationDetails: normalizedEducation,
+      professionalDetails: normalizedProfessional,
     }, initial?.id, !initial && anchorPersonId
       ? { personId: anchorPersonId, category: relationship, specificRole: relationshipDetail.trim() }
       : undefined);
@@ -14724,15 +14788,34 @@ function FamilyMemberModal({ initial, copySource, members, defaultAnchorPersonId
             <Field label="Specific role (optional)"><Input maxLength={120} placeholder="e.g. Father, older sister, daughter" value={relationshipDetail} onChange={(event) => setRelationshipDetail(event.target.value)} /></Field></>
           : <p className="family-root-hint full">This person will be added as a root profile. You can link them to others later.</p>}
       </>}
+      <Field label="Relation to root user">
+        <Input list={`family-root-relations-${initial?.id ?? "new"}`} maxLength={120} placeholder="Suggested from the family tree; editable" value={rootRelationshipLabel} onChange={(event) => {
+          setRootRelationshipLabel(event.target.value);
+          setRootRelationshipTouched(true);
+        }} />
+        <datalist id={`family-root-relations-${initial?.id ?? "new"}`}>
+          {[...new Set([initialRootLabel, suggestedRootLabel, ...existingRootLabels, ...FAMILY_RELATIONSHIP_CATEGORIES].filter(Boolean))].map((label) => <option key={label} value={label} />)}
+        </datalist>
+      </Field>
+      <Field label="Sex"><Select value={sex} onChange={(event) => setSex(event.target.value as FamilySex)}><option>Unspecified</option><option>Female</option><option>Male</option><option>Other</option></Select></Field>
       <Field label="Birth year (optional)"><Input type="number" min="1800" max={new Date().getFullYear()} step="1" value={birthYear} onChange={(event) => setBirthYear(event.target.value)} /></Field>
+      <Field label="Date of birth (optional)"><Input type="date" min="1800-01-01" max={today()} value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)} /></Field>
+      <Field label="Age"><span className="family-calculated-age">{dateOfBirth || birthYear ? familyAge({ birthYear: birthYear ? Number(birthYear) : null, dateOfBirth }, today()) : "—"}</span></Field>
       <Field label="Place of birth (optional)"><Input maxLength={160} placeholder="City, region, country" value={birthPlace} onChange={(event) => setBirthPlace(event.target.value)} /></Field>
       <Field className="full" label="Current residence (optional)"><Input maxLength={200} placeholder="City, region, country (avoid a street address)" value={currentResidence} onChange={(event) => setCurrentResidence(event.target.value)} /></Field>
       <Field label="Phone (optional)"><Input type="tel" maxLength={40} autoComplete="off" value={phone} onChange={(event) => setPhone(event.target.value)} /></Field>
       <Field label="Email (optional)"><Input type="email" maxLength={254} autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} /></Field>
-      <Field label="Education / qualification (optional)"><Input maxLength={160} placeholder="Highest or current education" value={education} onChange={(event) => setEducation(event.target.value)} /></Field>
-      <Field label="School / institution (optional)"><Input maxLength={160} value={institution} onChange={(event) => setInstitution(event.target.value)} /></Field>
-      <Field label="Occupation (optional)"><Input maxLength={140} placeholder="Current profession or role" value={occupation} onChange={(event) => setOccupation(event.target.value)} /></Field>
-      <Field label="Employer / organization (optional)"><Input maxLength={160} value={organization} onChange={(event) => setOrganization(event.target.value)} /></Field>
+      <div className="full family-profile-details">
+        <Button type="button" size="sm" variant="outline" aria-expanded={showDetails} onClick={() => setShowDetails((current) => !current)}><Plus size={13} />{showDetails ? "Hide education & professional details" : "Add education & professional details"}</Button>
+        {showDetails && <div className="family-profile-detail-groups">
+          <section><div className="family-profile-detail-heading"><strong>Education</strong><Button type="button" size="sm" variant="outline" onClick={() => setEducationDetails((current) => [...current, { id: createId(), qualification: "", institution: "" }])}><Plus size={12} />Add education</Button></div>
+            {educationDetails.map((detail, index) => <div className="family-profile-detail-row" key={detail.id}><Input maxLength={160} aria-label={`Education ${index + 1}`} placeholder="Qualification / education" value={detail.qualification} onChange={(event) => setEducationDetails((current) => current.map((entry) => entry.id === detail.id ? { ...entry, qualification: event.target.value } : entry))} /><Input maxLength={160} aria-label={`Institution ${index + 1}`} placeholder="School / institution" value={detail.institution} onChange={(event) => setEducationDetails((current) => current.map((entry) => entry.id === detail.id ? { ...entry, institution: event.target.value } : entry))} /><button type="button" className="icon-button" aria-label={`Remove education ${index + 1}`} onClick={() => setEducationDetails((current) => current.filter((entry) => entry.id !== detail.id))}><X size={14} /></button></div>)}
+          </section>
+          <section><div className="family-profile-detail-heading"><strong>Professional</strong><Button type="button" size="sm" variant="outline" onClick={() => setProfessionalDetails((current) => [...current, { id: createId(), role: "", organization: "" }])}><Plus size={12} />Add professional detail</Button></div>
+            {professionalDetails.map((detail, index) => <div className="family-profile-detail-row" key={detail.id}><Input maxLength={140} aria-label={`Occupation ${index + 1}`} placeholder="Occupation / role" value={detail.role} onChange={(event) => setProfessionalDetails((current) => current.map((entry) => entry.id === detail.id ? { ...entry, role: event.target.value } : entry))} /><Input maxLength={160} aria-label={`Organization ${index + 1}`} placeholder="Employer / organization" value={detail.organization} onChange={(event) => setProfessionalDetails((current) => current.map((entry) => entry.id === detail.id ? { ...entry, organization: event.target.value } : entry))} /><button type="button" className="icon-button" aria-label={`Remove professional detail ${index + 1}`} onClick={() => setProfessionalDetails((current) => current.filter((entry) => entry.id !== detail.id))}><X size={14} /></button></div>)}
+          </section>
+        </div>}
+      </div>
       <Field className="full" label="Other notes (optional)"><textarea className="field textarea" rows={3} maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} /></Field>
     </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : copySource ? "Save copied profile" : "Add family member"}</Button></div></form>
   </Modal>;
@@ -14857,10 +14940,19 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const [editor, setEditor] = useState<FamilyMember | null | undefined>(undefined);
   const [copyDraft, setCopyDraft] = useState<FamilyMember | null>(null);
   const [anchorPersonId, setAnchorPersonId] = useState("");
+  const [defaultCategory, setDefaultCategory] = useState<FamilyRelationshipCategory>("Spouse");
   const [relationshipManagerFor, setRelationshipManagerFor] = useState<string | null>(null);
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [relationshipFilter, setRelationshipFilter] = useState(() => savedView.relationshipFilter ?? "All relationships");
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "relationship", ["relationship", "none"]));
+  const [currentDate, setCurrentDate] = useState(today);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const date = today();
+      setCurrentDate((current) => current === date ? current : date);
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const defaultRoot = members.find((member) => member.relationship === "Self")?.id ?? members[0]?.id ?? "";
   const [focusPersonId, setFocusPersonId] = useState(() =>
     members.some((member) => member.id === savedView.rootPersonId) ? savedView.rootPersonId : defaultRoot);
@@ -14870,17 +14962,21 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const resolvedRelationships = resolveFamilyRelationships(focusPersonId, members, relationships);
   const relationshipFor = (member: FamilyMember) => resolvedRelationships.get(member.id)?.relationship ?? "Unlinked";
   const relationshipLabelFor = (member: FamilyMember) => {
+    if (focusPersonId === defaultRoot && member.id !== defaultRoot && member.rootRelationshipLabel?.trim()) {
+      return member.rootRelationshipLabel.trim();
+    }
     const resolved = resolvedRelationships.get(member.id);
-    if (!resolved || resolved.pathPersonIds.length !== 2) return resolved?.relationship ?? "Unlinked";
-    const directLink = relationships.find((link) =>
-      link.sourcePersonId === resolved.pathPersonIds[0] && link.targetPersonId === member.id);
-    return directLink?.specificRole ? `${resolved.relationship} · ${directLink.specificRole}` : resolved.relationship;
+    if (!resolved) return "Unlinked";
+    const resolvedLabel = familyRelationshipLabel(resolved.relationship, member.sex);
+    if (resolved.pathPersonIds.length !== 2) return resolvedLabel;
+    const directLink = relationships.find((link) => link.sourcePersonId === resolved.pathPersonIds[0] && link.targetPersonId === member.id);
+    return directLink?.specificRole ? `${resolvedLabel} · ${directLink.specificRole}` : resolvedLabel;
   };
   const query = search.trim().toLocaleLowerCase();
   const childrenCount = members.filter((member) => relationshipFor(member) === "Child").length;
   const relativesCount = members.filter((member) => !["Self", "Spouse", "Child"].includes(relationshipFor(member))).length;
   const visibleMembers = [...members].filter((member) =>
-    (relationshipFilter === "All relationships" || relationshipFor(member) === relationshipFilter) &&
+    (relationshipFilter === "All relationships" || relationshipFor(member) === relationshipFilter || relationshipLabelFor(member) === relationshipFilter) &&
     (!query || [
       member.name, relationshipLabelFor(member), member.birthPlace, member.currentResidence,
       member.education, member.institution, member.occupation, member.organization, member.notes,
@@ -14891,6 +14987,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     "Unlinked",
     ...FAMILY_RELATIONSHIP_CATEGORIES,
     ...members.map(relationshipFor),
+    ...members.map((member) => member.rootRelationshipLabel?.trim() ?? ""),
     ...(relationshipFilter === "All relationships" ? [] : [relationshipFilter]),
   ])].sort((a, b) => a.localeCompare(b));
   const familyGroups = groupBy === "relationship"
@@ -14919,9 +15016,10 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     if (window.confirm(`Move "${member.name}" to the archive?`)) onDelete(member);
   }
 
-  function openMemberEditor(member: FamilyMember | null, anchorId = defaultRoot) {
+  function openMemberEditor(member: FamilyMember | null, anchorId = defaultRoot, category: FamilyRelationshipCategory = "Other") {
     setCopyDraft(null);
     setAnchorPersonId(anchorId);
+    setDefaultCategory(category);
     setEditor(member);
   }
 
@@ -14935,6 +15033,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
       suffix += 1;
     }
     setAnchorPersonId(defaultRoot);
+    setDefaultCategory(member.relationship === "Self" ? "Other" : member.relationship);
     setCopyDraft({ ...member, name: copyName });
     setEditor(null);
   }
@@ -14943,6 +15042,8 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     return <div className="table-actions">
       <button type="button" className="icon-button" aria-label={`Edit ${member.name}`} title="Edit profile" onClick={() => openMemberEditor(member)}><Pencil size={13} /></button>
       <button type="button" className="icon-button" aria-label={`Add a relative to ${member.name}`} title="Add relative" onClick={() => openMemberEditor(null, member.id)}><Plus size={14} /></button>
+      <button type="button" className="icon-button" aria-label={`Add parent of ${member.name}`} title="Add parent" onClick={() => openMemberEditor(null, member.id, "Parent")}><ArrowUp size={14} /></button>
+      <button type="button" className="icon-button" aria-label={`Add child of ${member.name}`} title="Add child" onClick={() => openMemberEditor(null, member.id, "Child")}><ArrowDown size={14} /></button>
       <button type="button" className="icon-button" aria-label={`Manage relationships for ${member.name}`} title="Manage relationships" onClick={() => setRelationshipManagerFor(member.id)}><UsersRound size={14} /></button>
       <button type="button" className="icon-button" aria-label={`Copy ${member.name}`} title="Copy profile" onClick={() => copyMember(member)}><Copy size={13} /></button>
       <button type="button" className="icon-button" aria-label={`Archive ${member.name}`} title="Archive profile" onClick={() => confirmDelete(member)}><Archive size={13} /></button>
@@ -14961,7 +15062,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   }
 
   return <>
-    <PageHeading eyebrow="Family directory" title="Family" subtitle="Keep profiles and explicit relationships between people, then explore relatives from any root person." action={<Button onClick={() => openMemberEditor(null)}><Plus size={15} /> Add family member</Button>} />
+    <PageHeading eyebrow="Family directory" title="Family" subtitle="Keep profiles and explicit relationships between people, then explore relatives from any root person." action={<Button onClick={() => openMemberEditor(null, defaultRoot, "Spouse")}><Plus size={15} /> Add family member</Button>} />
     <div className="family-summary">
       <Card><span>Family members</span><strong>{members.length}</strong></Card>
       <Card><span>Children</span><strong>{childrenCount}</strong></Card>
@@ -14999,22 +15100,22 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
       : <div className="family-record-groups">{familyGroups.map((group) => <section key={group.title || "all-members"}>
       {group.title && <h2 className="shopping-record-group-title">{group.title}<span>{group.members.length}</span></h2>}
       {view === "table" ? <Card className="table-card"><table className="data-table mobile-card-table">
-        <thead><tr><th>Name</th><th>Relationship</th><th>Birth year</th><th>Residence</th><th>Contact</th><th>Education / work</th><th><span className="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th>Name</th><th>Relationship</th><th>Birth year / age</th><th>Residence</th><th>Contact</th><th>Education / work</th><th><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>{group.members.map((member) => <tr key={member.id}>
           <td data-label="Name"><strong>{member.name}</strong></td><td data-label="Relationship">{relationshipLabelFor(member)}</td>
-          <td data-label="Birth year">{member.birthYear ?? "—"}</td><td data-label="Residence">{member.currentResidence || "—"}</td>
+          <td data-label="Birth year / age">{member.birthYear ?? "—"}{member.birthYear !== null && <small className="family-age-cell">Age {familyAge(member, currentDate)}</small>}{member.sex && member.sex !== "Unspecified" && <small className="family-age-cell">{member.sex}</small>}</td><td data-label="Residence">{member.currentResidence || "—"}</td>
           <td data-label="Contact">{[member.phone, member.email].filter(Boolean).join(" · ") || "—"}</td>
           <td data-label="Education / work">{[member.education, member.institution, member.occupation, member.organization].filter(Boolean).join(" · ") || "—"}</td>
           <td data-label="Actions">{memberActions(member)}</td>
         </tr>)}</tbody>
       </table></Card> : <div className={`family-list${view === "grid" ? " record-grid-layout" : ""}`}>{group.members.map((member) => <Card className="family-card" key={member.id}>
-      <div className="family-card-head"><div className="family-card-title"><div className="family-avatar"><UsersRound size={17} /></div><div><h2>{member.name}</h2><p>{relationshipLabelFor(member)}{member.birthYear ? ` · Born ${member.birthYear}` : ""}</p></div></div>{memberActions(member)}</div>
-      <div className="family-details">{member.birthPlace && <div><span>Place of birth</span><strong>{member.birthPlace}</strong></div>}{member.currentResidence && <div><span>Current residence</span><strong>{member.currentResidence}</strong></div>}{member.education && <div><span>Education</span><strong>{member.education}{member.institution ? ` · ${member.institution}` : ""}</strong></div>}{member.occupation && <div><span>Occupation</span><strong>{member.occupation}{member.organization ? ` · ${member.organization}` : ""}</strong></div>}</div>
+      <div className="family-card-head"><div className="family-card-title"><div className="family-avatar"><UsersRound size={17} /></div><div><h2>{member.name}</h2><p>{relationshipLabelFor(member)}{member.sex && member.sex !== "Unspecified" ? ` · ${member.sex}` : ""}{member.birthYear !== null ? ` · Born ${member.birthYear} · Age ${familyAge(member, currentDate)}` : ""}</p></div></div>{memberActions(member)}</div>
+      <div className="family-details">{member.birthPlace && <div><span>Place of birth</span><strong>{member.birthPlace}</strong></div>}{member.currentResidence && <div><span>Current residence</span><strong>{member.currentResidence}</strong></div>}{(member.educationDetails?.length || member.education) && <div><span>Education</span><strong>{(member.educationDetails?.length ? member.educationDetails : [{ qualification: member.education, institution: member.institution }]).map((detail) => [detail.qualification, detail.institution].filter(Boolean).join(" · ")).filter(Boolean).join(" / ")}</strong></div>}{(member.professionalDetails?.length || member.occupation) && <div><span>Professional</span><strong>{(member.professionalDetails?.length ? member.professionalDetails : [{ role: member.occupation, organization: member.organization }]).map((detail) => [detail.role, detail.organization].filter(Boolean).join(" · ")).filter(Boolean).join(" / ")}</strong></div>}</div>
       {(member.phone || member.email) && <div className="family-contact">{member.phone && <span>Phone: {member.phone}</span>}{member.email && <a href={`mailto:${member.email}`}>Email: {member.email}</a>}</div>}
       {member.notes && <p className="family-notes"><LinkifiedText>{member.notes}</LinkifiedText></p>}
       </Card>)}</div>}
     </section>)}</div> : <Card><EmptyState icon={<UsersRound size={18} />} title={members.length ? "No matching family members" : "Your family directory is empty"} description={members.length ? "Try another search or relationship filter." : "Add yourself, your spouse, children, and other relatives to start the family directory."} /></Card>}
-    {editor !== undefined && <FamilyMemberModal key={`${editor?.id ?? copyDraft?.id ?? "new-family-member"}-${anchorPersonId}`} initial={editor} copySource={copyDraft} members={members} defaultAnchorPersonId={anchorPersonId} onClose={() => { setEditor(undefined); setCopyDraft(null); }} onSave={(member, id, anchor) => { onSave(member, id, anchor); setEditor(undefined); setCopyDraft(null); }} />}
+    {editor !== undefined && <FamilyMemberModal key={`${editor?.id ?? copyDraft?.id ?? "new-family-member"}-${anchorPersonId}-${defaultCategory}`} initial={editor} copySource={copyDraft} members={members} relationships={relationships} rootPersonId={defaultRoot} defaultAnchorPersonId={anchorPersonId} defaultCategory={defaultCategory} initialRootLabel={editor ? relationshipLabelFor(editor) : ""} existingRootLabels={members.map((member) => member.rootRelationshipLabel?.trim() ?? "").filter(Boolean)} onClose={() => { setEditor(undefined); setCopyDraft(null); }} onSave={(member, id, anchor) => { onSave(member, id, anchor); setEditor(undefined); setCopyDraft(null); }} />}
     {relationshipManagerFor && <FamilyRelationshipsModal members={members} relationships={relationships} focusPersonId={relationshipManagerFor} onClose={() => setRelationshipManagerFor(null)} onChange={onRelationshipsChange} />}
   </>;
 }

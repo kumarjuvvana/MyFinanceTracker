@@ -1585,6 +1585,19 @@ button.fleet-bar-row:disabled{cursor:default}
 .family-tree-root>.family-tree-person{border-color:#cddfca;background:#f5faf3}
 .family-tree-unlinked{display:grid;gap:10px}
 .family-tree-unlinked>.family-tree>li{margin:0 0 8px}
+.family-profile-details{display:grid;gap:10px}
+.family-profile-detail-groups{display:grid;gap:14px;padding:12px;border:1px solid #e8ede6;border-radius:10px}
+.family-profile-detail-groups>section{display:grid;gap:8px}
+.family-profile-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.family-profile-detail-heading>strong{font-size:11px;color:#46564a}
+.family-profile-detail-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:center;gap:7px}
+.family-calculated-age{display:flex;align-items:center;min-height:36px;padding:0 10px;border:1px solid #e5e8e2;border-radius:8px;background:#f7f8f5;font-size:11px;color:#606a60}
+.family-age-cell{display:block;color:#858d83;font-size:9px}
+.family-person-picker-options button:focus-visible,.family-tree-person button:focus-visible{outline:2px solid #4e7e57;outline-offset:1px}
+.app-shell.dark .family-profile-detail-groups{border-color:#343d35}
+.app-shell.dark .family-profile-detail-heading>strong{color:#d8e0d8}
+.app-shell.dark .family-calculated-age{border-color:#343d35;background:#262d27;color:#d8e0d8}
+.app-shell.dark .family-age-cell{color:#a7b0a7}
 .app-shell.dark .family-person-picker-options{border-color:#39423a;background:#202520}
 .app-shell.dark .family-person-picker-options button{color:#d7dfd7}
 .app-shell.dark .family-person-picker-options button:hover,.app-shell.dark .family-person-picker-options button[aria-selected="true"]{background:#2b3d30}

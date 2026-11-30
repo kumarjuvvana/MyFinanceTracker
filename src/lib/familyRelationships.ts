@@ -3,6 +3,7 @@ import {
   type FamilyMember,
   type FamilyRelationshipCategory,
   type FamilyRelationshipLink,
+  type FamilySex,
 } from "../types.js";
 
 const inverseCategories: Record<FamilyRelationshipCategory, FamilyRelationshipCategory> = {
@@ -54,6 +55,71 @@ export interface ResolvedFamilyMember {
   relationship: string;
   parentId: string | null;
   pathPersonIds: string[];
+}
+
+export function familyRelationshipLabel(
+  relationship: string,
+  sex: FamilySex | undefined,
+): string {
+  if (sex === "Male") {
+    if (relationship === "Parent") return "Father";
+    if (relationship === "Child") return "Son";
+    if (relationship === "Spouse") return "Husband";
+    if (relationship === "Sibling") return "Brother";
+    if (relationship === "Grandparent") return "Grandfather";
+    if (relationship === "Grandchild") return "Grandson";
+    if (relationship === "Aunt / Uncle") return "Uncle";
+    if (relationship === "Niece / Nephew") return "Nephew";
+  }
+  if (sex === "Female") {
+    if (relationship === "Parent") return "Mother";
+    if (relationship === "Child") return "Daughter";
+    if (relationship === "Spouse") return "Wife";
+    if (relationship === "Sibling") return "Sister";
+    if (relationship === "Grandparent") return "Grandmother";
+    if (relationship === "Grandchild") return "Granddaughter";
+    if (relationship === "Aunt / Uncle") return "Aunt";
+    if (relationship === "Niece / Nephew") return "Niece";
+  }
+  return relationship;
+}
+
+export function suggestRootRelationshipLabel(
+  rootPersonId: string,
+  anchorPersonId: string,
+  category: FamilyRelationshipCategory,
+  sex: FamilySex | undefined,
+  members: FamilyMember[],
+  relationships: FamilyRelationshipLink[],
+): string {
+  if (!rootPersonId || !anchorPersonId) return "";
+  const previewId = "__family_relationship_preview__";
+  const previewMembers: FamilyMember[] = [
+    ...members.filter((member) => member.id !== previewId),
+    {
+      id: previewId,
+      name: "",
+      relationship: category,
+      relationshipDetail: "",
+      birthYear: null,
+      birthPlace: "",
+      currentResidence: "",
+      phone: "",
+      email: "",
+      education: "",
+      institution: "",
+      occupation: "",
+      organization: "",
+      notes: "",
+      sex,
+    },
+  ];
+  const previewRelationships = [
+    ...relationships,
+    ...createFamilyRelationshipPair(anchorPersonId, previewId, category),
+  ];
+  const resolution = resolveFamilyRelationships(rootPersonId, previewMembers, previewRelationships);
+  return familyRelationshipLabel(resolution.get(previewId)?.relationship ?? category, sex);
 }
 
 function relationshipFromPath(categories: FamilyRelationshipCategory[]): string {

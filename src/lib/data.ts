@@ -88,6 +88,40 @@ function isValidFamilyRelationships(value: unknown, familyMembers: unknown): boo
     parsedLinks.get(`${link.targetPersonId}\u0000${link.sourcePersonId}`)?.category === inverseFamilyRelationship(link.category));
 }
 
+function isValidFamilyMember(value: unknown): boolean {
+  if (!isRecord(value) || typeof value.id !== "string" || !value.id ||
+    typeof value.name !== "string" || !value.name.trim() ||
+    !(value.relationship === "Self" || FAMILY_RELATIONSHIP_CATEGORIES.some((category) => category === value.relationship)) ||
+    typeof value.relationshipDetail !== "string" ||
+    (value.rootRelationshipLabel !== undefined && (typeof value.rootRelationshipLabel !== "string" || value.rootRelationshipLabel.length > 120)) ||
+    (value.sex !== undefined && value.sex !== "Male" && value.sex !== "Female" && value.sex !== "Other" && value.sex !== "Unspecified") ||
+    (value.birthYear !== null && (typeof value.birthYear !== "number" || !Number.isInteger(value.birthYear) ||
+      value.birthYear < 1800 || value.birthYear > new Date().getFullYear())) ||
+    (value.dateOfBirth !== undefined && value.dateOfBirth !== "" && (typeof value.dateOfBirth !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(value.dateOfBirth) ||
+      value.dateOfBirth < "1800-01-01" ||
+      Number.isNaN(Date.parse(`${value.dateOfBirth}T00:00:00`)) ||
+      new Date(`${value.dateOfBirth}T00:00:00`).toISOString().slice(0, 10) !== value.dateOfBirth ||
+      value.dateOfBirth > today())) ||
+    typeof value.birthPlace !== "string" || typeof value.currentResidence !== "string" ||
+    typeof value.phone !== "string" || typeof value.email !== "string" ||
+    typeof value.education !== "string" || typeof value.institution !== "string" ||
+    typeof value.occupation !== "string" || typeof value.organization !== "string" ||
+    typeof value.notes !== "string") return false;
+
+  if (value.educationDetails !== undefined && (!Array.isArray(value.educationDetails) ||
+    !value.educationDetails.every((detail) => isRecord(detail) && typeof detail.id === "string" && Boolean(detail.id) &&
+      typeof detail.qualification === "string" && detail.qualification.length <= 160 &&
+      typeof detail.institution === "string" && detail.institution.length <= 160) ||
+    new Set(value.educationDetails.map((detail) => isRecord(detail) ? detail.id : "")).size !== value.educationDetails.length)) return false;
+  if (value.professionalDetails !== undefined && (!Array.isArray(value.professionalDetails) ||
+    !value.professionalDetails.every((detail) => isRecord(detail) && typeof detail.id === "string" && Boolean(detail.id) &&
+      typeof detail.role === "string" && detail.role.length <= 140 &&
+      typeof detail.organization === "string" && detail.organization.length <= 160) ||
+    new Set(value.professionalDetails.map((detail) => isRecord(detail) ? detail.id : "")).size !== value.professionalDetails.length)) return false;
+  return true;
+}
+
 function isValidSavedReportViews(value: unknown): boolean {
   const sections: SavedReportSection[] = ["shopping", "finance", "assets", "subscriptions", "forecasts"];
   return Array.isArray(value) && value.length <= 20 && value.every((view) =>
@@ -981,17 +1015,7 @@ export function validateData(value: unknown): value is TrackerData {
       (entry.yearsExperience === null || (typeof entry.yearsExperience === "number" && Number.isFinite(entry.yearsExperience) && entry.yearsExperience >= 0)) &&
       typeof entry.notes === "string"));
   const familyMembersOk = value.familyMembers === undefined ||
-    (Array.isArray(value.familyMembers) && value.familyMembers.every((entry) =>
-      isRecord(entry) && typeof entry.id === "string" && entry.id.length > 0 &&
-      typeof entry.name === "string" && entry.name.trim().length > 0 &&
-      (entry.relationship === "Self" || FAMILY_RELATIONSHIP_CATEGORIES.some((category) => category === entry.relationship)) &&
-      typeof entry.relationshipDetail === "string" &&
-      (entry.birthYear === null || (typeof entry.birthYear === "number" && Number.isInteger(entry.birthYear) && entry.birthYear >= 1800 && entry.birthYear <= new Date().getFullYear())) &&
-      typeof entry.birthPlace === "string" && typeof entry.currentResidence === "string" &&
-      typeof entry.phone === "string" && typeof entry.email === "string" &&
-      typeof entry.education === "string" && typeof entry.institution === "string" &&
-      typeof entry.occupation === "string" && typeof entry.organization === "string" &&
-      typeof entry.notes === "string"));
+    (Array.isArray(value.familyMembers) && value.familyMembers.every(isValidFamilyMember));
   const familyRelationshipsOk = isValidFamilyRelationships(value.familyRelationships, value.familyMembers);
   const personalRecordsOk = value.personalRecords === undefined || (Array.isArray(value.personalRecords) && value.personalRecords.every((entry) =>
     isRecord(entry) && typeof entry.id === "string" && typeof entry.title === "string" &&

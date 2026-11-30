@@ -1013,12 +1013,29 @@ export interface FamilyRelationshipLink {
   specificRole?: string;
 }
 
+export type FamilySex = "Male" | "Female" | "Other" | "Unspecified";
+
+export interface FamilyEducationDetail {
+  id: string;
+  qualification: string;
+  institution: string;
+}
+
+export interface FamilyProfessionalDetail {
+  id: string;
+  role: string;
+  organization: string;
+}
+
 export interface FamilyMember {
   id: string;
   name: string;
   relationship: FamilyRelationship;
   relationshipDetail: string;
+  rootRelationshipLabel?: string;
+  sex?: FamilySex;
   birthYear: number | null;
+  dateOfBirth?: string;
   birthPlace: string;
   currentResidence: string;
   phone: string;
@@ -1028,6 +1045,8 @@ export interface FamilyMember {
   occupation: string;
   organization: string;
   notes: string;
+  educationDetails?: FamilyEducationDetail[];
+  professionalDetails?: FamilyProfessionalDetail[];
 }
 
 export type PersonalRecordType =
