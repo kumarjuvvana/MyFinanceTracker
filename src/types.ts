@@ -1033,6 +1033,7 @@ export interface FamilyMember {
   relationship: FamilyRelationship;
   relationshipDetail: string;
   rootRelationshipLabel?: string;
+  anchorPersonId?: string;
   sex?: FamilySex;
   birthYear: number | null;
   dateOfBirth?: string;

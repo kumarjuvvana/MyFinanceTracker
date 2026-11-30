@@ -94,6 +94,7 @@ function isValidFamilyMember(value: unknown): boolean {
     !(value.relationship === "Self" || FAMILY_RELATIONSHIP_CATEGORIES.some((category) => category === value.relationship)) ||
     typeof value.relationshipDetail !== "string" ||
     (value.rootRelationshipLabel !== undefined && (typeof value.rootRelationshipLabel !== "string" || value.rootRelationshipLabel.length > 120)) ||
+    (value.anchorPersonId !== undefined && (typeof value.anchorPersonId !== "string" || !value.anchorPersonId || value.anchorPersonId === value.id)) ||
     (value.sex !== undefined && value.sex !== "Male" && value.sex !== "Female" && value.sex !== "Other" && value.sex !== "Unspecified") ||
     (value.birthYear !== null && (typeof value.birthYear !== "number" || !Number.isInteger(value.birthYear) ||
       value.birthYear < 1800 || value.birthYear > new Date().getFullYear())) ||

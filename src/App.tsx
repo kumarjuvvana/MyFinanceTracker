@@ -80,7 +80,7 @@ import {
   type AssetPortfolioValuePoint,
 } from "./lib/assetAnalytics";
 import { projectLinearTrend, type MonthlyValue } from "./lib/forecastReport";
-import { createFamilyRelationshipPair, familyRelationshipLabel, resolveFamilyRelationships, suggestRootRelationshipLabel } from "./lib/familyRelationships";
+import { createFamilyRelationshipPair, familyRelationshipLabel, inverseFamilyRelationship, resolveFamilyRelationships, suggestRootRelationshipLabel } from "./lib/familyRelationships";
 import type { FamilyEducationDetail, FamilyProfessionalDetail, FamilySex } from "./types";
 
 const APP_NAME = "Everyday Tracker";
@@ -14673,6 +14673,48 @@ function familyAge(member: Pick<FamilyMember, "dateOfBirth" | "birthYear">, curr
   return member.birthYear === null ? "" : `~${Number(currentDate.slice(0, 4)) - member.birthYear}`;
 }
 
+type FamilyAnchorSelection = {
+  personId: string;
+  category: FamilyRelationshipCategory;
+  specificRole: string;
+};
+
+function familyMemberAnchor(
+  rootPersonId: string,
+  member: FamilyMember,
+  members: FamilyMember[],
+  relationships: FamilyRelationshipLink[],
+): FamilyAnchorSelection | null {
+  const resolved = resolveFamilyRelationships(rootPersonId, members, relationships).get(member.id);
+  const savedAnchorId = member.anchorPersonId && relationships.some((link) =>
+    (link.sourcePersonId === member.anchorPersonId && link.targetPersonId === member.id) ||
+    (link.sourcePersonId === member.id && link.targetPersonId === member.anchorPersonId))
+    ? member.anchorPersonId
+    : undefined;
+  const branchParent = relationships.find((link) =>
+    link.targetPersonId === member.id &&
+    link.sourcePersonId !== rootPersonId &&
+    (link.category === "Parent" || link.category === "Child"));
+  const anchorId = savedAnchorId ?? branchParent?.sourcePersonId ?? resolved?.parentId;
+  if (!anchorId) return null;
+
+  const directLink = relationships.find((link) =>
+    link.sourcePersonId === anchorId && link.targetPersonId === member.id);
+  if (directLink) {
+    return { personId: anchorId, category: directLink.category, specificRole: directLink.specificRole ?? "" };
+  }
+
+  const reciprocalLink = relationships.find((link) =>
+    link.sourcePersonId === member.id && link.targetPersonId === anchorId);
+  return reciprocalLink
+    ? {
+      personId: anchorId,
+      category: inverseFamilyRelationship(reciprocalLink.category),
+      specificRole: "",
+    }
+    : null;
+}
+
 function FamilyMemberModal({ initial, copySource, members, relationships, rootPersonId, defaultAnchorPersonId, defaultCategory, initialRootLabel, existingRootLabels, onClose, onSave }: {
   initial: FamilyMember | null;
   copySource: FamilyMember | null;
@@ -14687,15 +14729,21 @@ function FamilyMemberModal({ initial, copySource, members, relationships, rootPe
   onSave: (
     member: Omit<FamilyMember, "id">,
     id?: string,
-    anchor?: { personId: string; category: FamilyRelationshipCategory; specificRole: string },
+    anchor?: FamilyAnchorSelection & { previousPersonId?: string },
   ) => void;
 }) {
+  const sourceMember = initial ?? copySource;
+  const sourceAnchor = sourceMember
+    ? familyMemberAnchor(rootPersonId, sourceMember, members, relationships)
+    : null;
   const [name, setName] = useState(copySource?.name ?? initial?.name ?? "");
-  const [anchorPersonId, setAnchorPersonId] = useState(initial ? "" : defaultAnchorPersonId);
-  const [relationship, setRelationship] = useState<FamilyRelationshipCategory>(
-    initial?.relationship === "Self" ? defaultCategory : initial?.relationship ?? defaultCategory,
+  const [anchorPersonId, setAnchorPersonId] = useState(
+    sourceAnchor?.personId ?? (initial ? "" : defaultAnchorPersonId),
   );
-  const [relationshipDetail, setRelationshipDetail] = useState(initial?.relationshipDetail ?? "");
+  const [relationship, setRelationship] = useState<FamilyRelationshipCategory>(
+    sourceAnchor?.category ?? (initial?.relationship === "Self" ? defaultCategory : initial?.relationship ?? defaultCategory),
+  );
+  const [relationshipDetail, setRelationshipDetail] = useState(sourceAnchor?.specificRole ?? sourceMember?.relationshipDetail ?? "");
   const [sex, setSex] = useState<FamilySex>(initial?.sex ?? copySource?.sex ?? "Unspecified");
   const [birthYear, setBirthYear] = useState((initial?.birthYear ?? copySource?.birthYear)?.toString() ?? "");
   const [dateOfBirth, setDateOfBirth] = useState(initial?.dateOfBirth ?? copySource?.dateOfBirth ?? "");
@@ -14713,6 +14761,7 @@ function FamilyMemberModal({ initial, copySource, members, relationships, rootPe
   const [notes, setNotes] = useState(initial?.notes ?? copySource?.notes ?? "");
   const [rootRelationshipLabel, setRootRelationshipLabel] = useState(initial?.rootRelationshipLabel ?? initialRootLabel);
   const [rootRelationshipTouched, setRootRelationshipTouched] = useState(Boolean(initial?.rootRelationshipLabel));
+  const [rootRelationshipManuallyEdited, setRootRelationshipManuallyEdited] = useState(false);
   const [error, setError] = useState("");
   const initialResolution = initial
     ? resolveFamilyRelationships(rootPersonId, members, relationships).get(initial.id)
@@ -14722,13 +14771,11 @@ function FamilyMemberModal({ initial, copySource, members, relationships, rootPe
       link.sourcePersonId === initialResolution.pathPersonIds[0] &&
       link.targetPersonId === initial?.id)?.specificRole
     : "";
-  const suggestedRootLabel = initial
-    ? initialResolution
+  const suggestedRootLabel = anchorPersonId
+    ? suggestRootRelationshipLabel(rootPersonId, anchorPersonId, relationship, sex, members, relationships)
+    : initialResolution
       ? `${familyRelationshipLabel(initialResolution.relationship, sex)}${initialDirectRole ? ` · ${initialDirectRole}` : ""}`
-      : initialRootLabel
-    : anchorPersonId
-      ? suggestRootRelationshipLabel(rootPersonId, anchorPersonId, relationship, sex, members, relationships)
-      : "";
+      : initialRootLabel;
 
   useEffect(() => {
     if (!rootRelationshipTouched) setRootRelationshipLabel(suggestedRootLabel);
@@ -14737,6 +14784,17 @@ function FamilyMemberModal({ initial, copySource, members, relationships, rootPe
   function rederiveRootRelationship() {
     setRootRelationshipLabel(suggestedRootLabel);
     setRootRelationshipTouched(false);
+    setRootRelationshipManuallyEdited(false);
+  }
+
+  function changeAnchorPerson(personId: string) {
+    setAnchorPersonId(personId);
+    if (!rootRelationshipManuallyEdited) setRootRelationshipTouched(false);
+  }
+
+  function changeAnchorRelationship(category: FamilyRelationshipCategory) {
+    setRelationship(category);
+    if (!rootRelationshipManuallyEdited) setRootRelationshipTouched(false);
   }
 
   useEffect(() => {
@@ -14770,12 +14828,22 @@ function FamilyMemberModal({ initial, copySource, members, relationships, rootPe
     const normalizedProfessional = professionalDetails
       .map((detail) => ({ ...detail, role: detail.role.trim(), organization: detail.organization.trim() }))
       .filter((detail) => detail.role || detail.organization);
-    const legacyRelationship: FamilyRelationship = initial?.relationship ?? (anchorPersonId ? relationship : "Self");
+    const legacyRelationship: FamilyRelationship = anchorPersonId
+      ? relationship
+      : initial?.relationship === "Self"
+        ? "Self"
+        : "Other";
+    const anchorChange = initial
+      ? { personId: anchorPersonId, category: relationship, specificRole: relationshipDetail.trim(), previousPersonId: sourceAnchor?.personId }
+      : anchorPersonId
+        ? { personId: anchorPersonId, category: relationship, specificRole: relationshipDetail.trim() }
+        : undefined;
     onSave({
       name: name.trim(),
       relationship: legacyRelationship,
-      relationshipDetail: initial?.relationshipDetail ?? (anchorPersonId ? relationshipDetail.trim() : ""),
+      relationshipDetail: anchorPersonId ? relationshipDetail.trim() : "",
       rootRelationshipLabel: rootRelationshipLabel.trim(),
+      anchorPersonId: anchorPersonId || undefined,
       sex,
       birthYear: dateOfBirth ? Number(dateOfBirth.slice(0, 4)) : parsedBirthYear,
       dateOfBirth,
@@ -14790,25 +14858,24 @@ function FamilyMemberModal({ initial, copySource, members, relationships, rootPe
       notes: notes.trim(),
       educationDetails: normalizedEducation,
       professionalDetails: normalizedProfessional,
-    }, initial?.id, !initial && anchorPersonId
-      ? { personId: anchorPersonId, category: relationship, specificRole: relationshipDetail.trim() }
-      : undefined);
+    }, initial?.id, anchorChange);
   }
 
   return <Modal title={initial ? "Edit family member" : copySource ? "Copy family member" : "Add family member"} onClose={onClose} wide>
     <form onSubmit={submit}><div className="form-grid">
       <Field label="Name"><Input autoFocus required maxLength={140} placeholder="Full name" value={name} onChange={(event) => setName(event.target.value)} /></Field>
-      {!initial && <>
-        <FamilyPersonPicker members={members} value={anchorPersonId} onChange={setAnchorPersonId} label="Anchor / relative to" placeholder="Search people in the directory..." allowEmpty />
+      <>
+        <FamilyPersonPicker members={members.filter((member) => member.id !== initial?.id)} value={anchorPersonId} onChange={changeAnchorPerson} label="Parent / anchor person" placeholder="Search people in the directory..." allowEmpty />
         {anchorPersonId
-          ? <><Field label="Relationship to anchor person"><Select value={relationship} onChange={(event) => setRelationship(event.target.value as FamilyRelationshipCategory)}>{FAMILY_RELATIONSHIP_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</Select></Field>
+          ? <><Field label="Relationship to anchor person"><Select value={relationship} onChange={(event) => changeAnchorRelationship(event.target.value as FamilyRelationshipCategory)}>{FAMILY_RELATIONSHIP_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</Select></Field>
             <Field label="Specific role (optional)"><Input maxLength={120} placeholder="e.g. Father, older sister, daughter" value={relationshipDetail} onChange={(event) => setRelationshipDetail(event.target.value)} /></Field></>
-          : <p className="family-root-hint full">This person will be added as a root profile. You can link them to others later.</p>}
-      </>}
+          : <p className="family-root-hint full">{initial ? "No parent or anchor is linked. Choose a person above to place them in the family tree." : "This person will be added without an anchor. You can link them to others later."}</p>}
+      </>
       <Field label="Relation to root user">
         <Input list={`family-root-relations-${initial?.id ?? "new"}`} maxLength={120} placeholder="Suggested from the family tree; editable" value={rootRelationshipLabel} onChange={(event) => {
           setRootRelationshipLabel(event.target.value);
           setRootRelationshipTouched(true);
+          setRootRelationshipManuallyEdited(true);
         }} />
         <button type="button" className="family-root-rederive" onClick={rederiveRootRelationship} disabled={!suggestedRootLabel}>
           Use suggestion
@@ -14950,7 +15017,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   onSave: (
     member: Omit<FamilyMember, "id">,
     id?: string,
-    anchor?: { personId: string; category: FamilyRelationshipCategory; specificRole: string },
+    anchor?: FamilyAnchorSelection & { previousPersonId?: string },
   ) => void;
   onDelete: (member: FamilyMember) => void;
   onRelationshipsChange: (relationships: FamilyRelationshipLink[]) => void;
@@ -15038,8 +15105,9 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
 
   function openMemberEditor(member: FamilyMember | null, anchorId = defaultRoot, category: FamilyRelationshipCategory = "Other") {
     setCopyDraft(null);
-    setAnchorPersonId(anchorId);
-    setDefaultCategory(category);
+    const currentAnchor = member ? familyMemberAnchor(defaultRoot, member, members, relationships) : null;
+    setAnchorPersonId(currentAnchor?.personId ?? anchorId);
+    setDefaultCategory(currentAnchor?.category ?? category);
     setEditor(member);
   }
 
@@ -15052,8 +15120,9 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
       copyName = `${baseName} (${suffix})`;
       suffix += 1;
     }
-    setAnchorPersonId(defaultRoot);
-    setDefaultCategory(member.relationship === "Self" ? "Other" : member.relationship);
+    const sourceAnchor = familyMemberAnchor(defaultRoot, member, members, relationships);
+    setAnchorPersonId(sourceAnchor?.personId ?? "");
+    setDefaultCategory(sourceAnchor?.category ?? "Other");
     setCopyDraft({ ...member, name: copyName });
     setEditor(null);
   }
@@ -19275,7 +19344,7 @@ export default function App() {
   function saveFamilyMember(
     member: Omit<FamilyMember, "id">,
     id?: string,
-    anchor?: { personId: string; category: FamilyRelationshipCategory; specificRole: string },
+    anchor?: FamilyAnchorSelection & { previousPersonId?: string },
   ) {
     const memberId = id ?? createId();
     update((previous) => ({
@@ -19283,9 +19352,18 @@ export default function App() {
       familyMembers: id
         ? (previous.familyMembers ?? []).map((current) => current.id === id ? { ...member, id } : current)
         : [{ ...member, id: memberId }, ...(previous.familyMembers ?? [])],
-      familyRelationships: !id && anchor
-        ? [...(previous.familyRelationships ?? []), ...createFamilyRelationshipPair(anchor.personId, memberId, anchor.category, anchor.specificRole)]
-        : previous.familyRelationships ?? [],
+      familyRelationships: (() => {
+        const currentRelationships = previous.familyRelationships ?? [];
+        if (!anchor || (!id && !anchor.personId)) return currentRelationships;
+
+        const replacedAnchorIds = new Set([anchor.previousPersonId, anchor.personId].filter((personId): personId is string => Boolean(personId)));
+        const withoutPreviousPair = currentRelationships.filter((link) =>
+          !((link.sourcePersonId === memberId && replacedAnchorIds.has(link.targetPersonId)) ||
+            (replacedAnchorIds.has(link.sourcePersonId) && link.targetPersonId === memberId)));
+        return anchor.personId
+          ? [...withoutPreviousPair, ...createFamilyRelationshipPair(anchor.personId, memberId, anchor.category, anchor.specificRole)]
+          : withoutPreviousPair;
+      })(),
     }));
   }
   function deleteFamilyMember(member: FamilyMember) {

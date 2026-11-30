@@ -184,7 +184,8 @@ export function resolveFamilyRelationships(
   members: FamilyMember[],
   relationships: FamilyRelationshipLink[],
 ): Map<string, ResolvedFamilyMember> {
-  const memberIds = new Set(members.map((member) => member.id));
+  const memberById = new Map(members.map((member) => [member.id, member]));
+  const memberIds = new Set(memberById.keys());
   const adjacency = new Map<string, FamilyRelationshipLink[]>();
   const directedKeys = new Set<string>();
 
@@ -217,6 +218,12 @@ export function resolveFamilyRelationships(
     const current = queue[cursor];
     for (const edge of adjacency.get(current.personId) ?? []) {
       if (resolved.has(edge.targetPersonId)) continue;
+      const target = memberById.get(edge.targetPersonId);
+      const targetAnchorId = target?.anchorPersonId;
+      const hasPreferredAnchorLink = targetAnchorId
+        ? adjacency.get(targetAnchorId)?.some((anchorEdge) => anchorEdge.targetPersonId === edge.targetPersonId) ?? false
+        : false;
+      if (hasPreferredAnchorLink && targetAnchorId !== current.personId) continue;
       const categories = [...current.categories, edge.category];
       const pathPersonIds = [...current.pathPersonIds, edge.targetPersonId];
       resolved.set(edge.targetPersonId, {
