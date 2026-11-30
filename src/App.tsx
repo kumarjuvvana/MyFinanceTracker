@@ -7538,9 +7538,10 @@ function EducationExamModal({ initial, subjects, onClose, onSave }: {
   </div><p className="section-description" style={{ marginTop: 12 }}>Record numeric marks with a maximum, or use grade/GPA for college grading systems.</p>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{initial ? "Save result" : "Add result"}</Button></div></form></Modal>;
 }
 
-function EducationAttendanceModal({ initial, mode, onClose, onSave }: {
+function EducationAttendanceModal({ initial, mode, copyMode = false, onClose, onSave }: {
   initial: EducationMonthlyAttendance | EducationDailyAttendance | null;
   mode: "monthly" | "daily";
+  copyMode?: boolean;
   onClose: () => void;
   onSave: (attendance: Omit<EducationMonthlyAttendance, "id"> | Omit<EducationDailyAttendance, "id">) => void;
 }) {
@@ -7572,7 +7573,7 @@ function EducationAttendanceModal({ initial, mode, onClose, onSave }: {
     onSave({ month, workingDays: working, daysPresent: present, notes: notes.trim() });
   }
 
-  return <Modal title={initial ? "Edit attendance" : isDaily ? "Add day-wise attendance" : "Add monthly attendance"} onClose={onClose}>
+  return <Modal title={copyMode ? "Copy attendance" : initial ? "Edit attendance" : isDaily ? "Add day-wise attendance" : "Add monthly attendance"} onClose={onClose}>
     <form onSubmit={submit}><div className="form-grid">
       {isDaily ? <>
         <Field label="Date"><DateInput required value={date} onValueChange={setDate} /></Field>
@@ -7583,7 +7584,7 @@ function EducationAttendanceModal({ initial, mode, onClose, onSave }: {
         <Field label="Days present"><Input required type="number" min="0" step="1" value={daysPresent} onChange={(event) => setDaysPresent(event.target.value)} /></Field>
       </>}
       <Field className="full" label="Notes"><Input maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} /></Field>
-    </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{initial ? "Save attendance" : "Add attendance"}</Button></div></form>
+    </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{copyMode ? "Save copy" : initial ? "Save attendance" : "Add attendance"}</Button></div></form>
   </Modal>;
 }
 
@@ -7782,8 +7783,9 @@ function EducationHolidayModal({ initial, onClose, onSave }: {
   </Modal>;
 }
 
-function EducationAwardModal({ initial, onClose, onSave }: {
+function EducationAwardModal({ initial, copyMode = false, onClose, onSave }: {
   initial: EducationAward | null;
+  copyMode?: boolean;
   onClose: () => void;
   onSave: (award: Omit<EducationAward, "id">) => void;
 }) {
@@ -7803,19 +7805,20 @@ function EducationAwardModal({ initial, onClose, onSave }: {
     onSave({ type, name: name.trim(), issuer: issuer.trim(), date, details: details.trim() });
   }
 
-  return <Modal title={initial ? `Edit ${initial.type.toLocaleLowerCase()}` : "Add award or certificate"} onClose={onClose}>
+  return <Modal title={copyMode ? `Copy ${initial?.type.toLocaleLowerCase() ?? "award or certificate"}` : initial ? `Edit ${initial.type.toLocaleLowerCase()}` : "Add award or certificate"} onClose={onClose}>
     <form onSubmit={submit}><div className="form-grid">
       <Field label="Recognition type"><Select value={type} onChange={(event) => setType(event.target.value as EducationAward["type"])}><option>Award</option><option>Certificate</option></Select></Field>
       <Field label="Date received"><DateInput required value={date} onValueChange={setDate} /></Field>
       <Field className="full" label="Award / certificate name"><Input autoFocus required maxLength={160} placeholder="e.g. Science fair winner, Completion certificate" value={name} onChange={(event) => setName(event.target.value)} /></Field>
       <Field className="full" label="Issued by (optional)"><Input maxLength={160} placeholder="School, organization, or awarding body" value={issuer} onChange={(event) => setIssuer(event.target.value)} /></Field>
       <Field className="full" label="Details (optional)"><textarea className="field textarea" maxLength={3000} value={details} onChange={(event) => setDetails(event.target.value)} /></Field>
-    </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : "Add recognition"}</Button></div></form>
+    </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{copyMode ? "Save copy" : initial ? "Save changes" : "Add recognition"}</Button></div></form>
   </Modal>;
 }
 
-function EducationLeaveModal({ initial, onClose, onSave }: {
+function EducationLeaveModal({ initial, copyMode = false, onClose, onSave }: {
   initial: EducationLeave | null;
+  copyMode?: boolean;
   onClose: () => void;
   onSave: (leave: Omit<EducationLeave, "id">) => void;
 }) {
@@ -7832,11 +7835,11 @@ function EducationLeaveModal({ initial, onClose, onSave }: {
     onSave({ date, reason: reason.trim() });
   }
 
-  return <Modal title={initial ? "Edit student leave" : "Record student leave"} onClose={onClose}>
+  return <Modal title={copyMode ? "Copy student leave" : initial ? "Edit student leave" : "Record student leave"} onClose={onClose}>
     <form onSubmit={submit}><div className="form-grid">
       <Field label="Leave date"><DateInput autoFocus required value={date} onValueChange={setDate} /></Field>
       <Field className="full" label="Reason for leave"><textarea className="field textarea" required maxLength={2000} placeholder="Enter why the student was on leave" value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
-    </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{initial ? "Save leave" : "Add leave"}</Button></div></form>
+    </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{copyMode ? "Save copy" : initial ? "Save leave" : "Add leave"}</Button></div></form>
   </Modal>;
 }
 
@@ -7884,6 +7887,75 @@ function EducationHolidayCopyModal({ source, targets, onClose, onCopy }: {
   </Modal>;
 }
 
+type EducationDateViewMode = "list" | "calendar-days" | "calendar";
+
+function EducationDateViews<T extends { id: string }>({ items, view, getDate, describe, renderList }: {
+  items: T[];
+  view: EducationDateViewMode;
+  getDate: (item: T) => string;
+  describe: (item: T) => string;
+  renderList: (item: T) => ReactNode;
+}) {
+  const months = [...new Set(items.map((item) => getDate(item).slice(0, 7)))].sort((a, b) => b.localeCompare(a));
+  const entriesByDate = new Map<string, T[]>();
+  for (const item of items) {
+    const date = getDate(item);
+    entriesByDate.set(date, [...(entriesByDate.get(date) ?? []), item]);
+  }
+
+  if (view === "list") {
+    return <DateGroupedRecords items={items} getDate={getDate} title={(date) => dateLabel(date)}>
+      {(entries) => <div className="education-compact-record-list">{entries.map(renderList)}</div>}
+    </DateGroupedRecords>;
+  }
+
+  if (view === "calendar-days") {
+    return <div className="education-calendar-grid education-calendar-count-grid">
+      {months.map((month) => {
+        const [yearText, monthText] = month.split("-");
+        const entries = items.filter((item) => getDate(item).startsWith(month));
+        return <div className="education-calendar-month education-calendar-count-card" key={month}>
+          <div className="education-calendar-month-head">
+            <strong>{new Date(Number(yearText), Number(monthText) - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</strong>
+          </div>
+          <strong className="education-calendar-count">{entries.length}</strong>
+          <span className="education-calendar-count-label">{entries.length === 1 ? "record" : "records"}</span>
+          <div className="education-custom-calendar-records">{entries.sort((a, b) => getDate(a).localeCompare(getDate(b))).map((item) =>
+            <span key={item.id}><strong>{dateLabel(getDate(item))}</strong> · {describe(item)}</span>)}</div>
+        </div>;
+      })}
+    </div>;
+  }
+
+  return <div className="education-calendar-grid">
+    {months.map((month) => {
+      const [yearText, monthText] = month.split("-");
+      const year = Number(yearText);
+      const monthIndex = Number(monthText) - 1;
+      const offset = (new Date(year, monthIndex, 1).getDay() + 6) % 7;
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      return <div className="education-calendar-month" key={month}>
+        <div className="education-calendar-month-head">
+          <strong>{new Date(year, monthIndex, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</strong>
+        </div>
+        <div className="education-calendar-days" role="grid" aria-label={`${new Date(year, monthIndex, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" })} records calendar`}>
+          {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => <span className="education-calendar-weekday" role="columnheader" key={`${day}-${index}`}>{day}</span>)}
+          {Array.from({ length: offset }, (_, index) => <span className="education-calendar-blank" role="presentation" key={`blank-${index}`} />)}
+          {Array.from({ length: daysInMonth }, (_, index) => {
+            const day = index + 1;
+            const date = `${month}-${String(day).padStart(2, "0")}`;
+            const dateItems = entriesByDate.get(date) ?? [];
+            const description = dateItems.map(describe).join(", ");
+            return <span className={`education-calendar-day${dateItems.length ? " status-recorded" : ""}`} role="gridcell" aria-label={`${dateLabel(date)}${description ? ` · ${description}` : " · No records"}`} key={date} title={`${dateLabel(date)}${description ? ` · ${description}` : " · No records"}`}>
+              {day}{dateItems.length > 1 && <small>{dateItems.length}</small>}
+            </span>;
+          })}
+        </div>
+      </div>;
+    })}
+  </div>;
+}
+
 function EducationRecordCard({ record, allRecords, defaultExpanded = true, onEdit, onCopy, onDelete, onUpdate }: {
   record: EducationRecord;
   allRecords: EducationRecord[];
@@ -7898,11 +7970,11 @@ function EducationRecordCard({ record, allRecords, defaultExpanded = true, onEdi
     | { kind: "exam"; initial: EducationExam | null }
     | { kind: "payment"; initial: EducationPayment | null }
     | { kind: "expense"; initial: EducationExpense | null }
-    | { kind: "attendance"; mode: "monthly" | "daily"; initial: EducationMonthlyAttendance | EducationDailyAttendance | null }
+    | { kind: "attendance"; mode: "monthly" | "daily"; initial: EducationMonthlyAttendance | EducationDailyAttendance | null; copyMode?: boolean }
     | { kind: "charge"; initial: EducationFeeCharge | null }
     | { kind: "holiday"; initial: EducationHoliday | null }
-    | { kind: "award"; initial: EducationAward | null }
-    | { kind: "leave"; initial: EducationLeave | null }
+    | { kind: "award"; initial: EducationAward | null; copyMode?: boolean }
+    | { kind: "leave"; initial: EducationLeave | null; copyMode?: boolean }
     | null
   >(null);
   const [expanded, setExpanded] = useState(defaultExpanded);
@@ -7918,16 +7990,28 @@ function EducationRecordCard({ record, allRecords, defaultExpanded = true, onEdi
   const [copyHolidaysOpen, setCopyHolidaysOpen] = useState(false);
   const savedExamView = useSavedScreenView("schools-colleges-exam-results");
   const savedAttendanceView = useSavedScreenView("schools-colleges-attendance");
+  const savedAwardView = useSavedScreenView("schools-colleges-awards");
+  const savedLeaveView = useSavedScreenView("schools-colleges-student-leaves");
   const [examView, setExamView] = useState<"table" | "list">(() =>
     savedScreenSetting<"table" | "list">(savedExamView, "view", "table", ["table", "list"]));
   const [attendanceView, setAttendanceView] = useState<"list" | "calendar-days" | "calendar">(() =>
     savedScreenSetting<"list" | "calendar-days" | "calendar">(savedAttendanceView, "view", "calendar-days", ["list", "calendar-days", "calendar"]));
+  const [awardView, setAwardView] = useState<EducationDateViewMode>(() =>
+    savedScreenSetting<EducationDateViewMode>(savedAwardView, "view", "calendar-days", ["list", "calendar-days", "calendar"]));
+  const [leaveView, setLeaveView] = useState<EducationDateViewMode>(() =>
+    savedScreenSetting<EducationDateViewMode>(savedLeaveView, "view", "calendar-days", ["list", "calendar-days", "calendar"]));
   useEffect(() => {
     setExamView(savedScreenSetting<"table" | "list">(savedExamView, "view", "table", ["table", "list"]));
   }, [savedExamView.view]);
   useEffect(() => {
     setAttendanceView(savedScreenSetting<"list" | "calendar-days" | "calendar">(savedAttendanceView, "view", "calendar-days", ["list", "calendar-days", "calendar"]));
   }, [savedAttendanceView.view]);
+  useEffect(() => {
+    setAwardView(savedScreenSetting<EducationDateViewMode>(savedAwardView, "view", "calendar-days", ["list", "calendar-days", "calendar"]));
+  }, [savedAwardView.view]);
+  useEffect(() => {
+    setLeaveView(savedScreenSetting<EducationDateViewMode>(savedLeaveView, "view", "calendar-days", ["list", "calendar-days", "calendar"]));
+  }, [savedLeaveView.view]);
   const subjects = record.subjects ?? [];
   const exams = record.exams ?? [];
   const subjectById = new Map(subjects.map((subject) => [subject.id, subject]));
@@ -8055,6 +8139,34 @@ function EducationRecordCard({ record, allRecords, defaultExpanded = true, onEdi
     if (window.confirm(`Archive the leave record for ${dateLabel(leave.date)}?`)) {
       onUpdate({ ...record, studentLeaves: studentLeaves.filter((entry) => entry.id !== leave.id) });
     }
+  }
+
+  function copyAttendance(entry: EducationMonthlyAttendance | EducationDailyAttendance) {
+    setEditor("month" in entry
+      ? { kind: "attendance", mode: "monthly", initial: { ...entry, month: monthKey(today()) }, copyMode: true }
+      : { kind: "attendance", mode: "daily", initial: { ...entry, date: today() }, copyMode: true });
+  }
+
+  function copyAward(award: EducationAward) {
+    setEditor({ kind: "award", initial: { ...award, date: today() }, copyMode: true });
+  }
+
+  function copyStudentLeave(leave: EducationLeave) {
+    setEditor({ kind: "leave", initial: { ...leave, date: today() }, copyMode: true });
+  }
+
+  function renderDateViewControls(view: EducationDateViewMode, setView: (view: EducationDateViewMode) => void, screen: string, label: string) {
+    return <div className="education-result-view-controls">
+      <div className="education-result-tabs" role="tablist" aria-label={`${label} views for ${record.studentName} ${record.academicYear}`}>
+        {([
+          ["calendar-days", "Calendar Days"],
+          ["calendar", "Calendar"],
+          ["list", "List"],
+        ] as const).map(([value, name]) =>
+          <button type="button" role="tab" aria-selected={view === value} aria-controls={`${screen}-panel-${record.id}`} key={value} onClick={() => setView(value)}>{name}</button>)}
+      </div>
+      <SaveScreenViewButton screen={screen} settings={{ view }} label={`${label.toLocaleLowerCase()} view`} />
+    </div>;
   }
 
   return <Card className={`education-card${expanded ? " expanded" : ""}`}>
@@ -8189,8 +8301,8 @@ function EducationRecordCard({ record, allRecords, defaultExpanded = true, onEdi
         </div>
         <div id={`education-attendance-panel-${record.id}`} className="education-result-panel" role="tabpanel">
           {attendanceView === "list" ? <>
-            {monthlyAttendance.length > 0 && <div className="education-entry-list">{[...monthlyAttendance].sort((a, b) => b.month.localeCompare(a.month)).map((entry) => <div className="education-entry" key={entry.id}><div><strong>{new Date(`${entry.month}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</strong><span>{entry.daysPresent} / {entry.workingDays} days present{entry.workingDays ? ` · ${(entry.daysPresent / entry.workingDays * 100).toFixed(1)}%` : ""}</span>{entry.notes && <small><LinkifiedText>{entry.notes}</LinkifiedText></small>}</div><div className="table-actions"><button className="icon-button" aria-label="Edit monthly attendance" onClick={() => setEditor({ kind: "attendance", mode: "monthly", initial: entry })}><Pencil size={13} /></button><button className="icon-button" aria-label="Archive monthly attendance" onClick={() => { if (window.confirm(`Move the ${entry.month} attendance summary to the archive?`)) onUpdate({ ...record, monthlyAttendance: monthlyAttendance.filter((item) => item.id !== entry.id) }); }}><Archive size={13} /></button></div></div>)}</div>}
-            {dailyAttendance.length > 0 && <div className="education-entry-list">{[...dailyAttendance].sort((a, b) => b.date.localeCompare(a.date)).map((entry) => <div className="education-entry" key={entry.id}><div><strong>{dateLabel(entry.date)} · {entry.status}</strong>{entry.notes && <small><LinkifiedText>{entry.notes}</LinkifiedText></small>}</div><div className="table-actions"><button className="icon-button" aria-label="Edit daily attendance" onClick={() => setEditor({ kind: "attendance", mode: "daily", initial: entry })}><Pencil size={13} /></button><button className="icon-button" aria-label="Archive daily attendance" onClick={() => { if (window.confirm(`Move ${dateLabel(entry.date)} attendance to the archive?`)) onUpdate({ ...record, dailyAttendance: dailyAttendance.filter((item) => item.id !== entry.id) }); }}><Archive size={13} /></button></div></div>)}</div>}
+            {monthlyAttendance.length > 0 && <div className="education-entry-list">{[...monthlyAttendance].sort((a, b) => b.month.localeCompare(a.month)).map((entry) => <div className="education-entry" key={entry.id}><div><strong>{new Date(`${entry.month}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</strong><span>{entry.daysPresent} / {entry.workingDays} days present{entry.workingDays ? ` · ${(entry.daysPresent / entry.workingDays * 100).toFixed(1)}%` : ""}</span>{entry.notes && <small><LinkifiedText>{entry.notes}</LinkifiedText></small>}</div><div className="table-actions"><button className="icon-button" aria-label="Edit monthly attendance" onClick={() => setEditor({ kind: "attendance", mode: "monthly", initial: entry })}><Pencil size={13} /></button><button className="icon-button" aria-label="Copy monthly attendance" title="Copy to this month" onClick={() => copyAttendance(entry)}><Copy size={13} /></button><button className="icon-button" aria-label="Archive monthly attendance" onClick={() => { if (window.confirm(`Move the ${entry.month} attendance summary to the archive?`)) onUpdate({ ...record, monthlyAttendance: monthlyAttendance.filter((item) => item.id !== entry.id) }); }}><Archive size={13} /></button></div></div>)}</div>}
+            {dailyAttendance.length > 0 && <div className="education-entry-list">{[...dailyAttendance].sort((a, b) => b.date.localeCompare(a.date)).map((entry) => <div className="education-entry" key={entry.id}><div><strong>{dateLabel(entry.date)} · {entry.status}</strong>{entry.notes && <small><LinkifiedText>{entry.notes}</LinkifiedText></small>}</div><div className="table-actions"><button className="icon-button" aria-label="Edit daily attendance" onClick={() => setEditor({ kind: "attendance", mode: "daily", initial: entry })}><Pencil size={13} /></button><button className="icon-button" aria-label="Copy daily attendance to today" title="Copy to today" onClick={() => copyAttendance(entry)}><Copy size={13} /></button><button className="icon-button" aria-label="Archive daily attendance" onClick={() => { if (window.confirm(`Move ${dateLabel(entry.date)} attendance to the archive?`)) onUpdate({ ...record, dailyAttendance: dailyAttendance.filter((item) => item.id !== entry.id) }); }}><Archive size={13} /></button></div></div>)}</div>}
           </> : attendanceView === "calendar-days" ? <>
             <p className="education-calendar-note">Uses the monthly report-card count when available; otherwise, it counts day-wise entries. If both are recorded, the report-card count is primary and day-wise details are shown separately to avoid double-counting. Months without either type of attendance data are not shown.</p>
             <div className="education-calendar-grid education-calendar-count-grid">
@@ -8282,10 +8394,16 @@ function EducationRecordCard({ record, allRecords, defaultExpanded = true, onEdi
         <Button size="sm" variant="outline" onClick={() => setEditor({ kind: "award", initial: null })}><Plus size={12} />Add award / certificate</Button>
       </div>
       {awardsExpanded && <div className="education-compact-record-list">
-        {awards.length ? <DateGroupedRecords items={awards} getDate={(award) => award.date} title={(date) => `Awards · ${dateLabel(date)}`}>{(dateAwards) => dateAwards.map((award) => <details className="education-compact-record" key={award.id}>
-          <summary><span><strong>{award.name}</strong><small>{award.type}{award.issuer ? ` · ${award.issuer}` : ""} · {dateLabel(award.date)}</small></span><ChevronRight size={14} /></summary>
-          <div className="education-compact-record-details">{award.details && <p>{award.details}</p>}<div className="table-actions"><Button size="sm" variant="outline" onClick={() => setEditor({ kind: "award", initial: award })}><Pencil size={12} />Edit</Button><button className="icon-button" aria-label={`Archive ${award.name}`} onClick={() => removeAward(award)}><Archive size={13} /></button></div></div>
-        </details>)}</DateGroupedRecords> : <p className="education-empty">Record awards and certificates received during this academic year.</p>}
+        {renderDateViewControls(awardView, setAwardView, "schools-colleges-awards", "Awards and certificates")}
+        {awards.length ? <div id={`schools-colleges-awards-panel-${record.id}`} className="education-result-panel" role="tabpanel">
+          <EducationDateViews items={awards} view={awardView} getDate={(award) => award.date} describe={(award) => `${award.type}: ${award.name}`} renderList={(award) => <div className="education-copyable-record-row" key={award.id}>
+            <details className="education-compact-record">
+              <summary><span><strong>{award.name}</strong><small>{award.type}{award.issuer ? ` · ${award.issuer}` : ""} · {dateLabel(award.date)}</small></span><ChevronRight size={14} /></summary>
+              <div className="education-compact-record-details">{award.details && <p>{award.details}</p>}<div className="table-actions"><Button size="sm" variant="outline" onClick={() => setEditor({ kind: "award", initial: award })}><Pencil size={12} />Edit</Button><button className="icon-button" aria-label={`Archive ${award.name}`} onClick={() => removeAward(award)}><Archive size={13} /></button></div></div>
+            </details>
+            <button type="button" className="icon-button" aria-label={`Copy ${award.name} with today's date`} title="Copy to today" onClick={() => copyAward(award)}><Copy size={13} /></button>
+          </div>} />
+        </div> : <p className="education-empty">Record awards and certificates received during this academic year.</p>}
       </div>}
     </section>
     <section className="education-section">
@@ -8296,10 +8414,16 @@ function EducationRecordCard({ record, allRecords, defaultExpanded = true, onEdi
         <Button size="sm" variant="outline" onClick={() => setEditor({ kind: "leave", initial: null })}><Plus size={12} />Record leave</Button>
       </div>
       {leavesExpanded && <div className="education-compact-record-list">
-        {studentLeaves.length ? <DateGroupedRecords items={studentLeaves} getDate={(leave) => leave.date} title={(date) => `Leave · ${dateLabel(date)}`}>{(dateLeaves) => dateLeaves.map((leave) => <details className="education-compact-record" key={leave.id}>
-          <summary><span><strong>{dateLabel(leave.date)}</strong><small>{leave.reason}</small></span><ChevronRight size={14} /></summary>
-          <div className="education-compact-record-details"><p>{leave.reason}</p><div className="table-actions"><Button size="sm" variant="outline" onClick={() => setEditor({ kind: "leave", initial: leave })}><Pencil size={12} />Edit</Button><button className="icon-button" aria-label={`Archive leave entry for ${dateLabel(leave.date)}`} onClick={() => removeStudentLeave(leave)}><Archive size={13} /></button></div></div>
-        </details>)}</DateGroupedRecords> : <p className="education-empty">Manually record leave dates and reasons for this student and academic year. These entries do not change attendance.</p>}
+        {renderDateViewControls(leaveView, setLeaveView, "schools-colleges-student-leaves", "Student leave")}
+        {studentLeaves.length ? <div id={`schools-colleges-student-leaves-panel-${record.id}`} className="education-result-panel" role="tabpanel">
+          <EducationDateViews items={studentLeaves} view={leaveView} getDate={(leave) => leave.date} describe={(leave) => leave.reason} renderList={(leave) => <div className="education-copyable-record-row" key={leave.id}>
+            <details className="education-compact-record">
+              <summary><span><strong>{dateLabel(leave.date)}</strong><small>{leave.reason}</small></span><ChevronRight size={14} /></summary>
+              <div className="education-compact-record-details"><p>{leave.reason}</p><div className="table-actions"><Button size="sm" variant="outline" onClick={() => setEditor({ kind: "leave", initial: leave })}><Pencil size={12} />Edit</Button><button className="icon-button" aria-label={`Archive leave entry for ${dateLabel(leave.date)}`} onClick={() => removeStudentLeave(leave)}><Archive size={13} /></button></div></div>
+            </details>
+            <button type="button" className="icon-button" aria-label={`Copy leave entry for ${dateLabel(leave.date)} with today's date`} title="Copy to today" onClick={() => copyStudentLeave(leave)}><Copy size={13} /></button>
+          </div>} />
+        </div> : <p className="education-empty">Manually record leave dates and reasons for this student and academic year. These entries do not change attendance.</p>}
       </div>}
     </section>
     <section className="education-section">
@@ -8380,16 +8504,16 @@ function EducationRecordCard({ record, allRecords, defaultExpanded = true, onEdi
       onUpdate({ ...record, educationExpenses: current ? educationExpenses.map((entry) => entry.id === current.id ? { ...expense, id: current.id } : entry) : [{ ...expense, id: createId() }, ...educationExpenses] });
       setEditor(null);
     }} />}
-    {editor?.kind === "attendance" && <EducationAttendanceModal key={editor.initial?.id ?? `new-${editor.mode}-attendance`} initial={editor.initial} mode={editor.mode} onClose={() => setEditor(null)} onSave={(entry) => {
+    {editor?.kind === "attendance" && <EducationAttendanceModal key={editor.copyMode ? `copy-${editor.mode}-attendance` : editor.initial?.id ?? `new-${editor.mode}-attendance`} initial={editor.initial} mode={editor.mode} copyMode={editor.copyMode} onClose={() => setEditor(null)} onSave={(entry) => {
       if ("month" in entry) {
-        const current = editor.initial && "month" in editor.initial ? editor.initial : null;
+        const current = !editor.copyMode && editor.initial && "month" in editor.initial ? editor.initial : null;
         if (monthlyAttendance.some((item) => item.month === entry.month && item.id !== current?.id)) {
           window.alert("A monthly attendance summary already exists for that month. Edit it instead of adding a duplicate.");
           return;
         }
         onUpdate({ ...record, monthlyAttendance: current ? monthlyAttendance.map((item) => item.id === current.id ? { ...entry, id: current.id } : item) : [{ ...entry, id: createId() }, ...monthlyAttendance] });
       } else {
-        const current = editor.initial && "date" in editor.initial ? editor.initial : null;
+        const current = !editor.copyMode && editor.initial && "date" in editor.initial ? editor.initial : null;
         if (dailyAttendance.some((item) => item.date === entry.date && item.id !== current?.id)) {
           window.alert("Daily attendance already exists for that date. Edit it instead of adding a duplicate.");
           return;
@@ -8410,15 +8534,15 @@ function EducationRecordCard({ record, allRecords, defaultExpanded = true, onEdi
         : [{ ...holiday, id: createId() }, ...schoolHolidays] });
       setEditor(null);
     }} />}
-    {editor?.kind === "award" && <EducationAwardModal key={editor.initial?.id ?? "new-student-award"} initial={editor.initial} onClose={() => setEditor(null)} onSave={(award) => {
-      const current = editor.initial;
+    {editor?.kind === "award" && <EducationAwardModal key={editor.copyMode ? "copy-student-award" : editor.initial?.id ?? "new-student-award"} initial={editor.initial} copyMode={editor.copyMode} onClose={() => setEditor(null)} onSave={(award) => {
+      const current = editor.copyMode ? null : editor.initial;
       onUpdate({ ...record, awards: current
         ? awards.map((entry) => entry.id === current.id ? { ...award, id: current.id } : entry)
         : [{ ...award, id: createId() }, ...awards] });
       setEditor(null);
     }} />}
-    {editor?.kind === "leave" && <EducationLeaveModal key={editor.initial?.id ?? "new-student-leave"} initial={editor.initial} onClose={() => setEditor(null)} onSave={(leave) => {
-      const current = editor.initial;
+    {editor?.kind === "leave" && <EducationLeaveModal key={editor.copyMode ? "copy-student-leave" : editor.initial?.id ?? "new-student-leave"} initial={editor.initial} copyMode={editor.copyMode} onClose={() => setEditor(null)} onSave={(leave) => {
+      const current = editor.copyMode ? null : editor.initial;
       onUpdate({ ...record, studentLeaves: current
         ? studentLeaves.map((entry) => entry.id === current.id ? { ...leave, id: current.id } : entry)
         : [{ ...leave, id: createId() }, ...studentLeaves] });

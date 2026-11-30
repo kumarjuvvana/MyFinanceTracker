@@ -1657,6 +1657,11 @@ button.fleet-bar-row:disabled{cursor:default}
 .education-calendar-weekday{font-size:8px;font-weight:700;color:#92998f}
 .education-calendar-day{border-radius:7px;background:#f6f7f5;color:#657066;font-size:9px}
 .education-calendar-day.status-present,.education-calendar-key.status-present{background:#e5f2e7;color:#347744}
+.education-calendar-day.status-recorded{background:#e5f2e7;color:#347744;font-weight:700}
+.education-calendar-day>small{font-size:7px;line-height:1}
+.education-custom-calendar-records{display:grid;gap:4px;width:100%;margin-top:3px}
+.education-custom-calendar-records>span{font-size:9px;line-height:1.4;color:#858d83;overflow-wrap:anywhere}
+.education-custom-calendar-records>span strong{color:#414a42}
 .education-calendar-day.status-absent,.education-calendar-key.status-absent{background:#f8e6e4;color:#a34840}
 .education-calendar-day.status-leave,.education-calendar-key.status-leave{background:#fff1d9;color:#956c2f}
 .education-calendar-day.status-late,.education-calendar-key.status-late{background:#e5eef8;color:#456a93}
@@ -1673,6 +1678,9 @@ button.fleet-bar-row:disabled{cursor:default}
 .education-entry .table-actions{flex:none}
 .education-empty{font-size:10px;color:#92998f;margin:11px 0 0}
 .education-compact-record-list{display:grid;gap:6px;margin-top:9px}
+.education-copyable-record-row{display:flex;align-items:flex-start;gap:6px;min-width:0}
+.education-copyable-record-row>.education-compact-record{flex:1}
+.education-copyable-record-row>.icon-button{flex:none;margin-top:3px}
 .education-compact-record{min-width:0;border:1px solid #eef0ec;border-radius:8px;overflow:hidden}
 .education-compact-record>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;cursor:pointer;list-style:none}
 .education-compact-record>summary::-webkit-details-marker{display:none}
