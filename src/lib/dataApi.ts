@@ -1,7 +1,7 @@
 import type { TrackerData, TrackerPreferences } from "../types";
 
 export interface SharedDataResponse {
-  data: unknown;
+  data: TrackerData;
   revision: string | null;
   initialized: boolean;
   preferencesInitialized: boolean;

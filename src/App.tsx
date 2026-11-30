@@ -17961,13 +17961,13 @@ export default function App() {
   }
 
   async function prepareSharedData(saved: {
-    data: unknown;
+    data: TrackerData;
     revision: string | null;
     initialized: boolean;
     preferencesInitialized: boolean;
     preferencesRevision: string | null;
   }) {
-    let preparedData = normalizeTrackerData(saved.data as TrackerData);
+    let preparedData = normalizeTrackerData(saved.data);
     const preparedRevision = saved.revision;
     let preparedPreferencesRevision = saved.preferencesRevision;
     let migrationWarning = "";
@@ -18047,7 +18047,6 @@ export default function App() {
     setError("");
     try {
       const saved = await loadSharedData();
-      if (!validateData(saved.data)) throw new Error("Shared Everyday Tracker data is invalid or uses an unsupported version. Restore a valid JSON backup.");
       const prepared = await prepareSharedData(saved);
       setData(prepared.data);
       setRevision(prepared.revision);
@@ -18210,7 +18209,6 @@ export default function App() {
         await preferenceSaveQueue.current;
       }
       const saved = await loadSharedData();
-      if (!validateData(saved.data)) throw new Error("Shared Everyday Tracker data is invalid or uses an unsupported version. Restore a valid JSON backup.");
       if (saved.revision !== revisionRef.current ||
         saved.preferencesRevision !== preferenceRevisionRef.current || discardLocalChanges) {
         if (!manual && syncStatusRef.current !== "saved") return;
