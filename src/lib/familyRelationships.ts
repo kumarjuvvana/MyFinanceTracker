@@ -61,25 +61,30 @@ export function familyRelationshipLabel(
   relationship: string,
   sex: FamilySex | undefined,
 ): string {
+  const greatPrefix = relationship.match(/^(?:Great-)+/)?.[0] ?? "";
+  const baseRelationship = relationship.slice(greatPrefix.length);
+  const genderedLabels: Record<string, { Male: string; Female: string }> = {
+    Parent: { Male: "Father", Female: "Mother" },
+    Child: { Male: "Son", Female: "Daughter" },
+    Spouse: { Male: "Husband", Female: "Wife" },
+    Sibling: { Male: "Brother", Female: "Sister" },
+    Grandparent: { Male: "Grandfather", Female: "Grandmother" },
+    Grandchild: { Male: "Grandson", Female: "Granddaughter" },
+    "Aunt / Uncle": { Male: "Uncle", Female: "Aunt" },
+    "Niece / Nephew": { Male: "Nephew", Female: "Niece" },
+    "Sibling-in-law": { Male: "Brother-in-law", Female: "Sister-in-law" },
+    "Parent-in-law": { Male: "Father-in-law", Female: "Mother-in-law" },
+    "Child-in-law": { Male: "Son-in-law", Female: "Daughter-in-law" },
+    "Step-parent": { Male: "Stepfather", Female: "Stepmother" },
+    Stepchild: { Male: "Stepson", Female: "Stepdaughter" },
+  };
   if (sex === "Male") {
-    if (relationship === "Parent") return "Father";
-    if (relationship === "Child") return "Son";
-    if (relationship === "Spouse") return "Husband";
-    if (relationship === "Sibling") return "Brother";
-    if (relationship === "Grandparent") return "Grandfather";
-    if (relationship === "Grandchild") return "Grandson";
-    if (relationship === "Aunt / Uncle") return "Uncle";
-    if (relationship === "Niece / Nephew") return "Nephew";
+    const label = genderedLabels[baseRelationship]?.Male;
+    if (label) return `${greatPrefix}${label}`;
   }
   if (sex === "Female") {
-    if (relationship === "Parent") return "Mother";
-    if (relationship === "Child") return "Daughter";
-    if (relationship === "Spouse") return "Wife";
-    if (relationship === "Sibling") return "Sister";
-    if (relationship === "Grandparent") return "Grandmother";
-    if (relationship === "Grandchild") return "Granddaughter";
-    if (relationship === "Aunt / Uncle") return "Aunt";
-    if (relationship === "Niece / Nephew") return "Niece";
+    const label = genderedLabels[baseRelationship]?.Female;
+    if (label) return `${greatPrefix}${label}`;
   }
   return relationship;
 }

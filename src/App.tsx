@@ -14714,13 +14714,30 @@ function FamilyMemberModal({ initial, copySource, members, relationships, rootPe
   const [rootRelationshipLabel, setRootRelationshipLabel] = useState(initial?.rootRelationshipLabel ?? initialRootLabel);
   const [rootRelationshipTouched, setRootRelationshipTouched] = useState(Boolean(initial?.rootRelationshipLabel));
   const [error, setError] = useState("");
-  const suggestedRootLabel = !initial && anchorPersonId
-    ? suggestRootRelationshipLabel(rootPersonId, anchorPersonId, relationship, sex, members, relationships)
-    : initialRootLabel;
+  const initialResolution = initial
+    ? resolveFamilyRelationships(rootPersonId, members, relationships).get(initial.id)
+    : undefined;
+  const initialDirectRole = initialResolution?.pathPersonIds.length === 2
+    ? relationships.find((link) =>
+      link.sourcePersonId === initialResolution.pathPersonIds[0] &&
+      link.targetPersonId === initial?.id)?.specificRole
+    : "";
+  const suggestedRootLabel = initial
+    ? initialResolution
+      ? `${familyRelationshipLabel(initialResolution.relationship, sex)}${initialDirectRole ? ` · ${initialDirectRole}` : ""}`
+      : initialRootLabel
+    : anchorPersonId
+      ? suggestRootRelationshipLabel(rootPersonId, anchorPersonId, relationship, sex, members, relationships)
+      : "";
 
   useEffect(() => {
     if (!rootRelationshipTouched) setRootRelationshipLabel(suggestedRootLabel);
   }, [rootRelationshipTouched, suggestedRootLabel]);
+
+  function rederiveRootRelationship() {
+    setRootRelationshipLabel(suggestedRootLabel);
+    setRootRelationshipTouched(false);
+  }
 
   useEffect(() => {
     if (dateOfBirth) setBirthYear(dateOfBirth.slice(0, 4));
@@ -14793,6 +14810,9 @@ function FamilyMemberModal({ initial, copySource, members, relationships, rootPe
           setRootRelationshipLabel(event.target.value);
           setRootRelationshipTouched(true);
         }} />
+        <button type="button" className="family-root-rederive" onClick={rederiveRootRelationship} disabled={!suggestedRootLabel}>
+          Use suggestion
+        </button>
         <datalist id={`family-root-relations-${initial?.id ?? "new"}`}>
           {[...new Set([initialRootLabel, suggestedRootLabel, ...existingRootLabels, ...FAMILY_RELATIONSHIP_CATEGORIES].filter(Boolean))].map((label) => <option key={label} value={label} />)}
         </datalist>
