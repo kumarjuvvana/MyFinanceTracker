@@ -2238,6 +2238,14 @@ button.fleet-bar-row:disabled{cursor:default}
 .habit-day-check{display:flex;align-items:center;gap:6px;color:#606a60;font-size:10px;white-space:nowrap}
 .habit-day-check input{accent-color:#4c8059}
 .habit-day-check input:disabled{cursor:not-allowed}
+.habit-checkin-cell{display:grid;gap:6px;justify-items:start}
+.habit-missed-reason{display:grid;gap:5px;justify-items:start}
+.habit-missed-reason>label{display:flex;align-items:center;gap:5px;color:#7a8479;font-size:9px;white-space:nowrap;cursor:pointer}
+.habit-missed-reason>label input{margin:0;accent-color:#4c8059}
+.habit-missed-reason-entry{display:flex;align-items:center;gap:5px;width:min(100%,290px)}
+.habit-missed-reason-entry>.field{height:30px;min-width:0;padding:0 7px;font-size:10px}
+.habit-missed-reason-entry>.button{min-height:28px;height:28px;padding:0 7px;font-size:9px;white-space:nowrap}
+.app-shell.dark .habit-missed-reason>label{color:#a7b0a7}
 .mindful-log-list{display:grid;gap:12px}
 .mindful-log-card{display:grid;gap:13px}
 .mindful-log-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}

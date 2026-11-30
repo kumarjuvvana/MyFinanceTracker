@@ -575,6 +575,7 @@ export interface MindfulHabit {
   startDate?: string;
   targetDays?: number | null;
   completedDates?: string[];
+  missedReasons?: { date: string; reason: string }[];
 }
 
 export type MindfulnessEmotion = "Anger" | "Frustration" | "Stress" | "Calm" | "Love / kindness" | "Gratitude" | "Other";

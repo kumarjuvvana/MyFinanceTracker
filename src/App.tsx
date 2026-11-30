@@ -9821,6 +9821,37 @@ function MindfulnessLogModal({ initial, habits, onClose, onSave }: {
   </Modal>;
 }
 
+function HabitMissedReason({ habit, date, onSave }: {
+  habit: MindfulHabit;
+  date: string;
+  onSave: (habit: Omit<MindfulHabit, "id">, id: string) => void;
+}) {
+  const savedReason = habit.missedReasons?.find((entry) => entry.date === date)?.reason ?? "";
+  const [enabled, setEnabled] = useState(Boolean(savedReason));
+  const [reason, setReason] = useState(savedReason);
+  const [saved, setSaved] = useState(false);
+
+  function saveReason() {
+    const trimmedReason = reason.trim();
+    if (!trimmedReason || trimmedReason.length > 500) return;
+    const missedReasons = [
+      ...(habit.missedReasons ?? []).filter((entry) => entry.date !== date),
+      { date, reason: trimmedReason },
+    ].sort((a, b) => a.date.localeCompare(b.date));
+    onSave({ ...habit, missedReasons }, habit.id);
+    setReason(trimmedReason);
+    setSaved(true);
+  }
+
+  return <div className="habit-missed-reason">
+    <label><input type="checkbox" checked={enabled} onChange={(event) => { setEnabled(event.target.checked); setSaved(false); }} /><span>Add reason for not following</span></label>
+    {enabled && <div className="habit-missed-reason-entry">
+      <Input maxLength={500} aria-label={`Reason for not following ${habit.title} on ${date}`} placeholder="Optional reason…" value={reason} onChange={(event) => { setReason(event.target.value); setSaved(false); }} />
+      <Button type="button" size="sm" variant="outline" disabled={!reason.trim() || reason.trim() === savedReason} onClick={saveReason}>{saved || (savedReason && reason.trim() === savedReason) ? "Saved" : "Save reason"}</Button>
+    </div>}
+  </div>;
+}
+
 function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog, onArchiveLog }: {
   habits: MindfulHabit[];
   logs: MindfulnessLog[];
@@ -9985,10 +10016,11 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
       </div>
       <div className="habit-tracker-actions">
         <label className="habit-day-check"><input type="checkbox" aria-label={`Mark ${habit.title} complete on ${trackingDate}`} checked={checked} disabled={!canCheck} onChange={() => toggleHabitDate(habit)} /><span>{checkInLabel}</span></label>
+        {!checked && canCheck && <HabitMissedReason key={`${habit.id}:${trackingDate}`} habit={habit} date={trackingDate} onSave={onSaveHabit} />}
         <div className="table-actions">
           <button className="icon-button" disabled={progress.targetDays === 3650} aria-label={progress.targetDays ? `Extend ${habit.title} target` : `Set a target for ${habit.title}`} title={progress.targetDays ? "Choose how many days to extend the target" : "Choose a target duration"} onClick={() => setTargetExtensionHabit(habit)}><Plus size={14} /></button>
           <button className="icon-button" aria-label={`Edit ${habit.title}`} onClick={() => setHabitEditor(habit)}><Pencil size={14} /></button>
-          <button className="icon-button" aria-label={`Duplicate ${habit.title}`} onClick={() => onSaveHabit({ ...habit, title: `${habit.title.slice(0, 113)} (copy)`, startDate: today(), completedDates: [] })}><Copy size={14} /></button>
+          <button className="icon-button" aria-label={`Duplicate ${habit.title}`} onClick={() => onSaveHabit({ ...habit, title: `${habit.title.slice(0, 113)} (copy)`, startDate: today(), completedDates: [], missedReasons: [] })}><Copy size={14} /></button>
           <button className="icon-button" aria-label={`Archive ${habit.title}`} onClick={() => archiveHabit(habit)}><Archive size={14} /></button>
         </div>
       </div>
@@ -10008,8 +10040,11 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
             <td data-label="Habit"><strong>{habit.title}</strong>{habit.description && <div>{habit.description}</div>}</td>
             <td data-label="Progress">{progress.completedCount} / {progress.targetDays ?? progress.elapsedDays} days ({progress.percent}%)</td>
             <td data-label="Started">{progress.startDate ? dateLabel(progress.startDate) : "Not set"}</td>
-            <td data-label="Check-in"><label className="habit-day-check"><input type="checkbox" aria-label={`Mark ${habit.title} complete on ${trackingDate}`} checked={checked} disabled={!canCheck} onChange={() => toggleHabitDate(habit)} /><span>{checkInLabel}</span></label></td>
-            <td data-label="Actions"><div className="table-actions"><button className="icon-button" disabled={progress.targetDays === 3650} aria-label={`Extend ${habit.title} target`} onClick={() => setTargetExtensionHabit(habit)}><Plus size={14} /></button><button className="icon-button" aria-label={`Edit ${habit.title}`} onClick={() => setHabitEditor(habit)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Duplicate ${habit.title}`} onClick={() => onSaveHabit({ ...habit, title: `${habit.title.slice(0, 113)} (copy)`, startDate: today(), completedDates: [] })}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${habit.title}`} onClick={() => archiveHabit(habit)}><Archive size={14} /></button></div></td>
+            <td data-label="Check-in"><div className="habit-checkin-cell">
+              <label className="habit-day-check"><input type="checkbox" aria-label={`Mark ${habit.title} complete on ${trackingDate}`} checked={checked} disabled={!canCheck} onChange={() => toggleHabitDate(habit)} /><span>{checkInLabel}</span></label>
+              {!checked && canCheck && <HabitMissedReason key={`${habit.id}:${trackingDate}`} habit={habit} date={trackingDate} onSave={onSaveHabit} />}
+            </div></td>
+            <td data-label="Actions"><div className="table-actions"><button className="icon-button" disabled={progress.targetDays === 3650} aria-label={`Extend ${habit.title} target`} onClick={() => setTargetExtensionHabit(habit)}><Plus size={14} /></button><button className="icon-button" aria-label={`Edit ${habit.title}`} onClick={() => setHabitEditor(habit)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Duplicate ${habit.title}`} onClick={() => onSaveHabit({ ...habit, title: `${habit.title.slice(0, 113)} (copy)`, startDate: today(), completedDates: [], missedReasons: [] })}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${habit.title}`} onClick={() => archiveHabit(habit)}><Archive size={14} /></button></div></td>
           </tr>;
         })}</tbody>
       </table></div>;

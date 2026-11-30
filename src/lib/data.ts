@@ -990,7 +990,12 @@ export function validateData(value: unknown): value is TrackerData {
     const completedDatesOk = entry.completedDates === undefined || (Array.isArray(entry.completedDates) &&
       entry.completedDates.every((date) => typeof date === "string" && !Number.isNaN(Date.parse(date))) &&
       new Set(entry.completedDates).size === entry.completedDates.length);
-    return completedDatesOk &&
+    const missedReasonsOk = entry.missedReasons === undefined || (Array.isArray(entry.missedReasons) &&
+      entry.missedReasons.every((reason) => isRecord(reason) &&
+        typeof reason.date === "string" && !Number.isNaN(Date.parse(reason.date)) &&
+        typeof reason.reason === "string" && reason.reason.trim().length > 0 && reason.reason.length <= 500) &&
+      new Set(entry.missedReasons.map((reason) => isRecord(reason) ? reason.date : "")).size === entry.missedReasons.length);
+    return completedDatesOk && missedReasonsOk &&
       (entry.startDate === undefined || entry.startDate === "" ||
         (typeof entry.startDate === "string" && !Number.isNaN(Date.parse(entry.startDate)))) &&
       (entry.targetDays === undefined || entry.targetDays === null ||
