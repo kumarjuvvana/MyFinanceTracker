@@ -82,7 +82,10 @@ export function familyRelationshipLabel(
     "Niece / Nephew": { Male: "Nephew", Female: "Niece" },
     "Sibling-in-law": { Male: "Brother-in-law", Female: "Sister-in-law" },
     "Parent-in-law": { Male: "Father-in-law", Female: "Mother-in-law" },
+    "Grandparent-in-law": { Male: "Grandfather-in-law", Female: "Grandmother-in-law" },
     "Child-in-law": { Male: "Son-in-law", Female: "Daughter-in-law" },
+    "Aunt / Uncle-in-law": { Male: "Uncle-in-law", Female: "Aunt-in-law" },
+    "Niece / Nephew-in-law": { Male: "Nephew-in-law", Female: "Niece-in-law" },
     "Step-parent": { Male: "Stepfather", Female: "Stepmother" },
     Stepchild: { Male: "Stepson", Female: "Stepdaughter" },
   };
@@ -145,6 +148,18 @@ function relationshipFromPath(categories: FamilyRelationshipCategory[]): string 
   if (categories.every((category) => category === "Child")) {
     const generations = categories.length;
     return generations === 2 ? "Grandchild" : `${"Great-".repeat(generations - 2)}Grandchild`;
+  }
+  if (categories[0] === "Spouse" && categories.length > 1) {
+    const spouseRelative = relationshipFromPath(categories.slice(1));
+    const inLawLabels: Record<string, string> = {
+      Parent: "Parent-in-law",
+      Grandparent: "Grandparent-in-law",
+      Sibling: "Sibling-in-law",
+      Child: "Stepchild",
+      "Aunt / Uncle": "Aunt / Uncle-in-law",
+      "Niece / Nephew": "Niece / Nephew-in-law",
+    };
+    return inLawLabels[spouseRelative] ?? `Spouse's ${spouseRelative}`;
   }
   if (categories[0] === "Sibling" && categories.slice(1).every((category) => category === "Child")) {
     return categories.length === 2

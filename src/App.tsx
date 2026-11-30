@@ -14761,7 +14761,7 @@ function FamilyMemberModal({ initial, copySource, members, relationships, rootPe
   const [notes, setNotes] = useState(initial?.notes ?? copySource?.notes ?? "");
   const [rootRelationshipLabel, setRootRelationshipLabel] = useState(initial?.rootRelationshipLabel ?? initialRootLabel);
   const [rootRelationshipTouched, setRootRelationshipTouched] = useState(Boolean(initial?.rootRelationshipLabel));
-  const [rootRelationshipManuallyEdited, setRootRelationshipManuallyEdited] = useState(false);
+  const [rootRelationshipManuallyEdited, setRootRelationshipManuallyEdited] = useState(Boolean(initial?.rootRelationshipLabel));
   const [error, setError] = useState("");
   const initialResolution = initial
     ? resolveFamilyRelationships(rootPersonId, members, relationships).get(initial.id)
@@ -15103,9 +15103,9 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     if (window.confirm(`Move "${member.name}" to the archive?`)) onDelete(member);
   }
 
-  function openMemberEditor(member: FamilyMember | null, anchorId = defaultRoot, category: FamilyRelationshipCategory = "Other") {
+  function openMemberEditor(member: FamilyMember | null, anchorId = focusPersonId || defaultRoot, category: FamilyRelationshipCategory = "Other") {
     setCopyDraft(null);
-    const currentAnchor = member ? familyMemberAnchor(defaultRoot, member, members, relationships) : null;
+    const currentAnchor = member ? familyMemberAnchor(focusPersonId || defaultRoot, member, members, relationships) : null;
     setAnchorPersonId(currentAnchor?.personId ?? anchorId);
     setDefaultCategory(currentAnchor?.category ?? category);
     setEditor(member);
@@ -15120,7 +15120,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
       copyName = `${baseName} (${suffix})`;
       suffix += 1;
     }
-    const sourceAnchor = familyMemberAnchor(defaultRoot, member, members, relationships);
+    const sourceAnchor = familyMemberAnchor(focusPersonId || defaultRoot, member, members, relationships);
     setAnchorPersonId(sourceAnchor?.personId ?? "");
     setDefaultCategory(sourceAnchor?.category ?? "Other");
     setCopyDraft({ ...member, name: copyName });
@@ -15151,7 +15151,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   }
 
   return <>
-    <PageHeading eyebrow="Family directory" title="Family" subtitle="Keep profiles and explicit relationships between people, then explore relatives from any root person." action={<Button onClick={() => openMemberEditor(null, defaultRoot, "Spouse")}><Plus size={15} /> Add family member</Button>} />
+    <PageHeading eyebrow="Family directory" title="Family" subtitle="Keep profiles and explicit relationships between people, then explore relatives from any root person." action={<Button onClick={() => openMemberEditor(null, focusPersonId || defaultRoot, "Spouse")}><Plus size={15} /> Add family member</Button>} />
     <div className="family-summary">
       <Card><span>Family members</span><strong>{members.length}</strong></Card>
       <Card><span>Children</span><strong>{childrenCount}</strong></Card>
@@ -15204,7 +15204,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
       {member.notes && <p className="family-notes"><LinkifiedText>{member.notes}</LinkifiedText></p>}
       </Card>)}</div>}
     </section>)}</div> : <Card><EmptyState icon={<UsersRound size={18} />} title={members.length ? "No matching family members" : "Your family directory is empty"} description={members.length ? "Try another search or relationship filter." : "Add yourself, your spouse, children, and other relatives to start the family directory."} /></Card>}
-    {editor !== undefined && <FamilyMemberModal key={`${editor?.id ?? copyDraft?.id ?? "new-family-member"}-${anchorPersonId}-${defaultCategory}`} initial={editor} copySource={copyDraft} members={members} relationships={relationships} rootPersonId={defaultRoot} defaultAnchorPersonId={anchorPersonId} defaultCategory={defaultCategory} initialRootLabel={editor ? relationshipLabelFor(editor) : ""} existingRootLabels={members.map((member) => member.rootRelationshipLabel?.trim() ?? "").filter(Boolean)} onClose={() => { setEditor(undefined); setCopyDraft(null); }} onSave={(member, id, anchor) => { onSave(member, id, anchor); setEditor(undefined); setCopyDraft(null); }} />}
+    {editor !== undefined && <FamilyMemberModal key={`${editor?.id ?? copyDraft?.id ?? "new-family-member"}-${anchorPersonId}-${defaultCategory}`} initial={editor} copySource={copyDraft} members={members} relationships={relationships} rootPersonId={focusPersonId || defaultRoot} defaultAnchorPersonId={anchorPersonId} defaultCategory={defaultCategory} initialRootLabel={editor ? relationshipLabelFor(editor) : ""} existingRootLabels={members.map((member) => member.rootRelationshipLabel?.trim() ?? "").filter(Boolean)} onClose={() => { setEditor(undefined); setCopyDraft(null); }} onSave={(member, id, anchor) => { onSave(member, id, anchor); setEditor(undefined); setCopyDraft(null); }} />}
     {relationshipManagerFor && <FamilyRelationshipsModal members={members} relationships={relationships} focusPersonId={relationshipManagerFor} onClose={() => setRelationshipManagerFor(null)} onChange={onRelationshipsChange} />}
   </>;
 }
