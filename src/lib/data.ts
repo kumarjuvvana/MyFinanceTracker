@@ -1,7 +1,7 @@
 import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DASHBOARD_WIDGETS, DARK_THEMES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE_TYPES, EDUCATION_LEVELS, EXERCISE_DAYPARTS, EXERCISE_INTENSITIES, FAMILY_RELATIONSHIP_CATEGORIES, FAVORITABLE_PAGES, FONT_FAMILIES, MAX_EXTERNAL_APP_FIELDS, MAX_EXTERNAL_APPS, MORNING_EXERCISE_OPTIONS, REMINDER_CATEGORIES, VISUAL_THEMES, DEFAULT_TRACKER_PREFERENCES, type AssetRecord, type BankAccount, type Category, type CookingLog, type CookingPlan, type CookingRecipe, type CredentialRecord, type Currency, type DailyBibleReading, type DailyPrayerLog, type DevotionalEntry, type DevotionalResource, type DevotionalSong, type DocumentAttachment, type EducationFeeType, type EducationRecord, type ElectricityReading, type ExerciseDaypart, type ExerciseIntensity, type FamilyMember, type FamilyRelationshipCategory, type FamilyRelationshipLink, type IssueRecord, type LearningRecord, type MindfulHabit, type MindfulnessLog, type MorningExerciseLog, type Page, type PersonalEducationRecord, type PersonalRecord, type PrayerRequest, type ProfessionalQualification, type ProfessionalSkill, type Product, type PromptRecord, type Purchase, type Reminder, type SavedReportSection, type StockQuoteSnapshot, type Store, type StudentEducationPlan, type StudentProfile, type SubscriptionAccount, type TrackerData, type TrackedStock, type TrainingSession, type Vehicle, type VehicleJourney, type VehicleMaintenance, type WorkExperience } from "../types.js";
 import { DESIGN_THEMES } from "../types.js";
 import { DOCUMENT_FILE_TYPES, isDocumentFileAttachment, isDocumentStoragePath, MAX_DOCUMENT_ATTACHMENTS, MAX_DOCUMENT_FILE_BYTES } from "./documentFiles.js";
-import { backfillFamilyRelationships, inverseFamilyRelationship, isFamilyRelationshipCategory } from "./familyRelationships.js";
+import { areReciprocalFamilyRelationships, backfillFamilyRelationships, isFamilyRelationshipCategory } from "./familyRelationships.js";
 
 export const STORAGE_KEY = "daybook-shopping-tracker";
 export const STORAGE_VERSION = 1;
@@ -84,8 +84,10 @@ function isValidFamilyRelationships(value: unknown, familyMembers: unknown): boo
     });
   }
 
-  return [...parsedLinks.values()].every((link) =>
-    parsedLinks.get(`${link.targetPersonId}\u0000${link.sourcePersonId}`)?.category === inverseFamilyRelationship(link.category));
+  return [...parsedLinks.values()].every((link) => {
+    const reciprocal = parsedLinks.get(`${link.targetPersonId}\u0000${link.sourcePersonId}`);
+    return reciprocal !== undefined && areReciprocalFamilyRelationships(link.category, reciprocal.category);
+  });
 }
 
 function isValidFamilyMember(value: unknown): boolean {

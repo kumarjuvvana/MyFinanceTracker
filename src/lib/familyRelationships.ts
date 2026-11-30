@@ -23,6 +23,14 @@ export function inverseFamilyRelationship(category: FamilyRelationshipCategory):
   return inverseCategories[category];
 }
 
+export function areReciprocalFamilyRelationships(
+  category: FamilyRelationshipCategory,
+  reciprocalCategory: FamilyRelationshipCategory,
+): boolean {
+  return reciprocalCategory === inverseFamilyRelationship(category) ||
+    (category === "Other" && reciprocalCategory === "Aunt / Uncle");
+}
+
 export function createFamilyRelationshipPair(
   sourcePersonId: string,
   targetPersonId: string,
