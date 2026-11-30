@@ -30,7 +30,7 @@ import { decodeGmailMessage, parseGmailTransactionMessage, type GmailTransaction
 import type { BankTransaction } from "./types";
 import type { EncryptedVault } from "./types";
 import type { DocumentFileAttachment } from "./types";
-import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DARK_THEMES, DEFAULT_TRACKER_PREFERENCES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE_TYPES, EDUCATION_LEVELS, EXERCISE_DAYPARTS, EXERCISE_INTENSITIES, FAVORITABLE_PAGES, FONT_FAMILIES, ITEM_UNITS, MAX_EXTERNAL_APPS, MORNING_EXERCISE_OPTIONS, REMINDER_CATEGORIES, VISUAL_THEMES, type AccentColor, type ActivityChecklistItem, type ActivityChecklistLink, type ActivityChecklistSession, type ArchivedRecord, type ArchiveSnapshot, type AssetManagerVisibleType, type AssetPriceHistoryRecord, type AssetPriceSchedule, type AssetPriceUpdateRun, type AssetRecord, type AssetType, type BankAccount, type Category, type CookingInventoryItem, type CookingLog, type CookingRecipe, type CookingRecipeIngredient, type CookingStockMeasure, type CookedDish, type CredentialRecord, type Currency, type DailyPrayerLog, type DailyPrayerType, type DarkTheme, type DashboardWidget, type DevotionalEntry, type DevotionalResource, type DevotionalSong, type DocumentAttachment, type DocumentCategory, type EducationAssignment, type EducationAssignmentDetail, type EducationAttendanceStatus, type EducationAward, type EducationDailyAttendance, type EducationExam, type EducationExpense, type EducationExpenseType, type EducationFeeCharge, type EducationFeeType, type EducationHoliday, type EducationLeave, type EducationLevel, type EducationMonthlyAttendance, type EducationPayment, type EducationRecord, type EducationStatus, type EducationSubject, type ElectricityReading, type EncryptedCredentialVault, type ExerciseDaypart, type ExerciseIntensity, type ExternalAppLink, type FamilyMember, type FamilyRelationship, type FontFamily, type FontSize, type FontStyle, type ImportantDate, type ImportantDateCategory, type ImportantDateFeeling, type IssueArea, type IssueKind, type IssuePriority, type IssueRecord, type IssueStatus, type LearningLevel, type LearningRecord, type LearningStatus, type MenuSortOrder, type MindfulHabit, type MindfulnessEmotion, type MindfulnessLog, type MorningExerciseLog, type MutualFundNavSnapshot, type NpsNavSnapshot, type Page, type PersonalEducationRecord, type PersonalRecord, type PersonalRecordField, type PersonalRecordType, type PrayerPeriod, type PrayerRequest, type PrayerRequestStatus, type ProfessionalQualification, type ProfessionalSkill, type Product, type PromptRecord, type PromptType, type Purchase, type Reminder, type SavedReportSection, type SavedReportView, type ShoppingItem, type ShoppingTrip, type StockExchange, type StockQuoteSnapshot, type Store, type SubscriptionAccount, type SubscriptionBillingType, type SubscriptionCategory, type SubscriptionTransaction, type SubscriptionTransactionType, type TrackedStock, type TrackerData, type TrackerPreferences, type TrainingDeliveryMode, type TrainingSession, type Vehicle, type VehicleJourney, type VehicleMaintenance, type VisualTheme, type WorkExperience } from "./types";
+import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DARK_THEMES, DEFAULT_TRACKER_PREFERENCES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE_TYPES, EDUCATION_LEVELS, EXERCISE_DAYPARTS, EXERCISE_INTENSITIES, FAMILY_RELATIONSHIP_CATEGORIES, FAVORITABLE_PAGES, FONT_FAMILIES, ITEM_UNITS, MAX_EXTERNAL_APPS, MORNING_EXERCISE_OPTIONS, REMINDER_CATEGORIES, VISUAL_THEMES, type AccentColor, type ActivityChecklistItem, type ActivityChecklistLink, type ActivityChecklistSession, type ArchivedRecord, type ArchiveSnapshot, type AssetManagerVisibleType, type AssetPriceHistoryRecord, type AssetPriceSchedule, type AssetPriceUpdateRun, type AssetRecord, type AssetType, type BankAccount, type Category, type CookingInventoryItem, type CookingLog, type CookingRecipe, type CookingRecipeIngredient, type CookingStockMeasure, type CookedDish, type CredentialRecord, type Currency, type DailyPrayerLog, type DailyPrayerType, type DarkTheme, type DashboardWidget, type DevotionalEntry, type DevotionalResource, type DevotionalSong, type DocumentAttachment, type DocumentCategory, type EducationAssignment, type EducationAssignmentDetail, type EducationAttendanceStatus, type EducationAward, type EducationDailyAttendance, type EducationExam, type EducationExpense, type EducationExpenseType, type EducationFeeCharge, type EducationFeeType, type EducationHoliday, type EducationLeave, type EducationLevel, type EducationMonthlyAttendance, type EducationPayment, type EducationRecord, type EducationStatus, type EducationSubject, type ElectricityReading, type EncryptedCredentialVault, type ExerciseDaypart, type ExerciseIntensity, type ExternalAppLink, type FamilyMember, type FamilyRelationship, type FamilyRelationshipCategory, type FamilyRelationshipLink, type FontFamily, type FontSize, type FontStyle, type ImportantDate, type ImportantDateCategory, type ImportantDateFeeling, type IssueArea, type IssueKind, type IssuePriority, type IssueRecord, type IssueStatus, type LearningLevel, type LearningRecord, type LearningStatus, type MenuSortOrder, type MindfulHabit, type MindfulnessEmotion, type MindfulnessLog, type MorningExerciseLog, type MutualFundNavSnapshot, type NpsNavSnapshot, type Page, type PersonalEducationRecord, type PersonalRecord, type PersonalRecordField, type PersonalRecordType, type PrayerPeriod, type PrayerRequest, type PrayerRequestStatus, type ProfessionalQualification, type ProfessionalSkill, type Product, type PromptRecord, type PromptType, type Purchase, type Reminder, type SavedReportSection, type SavedReportView, type ShoppingItem, type ShoppingTrip, type StockExchange, type StockQuoteSnapshot, type Store, type SubscriptionAccount, type SubscriptionBillingType, type SubscriptionCategory, type SubscriptionTransaction, type SubscriptionTransactionType, type TrackedStock, type TrackerData, type TrackerPreferences, type TrainingDeliveryMode, type TrainingSession, type Vehicle, type VehicleJourney, type VehicleMaintenance, type VisualTheme, type WorkExperience } from "./types";
 import { DESIGN_THEMES, type DesignTheme } from "./types";
 import { EDUCATION_PLAN_COST_CATEGORIES, type StudentEducationPlan, type StudentProfile } from "./types";
 import type { VehicleMaintenanceType } from "./types";
@@ -80,6 +80,7 @@ import {
   type AssetPortfolioValuePoint,
 } from "./lib/assetAnalytics";
 import { projectLinearTrend, type MonthlyValue } from "./lib/forecastReport";
+import { createFamilyRelationshipPair, resolveFamilyRelationships } from "./lib/familyRelationships";
 
 const APP_NAME = "Everyday Tracker";
 const PREFERENCES_KEY = "daybook-shopping-preferences";
@@ -14591,24 +14592,89 @@ function EducationCareerPage({ education, qualifications, experience, skills, on
   </>;
 }
 
-function FamilyMemberModal({ initial, onClose, onSave }: {
-  initial: FamilyMember | null;
-  onClose: () => void;
-  onSave: (member: Omit<FamilyMember, "id">) => void;
+function FamilyPersonPicker({ members, value, onChange, label, placeholder, allowEmpty = false, excludePersonId = "" }: {
+  members: FamilyMember[];
+  value: string;
+  onChange: (personId: string) => void;
+  label: string;
+  placeholder: string;
+  allowEmpty?: boolean;
+  excludePersonId?: string;
 }) {
-  const [name, setName] = useState(initial?.name ?? "");
-  const [relationship, setRelationship] = useState<FamilyRelationship>(initial?.relationship ?? "Spouse");
+  const selected = members.find((member) => member.id === value);
+  const [query, setQuery] = useState(selected?.name ?? "");
+  const [open, setOpen] = useState(false);
+  const results = members.filter((member) =>
+    member.id !== excludePersonId &&
+    (!query.trim() || member.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, 8);
+
+  useEffect(() => {
+    if (!open) setQuery(selected?.name ?? "");
+  }, [open, selected?.id, selected?.name]);
+
+  function choose(personId: string) {
+    onChange(personId);
+    setOpen(false);
+  }
+
+  return <Field label={label}>
+    <div className="family-person-picker">
+      <Input
+        role="combobox"
+        aria-label={label}
+        aria-expanded={open}
+        aria-autocomplete="list"
+        placeholder={placeholder}
+        value={query}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          onChange("");
+          setOpen(true);
+        }}
+      />
+      {open && <div className="family-person-picker-options" role="listbox" aria-label={`${label} matches`}>
+        {allowEmpty && <button type="button" role="option" aria-selected={!value} onMouseDown={(event) => event.preventDefault()} onClick={() => choose("")}>No anchor person</button>}
+        {results.map((member) => <button type="button" role="option" aria-selected={value === member.id} key={member.id} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(member.id)}>
+          <strong>{member.name}</strong><span>{member.relationship === "Self" ? "Root person" : member.relationship}</span>
+        </button>)}
+        {!results.length && <span className="family-person-picker-empty">No matching people</span>}
+      </div>}
+    </div>
+  </Field>;
+}
+
+function FamilyMemberModal({ initial, copySource, members, defaultAnchorPersonId, onClose, onSave }: {
+  initial: FamilyMember | null;
+  copySource: FamilyMember | null;
+  members: FamilyMember[];
+  defaultAnchorPersonId: string;
+  onClose: () => void;
+  onSave: (
+    member: Omit<FamilyMember, "id">,
+    id?: string,
+    anchor?: { personId: string; category: FamilyRelationshipCategory; specificRole: string },
+  ) => void;
+}) {
+  const [name, setName] = useState(copySource?.name ?? initial?.name ?? "");
+  const [anchorPersonId, setAnchorPersonId] = useState(initial ? "" : defaultAnchorPersonId);
+  const [relationship, setRelationship] = useState<FamilyRelationshipCategory>(
+    initial?.relationship === "Self" ? "Spouse" : initial?.relationship ?? (copySource ? "Other" : "Spouse"),
+  );
   const [relationshipDetail, setRelationshipDetail] = useState(initial?.relationshipDetail ?? "");
-  const [birthYear, setBirthYear] = useState(initial?.birthYear?.toString() ?? "");
-  const [birthPlace, setBirthPlace] = useState(initial?.birthPlace ?? "");
-  const [currentResidence, setCurrentResidence] = useState(initial?.currentResidence ?? "");
-  const [phone, setPhone] = useState(initial?.phone ?? "");
-  const [email, setEmail] = useState(initial?.email ?? "");
-  const [education, setEducation] = useState(initial?.education ?? "");
-  const [institution, setInstitution] = useState(initial?.institution ?? "");
-  const [occupation, setOccupation] = useState(initial?.occupation ?? "");
-  const [organization, setOrganization] = useState(initial?.organization ?? "");
-  const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [birthYear, setBirthYear] = useState((initial?.birthYear ?? copySource?.birthYear)?.toString() ?? "");
+  const [birthPlace, setBirthPlace] = useState(initial?.birthPlace ?? copySource?.birthPlace ?? "");
+  const [currentResidence, setCurrentResidence] = useState(initial?.currentResidence ?? copySource?.currentResidence ?? "");
+  const [phone, setPhone] = useState(initial?.phone ?? copySource?.phone ?? "");
+  const [email, setEmail] = useState(initial?.email ?? copySource?.email ?? "");
+  const [education, setEducation] = useState(initial?.education ?? copySource?.education ?? "");
+  const [institution, setInstitution] = useState(initial?.institution ?? copySource?.institution ?? "");
+  const [occupation, setOccupation] = useState(initial?.occupation ?? copySource?.occupation ?? "");
+  const [organization, setOrganization] = useState(initial?.organization ?? copySource?.organization ?? "");
+  const [notes, setNotes] = useState(initial?.notes ?? copySource?.notes ?? "");
   const [error, setError] = useState("");
 
   function submit(event: FormEvent) {
@@ -14617,8 +14683,10 @@ function FamilyMemberModal({ initial, onClose, onSave }: {
       setError("Enter the family member's name.");
       return;
     }
-    if (relationship === "Other" && !relationshipDetail.trim()) {
-      setError("Describe the relationship when you select Other.");
+    if (members.some((member) =>
+      member.id !== initial?.id &&
+      member.name.trim().replace(/\s+/g, " ").toLocaleLowerCase() === name.trim().replace(/\s+/g, " ").toLocaleLowerCase())) {
+      setError("A family member with this name already exists. Edit the existing profile instead.");
       return;
     }
     const parsedBirthYear = birthYear.trim() ? Number(birthYear) : null;
@@ -14626,10 +14694,11 @@ function FamilyMemberModal({ initial, onClose, onSave }: {
       setError(`Enter a birth year from 1800 to ${new Date().getFullYear()}, or leave it blank.`);
       return;
     }
+    const legacyRelationship: FamilyRelationship = initial?.relationship ?? (anchorPersonId ? relationship : "Self");
     onSave({
       name: name.trim(),
-      relationship,
-      relationshipDetail: relationshipDetail.trim(),
+      relationship: legacyRelationship,
+      relationshipDetail: initial?.relationshipDetail ?? (anchorPersonId ? relationshipDetail.trim() : ""),
       birthYear: parsedBirthYear,
       birthPlace: birthPlace.trim(),
       currentResidence: currentResidence.trim(),
@@ -14640,14 +14709,21 @@ function FamilyMemberModal({ initial, onClose, onSave }: {
       occupation: occupation.trim(),
       organization: organization.trim(),
       notes: notes.trim(),
-    });
+    }, initial?.id, !initial && anchorPersonId
+      ? { personId: anchorPersonId, category: relationship, specificRole: relationshipDetail.trim() }
+      : undefined);
   }
 
-  return <Modal title={initial ? "Edit family member" : "Add family member"} onClose={onClose} wide>
+  return <Modal title={initial ? "Edit family member" : copySource ? "Copy family member" : "Add family member"} onClose={onClose} wide>
     <form onSubmit={submit}><div className="form-grid">
       <Field label="Name"><Input autoFocus required maxLength={140} placeholder="Full name" value={name} onChange={(event) => setName(event.target.value)} /></Field>
-      <Field label="Relationship to you"><Select value={relationship} onChange={(event) => setRelationship(event.target.value as FamilyRelationship)}><option>Self</option><option>Spouse</option><option>Child</option><option>Parent</option><option>Sibling</option><option>Grandparent</option><option>Grandchild</option><option>Aunt / Uncle</option><option>Cousin</option><option>In-law</option><option>Other</option></Select></Field>
-      <Field className="full" label={relationship === "Other" ? "Describe relationship" : "Relationship details (optional)"}><Input maxLength={120} required={relationship === "Other"} placeholder="e.g. Maternal aunt, nephew" value={relationshipDetail} onChange={(event) => setRelationshipDetail(event.target.value)} /></Field>
+      {!initial && <>
+        <FamilyPersonPicker members={members} value={anchorPersonId} onChange={setAnchorPersonId} label="Anchor / relative to" placeholder="Search people in the directory..." allowEmpty />
+        {anchorPersonId
+          ? <><Field label="Relationship to anchor person"><Select value={relationship} onChange={(event) => setRelationship(event.target.value as FamilyRelationshipCategory)}>{FAMILY_RELATIONSHIP_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</Select></Field>
+            <Field label="Specific role (optional)"><Input maxLength={120} placeholder="e.g. Father, older sister, daughter" value={relationshipDetail} onChange={(event) => setRelationshipDetail(event.target.value)} /></Field></>
+          : <p className="family-root-hint full">This person will be added as a root profile. You can link them to others later.</p>}
+      </>}
       <Field label="Birth year (optional)"><Input type="number" min="1800" max={new Date().getFullYear()} step="1" value={birthYear} onChange={(event) => setBirthYear(event.target.value)} /></Field>
       <Field label="Place of birth (optional)"><Input maxLength={160} placeholder="City, region, country" value={birthPlace} onChange={(event) => setBirthPlace(event.target.value)} /></Field>
       <Field className="full" label="Current residence (optional)"><Input maxLength={200} placeholder="City, region, country (avoid a street address)" value={currentResidence} onChange={(event) => setCurrentResidence(event.target.value)} /></Field>
@@ -14658,68 +14734,288 @@ function FamilyMemberModal({ initial, onClose, onSave }: {
       <Field label="Occupation (optional)"><Input maxLength={140} placeholder="Current profession or role" value={occupation} onChange={(event) => setOccupation(event.target.value)} /></Field>
       <Field label="Employer / organization (optional)"><Input maxLength={160} value={organization} onChange={(event) => setOrganization(event.target.value)} /></Field>
       <Field className="full" label="Other notes (optional)"><textarea className="field textarea" rows={3} maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} /></Field>
-    </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : "Add family member"}</Button></div></form>
+    </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : copySource ? "Save copied profile" : "Add family member"}</Button></div></form>
   </Modal>;
 }
 
-function FamilyPage({ members, onSave, onDelete }: {
+function FamilyRelationshipsModal({ members, relationships, focusPersonId, onClose, onChange }: {
   members: FamilyMember[];
-  onSave: (member: Omit<FamilyMember, "id">, id?: string) => void;
+  relationships: FamilyRelationshipLink[];
+  focusPersonId: string;
+  onClose: () => void;
+  onChange: (relationships: FamilyRelationshipLink[]) => void;
+}) {
+  const [sourcePersonId, setSourcePersonId] = useState(focusPersonId);
+  const [targetPersonId, setTargetPersonId] = useState("");
+  const [category, setCategory] = useState<FamilyRelationshipCategory>("Sibling");
+  const [specificRole, setSpecificRole] = useState("");
+  const [editingPair, setEditingPair] = useState("");
+  const [error, setError] = useState("");
+  const pairKey = (sourceId: string, targetId: string) => [sourceId, targetId].sort().join("\u0000");
+  const relationshipRows = relationships.filter((relationship) => relationship.sourcePersonId < relationship.targetPersonId).map((relationship) => {
+    const inverse = relationships.find((entry) =>
+      entry.sourcePersonId === relationship.targetPersonId && entry.targetPersonId === relationship.sourcePersonId);
+    if (relationship.category === "Other" && inverse && inverse.category !== "Other") return inverse;
+    if (!relationship.specificRole && inverse?.specificRole && inverse.category !== "Other") return inverse;
+    return relationship;
+  });
+
+  function startEditing(relationship: FamilyRelationshipLink) {
+    setSourcePersonId(relationship.sourcePersonId);
+    setTargetPersonId(relationship.targetPersonId);
+    setCategory(relationship.category);
+    setSpecificRole(relationship.specificRole ?? "");
+    setEditingPair(pairKey(relationship.sourcePersonId, relationship.targetPersonId));
+    setError("");
+  }
+
+  function clearEditor() {
+    setTargetPersonId("");
+    setCategory("Sibling");
+    setSpecificRole("");
+    setEditingPair("");
+    setError("");
+  }
+
+  function saveRelationship(event: FormEvent) {
+    event.preventDefault();
+    if (!sourcePersonId || !targetPersonId || sourcePersonId === targetPersonId) {
+      setError("Choose two different people.");
+      return;
+    }
+    if (specificRole.trim().length > 120) {
+      setError("Specific role labels must be 120 characters or fewer.");
+      return;
+    }
+    const newPair = pairKey(sourcePersonId, targetPersonId);
+    if (relationships.some((relationship) =>
+      pairKey(relationship.sourcePersonId, relationship.targetPersonId) === newPair && newPair !== editingPair)) {
+      setError("These people are already linked. Edit their existing relationship instead.");
+      return;
+    }
+    const withoutEditedPair = relationships.filter((relationship) =>
+      pairKey(relationship.sourcePersonId, relationship.targetPersonId) !== editingPair);
+    onChange([
+      ...withoutEditedPair,
+      ...createFamilyRelationshipPair(sourcePersonId, targetPersonId, category, specificRole),
+    ]);
+    clearEditor();
+  }
+
+  function unlinkRelationship(relationship: FamilyRelationshipLink) {
+    const key = pairKey(relationship.sourcePersonId, relationship.targetPersonId);
+    onChange(relationships.filter((entry) => pairKey(entry.sourcePersonId, entry.targetPersonId) !== key));
+    if (editingPair === key) clearEditor();
+  }
+
+  return <Modal title="Manage family relationships" onClose={onClose} wide>
+    <div className="family-relationship-manager">
+      <form className="family-relationship-form" onSubmit={saveRelationship}>
+        <h3>{editingPair ? "Edit relationship" : "Add a relationship"}</h3>
+        <div className="form-grid">
+          <FamilyPersonPicker members={members} value={sourcePersonId} onChange={setSourcePersonId} label="Person" placeholder="Search a person..." excludePersonId={targetPersonId} />
+          <FamilyPersonPicker members={members} value={targetPersonId} onChange={setTargetPersonId} label="Related person" placeholder="Search a person..." excludePersonId={sourcePersonId} />
+          <Field label="Relationship of related person to person"><Select value={category} onChange={(event) => setCategory(event.target.value as FamilyRelationshipCategory)}>{FAMILY_RELATIONSHIP_CATEGORIES.map((item) => <option key={item}>{item}</option>)}</Select></Field>
+          <Field label="Specific role (optional)"><Input maxLength={120} placeholder="e.g. Father, older sister" value={specificRole} onChange={(event) => setSpecificRole(event.target.value)} /></Field>
+        </div>
+        <p className="section-description">Reciprocal links are created automatically where applicable. A person pair can have only one relationship; edit it to change the category.</p>
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        <div className="modal-actions"><Button type="button" variant="outline" onClick={clearEditor}>Clear</Button><Button type="submit">{editingPair ? "Save relationship" : "Add relationship"}</Button></div>
+      </form>
+      <div className="family-relationship-list">
+        <h3>Linked people <span>{relationshipRows.length}</span></h3>
+        {relationshipRows.length ? relationshipRows.map((relationship) => {
+          const source = members.find((member) => member.id === relationship.sourcePersonId);
+          const target = members.find((member) => member.id === relationship.targetPersonId);
+          if (!source || !target) return null;
+          return <div className="family-relationship-row" key={pairKey(source.id, target.id)}>
+            <div><strong>{source.name} → {target.name}</strong><span>{relationship.category}{relationship.specificRole ? ` · ${relationship.specificRole}` : ""}</span></div>
+            <div className="table-actions">
+              <button type="button" className="icon-button" aria-label={`Edit relationship between ${source.name} and ${target.name}`} onClick={() => startEditing(relationship)}><Pencil size={13} /></button>
+              <button type="button" className="icon-button" aria-label={`Unlink ${source.name} and ${target.name}`} onClick={() => unlinkRelationship(relationship)}><X size={14} /></button>
+            </div>
+          </div>;
+        }) : <p className="section-description">No relationship links yet.</p>}
+      </div>
+    </div>
+  </Modal>;
+}
+
+function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsChange }: {
+  members: FamilyMember[];
+  relationships: FamilyRelationshipLink[];
+  onSave: (
+    member: Omit<FamilyMember, "id">,
+    id?: string,
+    anchor?: { personId: string; category: FamilyRelationshipCategory; specificRole: string },
+  ) => void;
   onDelete: (member: FamilyMember) => void;
+  onRelationshipsChange: (relationships: FamilyRelationshipLink[]) => void;
 }) {
   const savedView = useSavedScreenView("family");
-  const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
+  const [view, setView] = useState<RecordViewMode | "tree">(() => savedView.view === "tree" ? "tree" : savedViewMode(savedView));
   const [editor, setEditor] = useState<FamilyMember | null | undefined>(undefined);
+  const [copyDraft, setCopyDraft] = useState<FamilyMember | null>(null);
+  const [anchorPersonId, setAnchorPersonId] = useState("");
+  const [relationshipManagerFor, setRelationshipManagerFor] = useState<string | null>(null);
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [relationshipFilter, setRelationshipFilter] = useState(() => savedView.relationshipFilter ?? "All relationships");
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "relationship", ["relationship", "none"]));
+  const defaultRoot = members.find((member) => member.relationship === "Self")?.id ?? members[0]?.id ?? "";
+  const [focusPersonId, setFocusPersonId] = useState(() =>
+    members.some((member) => member.id === savedView.rootPersonId) ? savedView.rootPersonId : defaultRoot);
+  useEffect(() => {
+    if (!members.some((member) => member.id === focusPersonId)) setFocusPersonId(defaultRoot);
+  }, [defaultRoot, focusPersonId, members]);
+  const resolvedRelationships = resolveFamilyRelationships(focusPersonId, members, relationships);
+  const relationshipFor = (member: FamilyMember) => resolvedRelationships.get(member.id)?.relationship ?? "Unlinked";
+  const relationshipLabelFor = (member: FamilyMember) => {
+    const resolved = resolvedRelationships.get(member.id);
+    if (!resolved || resolved.pathPersonIds.length !== 2) return resolved?.relationship ?? "Unlinked";
+    const directLink = relationships.find((link) =>
+      link.sourcePersonId === resolved.pathPersonIds[0] && link.targetPersonId === member.id);
+    return directLink?.specificRole ? `${resolved.relationship} · ${directLink.specificRole}` : resolved.relationship;
+  };
   const query = search.trim().toLocaleLowerCase();
-  const childrenCount = members.filter((member) => member.relationship === "Child").length;
-  const relativesCount = members.filter((member) => !["Self", "Spouse", "Child"].includes(member.relationship)).length;
+  const childrenCount = members.filter((member) => relationshipFor(member) === "Child").length;
+  const relativesCount = members.filter((member) => !["Self", "Spouse", "Child"].includes(relationshipFor(member))).length;
   const visibleMembers = [...members].filter((member) =>
-    (relationshipFilter === "All relationships" || member.relationship === relationshipFilter) &&
+    (relationshipFilter === "All relationships" || relationshipFor(member) === relationshipFilter) &&
     (!query || [
-      member.name, member.relationship, member.relationshipDetail, member.birthPlace, member.currentResidence,
+      member.name, relationshipLabelFor(member), member.birthPlace, member.currentResidence,
       member.education, member.institution, member.occupation, member.organization, member.notes,
     ].some((value) => value.toLocaleLowerCase().includes(query))))
     .sort((a, b) => a.name.localeCompare(b.name));
+  const relationshipFilters = [...new Set([
+    "Self",
+    "Unlinked",
+    ...FAMILY_RELATIONSHIP_CATEGORIES,
+    ...members.map(relationshipFor),
+    ...(relationshipFilter === "All relationships" ? [] : [relationshipFilter]),
+  ])].sort((a, b) => a.localeCompare(b));
   const familyGroups = groupBy === "relationship"
-    ? [...new Set(visibleMembers.map((member) => member.relationship))].sort((a, b) => a.localeCompare(b))
-      .map((title) => ({ title, members: visibleMembers.filter((member) => member.relationship === title) }))
+    ? [...new Set(visibleMembers.map(relationshipFor))].sort((a, b) => a.localeCompare(b))
+      .map((title) => ({ title, members: visibleMembers.filter((member) => relationshipFor(member) === title) }))
     : [{ title: "", members: visibleMembers }];
+  const treeChildren = new Map<string, FamilyMember[]>();
+  const unlinkedMembers: FamilyMember[] = [];
+  for (const member of members) {
+    if (member.id === focusPersonId) continue;
+    const parentId = resolvedRelationships.get(member.id)?.parentId;
+    if (parentId) treeChildren.set(parentId, [...(treeChildren.get(parentId) ?? []), member]);
+    else unlinkedMembers.push(member);
+  }
+  const includedTreeMembers = new Set<string>();
+  if (!query && relationshipFilter === "All relationships") {
+    members.forEach((member) => includedTreeMembers.add(member.id));
+  } else {
+    for (const member of visibleMembers) {
+      for (const id of resolvedRelationships.get(member.id)?.pathPersonIds ?? [member.id]) includedTreeMembers.add(id);
+    }
+    if (focusPersonId) includedTreeMembers.add(focusPersonId);
+  }
 
   function confirmDelete(member: FamilyMember) {
     if (window.confirm(`Move "${member.name}" to the archive?`)) onDelete(member);
   }
 
+  function openMemberEditor(member: FamilyMember | null, anchorId = defaultRoot) {
+    setCopyDraft(null);
+    setAnchorPersonId(anchorId);
+    setEditor(member);
+  }
+
+  function copyMember(member: FamilyMember) {
+    const baseName = `Copy of ${member.name}`;
+    let copyName = baseName;
+    let suffix = 2;
+    const names = new Set(members.map((entry) => entry.name.trim().replace(/\s+/g, " ").toLocaleLowerCase()));
+    while (names.has(copyName.toLocaleLowerCase())) {
+      copyName = `${baseName} (${suffix})`;
+      suffix += 1;
+    }
+    setAnchorPersonId(defaultRoot);
+    setCopyDraft({ ...member, name: copyName });
+    setEditor(null);
+  }
+
+  function memberActions(member: FamilyMember) {
+    return <div className="table-actions">
+      <button type="button" className="icon-button" aria-label={`Edit ${member.name}`} title="Edit profile" onClick={() => openMemberEditor(member)}><Pencil size={13} /></button>
+      <button type="button" className="icon-button" aria-label={`Add a relative to ${member.name}`} title="Add relative" onClick={() => openMemberEditor(null, member.id)}><Plus size={14} /></button>
+      <button type="button" className="icon-button" aria-label={`Manage relationships for ${member.name}`} title="Manage relationships" onClick={() => setRelationshipManagerFor(member.id)}><UsersRound size={14} /></button>
+      <button type="button" className="icon-button" aria-label={`Copy ${member.name}`} title="Copy profile" onClick={() => copyMember(member)}><Copy size={13} /></button>
+      <button type="button" className="icon-button" aria-label={`Archive ${member.name}`} title="Archive profile" onClick={() => confirmDelete(member)}><Archive size={13} /></button>
+    </div>;
+  }
+
+  function renderTreeMember(member: FamilyMember): ReactNode {
+    const children = (treeChildren.get(member.id) ?? []).filter((child) => includedTreeMembers.has(child.id));
+    return <li key={member.id}>
+      <div className="family-tree-person">
+        <div><strong>{member.name}</strong><span>{relationshipLabelFor(member)}</span></div>
+        {memberActions(member)}
+      </div>
+      {children.length > 0 && <ul>{children.map(renderTreeMember)}</ul>}
+    </li>;
+  }
+
   return <>
-    <PageHeading eyebrow="Family directory" title="Family" subtitle="Keep a simple directory for your household and relatives, with family relationships, places, education, and work details." action={<Button onClick={() => setEditor(null)}><Plus size={15} /> Add family member</Button>} />
+    <PageHeading eyebrow="Family directory" title="Family" subtitle="Keep profiles and explicit relationships between people, then explore relatives from any root person." action={<Button onClick={() => openMemberEditor(null)}><Plus size={15} /> Add family member</Button>} />
     <div className="family-summary">
       <Card><span>Family members</span><strong>{members.length}</strong></Card>
       <Card><span>Children</span><strong>{childrenCount}</strong></Card>
       <Card><span>Other relatives</span><strong>{relativesCount}</strong></Card>
     </div>
     <div className="alert"><UsersRound size={15} style={{ flex: "none", marginTop: 1 }} /><span>Birth year, birthplace, residence, phone, and email are optional. Family information is shared Everyday Tracker data visible to people with access; get consent before adding another adult’s contact details and avoid sensitive information.</span></div>
-    <div className="toolbar filter-toolbar family-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search family members" placeholder="Search name, relationship, place, education, or work..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={relationshipFilter === "All relationships" ? 0 : 1}><Field label="Relationship"><Select aria-label="Filter family members by relationship" value={relationshipFilter} onChange={(event) => setRelationshipFilter(event.target.value)}><option>All relationships</option><option>Self</option><option>Spouse</option><option>Child</option><option>Parent</option><option>Sibling</option><option>Grandparent</option><option>Grandchild</option><option>Aunt / Uncle</option><option>Cousin</option><option>In-law</option><option>Other</option></Select></Field></FilterDrawer><Field className="family-group-control" label="Group by"><Select aria-label="Group family members" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="relationship">Relationship</option><option value="none">No grouping</option></Select></Field><RecordViewToggle value={view} onChange={setView} label="Family members" screen="family" settings={{ search, relationshipFilter, groupBy }} /><Badge>{visibleMembers.length} {visibleMembers.length === 1 ? "member" : "members"}</Badge></div>
-    {visibleMembers.length ? <div className="family-record-groups">{familyGroups.map((group) => <section key={group.title || "all-members"}>
+    <div className="toolbar filter-toolbar family-filter-toolbar">
+      <div className="search-wrap"><Search size={15} /><Input aria-label="Search family members" placeholder="Search name, relationship, place, education, or work..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+      <FilterDrawer activeCount={relationshipFilter === "All relationships" ? 0 : 1}><Field label="Relationship"><Select aria-label="Filter family members by relationship" value={relationshipFilter} onChange={(event) => setRelationshipFilter(event.target.value)}><option>All relationships</option>{relationshipFilters.map((filter) => <option key={filter}>{filter}</option>)}</Select></Field></FilterDrawer>
+      <Field className="family-group-control" label="Group by"><Select aria-label="Group family members" value={groupBy} onChange={(event) => setGroupBy(event.target.value as "relationship" | "none")}><option value="relationship">Relationship</option><option value="none">No grouping</option></Select></Field>
+      <div className="document-view-switch" role="group" aria-label="Family members display mode">
+        <Button type="button" size="sm" variant={view === "grid" ? "primary" : "outline"} aria-pressed={view === "grid"} onClick={() => setView("grid")}>Grid</Button>
+        <Button type="button" size="sm" variant={view === "list" ? "primary" : "outline"} aria-pressed={view === "list"} onClick={() => setView("list")}>List</Button>
+        <Button type="button" size="sm" variant={view === "table" ? "primary" : "outline"} aria-pressed={view === "table"} onClick={() => setView("table")}>Table</Button>
+        <Button type="button" size="sm" variant={view === "tree" ? "primary" : "outline"} aria-pressed={view === "tree"} onClick={() => setView("tree")}><ListTree size={14} />Tree</Button>
+        <SaveScreenViewButton screen="family" settings={{ search, relationshipFilter, groupBy, rootPersonId: focusPersonId, view }} label="Family filters, root person, and display" />
+      </div>
+      <Badge>{visibleMembers.length} {visibleMembers.length === 1 ? "member" : "members"}</Badge>
+    </div>
+    {view === "tree" && <div className="family-tree-root-picker"><FamilyPersonPicker members={members} value={focusPersonId} onChange={setFocusPersonId} label="Root / Focus person" placeholder="Search for a root person..." /></div>}
+    {visibleMembers.length ? view === "tree" ? focusPersonId
+      ? <div className="family-tree-panel">
+        <ul className="family-tree"><li className="family-tree-root">
+          {members.filter((member) => member.id === focusPersonId).map((member) => <div className="family-tree-person" key={member.id}>
+            <div><strong>{member.name}</strong><span>Self · Root person</span></div>{memberActions(member)}
+          </div>)}
+          <ul>{(treeChildren.get(focusPersonId) ?? []).filter((child) => includedTreeMembers.has(child.id)).map(renderTreeMember)}</ul>
+        </li></ul>
+        {unlinkedMembers.filter((member) => includedTreeMembers.has(member.id)).length > 0 && <section className="family-tree-unlinked">
+          <h3>Not connected to {members.find((member) => member.id === focusPersonId)?.name}</h3>
+          <ul className="family-tree">{unlinkedMembers.filter((member) => includedTreeMembers.has(member.id)).map(renderTreeMember)}</ul>
+        </section>}
+      </div>
+      : <Card><EmptyState icon={<UsersRound size={18} />} title="Add a person to start the tree" description="Create a family profile, then choose it as the root person." /></Card>
+      : <div className="family-record-groups">{familyGroups.map((group) => <section key={group.title || "all-members"}>
       {group.title && <h2 className="shopping-record-group-title">{group.title}<span>{group.members.length}</span></h2>}
       {view === "table" ? <Card className="table-card"><table className="data-table mobile-card-table">
         <thead><tr><th>Name</th><th>Relationship</th><th>Birth year</th><th>Residence</th><th>Contact</th><th>Education / work</th><th><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>{group.members.map((member) => <tr key={member.id}>
-          <td data-label="Name"><strong>{member.name}</strong></td><td data-label="Relationship">{member.relationship}{member.relationshipDetail ? ` · ${member.relationshipDetail}` : ""}</td>
+          <td data-label="Name"><strong>{member.name}</strong></td><td data-label="Relationship">{relationshipLabelFor(member)}</td>
           <td data-label="Birth year">{member.birthYear ?? "—"}</td><td data-label="Residence">{member.currentResidence || "—"}</td>
           <td data-label="Contact">{[member.phone, member.email].filter(Boolean).join(" · ") || "—"}</td>
           <td data-label="Education / work">{[member.education, member.institution, member.occupation, member.organization].filter(Boolean).join(" · ") || "—"}</td>
-          <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit ${member.name}`} onClick={() => setEditor(member)}><Pencil size={13} /></button><button className="icon-button" aria-label={`Copy ${member.name}`} onClick={() => { const { id, ...copy } = member; void id; onSave({ ...copy, name: copyLabel(copy.name, 160) }); }}><Copy size={13} /></button><button className="icon-button" aria-label={`Archive ${member.name}`} onClick={() => confirmDelete(member)}><Archive size={13} /></button></div></td>
+          <td data-label="Actions">{memberActions(member)}</td>
         </tr>)}</tbody>
       </table></Card> : <div className={`family-list${view === "grid" ? " record-grid-layout" : ""}`}>{group.members.map((member) => <Card className="family-card" key={member.id}>
-      <div className="family-card-head"><div className="family-card-title"><div className="family-avatar"><UsersRound size={17} /></div><div><h2>{member.name}</h2><p>{member.relationship}{member.relationshipDetail ? ` · ${member.relationshipDetail}` : ""}{member.birthYear ? ` · Born ${member.birthYear}` : ""}</p></div></div><div className="table-actions"><button className="icon-button" aria-label={`Edit ${member.name}`} onClick={() => setEditor(member)}><Pencil size={13} /></button><button className="icon-button" aria-label={`Copy ${member.name}`} onClick={() => { const { id, ...copy } = member; void id; onSave({ ...copy, name: copyLabel(copy.name, 160) }); }}><Copy size={13} /></button><button className="icon-button" aria-label={`Archive ${member.name}`} onClick={() => confirmDelete(member)}><Archive size={13} /></button></div></div>
+      <div className="family-card-head"><div className="family-card-title"><div className="family-avatar"><UsersRound size={17} /></div><div><h2>{member.name}</h2><p>{relationshipLabelFor(member)}{member.birthYear ? ` · Born ${member.birthYear}` : ""}</p></div></div>{memberActions(member)}</div>
       <div className="family-details">{member.birthPlace && <div><span>Place of birth</span><strong>{member.birthPlace}</strong></div>}{member.currentResidence && <div><span>Current residence</span><strong>{member.currentResidence}</strong></div>}{member.education && <div><span>Education</span><strong>{member.education}{member.institution ? ` · ${member.institution}` : ""}</strong></div>}{member.occupation && <div><span>Occupation</span><strong>{member.occupation}{member.organization ? ` · ${member.organization}` : ""}</strong></div>}</div>
       {(member.phone || member.email) && <div className="family-contact">{member.phone && <span>Phone: {member.phone}</span>}{member.email && <a href={`mailto:${member.email}`}>Email: {member.email}</a>}</div>}
       {member.notes && <p className="family-notes"><LinkifiedText>{member.notes}</LinkifiedText></p>}
       </Card>)}</div>}
     </section>)}</div> : <Card><EmptyState icon={<UsersRound size={18} />} title={members.length ? "No matching family members" : "Your family directory is empty"} description={members.length ? "Try another search or relationship filter." : "Add yourself, your spouse, children, and other relatives to start the family directory."} /></Card>}
-    {editor !== undefined && <FamilyMemberModal key={editor?.id ?? "new-family-member"} initial={editor} onClose={() => setEditor(undefined)} onSave={(member) => { onSave(member, editor?.id); setEditor(undefined); }} />}
+    {editor !== undefined && <FamilyMemberModal key={`${editor?.id ?? copyDraft?.id ?? "new-family-member"}-${anchorPersonId}`} initial={editor} copySource={copyDraft} members={members} defaultAnchorPersonId={anchorPersonId} onClose={() => { setEditor(undefined); setCopyDraft(null); }} onSave={(member, id, anchor) => { onSave(member, id, anchor); setEditor(undefined); setCopyDraft(null); }} />}
+    {relationshipManagerFor && <FamilyRelationshipsModal members={members} relationships={relationships} focusPersonId={relationshipManagerFor} onClose={() => setRelationshipManagerFor(null)} onChange={onRelationshipsChange} />}
   </>;
 }
 
@@ -18855,18 +19151,28 @@ export default function App() {
       professionalSkills: (previous.professionalSkills ?? []).filter((current) => current.id !== record.id),
     }));
   }
-  function saveFamilyMember(member: Omit<FamilyMember, "id">, id?: string) {
+  function saveFamilyMember(
+    member: Omit<FamilyMember, "id">,
+    id?: string,
+    anchor?: { personId: string; category: FamilyRelationshipCategory; specificRole: string },
+  ) {
+    const memberId = id ?? createId();
     update((previous) => ({
       ...previous,
       familyMembers: id
         ? (previous.familyMembers ?? []).map((current) => current.id === id ? { ...member, id } : current)
-        : [{ ...member, id: createId() }, ...(previous.familyMembers ?? [])],
+        : [{ ...member, id: memberId }, ...(previous.familyMembers ?? [])],
+      familyRelationships: !id && anchor
+        ? [...(previous.familyRelationships ?? []), ...createFamilyRelationshipPair(anchor.personId, memberId, anchor.category, anchor.specificRole)]
+        : previous.familyRelationships ?? [],
     }));
   }
   function deleteFamilyMember(member: FamilyMember) {
     update((previous) => ({
       ...withArchivedRecord(previous, member.name, { familyMembers: [member] }),
       familyMembers: (previous.familyMembers ?? []).filter((current) => current.id !== member.id),
+      familyRelationships: (previous.familyRelationships ?? []).filter((relationship) =>
+        relationship.sourcePersonId !== member.id && relationship.targetPersonId !== member.id),
     }));
   }
   async function previewBackup(file: File): Promise<TrackerData | null> {
@@ -19152,7 +19458,13 @@ export default function App() {
     Cooking: <CookingPage recipes={data.cookingRecipes ?? []} logs={data.cookingLogs ?? []} plans={data.cookingPlans ?? []} onSaveRecipe={saveCookingRecipe} onDeleteRecipe={deleteCookingRecipe} onSaveLog={saveCookingLog} onDeleteLog={deleteCookingLog} onSavePlan={saveCookingPlan} onCopyPlan={copyCookingPlan} onDeletePlan={deleteCookingPlan} />,
     "Issues & maintenance": <IssuesMaintenancePage records={data.issueRecords ?? []} onSave={saveIssueRecord} onDelete={deleteIssueRecord} />,
     "Education & career": <EducationCareerPage education={data.personalEducation ?? []} qualifications={data.professionalQualifications ?? []} experience={data.workExperiences ?? []} skills={data.professionalSkills ?? []} onSaveEducation={savePersonalEducation} onDeleteEducation={deletePersonalEducation} onSaveQualification={saveProfessionalQualification} onDeleteQualification={deleteProfessionalQualification} onSaveExperience={saveWorkExperience} onDeleteExperience={deleteWorkExperience} onSaveSkill={saveProfessionalSkill} onDeleteSkill={deleteProfessionalSkill} />,
-    Family: <FamilyPage members={data.familyMembers ?? []} onSave={saveFamilyMember} onDelete={deleteFamilyMember} />,
+    Family: <FamilyPage
+      members={data.familyMembers ?? []}
+      relationships={data.familyRelationships ?? []}
+      onSave={saveFamilyMember}
+      onDelete={deleteFamilyMember}
+      onRelationshipsChange={(relationships) => update((previous) => ({ ...previous, familyRelationships: relationships }))}
+    />,
     "Schools & Colleges": <EducationRecordsPage records={data.educationRecords ?? []} profiles={data.studentProfiles ?? []} educationPlans={data.educationPlans ?? []} archivedRecords={data.archivedRecords ?? []} onSave={saveEducationRecord} onDelete={deleteEducationRecord} onSaveProfile={saveStudentProfile} onSavePlan={saveStudentEducationPlan} onArchivePlan={archiveStudentEducationPlan} onRestoreArchive={restoreArchivedRecord} onDeleteArchive={permanentlyDeleteArchivedRecord} />,
     Vehicles: <VehiclesProfilePage localView={<VehicleManagement vehicles={data.vehicles ?? []} journeys={data.vehicleJourneys ?? []} maintenance={data.vehicleMaintenance ?? []} onSaveVehicle={saveVehicle} onCopyVehicle={copyVehicle} onDeleteVehicle={deleteVehicle} onSaveJourney={saveVehicleJourney} onDeleteJourney={deleteVehicleJourney} onSaveMaintenance={saveVehicleMaintenance} onDeleteMaintenance={deleteVehicleMaintenance} />} />,
     Electricity: <ElectricityPage readings={data.electricityReadings ?? []} onSave={saveElectricityReading} onDelete={deleteElectricityReading} />,

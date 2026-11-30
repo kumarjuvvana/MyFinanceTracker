@@ -1554,6 +1554,47 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .family-avatar{background:#2b3d30;color:#a6c1a8}
 .app-shell.dark .family-details>div{border-color:#343d35}
 .app-shell.dark .family-contact a{color:#a6c1a8}
+.family-person-picker{position:relative}
+.family-person-picker-options{position:absolute;z-index:30;top:calc(100% + 4px);left:0;right:0;display:grid;max-height:220px;overflow:auto;padding:4px;border:1px solid #dfe5dc;border-radius:9px;background:#fff;box-shadow:0 10px 24px #17231820}
+.family-person-picker-options button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:8px;border:0;border-radius:6px;background:transparent;text-align:left;color:#414a42;cursor:pointer}
+.family-person-picker-options button:hover,.family-person-picker-options button[aria-selected="true"]{background:#edf4ee}
+.family-person-picker-options button strong{font-size:11px}
+.family-person-picker-options button span,.family-person-picker-empty{font-size:9px;color:#858d83}
+.family-person-picker-empty{padding:8px}
+.family-root-hint{margin:0;padding:10px;border-radius:8px;background:#f4f6f2;color:#667066;font-size:10px}
+.family-relationship-manager{display:grid;gap:18px}
+.family-relationship-form,.family-relationship-list{display:grid;gap:10px}
+.family-relationship-form h3,.family-relationship-list h3,.family-tree-unlinked h3{display:flex;align-items:center;gap:8px;margin:0;font:700 12px Manrope,sans-serif;color:#414a42}
+.family-relationship-list h3 span{color:#858d83;font:500 10px Inter,sans-serif}
+.family-relationship-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid #eef0ec;border-radius:9px}
+.family-relationship-row>div:first-child{display:grid;gap:4px;min-width:0}
+.family-relationship-row strong{font-size:11px;overflow-wrap:anywhere}
+.family-relationship-row span{font-size:10px;color:#858d83}
+.family-tree-root-picker{max-width:340px;margin:8px 0}
+.family-tree-panel{display:grid;gap:18px}
+.family-tree,.family-tree ul{list-style:none;margin:0;padding:0}
+.family-tree>li{position:relative}
+.family-tree ul{margin:9px 0 0 13px;padding-left:22px;border-left:1px solid #dce5da}
+.family-tree ul>li{position:relative;margin:0 0 9px}
+.family-tree ul>li:before{position:absolute;top:18px;left:-23px;width:22px;border-top:1px solid #dce5da;content:""}
+.family-tree-person{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:10px 12px;border:1px solid #e8ede6;border-radius:10px;background:#fff}
+.family-card-head>.table-actions,.family-tree-person>.table-actions{flex-wrap:wrap;justify-content:flex-end}
+.family-tree-person>div:first-child{display:grid;gap:4px;min-width:0}
+.family-tree-person>div:first-child strong{font-size:11px;overflow-wrap:anywhere}
+.family-tree-person>div:first-child span{font-size:9px;color:#858d83;overflow-wrap:anywhere}
+.family-tree-root>.family-tree-person{border-color:#cddfca;background:#f5faf3}
+.family-tree-unlinked{display:grid;gap:10px}
+.family-tree-unlinked>.family-tree>li{margin:0 0 8px}
+.app-shell.dark .family-person-picker-options{border-color:#39423a;background:#202520}
+.app-shell.dark .family-person-picker-options button{color:#d7dfd7}
+.app-shell.dark .family-person-picker-options button:hover,.app-shell.dark .family-person-picker-options button[aria-selected="true"]{background:#2b3d30}
+.app-shell.dark .family-person-picker-options button span,.app-shell.dark .family-person-picker-empty,.app-shell.dark .family-relationship-row span,.app-shell.dark .family-tree-person>div:first-child span{color:#a7b0a7}
+.app-shell.dark .family-root-hint{background:#262d27;color:#a7b0a7}
+.app-shell.dark .family-relationship-form h3,.app-shell.dark .family-relationship-list h3,.app-shell.dark .family-tree-unlinked h3{color:#d8e0d8}
+.app-shell.dark .family-relationship-row,.app-shell.dark .family-tree-person{border-color:#343d35;background:#202520}
+.app-shell.dark .family-relationship-row strong,.app-shell.dark .family-tree-person>div:first-child strong{color:#d8e0d8}
+.app-shell.dark .family-tree-root>.family-tree-person{border-color:#49644b;background:#26352a}
+.app-shell.dark .family-tree ul,.app-shell.dark .family-tree ul>li:before{border-color:#3a493b}
 .education-list{display:grid;gap:14px}
 .education-card{min-width:0;padding:12px 16px}
 .education-card-head,.education-card-title,.education-card-actions{display:flex;align-items:center;gap:10px}

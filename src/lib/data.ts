@@ -1,6 +1,7 @@
-import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DASHBOARD_WIDGETS, DARK_THEMES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE_TYPES, EDUCATION_LEVELS, EXERCISE_DAYPARTS, EXERCISE_INTENSITIES, FAVORITABLE_PAGES, FONT_FAMILIES, MAX_EXTERNAL_APP_FIELDS, MAX_EXTERNAL_APPS, MORNING_EXERCISE_OPTIONS, REMINDER_CATEGORIES, VISUAL_THEMES, DEFAULT_TRACKER_PREFERENCES, type AssetRecord, type BankAccount, type Category, type CookingLog, type CookingPlan, type CookingRecipe, type CredentialRecord, type Currency, type DailyBibleReading, type DailyPrayerLog, type DevotionalEntry, type DevotionalResource, type DevotionalSong, type DocumentAttachment, type EducationFeeType, type EducationRecord, type ElectricityReading, type ExerciseDaypart, type ExerciseIntensity, type FamilyMember, type IssueRecord, type LearningRecord, type MindfulHabit, type MindfulnessLog, type MorningExerciseLog, type Page, type PersonalEducationRecord, type PersonalRecord, type PrayerRequest, type ProfessionalQualification, type ProfessionalSkill, type Product, type PromptRecord, type Purchase, type Reminder, type SavedReportSection, type StockQuoteSnapshot, type Store, type StudentEducationPlan, type StudentProfile, type SubscriptionAccount, type TrackerData, type TrackedStock, type TrainingSession, type Vehicle, type VehicleJourney, type VehicleMaintenance, type WorkExperience } from "../types.js";
+import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DASHBOARD_WIDGETS, DARK_THEMES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE_TYPES, EDUCATION_LEVELS, EXERCISE_DAYPARTS, EXERCISE_INTENSITIES, FAMILY_RELATIONSHIP_CATEGORIES, FAVORITABLE_PAGES, FONT_FAMILIES, MAX_EXTERNAL_APP_FIELDS, MAX_EXTERNAL_APPS, MORNING_EXERCISE_OPTIONS, REMINDER_CATEGORIES, VISUAL_THEMES, DEFAULT_TRACKER_PREFERENCES, type AssetRecord, type BankAccount, type Category, type CookingLog, type CookingPlan, type CookingRecipe, type CredentialRecord, type Currency, type DailyBibleReading, type DailyPrayerLog, type DevotionalEntry, type DevotionalResource, type DevotionalSong, type DocumentAttachment, type EducationFeeType, type EducationRecord, type ElectricityReading, type ExerciseDaypart, type ExerciseIntensity, type FamilyMember, type FamilyRelationshipCategory, type FamilyRelationshipLink, type IssueRecord, type LearningRecord, type MindfulHabit, type MindfulnessLog, type MorningExerciseLog, type Page, type PersonalEducationRecord, type PersonalRecord, type PrayerRequest, type ProfessionalQualification, type ProfessionalSkill, type Product, type PromptRecord, type Purchase, type Reminder, type SavedReportSection, type StockQuoteSnapshot, type Store, type StudentEducationPlan, type StudentProfile, type SubscriptionAccount, type TrackerData, type TrackedStock, type TrainingSession, type Vehicle, type VehicleJourney, type VehicleMaintenance, type WorkExperience } from "../types.js";
 import { DESIGN_THEMES } from "../types.js";
 import { DOCUMENT_FILE_TYPES, isDocumentFileAttachment, isDocumentStoragePath, MAX_DOCUMENT_ATTACHMENTS, MAX_DOCUMENT_FILE_BYTES } from "./documentFiles.js";
+import { backfillFamilyRelationships, inverseFamilyRelationship, isFamilyRelationshipCategory } from "./familyRelationships.js";
 
 export const STORAGE_KEY = "daybook-shopping-tracker";
 export const STORAGE_VERSION = 1;
@@ -56,6 +57,35 @@ export function makeSeedData(): TrackerData {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isValidFamilyRelationships(value: unknown, familyMembers: unknown): boolean {
+  if (value === undefined) return true;
+  if (!Array.isArray(value)) return false;
+  if (!Array.isArray(familyMembers)) return value.length === 0 && familyMembers === undefined;
+  const memberIds = new Set(familyMembers.filter(isRecord).map((member) => member.id).filter((id): id is string => typeof id === "string"));
+  const parsedLinks = new Map<string, FamilyRelationshipLink>();
+
+  for (const entry of value as unknown[]) {
+    if (!isRecord(entry) ||
+      typeof entry.sourcePersonId !== "string" || !memberIds.has(entry.sourcePersonId) ||
+      typeof entry.targetPersonId !== "string" || !memberIds.has(entry.targetPersonId) ||
+      entry.sourcePersonId === entry.targetPersonId ||
+      !isFamilyRelationshipCategory(entry.category) ||
+      (entry.specificRole !== undefined && (typeof entry.specificRole !== "string" || entry.specificRole.length > 120))) return false;
+    const category: FamilyRelationshipCategory = entry.category;
+    const key = `${entry.sourcePersonId}\u0000${entry.targetPersonId}`;
+    if (parsedLinks.has(key)) return false;
+    parsedLinks.set(key, {
+      sourcePersonId: entry.sourcePersonId,
+      targetPersonId: entry.targetPersonId,
+      category,
+      ...(typeof entry.specificRole === "string" ? { specificRole: entry.specificRole } : {}),
+    });
+  }
+
+  return [...parsedLinks.values()].every((link) =>
+    parsedLinks.get(`${link.targetPersonId}\u0000${link.sourcePersonId}`)?.category === inverseFamilyRelationship(link.category));
 }
 
 function isValidSavedReportViews(value: unknown): boolean {
@@ -954,18 +984,15 @@ export function validateData(value: unknown): value is TrackerData {
     (Array.isArray(value.familyMembers) && value.familyMembers.every((entry) =>
       isRecord(entry) && typeof entry.id === "string" && entry.id.length > 0 &&
       typeof entry.name === "string" && entry.name.trim().length > 0 &&
-      (entry.relationship === "Self" || entry.relationship === "Spouse" || entry.relationship === "Child" ||
-        entry.relationship === "Parent" || entry.relationship === "Sibling" || entry.relationship === "Grandparent" ||
-        entry.relationship === "Grandchild" || entry.relationship === "Aunt / Uncle" || entry.relationship === "Cousin" ||
-        entry.relationship === "In-law" || entry.relationship === "Other") &&
+      (entry.relationship === "Self" || FAMILY_RELATIONSHIP_CATEGORIES.some((category) => category === entry.relationship)) &&
       typeof entry.relationshipDetail === "string" &&
-      (entry.relationship !== "Other" || entry.relationshipDetail.trim().length > 0) &&
       (entry.birthYear === null || (typeof entry.birthYear === "number" && Number.isInteger(entry.birthYear) && entry.birthYear >= 1800 && entry.birthYear <= new Date().getFullYear())) &&
       typeof entry.birthPlace === "string" && typeof entry.currentResidence === "string" &&
       typeof entry.phone === "string" && typeof entry.email === "string" &&
       typeof entry.education === "string" && typeof entry.institution === "string" &&
       typeof entry.occupation === "string" && typeof entry.organization === "string" &&
       typeof entry.notes === "string"));
+  const familyRelationshipsOk = isValidFamilyRelationships(value.familyRelationships, value.familyMembers);
   const personalRecordsOk = value.personalRecords === undefined || (Array.isArray(value.personalRecords) && value.personalRecords.every((entry) =>
     isRecord(entry) && typeof entry.id === "string" && typeof entry.title === "string" &&
     (entry.type === "Identity" || entry.type === "Insurance" || entry.type === "License" ||
@@ -1108,7 +1135,12 @@ export function validateData(value: unknown): value is TrackerData {
       const collectionsOk = Object.entries(entry.snapshot).every(([key, records]) =>
         archiveCollections.includes(key) && Array.isArray(records) &&
         records.every((record) => isRecord(record) || typeof record === "string"));
-      return collectionsOk && validateData({ ...value, ...entry.snapshot, archivedRecords: [] });
+      return collectionsOk && validateData({
+        ...value,
+        ...entry.snapshot,
+        familyRelationships: entry.snapshot.familyMembers ? [] : value.familyRelationships,
+        archivedRecords: [],
+      });
     }));
   const credentialVaultOk = value.credentialVault === undefined || (() => {
     const vault = value.credentialVault;
@@ -1144,6 +1176,7 @@ export function validateData(value: unknown): value is TrackerData {
     !devotionalEntriesOk || !dailyBibleReadingsOk || !dailyPrayerLogsOk || !devotionalResourcesOk || !devotionalSongsOk || !prayerRequestsOk || !cookingRecipesOk || !cookingLogsOk || !cookingPlansOk || !issueRecordsOk ||
     !personalEducationOk || !professionalQualificationsOk || !workExperiencesOk || !professionalSkillsOk || !familyMembersOk || !personalRecordsOk || !documentsOk || !promptRecordsOk || !mindfulHabitsOk || !mindfulnessLogsOk || !morningExerciseLogsOk || !morningExerciseActivitiesOk ||
     !archivedRecordsOk || !bankAccountsOk || !credentialRecordsOk ||
+    !familyRelationshipsOk ||
     !credentialVaultOk) return false;
   if (Array.isArray(value.stores) && new Set((value.stores as Store[]).map((store) => store.id)).size !== value.stores.length) return false;
   if (Array.isArray(value.bankAccounts) &&
@@ -1343,6 +1376,9 @@ export function normalizeTrackerData(data: TrackerData): TrackerData {
     workExperiences: data.workExperiences ?? [],
     professionalSkills: data.professionalSkills ?? [],
     familyMembers: data.familyMembers ?? [],
+    familyRelationships: data.familyRelationships === undefined
+      ? backfillFamilyRelationships(data.familyMembers ?? [])
+      : data.familyRelationships,
     archivedRecords: data.archivedRecords ?? [],
     personalRecords: (data.personalRecords ?? []).map((record) => ({
       ...record,

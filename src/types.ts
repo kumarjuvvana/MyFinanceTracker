@@ -990,18 +990,28 @@ export interface ProfessionalSkill {
   notes: string;
 }
 
-export type FamilyRelationship =
-  | "Self"
-  | "Spouse"
-  | "Child"
-  | "Parent"
-  | "Sibling"
-  | "Grandparent"
-  | "Grandchild"
-  | "Aunt / Uncle"
-  | "Cousin"
-  | "In-law"
-  | "Other";
+export const FAMILY_RELATIONSHIP_CATEGORIES = [
+  "Spouse",
+  "Child",
+  "Parent",
+  "Sibling",
+  "Grandparent",
+  "Grandchild",
+  "Aunt / Uncle",
+  "Cousin",
+  "In-law",
+  "Other",
+] as const;
+
+export type FamilyRelationshipCategory = (typeof FAMILY_RELATIONSHIP_CATEGORIES)[number];
+export type FamilyRelationship = "Self" | FamilyRelationshipCategory;
+
+export interface FamilyRelationshipLink {
+  sourcePersonId: string;
+  targetPersonId: string;
+  category: FamilyRelationshipCategory;
+  specificRole?: string;
+}
 
 export interface FamilyMember {
   id: string;
@@ -1199,6 +1209,7 @@ export interface TrackerData {
   workExperiences?: WorkExperience[];
   professionalSkills?: ProfessionalSkill[];
   familyMembers?: FamilyMember[];
+  familyRelationships?: FamilyRelationshipLink[];
   archivedRecords?: ArchivedRecord[];
   personalRecords?: PersonalRecord[];
   documents?: DocumentAttachment[];
