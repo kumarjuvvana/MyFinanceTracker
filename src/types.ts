@@ -1037,6 +1037,7 @@ export interface FamilyMember {
   sex?: FamilySex;
   birthYear: number | null;
   dateOfBirth?: string;
+  marriageDate?: string;
   birthPlace: string;
   currentResidence: string;
   phone: string;

@@ -14747,6 +14747,7 @@ function FamilyMemberModal({ initial, copySource, members, relationships, rootPe
   const [sex, setSex] = useState<FamilySex>(initial?.sex ?? copySource?.sex ?? "Unspecified");
   const [birthYear, setBirthYear] = useState((initial?.birthYear ?? copySource?.birthYear)?.toString() ?? "");
   const [dateOfBirth, setDateOfBirth] = useState(initial?.dateOfBirth ?? copySource?.dateOfBirth ?? "");
+  const [marriageDate, setMarriageDate] = useState(initial?.marriageDate ?? copySource?.marriageDate ?? "");
   const [birthPlace, setBirthPlace] = useState(initial?.birthPlace ?? copySource?.birthPlace ?? "");
   const [currentResidence, setCurrentResidence] = useState(initial?.currentResidence ?? copySource?.currentResidence ?? "");
   const [phone, setPhone] = useState(initial?.phone ?? copySource?.phone ?? "");
@@ -14822,6 +14823,14 @@ function FamilyMemberModal({ initial, copySource, members, relationships, rootPe
       setError("Enter a valid date of birth that is not in the future.");
       return;
     }
+    if (marriageDate && (
+      !/^\d{4}-\d{2}-\d{2}$/.test(marriageDate) ||
+      Number.isNaN(Date.parse(`${marriageDate}T00:00:00`)) ||
+      new Date(`${marriageDate}T00:00:00`).toISOString().slice(0, 10) !== marriageDate
+    )) {
+      setError("Enter a valid marriage date.");
+      return;
+    }
     const normalizedEducation = educationDetails
       .map((detail) => ({ ...detail, qualification: detail.qualification.trim(), institution: detail.institution.trim() }))
       .filter((detail) => detail.qualification || detail.institution);
@@ -14847,6 +14856,7 @@ function FamilyMemberModal({ initial, copySource, members, relationships, rootPe
       sex,
       birthYear: dateOfBirth ? Number(dateOfBirth.slice(0, 4)) : parsedBirthYear,
       dateOfBirth,
+      marriageDate: marriageDate || undefined,
       birthPlace: birthPlace.trim(),
       currentResidence: currentResidence.trim(),
       phone: phone.trim(),
@@ -14868,7 +14878,8 @@ function FamilyMemberModal({ initial, copySource, members, relationships, rootPe
         <FamilyPersonPicker members={members.filter((member) => member.id !== initial?.id)} value={anchorPersonId} onChange={changeAnchorPerson} label="Parent / anchor person" placeholder="Search people in the directory..." allowEmpty />
         {anchorPersonId
           ? <><Field label="Relationship to anchor person"><Select value={relationship} onChange={(event) => changeAnchorRelationship(event.target.value as FamilyRelationshipCategory)}>{FAMILY_RELATIONSHIP_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</Select></Field>
-            <Field label="Specific role (optional)"><Input maxLength={120} placeholder="e.g. Father, older sister, daughter" value={relationshipDetail} onChange={(event) => setRelationshipDetail(event.target.value)} /></Field></>
+            <Field label="Specific role (optional)"><Input maxLength={120} placeholder="e.g. Father, older sister, daughter" value={relationshipDetail} onChange={(event) => setRelationshipDetail(event.target.value)} /></Field>
+            {relationship === "Spouse" && <Field label="Marriage date (optional)"><Input type="date" min="1800-01-01" value={marriageDate} onChange={(event) => setMarriageDate(event.target.value)} /></Field>}</>
           : <p className="family-root-hint full">{initial ? "No parent or anchor is linked. Choose a person above to place them in the family tree." : "This person will be added without an anchor. You can link them to others later."}</p>}
       </>
       <Field label="Relation to root user">
@@ -15143,7 +15154,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     const children = (treeChildren.get(member.id) ?? []).filter((child) => includedTreeMembers.has(child.id));
     return <li key={member.id}>
       <div className="family-tree-person">
-        <div><strong>{member.name}</strong><span>{relationshipLabelFor(member)}</span></div>
+        <div><strong>{member.name}</strong><span>{relationshipLabelFor(member)}</span>{member.relationship === "Spouse" && member.marriageDate && <span>Married {new Date(`${member.marriageDate}T12:00:00`).toLocaleDateString()}</span>}</div>
         {memberActions(member)}
       </div>
       {children.length > 0 && <ul>{children.map(renderTreeMember)}</ul>}
@@ -15189,17 +15200,18 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
       : <div className="family-record-groups">{familyGroups.map((group) => <section key={group.title || "all-members"}>
       {group.title && <h2 className="shopping-record-group-title">{group.title}<span>{group.members.length}</span></h2>}
       {view === "table" ? <Card className="table-card"><table className="data-table mobile-card-table">
-        <thead><tr><th>Name</th><th>Relationship</th><th>Birth year / age</th><th>Residence</th><th>Contact</th><th>Education / work</th><th><span className="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th>Name</th><th>Relationship</th><th>Birth year / age</th><th>Marriage date</th><th>Residence</th><th>Contact</th><th>Education / work</th><th><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>{group.members.map((member) => <tr key={member.id}>
           <td data-label="Name"><strong>{member.name}</strong></td><td data-label="Relationship">{relationshipLabelFor(member)}</td>
-          <td data-label="Birth year / age">{member.birthYear ?? "—"}{member.birthYear !== null && <small className="family-age-cell">Age {familyAge(member, currentDate)}</small>}{member.sex && member.sex !== "Unspecified" && <small className="family-age-cell">{member.sex}</small>}</td><td data-label="Residence">{member.currentResidence || "—"}</td>
+          <td data-label="Birth year / age">{member.birthYear ?? "—"}{member.birthYear !== null && <small className="family-age-cell">Age {familyAge(member, currentDate)}</small>}{member.sex && member.sex !== "Unspecified" && <small className="family-age-cell">{member.sex}</small>}</td>
+          <td data-label="Marriage date">{member.relationship === "Spouse" && member.marriageDate ? new Date(`${member.marriageDate}T12:00:00`).toLocaleDateString() : "—"}</td><td data-label="Residence">{member.currentResidence || "—"}</td>
           <td data-label="Contact">{[member.phone, member.email].filter(Boolean).join(" · ") || "—"}</td>
           <td data-label="Education / work">{[member.education, member.institution, member.occupation, member.organization].filter(Boolean).join(" · ") || "—"}</td>
           <td data-label="Actions">{memberActions(member)}</td>
         </tr>)}</tbody>
       </table></Card> : <div className={`family-list${view === "grid" ? " record-grid-layout" : ""}`}>{group.members.map((member) => <Card className="family-card" key={member.id}>
       <div className="family-card-head"><div className="family-card-title"><div className="family-avatar"><UsersRound size={17} /></div><div><h2>{member.name}</h2><p>{relationshipLabelFor(member)}{member.sex && member.sex !== "Unspecified" ? ` · ${member.sex}` : ""}{member.birthYear !== null ? ` · Born ${member.birthYear} · Age ${familyAge(member, currentDate)}` : ""}</p></div></div>{memberActions(member)}</div>
-      <div className="family-details">{member.birthPlace && <div><span>Place of birth</span><strong>{member.birthPlace}</strong></div>}{member.currentResidence && <div><span>Current residence</span><strong>{member.currentResidence}</strong></div>}{(member.educationDetails?.length || member.education) && <div><span>Education</span><strong>{(member.educationDetails?.length ? member.educationDetails : [{ qualification: member.education, institution: member.institution }]).map((detail) => [detail.qualification, detail.institution].filter(Boolean).join(" · ")).filter(Boolean).join(" / ")}</strong></div>}{(member.professionalDetails?.length || member.occupation) && <div><span>Professional</span><strong>{(member.professionalDetails?.length ? member.professionalDetails : [{ role: member.occupation, organization: member.organization }]).map((detail) => [detail.role, detail.organization].filter(Boolean).join(" · ")).filter(Boolean).join(" / ")}</strong></div>}</div>
+      <div className="family-details">{member.relationship === "Spouse" && member.marriageDate && <div><span>Marriage date</span><strong>{new Date(`${member.marriageDate}T12:00:00`).toLocaleDateString()}</strong></div>}{member.birthPlace && <div><span>Place of birth</span><strong>{member.birthPlace}</strong></div>}{member.currentResidence && <div><span>Current residence</span><strong>{member.currentResidence}</strong></div>}{(member.educationDetails?.length || member.education) && <div><span>Education</span><strong>{(member.educationDetails?.length ? member.educationDetails : [{ qualification: member.education, institution: member.institution }]).map((detail) => [detail.qualification, detail.institution].filter(Boolean).join(" · ")).filter(Boolean).join(" / ")}</strong></div>}{(member.professionalDetails?.length || member.occupation) && <div><span>Professional</span><strong>{(member.professionalDetails?.length ? member.professionalDetails : [{ role: member.occupation, organization: member.organization }]).map((detail) => [detail.role, detail.organization].filter(Boolean).join(" · ")).filter(Boolean).join(" / ")}</strong></div>}</div>
       {(member.phone || member.email) && <div className="family-contact">{member.phone && <span>Phone: {member.phone}</span>}{member.email && <a href={`mailto:${member.email}`}>Email: {member.email}</a>}</div>}
       {member.notes && <p className="family-notes"><LinkifiedText>{member.notes}</LinkifiedText></p>}
       </Card>)}</div>}

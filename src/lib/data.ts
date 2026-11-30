@@ -106,6 +106,11 @@ function isValidFamilyMember(value: unknown): boolean {
       Number.isNaN(Date.parse(`${value.dateOfBirth}T00:00:00`)) ||
       new Date(`${value.dateOfBirth}T00:00:00`).toISOString().slice(0, 10) !== value.dateOfBirth ||
       value.dateOfBirth > today())) ||
+    (value.marriageDate !== undefined && value.marriageDate !== "" && (typeof value.marriageDate !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(value.marriageDate) ||
+      value.marriageDate < "1800-01-01" ||
+      Number.isNaN(Date.parse(`${value.marriageDate}T00:00:00`)) ||
+      new Date(`${value.marriageDate}T00:00:00`).toISOString().slice(0, 10) !== value.marriageDate)) ||
     typeof value.birthPlace !== "string" || typeof value.currentResidence !== "string" ||
     typeof value.phone !== "string" || typeof value.email !== "string" ||
     typeof value.education !== "string" || typeof value.institution !== "string" ||
