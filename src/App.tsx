@@ -10256,13 +10256,13 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
         return `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`;
       })()
       : "";
-    const throughDate = targetEndDate && targetEndDate < today() ? targetEndDate : today();
+    const throughDate = today();
     const elapsedDays = startDate && throughDate >= startDate
       ? Math.floor((Date.parse(`${throughDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86_400_000) + 1
       : 0;
     const reflectedDates = logs.filter((log) => log.completedHabitIds.includes(habit.id)).map((log) => log.date);
     const completedDates = [...new Set([...(habit.completedDates ?? []), ...reflectedDates])].filter((date) =>
-      date >= startDate && date <= throughDate && (!targetEndDate || date <= targetEndDate));
+      date >= startDate && date <= throughDate);
     const progressTotal = targetDays ?? elapsedDays;
     const percent = progressTotal > 0 ? Math.min(100, Math.round(completedDates.length / progressTotal * 100)) : 0;
     return { startDate, targetDays, targetEndDate, elapsedDays, completedCount: completedDates.length, percent };
@@ -10274,7 +10274,6 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
     const canCheck = !!progress.startDate &&
       trackingDate >= progress.startDate &&
       trackingDate <= today() &&
-      (!progress.targetEndDate || trackingDate <= progress.targetEndDate) &&
       !reflectedOnDate;
     return { checked, reflectedOnDate, canCheck };
   }
@@ -10325,7 +10324,7 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
         </div>
         <div className="habit-progress-track" role="progressbar" aria-label={`${habit.title} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent}><span style={{ width: `${progress.percent}%` }} /></div>
         {!progress.startDate && <small className="habit-tracker-hint">Edit this habit to set its start date before tracking check-ins.</small>}
-        {targetReached && <small className="habit-tracker-hint">The target period ended. Edit the duration or extend it to continue tracking.</small>}
+        {targetReached && <small className="habit-tracker-hint">The target duration ended, but this habit stays active. Keep tracking or archive it when you are done.</small>}
       </div>
       <div className="habit-tracker-actions">
         <label className="habit-day-check"><input type="checkbox" aria-label={`Mark ${habit.title} complete on ${trackingDate}`} checked={checked} disabled={!canCheck} onChange={() => toggleHabitDate(habit)} /><span>{checkInLabel}</span></label>
