@@ -133,6 +133,20 @@ function daysInMonth(year: string, month: string) {
   return [4, 6, 9, 11].includes(monthNumber) ? 30 : 31;
 }
 
+function normalizeCalendarDate(value: string): string | null {
+  if (!value) return "";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const normalizedDay = Math.min(day, daysInMonth(String(year), String(month)));
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(normalizedDay).padStart(2, "0")}`;
+}
+
 export function DateInput({ value, onValueChange, className = "", required = false, disabled = false, min, max, autoFocus = false, ...props }: DateInputProps) {
   const [mobile, setMobile] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches);
   const [parts, setParts] = useState(() => parseDateParts(value));
@@ -164,8 +178,16 @@ export function DateInput({ value, onValueChange, className = "", required = fal
 
   const monthLabel = props["aria-label"] || "Date";
   const mobileRequired = mobile && (required || Boolean(parts.year || parts.month || parts.day));
+  function handleNativeDateChange(nextValue: string) {
+    const normalizedValue = normalizeCalendarDate(nextValue);
+    if (normalizedValue === null) return;
+    if (!normalizedValue || ((!min || normalizedValue >= min) && (!max || normalizedValue <= max))) {
+      onValueChange(normalizedValue);
+    }
+  }
+
   return <div className={`date-input ${className}`}>
-    <input {...props} className="field date-input-native" type="date" value={value} autoFocus={autoFocus && !mobile} required={required && !mobile} disabled={disabled} min={min} max={max} onChange={(event) => onValueChange(event.target.value)} />
+    <input {...props} className="field date-input-native" type="date" value={value} autoFocus={autoFocus && !mobile} required={required && !mobile} disabled={disabled} min={min} max={max} onChange={(event) => handleNativeDateChange(event.target.value)} />
     <div className="date-input-mobile" role="group" aria-label={monthLabel}>
       <select className="field" aria-label={`${monthLabel} month`} value={parts.month} required={mobileRequired} disabled={disabled} onChange={(event) => updatePart("month", event.target.value)}>
         <option value="">Month</option>
