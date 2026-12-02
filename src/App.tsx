@@ -12,7 +12,7 @@ import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
 import { PdfDocumentViewer } from "./components/PdfDocumentViewer";
 import { DocumentAnalysisPanel } from "./components/DocumentAnalysisPanel";
 import { activityLinkHref, createId, exportCsv, exportCsvRows, formatCurrency as formatMoney, isSafeActivityLink, isSafeExternalLink, monthKey, normalizeTrackerData, STORAGE_KEY, today, validateData } from "./lib/data";
-import { checkSession, loadSharedData, saveSharedData, saveSharedPreferences, signIn, signOut, validateAccessPassword } from "./lib/dataApi";
+import { checkSession, loadSharedData, saveSharedData, saveSharedPreferences, signIn, signOut, syncBankBalances, validateAccessPassword, type BankBalanceSyncResult } from "./lib/dataApi";
 import { loadCookingInventory, saveCookingInventory } from "./lib/cookingInventoryApi";
 import { loadImportantDates, saveImportantDates } from "./lib/importantDatesApi";
 import { deleteDocumentFile, uploadDocumentFile, type DocumentStorageUsage } from "./lib/documentApi";
@@ -16253,6 +16253,7 @@ function DirectBankAccountModal({ initial, onClose, onSave }: {
         customerService: customerService.trim(),
         notes: notes.trim(),
         currentBalance: parsedBalance,
+        currentOutstanding: initial?.currentOutstanding ?? null,
         balanceAsOfDate: balanceAsOfDate.trim(),
         importedTransactions: initial?.importedTransactions ?? [],
       });
@@ -16270,7 +16271,7 @@ function DirectBankAccountModal({ initial, onClose, onSave }: {
       <div className="form-grid">
         <Field label="Bank name"><Input required maxLength={120} autoComplete="off" value={bankName} onChange={(event) => setBankName(event.target.value)} /></Field>
         <Field label="Account holder"><Input required maxLength={160} autoComplete="off" value={accountHolder} onChange={(event) => setAccountHolder(event.target.value)} /></Field>
-        <Field label="Account type"><Select value={accountType} onChange={(event) => setAccountType(event.target.value)}><option>Savings</option><option>Checking / current</option><option>Salary</option><option>Joint</option><option>Fixed deposit</option><option>Other</option></Select></Field>
+        <Field label="Account type"><Select value={accountType} onChange={(event) => setAccountType(event.target.value)}><option>Savings</option><option>Checking / current</option><option>Salary</option><option>Credit card</option><option>Joint</option><option>Fixed deposit</option><option>Other</option></Select></Field>
         <div className="field-wrap"><label className="field-label" htmlFor="direct-bank-account-number">Account number</label><div className="credential-secret-field"><Input id="direct-bank-account-number" required maxLength={100} autoComplete="off" type={showAccountNumber ? "text" : "password"} value={accountNumber} onChange={(event) => setAccountNumber(event.target.value)} /><button className="icon-button" type="button" aria-label={showAccountNumber ? "Hide account number" : "Show account number"} onClick={() => setShowAccountNumber((visible) => !visible)}>{showAccountNumber ? <EyeOff size={15} /> : <Eye size={15} />}</button></div></div>
         <Field label="IFSC / routing code"><Input maxLength={80} autoComplete="off" value={routingCode} onChange={(event) => setRoutingCode(event.target.value)} /></Field>
         <Field label="Branch"><Input maxLength={160} value={branch} onChange={(event) => setBranch(event.target.value)} /></Field>
@@ -16286,11 +16287,12 @@ function DirectBankAccountModal({ initial, onClose, onSave }: {
   </Modal>;
 }
 
-function BankAccountsPage({ accounts, onNavigate, onSave, onArchive }: {
+function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
   accounts: BankAccount[];
   onNavigate: (page: Page) => void;
   onSave: (account: BankAccount) => Promise<void>;
   onArchive: (account: BankAccount) => Promise<void>;
+  onSync: () => Promise<BankBalanceSyncResult>;
 }) {
   const savedView = useSavedScreenView("bank-accounts");
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
@@ -16302,13 +16304,33 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive }: {
   const [visibleAccountNumbers, setVisibleAccountNumbers] = useState<Set<string>>(new Set());
   const [editor, setEditor] = useState<BankAccount | null | undefined>(undefined);
   const [error, setError] = useState("");
+  const [syncing, setSyncing] = useState(false);
+  const [syncReport, setSyncReport] = useState("");
+  const [lastSync, setLastSync] = useState<{ syncedAt: string; updatedCount: number } | null>(() => {
+    try {
+      const saved = localStorage.getItem("bank-balance-sync");
+      if (!saved) return null;
+      const parsed: unknown = JSON.parse(saved);
+      if (typeof parsed === "object" && parsed !== null && "syncedAt" in parsed &&
+        typeof parsed.syncedAt === "string" && Number.isFinite(Date.parse(parsed.syncedAt)) &&
+        "updatedCount" in parsed && typeof parsed.updatedCount === "number" &&
+        Number.isInteger(parsed.updatedCount) && parsed.updatedCount >= 0) {
+        return { syncedAt: parsed.syncedAt, updatedCount: parsed.updatedCount };
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  });
   const query = search.trim().toLocaleLowerCase();
   const banks = [...new Set(accounts.map((account) => account.bankName))].sort((a, b) => a.localeCompare(b));
   const accountTypes = [...new Set(accounts.map((account) => account.accountType))].sort((a, b) => a.localeCompare(b));
   const filteredAccounts = accounts.filter((account) =>
     (bankFilter === "All banks" || account.bankName === bankFilter) &&
     (accountTypeFilter === "All account types" || account.accountType === accountTypeFilter) &&
-    (balanceFilter === "All balances" || (balanceFilter === "Balance recorded" ? account.currentBalance != null : account.currentBalance == null)) && [
+    (balanceFilter === "All balances" || (balanceFilter === "Balance recorded"
+      ? account.currentBalance != null || account.currentOutstanding != null
+      : account.currentBalance == null && account.currentOutstanding == null)) && [
     account.bankName, account.accountHolder, account.accountType, account.accountNumber,
     account.routingCode, account.branch, account.website, account.customerService, account.notes,
   ].some((value) => value.toLocaleLowerCase().includes(query)));
@@ -16325,14 +16347,49 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive }: {
     account.currentBalance == null ? [] : [account.currentBalance]);
   const totalReportedBalance = reportedBalances.reduce((total, balance) => total + balance, 0);
 
+  async function syncBalances() {
+    setSyncing(true);
+    setError("");
+    setSyncReport("");
+    try {
+      const result = await onSync();
+      const summary = { syncedAt: result.syncedAt, updatedCount: result.updatedCount };
+      setLastSync(summary);
+      setSyncReport(result.unmatched.length
+        ? `Updated ${result.updatedCount} ${result.updatedCount === 1 ? "account" : "accounts"}. ${result.unmatched.length} unmatched or excluded: ${result.unmatched.map((entry) => `${entry.bank} · ${entry.name} (${entry.last4}): ${entry.reason}`).join(" ")}`
+        : `Updated ${result.updatedCount} ${result.updatedCount === 1 ? "account" : "accounts"}.`);
+      try {
+        localStorage.setItem("bank-balance-sync", JSON.stringify(summary));
+      } catch {
+        setError("Bank balances synced, but this browser could not save the Last Synced badge.");
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not sync bank balances.");
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   return <>
     <PageHeading eyebrow="Finance" title="Bank accounts" subtitle="Quick-reference details for your bank accounts." action={<Button onClick={() => setEditor(null)}><Plus size={15} />Add bank account</Button>} />
+    <div className="toolbar" style={{ justifyContent: "flex-start", marginBottom: 16 }}>
+      <Button type="button" variant="outline" disabled={syncing} onClick={() => void syncBalances()}>
+        {syncing ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />}
+        {syncing ? "Syncing bank balances..." : "Sync Bank Balances"}
+      </Button>
+      <Badge tone={lastSync ? "green" : "neutral"}>
+        {lastSync
+          ? <>Last Synced <time dateTime={lastSync.syncedAt}>{new Date(lastSync.syncedAt).toLocaleString()}</time> · {lastSync.updatedCount} updated</>
+          : "Last Synced: never"}
+      </Badge>
+    </div>
     <nav className="student-profile-tabs" aria-label="Finance account sections">
       <Button variant="primary" aria-pressed="true"><Landmark size={14} />Bank accounts</Button>
       <Button variant="outline" onClick={() => onNavigate("Account credentials")}><KeyRound size={14} />Account credentials</Button>
     </nav>
     <div className="alert"><Landmark size={15} style={{ flex: "none", marginTop: 1 }} /><span>These details, dated balance snapshots, and imported transaction details are stored in a readable Supabase table and included in JSON backups. Anyone with database/service-role access can read them. Account numbers are masked on screen by default. Never store PINs, passwords, one-time codes, or recovery codes.</span></div>
     {error && <div className="alert alert-error" role="alert">{error}</div>}
+    {syncReport && <div className="alert" role="status">{syncReport}</div>}
     {reportedBalances.length > 0 && <div className="asset-total-list"><Card className="asset-total-card"><div><span>Total reported balance · INR</span><strong>{new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(totalReportedBalance)}</strong></div><div><span>Accounts with a balance snapshot</span><strong>{reportedBalances.length} of {filteredAccounts.length}</strong></div></Card></div>}
     <div className="toolbar filter-toolbar shopping-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search bank accounts" placeholder="Search bank, account holder, branch, code..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
@@ -16354,7 +16411,9 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive }: {
         <tbody>{group.accounts.map((account) => <tr key={account.id}>
           <td data-label="Bank"><strong>{account.bankName}</strong></td><td data-label="Holder">{account.accountHolder}</td><td data-label="Type">{account.accountType}</td>
           <td data-label="Account number"><span>{visibleAccountNumbers.has(account.id) ? account.accountNumber : `•••• •••• ${account.accountNumber.slice(-4)}`}</span><button type="button" className="icon-button" aria-label={visibleAccountNumbers.has(account.id) ? `Hide ${account.bankName} account number` : `Show ${account.bankName} account number`} onClick={() => setVisibleAccountNumbers((visible) => { const next = new Set(visible); if (next.has(account.id)) next.delete(account.id); else next.add(account.id); return next; })}>{visibleAccountNumbers.has(account.id) ? <EyeOff size={14} /> : <Eye size={14} />}</button></td>
-          <td data-label="Balance">{account.currentBalance == null ? "—" : `${new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(account.currentBalance)}${account.balanceAsOfDate ? ` · ${dateLabel(account.balanceAsOfDate)}` : ""}`}</td><td data-label="Branch">{account.branch || "—"}</td>
+          <td data-label="Balance">{account.currentOutstanding != null
+            ? `Outstanding ${new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(account.currentOutstanding)}${account.balanceAsOfDate ? ` · ${dateLabel(account.balanceAsOfDate)}` : ""}`
+            : account.currentBalance == null ? "—" : `${new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(account.currentBalance)}${account.balanceAsOfDate ? ` · ${dateLabel(account.balanceAsOfDate)}` : ""}`}</td><td data-label="Branch">{account.branch || "—"}</td>
           <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit ${account.bankName} bank account`} onClick={() => setEditor(account)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy ${account.bankName} bank account`} onClick={() => { if (window.confirm(`Create a copy of the ${account.bankName} bank account?`)) void onSave({ ...account, id: createId(), bankName: copyLabel(account.bankName, 120) }).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not copy the bank account.")); }}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${account.bankName} bank account`} onClick={() => { if (window.confirm(`Move the ${account.bankName} bank account to the Archive?`)) void onArchive(account).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not archive the bank account.")); }}><Trash2 size={14} /></button></div></td>
         </tr>)}</tbody>
       </table></Card> : <div className={`credential-list${view === "grid" ? " record-grid-layout" : ""}`}>{group.accounts.map((account) => <details className="credential-card compact-details" key={account.id}>
@@ -16376,7 +16435,9 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive }: {
       </div></summary>
       <div className="compact-details-body"><div className="personal-record-details">
         <div className="credential-bank-number"><span>Account number</span><div><strong>{visibleAccountNumbers.has(account.id) ? account.accountNumber : `•••• •••• ${account.accountNumber.slice(-4)}`}</strong><button type="button" className="icon-button" aria-label={visibleAccountNumbers.has(account.id) ? `Hide ${account.bankName} account number` : `Show ${account.bankName} account number`} onClick={() => setVisibleAccountNumbers((visible) => { const next = new Set(visible); if (next.has(account.id)) next.delete(account.id); else next.add(account.id); return next; })}>{visibleAccountNumbers.has(account.id) ? <EyeOff size={14} /> : <Eye size={14} />}</button></div></div>
-        {account.currentBalance != null && <div><span>Available balance</span><strong>{new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(account.currentBalance)}{account.balanceAsOfDate ? ` · as of ${dateLabel(account.balanceAsOfDate)}` : ""}</strong></div>}
+        {account.currentOutstanding != null
+          ? <div><span>Credit card outstanding</span><strong>{new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(account.currentOutstanding)}{account.balanceAsOfDate ? ` · as of ${dateLabel(account.balanceAsOfDate)}` : ""}</strong></div>
+          : account.currentBalance != null && <div><span>Available balance</span><strong>{new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(account.currentBalance)}{account.balanceAsOfDate ? ` · as of ${dateLabel(account.balanceAsOfDate)}` : ""}</strong></div>}
         {account.routingCode && <div><span>IFSC / routing code</span><strong>{account.routingCode}</strong></div>}
         {account.branch && <div><span>Branch</span><strong>{account.branch}</strong></div>}
         {account.customerService && <div><span>Customer service</span><strong>{account.customerService}</strong></div>}
@@ -18324,6 +18385,43 @@ export default function App() {
     persistUpdateQueue.current = operation.catch(() => undefined);
     return operation;
   }
+  async function syncBankAccountBalances(): Promise<BankBalanceSyncResult> {
+    if (!latestDataRef.current || !authenticatedRef.current) {
+      throw new Error("Sign in to Everyday Tracker before syncing bank balances.");
+    }
+    const hasPendingSave = saveTimer.current !== null || syncStatusRef.current !== "saved";
+    if (saveTimer.current !== null) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    await persistUpdateQueue.current;
+    await preferenceSaveQueue.current;
+    if (hasPendingSave) {
+      const saveError = await queueSave(latestDataRef.current);
+      if (saveError) throw new Error(saveError);
+    }
+
+    const result = await syncBankBalances();
+    const currentData = latestDataRef.current;
+    if (!currentData) throw new Error("Shared Daybook data is no longer available.");
+    const updatesById = new Map(result.updatedAccounts.map((account) => [account.id, account]));
+    const nextData = {
+      ...currentData,
+      bankAccounts: (currentData.bankAccounts ?? []).map((account) => {
+        const update = updatesById.get(account.id);
+        return update ? { ...account, ...update } : account;
+      }),
+    };
+    latestDataRef.current = nextData;
+    revisionRef.current = result.revision;
+    setRevision(result.revision);
+    skipNextSave.current = true;
+    setData(nextData);
+    setSyncStatus("saved");
+    setSyncMessage(`Bank balances synced. ${result.updatedCount} ${result.updatedCount === 1 ? "account" : "accounts"} updated.`);
+    setNotice("");
+    return result;
+  }
   function persistPreferenceUpdate(mutator: (previous: TrackerData) => TrackerData): Promise<void> {
     preferenceSaveCount.current += 1;
     setPreferenceSavePending(true);
@@ -19605,7 +19703,7 @@ export default function App() {
         assetManagerHiddenItems: hiddenItems,
       },
     }))} />,
-    "Bank accounts": <BankAccountsPage accounts={data.bankAccounts ?? []} onNavigate={changePage}
+    "Bank accounts": <BankAccountsPage accounts={data.bankAccounts ?? []} onNavigate={changePage} onSync={syncBankAccountBalances}
       onSave={(account) => persistUpdate((previous) => ({
         ...previous,
         bankAccounts: [account, ...(previous.bankAccounts ?? []).filter((entry) => entry.id !== account.id)],

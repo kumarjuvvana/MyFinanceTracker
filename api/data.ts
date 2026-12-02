@@ -108,7 +108,7 @@ async function supabaseRequest(path: string, init?: RequestInit): Promise<Respon
   return response;
 }
 
-async function loadStoredData(): Promise<StoredData | null> {
+export async function loadDaybookDataForServer(): Promise<StoredData | null> {
   const response = await supabaseRequest("rpc/load_daybook_data_with_devotional_songs", {
     method: "POST",
     body: JSON.stringify({}),
@@ -205,6 +205,19 @@ async function saveData(data: TrackerData, expectedRevision: string | null): Pro
   return saved.revision;
 }
 
+export async function saveDaybookDataForServer(
+  data: TrackerData,
+  expectedRevision: string,
+): Promise<string | null> {
+  const recordData = { ...data };
+  delete recordData.favoritePages;
+  delete recordData.preferences;
+  const revision = await saveData(recordData, expectedRevision);
+  if (revision === null) return null;
+  const categoriesSaved = await saveReminderCategories(data.reminderCategories ?? [], revision);
+  return categoriesSaved ? revision : null;
+}
+
 async function savePreferences(
   favoritePages: NonNullable<TrackerData["favoritePages"]>,
   preferences: NonNullable<TrackerData["preferences"]>,
@@ -283,7 +296,7 @@ export default async function dataHandler(request: ApiRequest, response: ApiResp
         respond(response, 200, { vault: await loadDatabaseConnectionVault() });
         return;
       }
-      const current = await loadStoredData();
+      const current = await loadDaybookDataForServer();
       const savedPreferences = await loadStoredPreferences();
       const baseData = current?.data ?? seedData;
       const recordData = { ...baseData };

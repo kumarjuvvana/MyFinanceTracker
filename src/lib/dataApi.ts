@@ -8,6 +8,25 @@ export interface SharedDataResponse {
   preferencesRevision: string | null;
 }
 
+export interface BankBalanceSyncResult {
+  syncedAt: string;
+  updatedCount: number;
+  updatedAccounts: Array<{
+    id: string;
+    currentBalance?: number;
+    currentOutstanding?: number;
+    balanceAsOfDate: string;
+  }>;
+  unmatched: Array<{
+    id: string;
+    bank: string;
+    name: string;
+    last4: string;
+    reason: string;
+  }>;
+  revision: string;
+}
+
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(path, {
     ...init,
@@ -32,6 +51,23 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
     throw new Error(message);
   }
   return response;
+}
+
+export async function syncBankBalances(): Promise<BankBalanceSyncResult> {
+  const response = await request("/api/sync-bank-balances", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+  const result: unknown = await response.json();
+  if (typeof result !== "object" || result === null ||
+    !("syncedAt" in result) || typeof result.syncedAt !== "string" ||
+    !("updatedCount" in result) || typeof result.updatedCount !== "number" ||
+    !("updatedAccounts" in result) || !Array.isArray(result.updatedAccounts) ||
+    !("unmatched" in result) || !Array.isArray(result.unmatched) ||
+    !("revision" in result) || typeof result.revision !== "string") {
+    throw new Error("The server returned an invalid bank balance sync response.");
+  }
+  return result as BankBalanceSyncResult;
 }
 
 export async function checkSession(): Promise<boolean> {

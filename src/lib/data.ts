@@ -1123,6 +1123,8 @@ export function validateData(value: unknown): value is TrackerData {
     typeof account.notes === "string" && account.notes.length <= 3000 &&
     (account.currentBalance === undefined || account.currentBalance === null ||
       (typeof account.currentBalance === "number" && Number.isFinite(account.currentBalance))) &&
+    (account.currentOutstanding === undefined || account.currentOutstanding === null ||
+      (typeof account.currentOutstanding === "number" && Number.isFinite(account.currentOutstanding))) &&
     (account.balanceAsOfDate === undefined || account.balanceAsOfDate === null ||
       (typeof account.balanceAsOfDate === "string" &&
         (account.balanceAsOfDate === "" || !Number.isNaN(Date.parse(account.balanceAsOfDate))))) &&

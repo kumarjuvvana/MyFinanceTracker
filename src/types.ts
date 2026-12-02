@@ -1166,6 +1166,7 @@ export interface BankAccount {
   customerService: string;
   notes: string;
   currentBalance?: number | null;
+  currentOutstanding?: number | null;
   balanceAsOfDate?: string | null;
   importedTransactions?: BankTransaction[];
 }
