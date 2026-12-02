@@ -1,4 +1,4 @@
-import type { BankAccount } from "../types";
+import type { BankAccount } from "../types.js";
 
 export interface TrackerBankAccount {
   id: string;
