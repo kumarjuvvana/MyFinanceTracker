@@ -67,6 +67,7 @@ import {
   buildInvestmentPositions,
   isAssetValuationStale,
   summarizeInvestmentDataReadiness,
+  type AssetManagerRecord,
   type AssetHistoryPoint,
   type InvestmentPosition,
 } from "./lib/investmentReport";
@@ -2484,6 +2485,7 @@ const REPORT_HUB_STANDALONE_SECTIONS: { id: ReportHubSection; label: string }[] 
 function useAutomatedAssetPriceHistory(
   assetType?: AssetPriceHistoryRecord["asset_type"],
   loadAll = false,
+  refreshToken = 0,
 ) {
   const [records, setRecords] = useState<AssetPriceHistoryRecord[]>([]);
   const [error, setError] = useState("");
@@ -2556,7 +2558,7 @@ function useAutomatedAssetPriceHistory(
     }
     void load();
     return () => controller.abort();
-  }, [assetType, loadAll]);
+  }, [assetType, loadAll, refreshToken]);
 
   return { records, error, loading, total };
 }
@@ -2812,50 +2814,199 @@ function InvestmentReports({ data, initialFilters, onSaveView, onOpenPage }: {
   </>;
 }
 
-function AssetManagerReports({ data, initialFilters, onSaveView }: {
+type AssetCoverageTab = "overview" | "breakdown" | "register" | "history" | "liabilities" | "quality";
+type AssetCoveragePeriod = "daily" | "weekly" | "monthly" | "yearly";
+type AssetRegisterColumn = "name" | "category" | "institution" | "currency" | "currentValue" | "investedValue" | "profit" | "return" | "valueDate" | "actions";
+
+const ASSET_COVERAGE_TABS: { id: AssetCoverageTab; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "breakdown", label: "Asset Breakdown" },
+  { id: "register", label: "Asset Register" },
+  { id: "history", label: "Valuation History" },
+  { id: "liabilities", label: "Liabilities" },
+  { id: "quality", label: "Data Quality" },
+];
+
+const ASSET_REGISTER_COLUMNS: { id: AssetRegisterColumn; label: string; numeric?: boolean }[] = [
+  { id: "name", label: "Asset name" },
+  { id: "category", label: "Category" },
+  { id: "institution", label: "Institution" },
+  { id: "currency", label: "Currency" },
+  { id: "currentValue", label: "Current value", numeric: true },
+  { id: "investedValue", label: "Invested value", numeric: true },
+  { id: "profit", label: "Profit / Loss", numeric: true },
+  { id: "return", label: "Return %", numeric: true },
+  { id: "valueDate", label: "Valuation date" },
+  { id: "actions", label: "Actions" },
+];
+
+const ASSET_ALLOCATION_COLORS = ["#2563eb", "#0f9f8f", "#f59e0b", "#8b5cf6", "#ec4899", "#64748b", "#14b8a6", "#f97316"];
+
+function assetCoverageBucket(date: string, period: AssetCoveragePeriod): string {
+  if (period === "daily") return date;
+  if (period === "monthly") return date.slice(0, 7);
+  if (period === "yearly") return date.slice(0, 4);
+  const start = new Date(`${date}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+  return start.toISOString().slice(0, 10);
+}
+
+function sampleAssetHistory(points: readonly AssetHistoryPoint[], period: AssetCoveragePeriod): AssetHistoryPoint[] {
+  const latest = new Map<string, AssetHistoryPoint>();
+  for (const point of points) {
+    const key = `${point.seriesId}\u0000${assetCoverageBucket(point.date, period)}`;
+    const previous = latest.get(key);
+    if (!previous || point.date > previous.date) latest.set(key, point);
+  }
+  return [...latest.values()].sort((left, right) =>
+    right.date.localeCompare(left.date) || left.name.localeCompare(right.name));
+}
+
+function samplePortfolioHistory(points: readonly AssetPortfolioValuePoint[], period: AssetCoveragePeriod): AssetPortfolioValuePoint[] {
+  const latest = new Map<string, AssetPortfolioValuePoint>();
+  for (const point of points) {
+    const key = assetCoverageBucket(point.date, period);
+    const previous = latest.get(key);
+    if (!previous || point.date > previous.date) latest.set(key, point);
+  }
+  return [...latest.values()].sort((left, right) => left.date.localeCompare(right.date));
+}
+
+function assetRecordProfit(record: AssetManagerRecord): number | null {
+  return !record.isLiability && record.currentValue !== null && record.investedValue !== null
+    ? record.currentValue - record.investedValue
+    : null;
+}
+
+function assetRecordReturn(record: AssetManagerRecord): number | null {
+  const profit = assetRecordProfit(record);
+  return profit !== null && record.investedValue !== null && record.investedValue > 0
+    ? profit / record.investedValue * 100
+    : null;
+}
+
+function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
   data: TrackerData;
   initialFilters?: Record<string, string>;
   onSaveView?: SaveReportView;
+  onOpenPage?: (page: Page) => void;
 }) {
-  const automatedHistory = useAutomatedAssetPriceHistory();
+  const [historyRefreshToken, setHistoryRefreshToken] = useState(0);
+  const automatedHistory = useAutomatedAssetPriceHistory(undefined, true, historyRefreshToken);
   const records = buildAssetManagerRecords(data, automatedHistory.records);
   const history = mergeAutomatedAssetHistory(data, buildAssetHistory(data), automatedHistory.records);
+  const [activeTab, setActiveTab] = useState<AssetCoverageTab>("overview");
   const [assetType, setAssetType] = useState(() => initialFilters?.assetType ?? "All types");
   const [currency, setCurrency] = useState(() => initialFilters?.currency ?? "All currencies");
+  const [institution, setInstitution] = useState(() => initialFilters?.institution ?? "All institutions");
   const [search, setSearch] = useState(() => initialFilters?.search ?? "");
   const [from, setFrom] = useState(() => initialFilters?.from ?? "");
   const [to, setTo] = useState(() => initialFilters?.to ?? "");
   const [groupBy, setGroupBy] = useState(() => initialFilters?.groupBy ?? "type");
+  const [kindFilter, setKindFilter] = useState(() => initialFilters?.kind ?? "all");
+  const [historyPeriod, setHistoryPeriod] = useState<AssetCoveragePeriod>("monthly");
+  const [historySeriesId, setHistorySeriesId] = useState("");
+  const [portfolioCurrency, setPortfolioCurrency] = useState("");
+  const [historyFetchedAt, setHistoryFetchedAt] = useState<Date | null>(null);
+  const [sortKey, setSortKey] = useState<AssetRegisterColumn>("name");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(0);
   const [historyPage, setHistoryPage] = useState(0);
+  const [visibleColumns, setVisibleColumns] = useState<Record<AssetRegisterColumn, boolean>>({
+    name: true,
+    category: true,
+    institution: true,
+    currency: true,
+    currentValue: true,
+    investedValue: true,
+    profit: true,
+    return: true,
+    valueDate: true,
+    actions: true,
+  });
+  useEffect(() => {
+    if (!automatedHistory.loading && !automatedHistory.error) setHistoryFetchedAt(new Date());
+  }, [automatedHistory.loading, automatedHistory.error, historyRefreshToken]);
   const typeOptions = [...new Set(records.map((record) => record.assetType))].sort();
   const currencyOptions = [...new Set(records.map((record) => record.currency))].sort();
-  const filtered = records.filter((record) =>
+  const institutionOptions = [...new Set(records.map((record) => record.institution))].sort();
+  const matchesFilters = (record: AssetManagerRecord) =>
     (assetType === "All types" || record.assetType === assetType) &&
     (currency === "All currencies" || record.currency === currency) &&
+    (institution === "All institutions" || record.institution === institution) &&
     (!search || `${record.name} ${record.institution} ${record.assetType}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) &&
-    (!from && !to || isWithinReportDateRange(record.valueDate, from, to)));
+    (!from && !to || isWithinReportDateRange(record.valueDate, from, to));
+  const filteredScope = records.filter(matchesFilters);
+  const filtered = filteredScope.filter((record) =>
+    kindFilter === "all" || (kindFilter === "assets" ? !record.isLiability : record.isLiability));
   const filteredHistory = history.filter((point) =>
+    kindFilter !== "liabilities" &&
     (assetType === "All types" || point.assetType === assetType) &&
     (currency === "All currencies" || point.currency === currency) &&
+    (institution === "All institutions" || records.some((record) => record.institution === institution && record.name === point.name)) &&
     (!search || `${point.name} ${point.assetType}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) &&
     (!from && !to || isWithinReportDateRange(point.date, from, to)));
-  const groupMap = new Map<string, { name: string; currency: string; liability: boolean; count: number; total: number; valuedCount: number }>();
-  for (const record of filtered) {
-    const name = groupBy === "institution" ? record.institution : record.assetType;
-    const key = `${name}\u0000${record.currency}\u0000${record.isLiability}`;
-    const group = groupMap.get(key) ?? { name, currency: record.currency, liability: record.isLiability, count: 0, total: 0, valuedCount: 0 };
-    group.count += 1;
-    if (record.currentValue !== null) {
-      group.total += record.currentValue;
-      group.valuedCount += 1;
-    }
-    groupMap.set(key, group);
-  }
-  const groups = [...groupMap.values()].sort((left, right) =>
-    Number(right.liability) - Number(left.liability) || left.currency.localeCompare(right.currency) || left.name.localeCompare(right.name));
   const missingValuations = filtered.filter((record) => record.currentValue === null).length;
   const staleValuations = filtered.filter((record) => isAssetValuationStale(record.valueDate)).length;
+  const missingDates = filtered.filter((record) => !record.valueDate).length;
+  const outdatedValuations = filtered.filter((record) => Boolean(record.valueDate) && isAssetValuationStale(record.valueDate)).length;
+  const missingCurrency = filtered.filter((record) => !record.currency || record.currency === "Not recorded");
+  const missingInvestedValue = filtered.filter((record) => record.investedValue === null);
+  const duplicateGroups = new Map<string, AssetManagerRecord[]>();
+  for (const record of filtered) {
+    if (record.assetType === "Bank account" || record.institution === "Not recorded") continue;
+    const key = [record.name, record.assetType, record.institution, record.currency, record.isLiability ? "liability" : "asset"]
+      .map((value) => value.trim().toLocaleLowerCase()).join("\u0000");
+    const group = duplicateGroups.get(key) ?? [];
+    group.push(record);
+    duplicateGroups.set(key, group);
+  }
+  const potentialDuplicates = [...duplicateGroups.values()].filter((group) => group.length > 1).flat();
+  const qualityIssues: { id: string; label: string; records: AssetManagerRecord[]; reason: (record: AssetManagerRecord) => string }[] = [
+    { id: "missing-value", label: "Missing current value", records: filtered.filter((record) => record.currentValue === null), reason: () => "Current value not recorded" },
+    { id: "stale-date", label: "Missing or outdated valuation date", records: filtered.filter((record) => isAssetValuationStale(record.valueDate)), reason: (record) => record.valueDate ? "Older than 365 days" : "Valuation date missing" },
+    { id: "currency", label: "Missing currency", records: missingCurrency, reason: () => "Currency not recorded" },
+    { id: "invested", label: "Missing invested / sanctioned amount", records: missingInvestedValue, reason: () => "Invested or sanctioned amount not recorded" },
+    { id: "duplicate", label: "Potential duplicate records", records: potentialDuplicates, reason: () => "Same name, category, institution and currency" },
+  ];
+  const recordsNeedingReview = new Set(qualityIssues.flatMap((issue) => issue.records.map((record) => record.id))).size;
+  const summaryCurrencies = [...new Set(filtered.map((record) => record.currency).filter((value) => value && value !== "Not recorded"))].sort();
+  const metricRows = (source: AssetManagerRecord[], getAmount: (record: AssetManagerRecord) => number | null) =>
+    summaryCurrencies.map((metricCurrency) => {
+      const entries = source.filter((record) => record.currency === metricCurrency);
+      const valued = entries.filter((record) => getAmount(record) !== null);
+      return {
+        currency: metricCurrency,
+        value: valued.reduce((total, record) => total + (getAmount(record) ?? 0), 0),
+        count: entries.length,
+        covered: valued.length,
+        complete: entries.length > 0 && valued.length === entries.length,
+      };
+    });
+  const assetRecords = filtered.filter((record) => !record.isLiability);
+  const liabilityRecords = filtered.filter((record) => record.isLiability);
+  const assetsByCurrency = metricRows(assetRecords, (record) => record.currentValue);
+  const liabilitiesByCurrency = metricRows(liabilityRecords, (record) => record.currentValue);
+  const investedByCurrency = metricRows(assetRecords, (record) => record.investedValue);
+  const profitByCurrency = metricRows(assetRecords, assetRecordProfit);
+  const netWorthByCurrency = summaryCurrencies.map((metricCurrency) => {
+    const assetRows = assetRecords.filter((record) => record.currency === metricCurrency);
+    const liabilityRows = liabilityRecords.filter((record) => record.currency === metricCurrency);
+    const complete = kindFilter === "all" && [...assetRows, ...liabilityRows].every((record) => record.currentValue !== null);
+    const assetsValue = assetRows.reduce((total, record) => total + (record.currentValue ?? 0), 0);
+    const liabilitiesValue = liabilityRows.reduce((total, record) => total + (record.currentValue ?? 0), 0);
+    return { currency: metricCurrency, value: assetsValue - liabilitiesValue, count: assetRows.length + liabilityRows.length, covered: [...assetRows, ...liabilityRows].filter((record) => record.currentValue !== null).length, complete };
+  });
+  const knownCurrencyCoverage = filtered.filter((record) => !record.currency || record.currency === "Not recorded").length;
+  const netWorthScopeComplete = kindFilter === "all" && assetType === "All types" &&
+    institution === "All institutions" && !search.trim() && !from && !to &&
+    (currency !== "All currencies" || knownCurrencyCoverage === 0);
+  const renderMetricValues = (rows: ReturnType<typeof metricRows>) => rows.length
+    ? <div className="asset-intel-metric-values">{rows.map((row) => <div className="asset-intel-metric-value" key={row.currency}>
+      <span>{row.currency}</span><strong>{row.complete ? reportCurrencyAmount(row.value, row.currency) : "Incomplete"}</strong>
+      {!row.complete && <small>{row.covered} of {row.count} records valued</small>}
+    </div>)}</div>
+    : <strong className="asset-intel-unavailable">No recorded values</strong>;
   const exportRows = filtered.map((record) => ({
     name: record.name,
     type: record.assetType,
@@ -2864,6 +3015,8 @@ function AssetManagerReports({ data, initialFilters, onSaveView }: {
     currency: record.currency,
     currentValue: record.currentValue,
     investedValue: record.investedValue,
+    profitLoss: assetRecordProfit(record),
+    returnPercent: assetRecordReturn(record),
     valueDate: record.valueDate || "Not recorded",
     source: record.source,
   }));
@@ -2876,21 +3029,195 @@ function AssetManagerReports({ data, initialFilters, onSaveView }: {
     unit: point.unit,
     source: point.source,
   }));
-  const savedFilters = { assetType, currency, search, from, to, groupBy };
-  const visibleRecords = pageRecords(filtered, page);
+  const savedFilters = { assetType, currency, institution, search, from, to, groupBy, kind: kindFilter };
+  const sortValue = (record: AssetManagerRecord, key: AssetRegisterColumn): string | number | null => {
+    if (key === "name") return record.name;
+    if (key === "category") return record.assetType;
+    if (key === "institution") return record.institution;
+    if (key === "currency") return record.currency;
+    if (key === "currentValue") return record.currentValue;
+    if (key === "investedValue") return record.investedValue;
+    if (key === "profit") return assetRecordProfit(record);
+    if (key === "return") return assetRecordReturn(record);
+    if (key === "valueDate") return record.valueDate || null;
+    return null;
+  };
+  const sortedRecords = [...filtered].sort((left, right) => {
+    const leftValue = sortValue(left, sortKey);
+    const rightValue = sortValue(right, sortKey);
+    if (leftValue === null) return rightValue === null ? 0 : 1;
+    if (rightValue === null) return -1;
+    const comparison = typeof leftValue === "number" && typeof rightValue === "number"
+      ? leftValue - rightValue
+      : String(leftValue).localeCompare(String(rightValue));
+    return sortDirection === "asc" ? comparison : -comparison;
+  });
   const visibleHistory = pageRecords(filteredHistory, historyPage);
+  const comparisonRows = summaryCurrencies.map((metricCurrency) => {
+    const assets = assetRecords.filter((record) => record.currency === metricCurrency);
+    const liabilities = liabilityRecords.filter((record) => record.currency === metricCurrency);
+    return {
+      currency: metricCurrency,
+      assets: assets.reduce((total, record) => total + (record.currentValue ?? 0), 0),
+      liabilities: liabilities.reduce((total, record) => total + (record.currentValue ?? 0), 0),
+      assetCount: assets.filter((record) => record.currentValue !== null).length,
+      liabilityCount: liabilities.filter((record) => record.currentValue !== null).length,
+      totalAssets: assets.length,
+      totalLiabilities: liabilities.length,
+    };
+  });
+  const performanceRankings = assetRecords
+    .map((record) => ({ record, profit: assetRecordProfit(record), returnPercent: assetRecordReturn(record) }))
+    .filter((entry): entry is { record: AssetManagerRecord; profit: number; returnPercent: number } =>
+      entry.profit !== null && entry.returnPercent !== null)
+    .sort((left, right) => right.returnPercent - left.returnPercent);
+  const allocationMap = new Map<string, { type: string; currency: string; value: number }>();
+  for (const record of assetRecords) {
+    if (record.currentValue === null || record.currentValue <= 0 || !record.currency || record.currency === "Not recorded") continue;
+    const allocationName = groupBy === "institution" ? record.institution : record.assetType;
+    const key = `${allocationName}\u0000${record.currency}`;
+    const row = allocationMap.get(key) ?? { type: allocationName, currency: record.currency, value: 0 };
+    row.value += record.currentValue;
+    allocationMap.set(key, row);
+  }
+  const allocationByCurrency = new Map<string, { type: string; currency: string; value: number }[]>();
+  for (const row of allocationMap.values()) {
+    const rows = allocationByCurrency.get(row.currency) ?? [];
+    rows.push(row);
+    allocationByCurrency.set(row.currency, rows);
+  }
+  const automatedSeries = ASSET_ANALYTICS_ASSET_TYPES.flatMap((type) =>
+    buildAssetAnalyticsSeries(automatedHistory.records, type));
+  const selectedAutomatedType = assetType === "Stock" ? "Stocks" : assetType;
+  const portfolioSeries = kindFilter === "liabilities" ? [] : buildAssetPortfolioValueSeries(
+    automatedSeries.filter((series) =>
+      (assetType === "All types" || series.assetType === selectedAutomatedType) &&
+      (currency === "All currencies" || series.currency === currency) &&
+      (institution === "All institutions" || records.some((record) => record.institution === institution && record.name === series.assetName)) &&
+      (!search || `${series.assetName} ${series.instrumentName}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()))),
+    data,
+    from,
+    to,
+  );
+  const portfolioCurrencyOptions = portfolioSeries.filter((series) => series.points.length > 0).map((series) => series.currency);
+  const selectedPortfolioCurrency = portfolioCurrencyOptions.includes(portfolioCurrency)
+    ? portfolioCurrency
+    : portfolioCurrencyOptions.includes(currency) ? currency : portfolioCurrencyOptions[0] ?? "";
+  const portfolioPoints = samplePortfolioHistory(
+    portfolioSeries.find((series) => series.currency === selectedPortfolioCurrency)?.points ?? [],
+    historyPeriod,
+  );
+  const sampledHistory = sampleAssetHistory(filteredHistory, historyPeriod);
+  const historySeriesOptions = [...new Map(sampledHistory.map((point) => [point.seriesId, point.name])).entries()];
+  const selectedHistorySeriesId = historySeriesOptions.some(([id]) => id === historySeriesId)
+    ? historySeriesId
+    : historySeriesOptions[0]?.[0] ?? "";
+  const selectedHistoryPoints = sampledHistory.filter((point) => point.seriesId === selectedHistorySeriesId)
+    .map((point): AssetAnalyticsPoint => ({
+      id: point.id,
+      date: point.date,
+      price: point.value,
+      currency: point.currency,
+      provider: point.source,
+    }));
+  const reviewRecord = (record: AssetManagerRecord) => {
+    setActiveTab("register");
+    setAssetType(record.assetType);
+    setCurrency(record.currency);
+    setInstitution(record.institution);
+    setKindFilter(record.isLiability ? "liabilities" : "assets");
+    setSearch(record.name);
+    setFrom("");
+    setTo("");
+    setPage(0);
+  };
+  const toggleSort = (key: AssetRegisterColumn) => {
+    if (sortKey === key) setSortDirection((direction) => direction === "asc" ? "desc" : "asc");
+    else {
+      setSortKey(key);
+      setSortDirection("asc");
+    }
+    setPage(0);
+  };
+  const renderRegisterTable = (tableRecords: AssetManagerRecord[], emptyTitle: string) => {
+    const tableRows = pageRecords(sortedRecords.filter((record) => tableRecords.some((entry) => entry.id === record.id)), page);
+    return tableRecords.length ? <>
+      <div className="asset-intel-register-tools">
+        <span>{tableRecords.length} matching records</span>
+        <details className="asset-intel-column-picker">
+          <summary>Columns</summary>
+          <div>{ASSET_REGISTER_COLUMNS.map((column) => <label key={column.id}>
+            <input type="checkbox" checked={visibleColumns[column.id]} onChange={(event) =>
+              setVisibleColumns((current) => ({ ...current, [column.id]: event.target.checked }))} />
+            {column.label}
+          </label>)}</div>
+        </details>
+      </div>
+      <div className="asset-intel-table-wrap"><table className="data-table asset-intel-table">
+        <thead><tr>{ASSET_REGISTER_COLUMNS.filter((column) => visibleColumns[column.id]).map((column) =>
+          <th key={column.id} className={column.numeric ? "is-numeric" : ""}>
+            {column.id === "actions" ? column.label : <button type="button" className="asset-intel-sort" onClick={() => toggleSort(column.id)}>
+              {column.label}{sortKey === column.id ? sortDirection === "asc" ? " ↑" : " ↓" : ""}
+            </button>}
+          </th>)}</tr></thead>
+        <tbody>{tableRows.map((record) => {
+          const profit = assetRecordProfit(record);
+          const returnPercent = assetRecordReturn(record);
+          const freshness = !record.valueDate ? "No date" : isAssetValuationStale(record.valueDate) ? "Outdated" : "Current";
+          const cells: Record<AssetRegisterColumn, ReactNode> = {
+            name: <div className="asset-intel-name"><strong>{record.name}</strong><small>{record.source}</small></div>,
+            category: <Badge tone={record.isLiability ? "amber" : "blue"}>{record.assetType}</Badge>,
+            institution: record.institution,
+            currency: record.currency === "Not recorded" ? <span className="asset-intel-unavailable">Not recorded</span> : record.currency,
+            currentValue: <span className="asset-intel-number">{reportCurrencyAmount(record.currentValue, record.currency)}</span>,
+            investedValue: <span className="asset-intel-number">{reportCurrencyAmount(record.investedValue, record.currency)}</span>,
+            profit: <span className={`asset-intel-number ${profit === null ? "asset-intel-unavailable" : profit < 0 ? "asset-analytics-negative" : "asset-analytics-positive"}`}>
+              {profit === null ? "—" : `${profit > 0 ? "+" : ""}${reportCurrencyAmount(profit, record.currency)}`}
+            </span>,
+            return: <span className={`asset-intel-number ${returnPercent === null ? "asset-intel-unavailable" : returnPercent < 0 ? "asset-analytics-negative" : "asset-analytics-positive"}`}>
+              {returnPercent === null ? "—" : `${returnPercent > 0 ? "+" : ""}${returnPercent.toFixed(2)}%`}
+            </span>,
+            valueDate: <div className="asset-intel-freshness"><span>{record.valueDate || "Not recorded"}</span><Badge tone={freshness === "Current" ? "green" : "amber"}>{freshness}</Badge></div>,
+            actions: <Button type="button" size="sm" variant="outline" onClick={() => onOpenPage ? onOpenPage("Asset manager") : reviewRecord(record)}>Manage</Button>,
+          };
+          return <tr key={record.id}>{ASSET_REGISTER_COLUMNS.filter((column) => visibleColumns[column.id]).map((column) =>
+            <td key={column.id} data-label={column.label} className={column.numeric ? "is-numeric" : ""}>{cells[column.id]}</td>)}</tr>;
+        })}</tbody>
+      </table></div>
+      <ReportPagination count={tableRecords.length} page={page} onPageChange={setPage} />
+    </> : <EmptyState icon={<Wallet size={18} />} title={emptyTitle} description="Try widening the active filters or changing the search." />;
+  };
 
   return <>
-    <PageHeading eyebrow="Asset coverage and valuation" title="Assets & portfolio analytics" subtitle="Review recorded assets, liabilities, valuation coverage, and dated value history." />
-    <p className="reports-hub-caveat">This is not a net-worth statement. Loans are shown separately as liabilities; vehicle and bank-account currencies are marked not recorded where the source has none. Totals never combine different currencies.</p>
-    <div className="toolbar filter-toolbar shopping-filter-toolbar report-filter-toolbar">
+    <div className="asset-intel-heading">
+      <PageHeading eyebrow="Investments & assets" title="Asset Coverage & Valuation" subtitle="Track portfolio value, asset allocation, liabilities and historical valuations." />
+      <div className="asset-intel-heading-actions">
+        <span className="asset-intel-updated">{automatedHistory.loading ? "Updating history…" : historyFetchedAt ? `History loaded ${historyFetchedAt.toLocaleString()}` : "History not loaded"}</span>
+        <Button type="button" size="sm" variant="outline" disabled={automatedHistory.loading} onClick={() => setHistoryRefreshToken((token) => token + 1)}>
+          <RefreshCw size={14} />{automatedHistory.loading ? "Refreshing…" : "Refresh history"}
+        </Button>
+      </div>
+    </div>
+    <p className="reports-hub-caveat">Values remain separated by currency. Net worth is shown only when asset and liability values are complete within each known currency; records with unknown currencies are excluded. Historic portfolio values use currently recorded units, not historical trades.</p>
+    <div className="report-subnav asset-intel-tabs" role="group" aria-label="Asset coverage sections">
+      {ASSET_COVERAGE_TABS.map((tab) => <button
+        key={tab.id}
+        type="button"
+        className={`reports-hub-tab${activeTab === tab.id ? " active" : ""}`}
+        aria-pressed={activeTab === tab.id}
+        onClick={() => setActiveTab(tab.id)}
+      >{tab.label}</button>)}
+    </div>
+    <div className="toolbar filter-toolbar shopping-filter-toolbar report-filter-toolbar asset-intel-filter-toolbar">
       <div className="shopping-quick-filters report-quick-filters">
         <Field label="Asset type"><Select value={assetType} onChange={(event) => { setAssetType(event.target.value); setPage(0); setHistoryPage(0); }}><option>All types</option>{typeOptions.map((option) => <option key={option}>{option}</option>)}</Select></Field>
         <Field label="Currency"><Select value={currency} onChange={(event) => { setCurrency(event.target.value); setPage(0); setHistoryPage(0); }}><option>All currencies</option>{currencyOptions.map((option) => <option key={option}>{option}</option>)}</Select></Field>
-        <Field label="Group by"><Select value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="type">Asset type</option><option value="institution">Institution</option></Select></Field>
+        <Field label="Asset / liability"><Select value={kindFilter} onChange={(event) => { setKindFilter(event.target.value); setPage(0); setHistoryPage(0); }}><option value="all">Assets & liabilities</option><option value="assets">Assets</option><option value="liabilities">Liabilities</option></Select></Field>
         <Field label="Search"><Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); setHistoryPage(0); }} placeholder="Asset or institution" /></Field>
       </div>
-      <FilterDrawer label="Apply valuation-date filters" activeCount={[Boolean(from), Boolean(to)].filter(Boolean).length}>
+      <FilterDrawer label="More filters" activeCount={[Boolean(from), Boolean(to), groupBy !== "type", institution !== "All institutions"].filter(Boolean).length}>
+        <Field label="Group by"><Select value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="type">Asset type</option><option value="institution">Institution</option></Select></Field>
+        <Field label="Institution"><Select value={institution} onChange={(event) => { setInstitution(event.target.value); setPage(0); setHistoryPage(0); }}><option>All institutions</option>{institutionOptions.map((option) => <option key={option}>{option}</option>)}</Select></Field>
         <Field label="From date"><DateInput className="filter-date" value={from} onValueChange={(value) => { setFrom(value); setPage(0); setHistoryPage(0); }} max={to || undefined} /></Field>
         <Field label="To date"><DateInput className="filter-date" value={to} onValueChange={(value) => { setTo(value); setPage(0); setHistoryPage(0); }} min={from || undefined} /></Field>
       </FilterDrawer>
@@ -2902,15 +3229,119 @@ function AssetManagerReports({ data, initialFilters, onSaveView }: {
       <SavedViewControls filters={savedFilters} onSave={onSaveView} />
     </div>
     {automatedHistory.error && <p className="alert alert-error" role="alert">Automated price history could not be loaded: {automatedHistory.error} Stored in-app snapshots are still shown.</p>}
-    {automatedHistory.loading && <p className="section-description" role="status">Loading automated price history…</p>}
     {!automatedHistory.loading && automatedHistory.total > automatedHistory.records.length &&
       <p className="shopping-report-budget-note">Showing the latest {automatedHistory.records.length} of {automatedHistory.total} automated price-history records. Use the Price automation page for paginated history.</p>}
-    <div className="report-grid">
-      <Card><div className="card-head"><div><h2 className="section-title">Coverage check</h2><p className="section-description">Valuation dates older than one year or absent are flagged for review.</p></div></div><div className="reports-hub-source"><strong>{missingValuations}</strong><span>records without a current recorded value</span></div><div className="reports-hub-source"><strong>{staleValuations}</strong><span>records without a date or with a valuation over 365 days old</span></div></Card>
-      <Card><div className="card-head"><div><h2 className="section-title">Value totals by currency</h2><p className="section-description">Asset and liability records are separated and currencies are never added together.</p></div></div>{groups.length ? <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>{groupBy === "institution" ? "Institution" : "Asset type"}</th><th>Kind</th><th>Currency</th><th>Records</th><th>Recorded value total</th></tr></thead><tbody>{groups.map((group) => <tr key={`${group.name}:${group.currency}:${group.liability}`}><td data-label={groupBy === "institution" ? "Institution" : "Asset type"}>{group.name}</td><td data-label="Kind">{group.liability ? "Liability" : "Asset"}</td><td data-label="Currency">{group.currency}</td><td data-label="Records">{group.count}</td><td data-label="Recorded value total">{group.valuedCount ? reportCurrencyAmount(group.total, group.currency) : "Not recorded"}</td></tr>)}</tbody></table></div> : <p className="report-empty">No matching assets or liabilities.</p>}</Card>
-    </div>
-    <Card style={{ marginTop: 16 }}><div className="card-head"><div><h2 className="section-title">Asset and liability records</h2><p className="section-description">Each recorded amount keeps its source date and source description.</p></div></div>{filtered.length ? <><div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Name</th><th>Type</th><th>Kind</th><th>Institution</th><th>Currency</th><th>Current value</th><th>Invested / sanctioned</th><th>Valuation date</th></tr></thead><tbody>{visibleRecords.map((record) => <tr key={record.id}><td data-label="Name">{record.name}</td><td data-label="Type">{record.assetType}</td><td data-label="Kind">{record.isLiability ? "Liability" : "Asset"}</td><td data-label="Institution">{record.institution}</td><td data-label="Currency">{record.currency}</td><td data-label="Current value">{reportCurrencyAmount(record.currentValue, record.currency)}</td><td data-label="Invested / sanctioned">{reportCurrencyAmount(record.investedValue, record.currency)}</td><td data-label="Valuation date">{record.valueDate || "Not recorded"}</td></tr>)}</tbody></table></div><ReportPagination count={filtered.length} page={page} onPageChange={setPage} /></> : <EmptyState icon={<Wallet size={18} />} title="No asset records match these filters" description="Try widening the valuation date range or changing the type." />}</Card>
-    <Card style={{ marginTop: 16 }}><div className="card-head"><div><h2 className="section-title">Dated valuation history</h2><p className="section-description">Only stored and automated price/NAV snapshots and vehicle valuation records are included.</p></div><Badge>{filteredHistory.length} points</Badge></div>{filteredHistory.length ? <><div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Date</th><th>Asset</th><th>Type</th><th>Recorded value</th><th>Currency</th><th>Source</th></tr></thead><tbody>{visibleHistory.map((point) => <tr key={point.id}><td data-label="Date">{point.date}</td><td data-label="Asset">{point.name}</td><td data-label="Type">{point.assetType}</td><td data-label="Recorded value">{reportCurrencyAmount(point.value, point.currency)} · {point.unit}</td><td data-label="Currency">{point.currency}</td><td data-label="Source">{point.source}</td></tr>)}</tbody></table></div><ReportPagination count={filteredHistory.length} page={historyPage} onPageChange={setHistoryPage} /></> : <EmptyState icon={<History size={18} />} title="No dated valuation history" description="The report does not infer a trend from a single current value." />}</Card>
+    {activeTab === "overview" && <>
+      <div className="asset-intel-kpis">
+        <Card className="asset-intel-kpi"><span>Total assets</span>{renderMetricValues(assetsByCurrency)}<small>Known currencies · {assetRecords.length} records</small></Card>
+        <Card className="asset-intel-kpi"><span>Total liabilities</span>{renderMetricValues(liabilitiesByCurrency)}<small>Outstanding balances by currency</small></Card>
+        <Card className="asset-intel-kpi"><span>Net worth</span>{netWorthScopeComplete ? renderMetricValues(netWorthByCurrency) : <strong className="asset-intel-unavailable">Unavailable</strong>}<small>{!netWorthScopeComplete && kindFilter !== "all" ? "Include assets and liabilities to calculate" : !netWorthScopeComplete && (assetType !== "All types" || institution !== "All institutions" || search.trim() || from || to) ? "Clear asset, institution, search and date filters for total net worth" : !netWorthScopeComplete && knownCurrencyCoverage ? `${knownCurrencyCoverage} record(s) have no currency` : "Only complete, currency-compatible totals"}</small></Card>
+        <Card className="asset-intel-kpi"><span>Total invested</span>{renderMetricValues(investedByCurrency)}<small>Recorded cost basis / contributions</small></Card>
+        <Card className="asset-intel-kpi"><span>Portfolio P&amp;L</span>{renderMetricValues(profitByCurrency)}<small>Current value minus invested value</small></Card>
+        <Card className="asset-intel-kpi"><span>Current portfolio value</span>{renderMetricValues(assetsByCurrency)}<small>Recorded values, by currency</small></Card>
+        <Card className="asset-intel-kpi asset-intel-kpi-review"><span>Records requiring review</span><strong>{recordsNeedingReview.toLocaleString()}</strong><small>Missing, outdated or potentially duplicated data</small></Card>
+      </div>
+      {knownCurrencyCoverage > 0 && <p className="asset-intel-note"><Badge tone="amber">{knownCurrencyCoverage} unknown-currency record(s)</Badge> are excluded from currency totals.</p>}
+      <div className="asset-intel-overview-grid">
+        <Card className="asset-intel-panel">
+          <div className="asset-intel-panel-head"><div><h2 className="section-title">Portfolio allocation</h2><p className="section-description">Recorded asset values grouped by {groupBy === "institution" ? "institution" : "category"}; currencies remain separate.</p></div></div>
+          {allocationByCurrency.size ? <div className="asset-intel-allocation-grid">{[...allocationByCurrency.entries()].map(([allocationCurrency, rows]) => {
+            const sorted = [...rows].sort((left, right) => right.value - left.value);
+            const total = sorted.reduce((sum, row) => sum + row.value, 0);
+            let offset = 0;
+            const segments = sorted.map((row, index) => {
+              const start = offset;
+              offset += row.value / total * 100;
+              return `${ASSET_ALLOCATION_COLORS[index % ASSET_ALLOCATION_COLORS.length]} ${start}% ${offset}%`;
+            });
+            return <div className="asset-intel-allocation" key={allocationCurrency}>
+              <div className="asset-intel-donut-wrap"><div className="asset-intel-donut" style={{ background: `conic-gradient(${segments.join(",")})` }} aria-label={`Asset allocation in ${allocationCurrency}`}><span>{allocationCurrency}</span></div></div>
+              <div className="asset-intel-allocation-legend"><strong>{reportCurrencyAmount(total, allocationCurrency)} total</strong>{sorted.map((row, index) =>
+                <div key={row.type}><i style={{ background: ASSET_ALLOCATION_COLORS[index % ASSET_ALLOCATION_COLORS.length] }} /><span>{row.type}</span><strong>{reportCurrencyAmount(row.value, allocationCurrency)}</strong></div>)}</div>
+            </div>;
+          })}</div> : <p className="report-empty">No positive, currency-labelled asset values are available for allocation.</p>}
+        </Card>
+        <div className="asset-intel-portfolio-panel">
+          <div className="asset-intel-panel-head"><div><h2 className="section-title">Asset performance</h2><p className="section-description">Historical prices × currently recorded units · {selectedPortfolioCurrency || "currency unavailable"}</p></div>
+            <div className="asset-intel-chart-controls"><Select aria-label="Portfolio history currency" value={selectedPortfolioCurrency} disabled={!portfolioCurrencyOptions.length} onChange={(event) => setPortfolioCurrency(event.target.value)}>{portfolioCurrencyOptions.map((option) => <option key={option}>{option}</option>)}</Select><Select aria-label="Portfolio history interval" value={historyPeriod} onChange={(event) => setHistoryPeriod(event.target.value as AssetCoveragePeriod)}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></Select></div>
+          </div>
+          {!automatedHistory.loading && <AssetAnalyticsPortfolioCard points={portfolioPoints} currency={selectedPortfolioCurrency} chartType="line" scopeLabel={kindFilter === "liabilities" ? "Investment history" : "Filtered portfolio"} />}
+          {automatedHistory.loading && <p className="section-description" role="status">Loading historical portfolio prices…</p>}
+        </div>
+      </div>
+      <div className="asset-intel-overview-grid">
+        <Card className="asset-intel-panel"><div className="asset-intel-panel-head"><div><h2 className="section-title">Assets versus liabilities</h2><p className="section-description">Recorded balances; no cross-currency comparison.</p></div></div>
+          {comparisonRows.length ? <div className="asset-intel-comparison-list">{comparisonRows.map((row) => {
+            const max = Math.max(row.assets, row.liabilities, 1);
+            return <div className="asset-intel-comparison" key={row.currency}><strong>{row.currency}</strong>
+              <div><span>Assets · {row.assetCount}/{row.totalAssets} valued</span><i className="asset-intel-bar asset-intel-bar-assets" style={{ width: `${row.assets / max * 100}%` }} /></div>
+              <div><span>Liabilities · {row.liabilityCount}/{row.totalLiabilities} valued</span><i className="asset-intel-bar asset-intel-bar-liabilities" style={{ width: `${row.liabilities / max * 100}%` }} /></div>
+            </div>;
+          })}</div> : <p className="report-empty">No values available for comparison.</p>}
+        </Card>
+        <Card className="asset-intel-panel"><div className="asset-intel-panel-head"><div><h2 className="section-title">Valuation coverage</h2><p className="section-description">Freshness of the filtered records.</p></div></div>
+          <div className="asset-intel-quality-bars">
+            {[{ label: "Current", count: filtered.filter((record) => record.valueDate && !isAssetValuationStale(record.valueDate)).length, className: "fresh" },
+              { label: "Older than 365 days", count: outdatedValuations, className: "stale" },
+              { label: "No valuation date", count: missingDates, className: "missing" }].map((item) =>
+              <div key={item.label}><span>{item.label}</span><strong>{item.count}</strong><div><i className={item.className} style={{ width: `${filtered.length ? item.count / filtered.length * 100 : 0}%` }} /></div></div>)}
+          </div>
+          <Button type="button" size="sm" variant="outline" onClick={() => setActiveTab("quality")}>Review data quality</Button>
+        </Card>
+      </div>
+      <Card className="asset-intel-panel"><div className="asset-intel-panel-head"><div><h2 className="section-title">Investment performance ranking</h2><p className="section-description">Based on records with both invested and current values; percentages are comparable, amounts remain in their original currency.</p></div><Button type="button" size="sm" variant="outline" onClick={() => setActiveTab("register")}>Open register</Button></div>
+        {performanceRankings.length ? <div className="asset-intel-rankings">
+          {[{ title: "Top performers", rows: performanceRankings.slice(0, 5), positive: true },
+            { title: "Lowest performers", rows: [...performanceRankings].reverse().slice(0, 5), positive: false }].map((ranking) =>
+            <div key={ranking.title}><h3>{ranking.title}</h3>{ranking.rows.map(({ record, profit, returnPercent }) =>
+              <div className="asset-intel-ranking-row" key={`${ranking.title}:${record.id}`}>
+                <span><strong>{record.name}</strong><small>{record.assetType} · {record.currency}</small></span>
+                <strong className={profit < 0 ? "asset-analytics-negative" : "asset-analytics-positive"}>{returnPercent > 0 ? "+" : ""}{returnPercent.toFixed(2)}%</strong>
+                <small className={profit < 0 ? "asset-analytics-negative" : "asset-analytics-positive"}>{profit > 0 ? "+" : ""}{reportCurrencyAmount(profit, record.currency)}</small>
+              </div>)}</div>)}
+        </div> : <p className="report-empty">No complete cost-basis and valuation pairs are available to rank.</p>}
+      </Card>
+    </>}
+    {activeTab === "breakdown" && <>
+      <div className="asset-intel-section-heading"><div><h2>Asset breakdown</h2><p>{groupBy === "institution" ? "Institution" : "Category"} allocation from recorded values, grouped by currency.</p></div><Badge>{allocationMap.size} groups</Badge></div>
+      {[...allocationByCurrency.entries()].map(([allocationCurrency, rows]) => {
+        const sorted = [...rows].sort((left, right) => right.value - left.value);
+        const max = Math.max(...sorted.map((row) => row.value), 1);
+        return <Card className="asset-intel-panel" key={allocationCurrency}><div className="asset-intel-panel-head"><div><h3 className="section-title">{allocationCurrency} asset categories</h3><p className="section-description">Values are not converted or combined with other currencies.</p></div><strong>{reportCurrencyAmount(sorted.reduce((sum, row) => sum + row.value, 0), allocationCurrency)}</strong></div>
+          <div className="asset-intel-category-bars">{sorted.map((row, index) => <div key={row.type}><span>{row.type}</span><div><i style={{ width: `${row.value / max * 100}%`, background: ASSET_ALLOCATION_COLORS[index % ASSET_ALLOCATION_COLORS.length] }} /></div><strong>{reportCurrencyAmount(row.value, allocationCurrency)}</strong></div>)}</div>
+        </Card>;
+      })}
+      {!allocationByCurrency.size && <EmptyState icon={<PieChart size={18} />} title="No category allocation available" description="Current values with a known currency are needed to compare categories." />}
+    </>}
+    {activeTab === "register" && <Card className="asset-intel-panel"><div className="asset-intel-panel-head"><div><h2 className="section-title">Asset register</h2><p className="section-description">Sort columns, choose visible fields, and open a record in Asset manager to edit it.</p></div><Badge>{filtered.length} records</Badge></div>
+      {renderRegisterTable(sortedRecords, "No asset records match these filters")}
+    </Card>}
+    {activeTab === "history" && <Card className="asset-intel-panel"><div className="asset-intel-panel-head"><div><h2 className="section-title">Valuation history</h2><p className="section-description">Select a single asset or instrument; price and NAV history is not summed across different units.</p></div><Badge>{filteredHistory.length} snapshots</Badge></div>
+      <div className="asset-intel-history-controls">
+        <Field label="History period"><Select value={historyPeriod} onChange={(event) => { setHistoryPeriod(event.target.value as AssetCoveragePeriod); setHistoryPage(0); }}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></Select></Field>
+        <Field label="Asset / instrument"><Select value={selectedHistorySeriesId} onChange={(event) => setHistorySeriesId(event.target.value)}>{historySeriesOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select></Field>
+      </div>
+      {selectedHistoryPoints.length > 1 && <div className="asset-intel-history-chart"><AssetAnalyticsChart points={selectedHistoryPoints} chartType="line" label="Selected asset valuation history" /></div>}
+      {filteredHistory.length ? <><div className="asset-intel-table-wrap"><table className="data-table asset-intel-table asset-intel-history-table"><thead><tr><th>Date</th><th>Asset</th><th>Category</th><th className="is-numeric">Recorded value</th><th>Currency</th><th>Unit</th><th>Source</th></tr></thead><tbody>{visibleHistory.map((point) => <tr key={point.id}><td>{point.date}</td><td>{point.name}</td><td>{point.assetType}</td><td className="is-numeric">{reportCurrencyAmount(point.value, point.currency)}</td><td>{point.currency}</td><td>{point.unit}</td><td>{point.source}</td></tr>)}</tbody></table></div><ReportPagination count={filteredHistory.length} page={historyPage} onPageChange={setHistoryPage} /></> : <EmptyState icon={<History size={18} />} title="No valuation history matches these filters" description="History includes stored and automated quotes, NAVs, and dated asset valuations." />}
+    </Card>}
+    {activeTab === "liabilities" && <Card className="asset-intel-panel"><div className="asset-intel-panel-head"><div><h2 className="section-title">Liabilities</h2><p className="section-description">Outstanding balances and repayment progress from recorded sanctioned and principal amounts.</p></div><Badge>{filtered.filter((record) => record.isLiability).length} liabilities</Badge></div>
+      {filtered.filter((record) => record.isLiability).length ? <div className="asset-intel-table-wrap"><table className="data-table asset-intel-table asset-intel-liability-table"><thead><tr><th>Loan</th><th>Lender</th><th>Currency</th><th className="is-numeric">Sanctioned</th><th className="is-numeric">Outstanding</th><th className="is-numeric">Principal reduced</th><th>Repayment progress</th><th>Statement date</th><th>Actions</th></tr></thead><tbody>{filtered.filter((record) => record.isLiability).map((record) => {
+        const sanctioned = record.investedValue;
+        const outstanding = record.currentValue;
+        const validProgress = sanctioned !== null && sanctioned > 0 && outstanding !== null && outstanding <= sanctioned;
+        const principalReduced = validProgress ? sanctioned - outstanding : null;
+        const progress = validProgress ? principalReduced! / sanctioned * 100 : null;
+        return <tr key={record.id}><td>{record.name}</td><td>{record.institution}</td><td>{record.currency}</td><td className="is-numeric">{reportCurrencyAmount(sanctioned, record.currency)}</td><td className="is-numeric">{reportCurrencyAmount(outstanding, record.currency)}</td><td className="is-numeric">{reportCurrencyAmount(principalReduced, record.currency)}</td><td>{progress === null ? "Unavailable" : <div className="asset-intel-progress"><span>{progress.toFixed(1)}%</span><i><b style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} /></i></div>}</td><td>{record.valueDate || "Not recorded"}</td><td><Button type="button" size="sm" variant="outline" onClick={() => onOpenPage ? onOpenPage("Asset manager") : reviewRecord(record)}>Open</Button></td></tr>;
+      })}</tbody></table></div> : <EmptyState icon={<Landmark size={18} />} title="No liabilities match these filters" description="Adjust the active filters or record a loan in Asset manager." />}
+    </Card>}
+    {activeTab === "quality" && <div className="asset-intel-quality-section">
+      <div className="asset-intel-section-heading"><div><h2>Data quality</h2><p>Review missing, stale or potentially duplicated records. Potential duplicates are flagged only; they are never merged.</p></div><Badge tone={recordsNeedingReview ? "amber" : "green"}>{recordsNeedingReview} records to review</Badge></div>
+      {recordsNeedingReview ?       <div className="asset-intel-quality-grid">{qualityIssues.filter((issue) => issue.records.length).map((issue) =>
+        <Card className="asset-intel-panel" key={issue.id}><div className="asset-intel-panel-head"><h3 className="section-title">{issue.label}</h3><Badge tone="amber">{issue.records.length}</Badge></div>
+        <div className="asset-intel-issue-list">{issue.records.map((record) => <div key={record.id}><div><strong>{record.name}</strong><span>{record.assetType} · {issue.reason(record)}</span></div><Button type="button" size="sm" variant="outline" onClick={() => reviewRecord(record)}>Review</Button></div>)}</div>
+        </Card>)}</div> : <Card className="asset-intel-panel"><div className="asset-intel-empty-quality"><CheckCircle2 size={20} /><strong>No data quality issues in the current filter.</strong></div></Card>}
+      <div className="asset-intel-quality-summary"><span>{missingDates} missing valuation dates</span><span>{outdatedValuations} valuations older than 365 days</span><span>{missingCurrency.length} missing currencies</span><span>{missingInvestedValue.length} missing invested amounts</span></div>
+    </div>}
   </>;
 }
 
@@ -3734,7 +4165,7 @@ function ReportsAnalytics({ data, section, onSectionChange, onSaveShoppingBudget
         onSaveView={(name, filters) => saveView(name, "finance", filters)}
         onOpenPage={onOpenPage}
       />
-      : section === "assets" ? <AssetManagerReports key={activeSavedView?.id ?? section} data={data} initialFilters={activeFilters} onSaveView={(name, filters) => saveView(name, "assets", filters)} />
+      : section === "assets" ? <AssetManagerReports key={activeSavedView?.id ?? section} data={data} initialFilters={activeFilters} onSaveView={(name, filters) => saveView(name, "assets", filters)} onOpenPage={onOpenPage} />
       : section === "assetAnalytics" ? <AssetAnalyticsReports data={data} />
       : section === "subscriptions" ? <SubscriptionSpendingReports key={activeSavedView?.id ?? section} data={data} initialFilters={activeFilters} onSaveView={(name, filters) => saveView(name, "subscriptions", filters)} />
       : section === "forecasts" ? <ForecastReports key={activeSavedView?.id ?? section} data={data} initialFilters={activeFilters} onSaveView={(name, filters) => saveView(name, "forecasts", filters)} onSavePreferences={onSaveReportPreferences} />
