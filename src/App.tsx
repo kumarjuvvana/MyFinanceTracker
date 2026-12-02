@@ -4584,8 +4584,8 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
     savedScreenSetting(savedStockView, "holdingFilter", "all", ["all", "holdings", "watchlist"]));
   const [stockQuoteFilter, setStockQuoteFilter] = useState(() =>
     savedScreenSetting(savedStockView, "quoteFilter", "all", ["all", "priced", "unpriced"]));
-  const [stockSortBy, setStockSortBy] = useState<"symbol" | "name" | "broker" | "price" | "quantity" | "value" | "profitLoss">(() =>
-    savedScreenSetting(savedStockView, "sortBy", "symbol", ["symbol", "name", "broker", "price", "quantity", "value", "profitLoss"]));
+  const [stockSortBy, setStockSortBy] = useState<"symbol" | "name" | "broker" | "price" | "quantity" | "averagePrice" | "invested" | "value" | "profitLoss">(() =>
+    savedScreenSetting(savedStockView, "sortBy", "symbol", ["symbol", "name", "broker", "price", "quantity", "averagePrice", "invested", "value", "profitLoss"]));
   const [stockSortOrder, setStockSortOrder] = useState<"asc" | "desc">(() =>
     savedScreenSetting(savedStockView, "sortOrder", "asc", ["asc", "desc"]));
   const [stockGroupBy, setStockGroupBy] = useState<"none" | "broker" | "exchange">(() =>
@@ -4884,6 +4884,8 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
     const numericValues: Partial<Record<typeof stockSortBy, [number | null, number | null]>> = {
       price: [aQuote?.price ?? null, bQuote?.price ?? null],
       quantity: [a.quantity ?? 0, b.quantity ?? 0],
+      averagePrice: [a.averageBuyPrice ?? null, b.averageBuyPrice ?? null],
+      invested: [a.averageBuyPrice != null && a.quantity != null ? a.averageBuyPrice * a.quantity : null, b.averageBuyPrice != null && b.quantity != null ? b.averageBuyPrice * b.quantity : null],
       value: [aValue, bValue],
       profitLoss: [aProfitLoss, bProfitLoss],
     };
@@ -4913,6 +4915,27 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
   })();
   const activeStockFilters = stockSearch.trim() || stockBrokerFilter !== "all" || stockExchangeFilter !== "all" ||
     stockHoldingFilter !== "all" || stockQuoteFilter !== "all";
+  function sortStocksBy(column: typeof stockSortBy) {
+    if (stockSortBy === column) {
+      setStockSortOrder((order) => order === "asc" ? "desc" : "asc");
+      return;
+    }
+    setStockSortBy(column);
+    setStockSortOrder("asc");
+  }
+  function stockSortHeading(label: string, column: typeof stockSortBy) {
+    const selected = stockSortBy === column;
+    const orderLabel = stockSortOrder === "asc" ? "ascending" : "descending";
+    return <button
+      className="stock-sort-heading"
+      type="button"
+      aria-pressed={selected}
+      aria-label={selected ? `${label}, sorted ${orderLabel}. Activate to sort ${stockSortOrder === "asc" ? "descending" : "ascending"}.` : `Sort by ${label}.`}
+      onClick={() => sortStocksBy(column)}
+    >
+      {label}{selected && (stockSortOrder === "asc" ? <ArrowUp size={11} /> : <ArrowDown size={11} />)}
+    </button>;
+  }
 
   return <><PageHeading eyebrow="Market watch" title="Stocks" subtitle="Track NSE and BSE codes, organize them by broker, and update the latest price with optional history." action={<div className="stock-heading-actions"><label className="stock-history-toggle"><input type="checkbox" checked={trackPriceHistory} disabled={busy} onChange={(event) => setTrackPriceHistory(event.target.checked)} />Track price history</label><input ref={importInputRef} className="sr-only" type="file" accept="image/*" aria-label="Choose stock screenshot" onChange={(event) => { const file = event.target.files?.[0]; if (file) void recognizeStockScreenshot(file); event.currentTarget.value = ""; }} /><Button variant="outline" onClick={() => importInputRef.current?.click()} disabled={importBusy}>{importBusy ? <LoaderCircle size={14} className="spin" /> : <ImagePlus size={14} />}{importBusy ? `Reading ${importProgress}%` : "Import screenshot"}</Button><Button onClick={() => refreshStocks()} disabled={busy || stocks.length === 0}><RefreshCw size={14} className={busy ? "spin" : ""} />{busy ? "Refreshing..." : "Refresh prices"}</Button></div>} />
     <div className="alert stock-source-note"><TrendingUp size={15} /><span>Quotes are requested from Yahoo Finance through the app’s server endpoint. This free public source is unofficial and may delay, limit, or temporarily fail to provide prices. Initial prices copied from the supplied portfolio screenshot are marked “SCREENSHOT SEED”; refresh to request current quotes. Latest prices are saved in shared data; refresh and manual price updates are added to history only while Track price history is enabled.</span></div>
@@ -4947,7 +4970,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
         <FilterDrawer label="Apply filters" activeCount={[stockHoldingFilter !== "all", stockQuoteFilter !== "all", stockSortBy !== "symbol", stockSortOrder !== "asc"].filter(Boolean).length}>
           <Field label="Position"><Select value={stockHoldingFilter} onChange={(event) => setStockHoldingFilter(event.target.value)}><option value="all">All stocks</option><option value="holdings">Holdings</option><option value="watchlist">Watchlist only</option></Select></Field>
           <Field label="Quote"><Select value={stockQuoteFilter} onChange={(event) => setStockQuoteFilter(event.target.value)}><option value="all">Any price status</option><option value="priced">Has a price</option><option value="unpriced">No price yet</option></Select></Field>
-          <Field label="Sort by"><Select value={stockSortBy} onChange={(event) => setStockSortBy(event.target.value as typeof stockSortBy)}><option value="symbol">Stock code</option><option value="name">Name</option><option value="broker">Broker</option><option value="price">Latest price</option><option value="quantity">Shares owned</option><option value="value">Holding value</option><option value="profitLoss">Profit / loss</option></Select></Field>
+          <Field label="Sort by"><Select value={stockSortBy} onChange={(event) => setStockSortBy(event.target.value as typeof stockSortBy)}><option value="symbol">Stock code</option><option value="name">Name</option><option value="broker">Broker</option><option value="price">Latest price</option><option value="quantity">Shares owned</option><option value="averagePrice">Average buy price</option><option value="invested">Invested amount</option><option value="value">Current value</option><option value="profitLoss">Profit / loss</option></Select></Field>
           <Field label="Order"><Select value={stockSortOrder} onChange={(event) => setStockSortOrder(event.target.value as typeof stockSortOrder)}><option value="asc">Ascending</option><option value="desc">Descending</option></Select></Field>
           {activeStockFilters && <Button className="stock-clear-filters" type="button" variant="outline" size="sm" onClick={() => { setStockSearch(""); setStockBrokerFilter("all"); setStockExchangeFilter("all"); setStockHoldingFilter("all"); setStockQuoteFilter("all"); }}>Clear filters</Button>}
         </FilterDrawer>
@@ -4963,7 +4986,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
         }} label="stock filters, sorting, and grouping" />
         <Badge>{filteredStocks.length} stocks</Badge>
       </div>
-      {stocks.length ? filteredStocks.length ? <div className="stock-list"><div className={`stock-list-header${stockGroupBy !== "none" ? " stock-list-header-grouped" : ""}`} aria-hidden="true"><span>Stock</span><span>Latest price</span><span>Volume</span><span>Avg price</span><span>Invested amount</span><span>Current value</span><span>Actions</span><span /></div>{stockGroups.map((group) => {
+      {stocks.length ? filteredStocks.length ? <div className="stock-list"><div className={`stock-list-header${stockGroupBy !== "none" ? " stock-list-header-grouped" : ""}`}><span>{stockSortHeading("Stock", "symbol")}</span><span>{stockSortHeading("Latest price", "price")}</span><span>{stockSortHeading("Volume", "quantity")}</span><span>{stockSortHeading("Avg price", "averagePrice")}</span><span>{stockSortHeading("Invested amount", "invested")}</span><span>{stockSortHeading("Current value", "value")}</span><span>Actions</span><span /></div>{stockGroups.map((group) => {
         const collapsed = collapsedStockGroups.has(group.key);
         const groupTotals = group.stocks.reduce((totals, stock) => {
           const latest = latestQuotes.get(stock.id);
