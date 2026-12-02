@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import {
   Archive, ArrowDown, ArrowDownToLine, ArrowLeftRight, ArrowUp, Award, Bell, BarChart3, BookOpen, Briefcase, CalendarDays, Car, Check, CheckCircle2, Dumbbell, History,
   ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock3, Database, Download,
@@ -4557,7 +4557,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
   const [averageBuyPrice, setAverageBuyPrice] = useState("");
   const [quantity, setQuantity] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [stockTab, setStockTab] = useState<"stocks" | "manage">("stocks");
+  const [stockTab, setStockTab] = useState<"overview" | "stocks" | "manage">("overview");
   const [busy, setBusy] = useState(false);
   const [trackPriceHistory, setTrackPriceHistory] = useState(false);
   const [error, setError] = useState("");
@@ -4584,16 +4584,35 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
     savedScreenSetting(savedStockView, "holdingFilter", "all", ["all", "holdings", "watchlist"]));
   const [stockQuoteFilter, setStockQuoteFilter] = useState(() =>
     savedScreenSetting(savedStockView, "quoteFilter", "all", ["all", "priced", "unpriced"]));
-  const [stockSortBy, setStockSortBy] = useState<"symbol" | "name" | "broker" | "price" | "quantity" | "averagePrice" | "invested" | "value" | "profitLoss">(() =>
-    savedScreenSetting(savedStockView, "sortBy", "symbol", ["symbol", "name", "broker", "price", "quantity", "averagePrice", "invested", "value", "profitLoss"]));
+  const [stockSortBy, setStockSortBy] = useState<"symbol" | "name" | "broker" | "exchange" | "price" | "quantity" | "averagePrice" | "invested" | "value" | "profitLoss" | "return" | "updated">(() =>
+    savedScreenSetting(savedStockView, "sortBy", "symbol", ["symbol", "name", "broker", "exchange", "price", "quantity", "averagePrice", "invested", "value", "profitLoss", "return", "updated"]));
   const [stockSortOrder, setStockSortOrder] = useState<"asc" | "desc">(() =>
     savedScreenSetting(savedStockView, "sortOrder", "asc", ["asc", "desc"]));
   const [stockGroupBy, setStockGroupBy] = useState<"none" | "broker" | "exchange">(() =>
     savedScreenSetting(savedStockView, "groupBy", "none", ["none", "broker", "exchange"]));
+  const [stockPerformanceFilter, setStockPerformanceFilter] = useState(() =>
+    savedScreenSetting(savedStockView, "performanceFilter", "all", ["all", "profit", "loss", "unavailable"]));
+  const [stockPageSize, setStockPageSize] = useState(() => Number(savedScreenSetting(savedStockView, "pageSize", "25", ["25", "50", "100"])));
+  const [stockPage, setStockPage] = useState(1);
+  const [stockDensity, setStockDensity] = useState(() => savedScreenSetting(savedStockView, "density", "compact", ["compact", "comfortable"]));
+  const [stockColumns, setStockColumns] = useState(() => ({
+    exchange: savedScreenSetting(savedStockView, "column.exchange", "true", ["true", "false"]) === "true",
+    broker: savedScreenSetting(savedStockView, "column.broker", "true", ["true", "false"]) === "true",
+    quantity: savedScreenSetting(savedStockView, "column.quantity", "true", ["true", "false"]) === "true",
+    averagePrice: savedScreenSetting(savedStockView, "column.averagePrice", "true", ["true", "false"]) === "true",
+    price: savedScreenSetting(savedStockView, "column.price", "true", ["true", "false"]) === "true",
+    invested: savedScreenSetting(savedStockView, "column.invested", "true", ["true", "false"]) === "true",
+    value: savedScreenSetting(savedStockView, "column.value", "true", ["true", "false"]) === "true",
+    profitLoss: savedScreenSetting(savedStockView, "column.profitLoss", "true", ["true", "false"]) === "true",
+    return: savedScreenSetting(savedStockView, "column.return", "true", ["true", "false"]) === "true",
+    updated: savedScreenSetting(savedStockView, "column.updated", "true", ["true", "false"]) === "true",
+  }));
   const [collapsedStockGroups, setCollapsedStockGroups] = useState<Set<string>>(() => new Set());
   const importInputRef = useRef<HTMLInputElement>(null);
 
   const latestQuotes = latestStockQuotesById(quotes, stocks);
+  const lastUpdatedQuote = [...latestQuotes.values()].reduce<string | null>((latestTimestamp, quote) =>
+    !latestTimestamp || Date.parse(quote.timestamp) > Date.parse(latestTimestamp) ? quote.timestamp : latestTimestamp, null);
   const sortedHistory = (stockId: string) => quotes.filter((quote) => quote.stockId === stockId).sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
   const portfolioPositions = stocks.flatMap((stock) => {
     const latest = latestQuotes.get(stock.id);
@@ -4602,13 +4621,45 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
     if (!latest || latest.currency !== "INR" || averageBuyPrice === null || averageBuyPrice <= 0 || quantity <= 0) return [];
     const invested = averageBuyPrice * quantity;
     const currentValue = latest.price * quantity;
-    return [{ invested, currentValue, profitLoss: currentValue - invested }];
+    return [{
+      stock,
+      invested,
+      currentValue,
+      profitLoss: currentValue - invested,
+      dayProfitLoss: latest.previousClose === null ? null : (latest.price - latest.previousClose) * quantity,
+    }];
   });
   const portfolioTotals = portfolioPositions.reduce((totals, position) => ({
     invested: totals.invested + position.invested,
     currentValue: totals.currentValue + position.currentValue,
     profitLoss: totals.profitLoss + position.profitLoss,
-  }), { invested: 0, currentValue: 0, profitLoss: 0 });
+    dayProfitLoss: totals.dayProfitLoss + (position.dayProfitLoss ?? 0),
+    dayPositions: totals.dayPositions + (position.dayProfitLoss === null ? 0 : 1),
+    gainers: totals.gainers + (position.profitLoss > 0 ? 1 : 0),
+    losers: totals.losers + (position.profitLoss < 0 ? 1 : 0),
+  }), { invested: 0, currentValue: 0, profitLoss: 0, dayProfitLoss: 0, dayPositions: 0, gainers: 0, losers: 0 });
+  const allocationFor = (key: "broker" | "exchange") => {
+    const totals = new Map<string, number>();
+    for (const position of portfolioPositions) {
+      const label = key === "broker" ? position.stock.broker || "No broker" : position.stock.exchange;
+      totals.set(label, (totals.get(label) ?? 0) + position.currentValue);
+    }
+    return [...totals.entries()].map(([label, value]) => ({
+      label,
+      value,
+      percentage: portfolioTotals.currentValue > 0 ? value / portfolioTotals.currentValue * 100 : 0,
+    })).sort((a, b) => b.value - a.value);
+  };
+  const brokerAllocations = allocationFor("broker");
+  const exchangeAllocations = allocationFor("exchange");
+  const topGainers = [...portfolioPositions].filter((position) => position.profitLoss > 0)
+    .sort((a, b) => b.profitLoss / b.invested - a.profitLoss / a.invested).slice(0, 5);
+  const topLosers = [...portfolioPositions].filter((position) => position.profitLoss < 0)
+    .sort((a, b) => a.profitLoss / a.invested - b.profitLoss / b.invested).slice(0, 5);
+  const staleQuoteCount = stocks.filter((stock) => {
+    const latest = latestQuotes.get(stock.id);
+    return latest && Date.now() - Date.parse(latest.timestamp) > 24 * 60 * 60 * 1000;
+  }).length;
 
   function resetStockForm() {
     setSymbol(""); setName(""); setExchange("NSE"); setBroker(""); setAverageBuyPrice(""); setQuantity(""); setEditingId(null);
@@ -4869,11 +4920,14 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
   const filteredStocks = stocks.filter((stock) => {
     const latest = latestQuotes.get(stock.id);
     const search = stockSearch.trim().toLocaleLowerCase();
+    const hasComparablePerformance = latest?.currency === "INR" && stock.averageBuyPrice != null && stock.averageBuyPrice > 0 && (stock.quantity ?? 0) > 0;
+    const profitLoss = hasComparablePerformance ? (latest.price - stock.averageBuyPrice!) * (stock.quantity ?? 0) : null;
     return (!search || [stock.symbol, stock.name, stock.exchange, stock.broker].some((value) => value.toLocaleLowerCase().includes(search))) &&
       (stockBrokerFilter === "all" || (stockBrokerFilter === "unassigned" ? !stock.broker : stock.broker === stockBrokerFilter)) &&
       (stockExchangeFilter === "all" || stock.exchange === stockExchangeFilter) &&
       (stockHoldingFilter === "all" || (stockHoldingFilter === "holdings" ? (stock.quantity ?? 0) > 0 : (stock.quantity ?? 0) === 0)) &&
-      (stockQuoteFilter === "all" || (stockQuoteFilter === "priced" ? Boolean(latest) : !latest));
+      (stockQuoteFilter === "all" || (stockQuoteFilter === "priced" ? Boolean(latest) : !latest)) &&
+      (stockPerformanceFilter === "all" || (stockPerformanceFilter === "unavailable" ? profitLoss === null : stockPerformanceFilter === "profit" ? profitLoss !== null && profitLoss > 0 : profitLoss !== null && profitLoss < 0));
   }).sort((a, b) => {
     const aQuote = latestQuotes.get(a.id);
     const bQuote = latestQuotes.get(b.id);
@@ -4881,13 +4935,17 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
     const bValue = bQuote && b.quantity ? bQuote.price * b.quantity : null;
     const aProfitLoss = aValue !== null && a.averageBuyPrice ? aValue - a.averageBuyPrice * (a.quantity ?? 0) : null;
     const bProfitLoss = bValue !== null && b.averageBuyPrice ? bValue - b.averageBuyPrice * (b.quantity ?? 0) : null;
+    const aInvested = a.averageBuyPrice != null && a.quantity != null ? a.averageBuyPrice * a.quantity : null;
+    const bInvested = b.averageBuyPrice != null && b.quantity != null ? b.averageBuyPrice * b.quantity : null;
     const numericValues: Partial<Record<typeof stockSortBy, [number | null, number | null]>> = {
       price: [aQuote?.price ?? null, bQuote?.price ?? null],
       quantity: [a.quantity ?? 0, b.quantity ?? 0],
       averagePrice: [a.averageBuyPrice ?? null, b.averageBuyPrice ?? null],
-      invested: [a.averageBuyPrice != null && a.quantity != null ? a.averageBuyPrice * a.quantity : null, b.averageBuyPrice != null && b.quantity != null ? b.averageBuyPrice * b.quantity : null],
+      invested: [aInvested, bInvested],
       value: [aValue, bValue],
       profitLoss: [aProfitLoss, bProfitLoss],
+      return: [aProfitLoss !== null && aInvested ? aProfitLoss / aInvested * 100 : null, bProfitLoss !== null && bInvested ? bProfitLoss / bInvested * 100 : null],
+      updated: [aQuote ? Date.parse(aQuote.timestamp) : null, bQuote ? Date.parse(bQuote.timestamp) : null],
     };
     const pair = numericValues[stockSortBy];
     if (pair) {
@@ -4896,14 +4954,17 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
       const difference = pair[0] - pair[1];
       return difference === 0 ? a.symbol.localeCompare(b.symbol) : difference * (stockSortOrder === "asc" ? 1 : -1);
     }
-    const aText = stockSortBy === "name" ? a.name : stockSortBy === "broker" ? a.broker || "No broker" : a.symbol;
-    const bText = stockSortBy === "name" ? b.name : stockSortBy === "broker" ? b.broker || "No broker" : b.symbol;
+    const aText = stockSortBy === "name" ? a.name : stockSortBy === "broker" ? a.broker || "No broker" : stockSortBy === "exchange" ? a.exchange : a.symbol;
+    const bText = stockSortBy === "name" ? b.name : stockSortBy === "broker" ? b.broker || "No broker" : stockSortBy === "exchange" ? b.exchange : b.symbol;
     const comparison = aText.localeCompare(bText, undefined, { sensitivity: "base" });
     return (comparison || a.symbol.localeCompare(b.symbol)) * (stockSortOrder === "asc" ? 1 : -1);
   });
+  const stockPageCount = Math.max(1, Math.ceil(filteredStocks.length / stockPageSize));
+  const currentStockPage = Math.min(stockPage, stockPageCount);
+  const pagedStocks = filteredStocks.slice((currentStockPage - 1) * stockPageSize, currentStockPage * stockPageSize);
   const stockGroups = (() => {
     const groups = new Map<string, { key: string; label: string; stocks: TrackedStock[] }>();
-    for (const stock of filteredStocks) {
+    for (const stock of pagedStocks) {
       const label = stockGroupBy === "broker" ? stock.broker || "No broker"
         : stockGroupBy === "exchange" ? stock.exchange : "";
       const key = stockGroupBy === "none" ? "all-stocks" : `${stockGroupBy}:${label}`;
@@ -4914,7 +4975,39 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
     return stockGroupBy === "none" ? [...groups.values()] : [...groups.values()].sort((a, b) => a.label.localeCompare(b.label));
   })();
   const activeStockFilters = stockSearch.trim() || stockBrokerFilter !== "all" || stockExchangeFilter !== "all" ||
-    stockHoldingFilter !== "all" || stockQuoteFilter !== "all";
+    stockHoldingFilter !== "all" || stockQuoteFilter !== "all" || stockPerformanceFilter !== "all";
+  const stockColumnOptions: { key: keyof typeof stockColumns; label: string }[] = [
+    { key: "exchange", label: "Exchange" },
+    { key: "broker", label: "Broker" },
+    { key: "quantity", label: "Quantity" },
+    { key: "averagePrice", label: "Avg price" },
+    { key: "price", label: "Latest price" },
+    { key: "invested", label: "Invested" },
+    { key: "value", label: "Current value" },
+    { key: "profitLoss", label: "P/L" },
+    { key: "return", label: "Return" },
+    { key: "updated", label: "Updated" },
+  ];
+  const stockColumnWidths: Record<keyof typeof stockColumns, string> = {
+    exchange: "58px",
+    broker: "minmax(90px,.8fr)",
+    quantity: "65px",
+    averagePrice: "minmax(92px,.8fr)",
+    price: "minmax(92px,.8fr)",
+    invested: "minmax(100px,.9fr)",
+    value: "minmax(100px,.9fr)",
+    profitLoss: "minmax(100px,.9fr)",
+    return: "78px",
+    updated: "minmax(112px,1fr)",
+  };
+  const stockGridColumns = [
+    "minmax(155px,1.3fr)",
+    ...stockColumnOptions.filter(({ key }) => stockColumns[key]).map(({ key }) => stockColumnWidths[key]),
+    "120px",
+    "18px",
+  ].join(" ");
+  const stockListStyle = { "--stock-grid-columns": stockGridColumns } as CSSProperties;
+  useEffect(() => setStockPage(1), [stockSearch, stockBrokerFilter, stockExchangeFilter, stockHoldingFilter, stockQuoteFilter, stockPerformanceFilter, stockSortBy, stockSortOrder, stockGroupBy]);
   function sortStocksBy(column: typeof stockSortBy) {
     if (stockSortBy === column) {
       setStockSortOrder((order) => order === "asc" ? "desc" : "asc");
@@ -4936,18 +5029,87 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
       {label}{selected && (stockSortOrder === "asc" ? <ArrowUp size={11} /> : <ArrowDown size={11} />)}
     </button>;
   }
+  async function exportStockPortfolio(format: "csv" | "xlsx") {
+    setError("");
+    try {
+      const rows = filteredStocks.map((stock) => {
+        const latest = latestQuotes.get(stock.id);
+        const invested = stock.averageBuyPrice != null && stock.quantity != null ? stock.averageBuyPrice * stock.quantity : null;
+        const current = latest && stock.quantity ? latest.price * stock.quantity : null;
+        const profitLoss = current !== null && invested !== null && latest?.currency === "INR" ? current - invested : null;
+        return {
+          Stock: stock.name,
+          Symbol: stock.symbol,
+          Exchange: stock.exchange,
+          Broker: stock.broker || "No broker",
+          Quantity: stock.quantity ?? 0,
+          "Average price (INR)": stock.averageBuyPrice ?? "",
+          "Latest price": latest?.price ?? "",
+          Currency: latest?.currency ?? "",
+          "Invested amount (INR)": invested ?? "",
+          "Current value": current ?? "",
+          "Unrealized P/L (INR)": profitLoss ?? "",
+          "Return (%)": profitLoss !== null && invested ? Number((profitLoss / invested * 100).toFixed(2)) : "",
+          "Last updated": latest?.timestamp ?? "",
+        };
+      });
+      if (format === "csv") {
+        const blob = new Blob([exportCsvRows(rows)], { type: "text/csv;charset=utf-8" });
+        const href = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = href;
+        link.download = "stock-portfolio.csv";
+        link.click();
+        URL.revokeObjectURL(href);
+        return;
+      }
+      const spreadsheet = await import("@e965/xlsx");
+      const worksheet = spreadsheet.utils.json_to_sheet(rows);
+      const workbook = spreadsheet.utils.book_new();
+      spreadsheet.utils.book_append_sheet(workbook, worksheet, "Stocks");
+      spreadsheet.writeFile(workbook, "stock-portfolio.xlsx");
+    } catch (caught) {
+      setError(caught instanceof Error ? `Could not export the portfolio: ${caught.message}` : "Could not export the portfolio.");
+    }
+  }
 
   return <><PageHeading eyebrow="Market watch" title="Stocks" subtitle="Track NSE and BSE codes, organize them by broker, and update the latest price with optional history." action={<div className="stock-heading-actions"><label className="stock-history-toggle"><input type="checkbox" checked={trackPriceHistory} disabled={busy} onChange={(event) => setTrackPriceHistory(event.target.checked)} />Track price history</label><input ref={importInputRef} className="sr-only" type="file" accept="image/*" aria-label="Choose stock screenshot" onChange={(event) => { const file = event.target.files?.[0]; if (file) void recognizeStockScreenshot(file); event.currentTarget.value = ""; }} /><Button variant="outline" onClick={() => importInputRef.current?.click()} disabled={importBusy}>{importBusy ? <LoaderCircle size={14} className="spin" /> : <ImagePlus size={14} />}{importBusy ? `Reading ${importProgress}%` : "Import screenshot"}</Button><Button onClick={() => refreshStocks()} disabled={busy || stocks.length === 0}><RefreshCw size={14} className={busy ? "spin" : ""} />{busy ? "Refreshing..." : "Refresh prices"}</Button></div>} />
     <div className="alert stock-source-note"><TrendingUp size={15} /><span>Quotes are requested from Yahoo Finance through the app’s server endpoint. This free public source is unofficial and may delay, limit, or temporarily fail to provide prices. Initial prices copied from the supplied portfolio screenshot are marked “SCREENSHOT SEED”; refresh to request current quotes. Latest prices are saved in shared data; refresh and manual price updates are added to history only while Track price history is enabled.</span></div>
     {error && <div className="alert alert-error" role="alert">{error}</div>}
     {notice && <div className="alert alert-success" role="status">{notice}</div>}
     {refreshErrors.length > 0 && <div className="alert alert-error stock-errors" role="alert"><div><strong>Some prices could not be refreshed:</strong><ul>{refreshErrors.map((failure) => <li key={failure}>{failure}</li>)}</ul></div></div>}
-    {portfolioPositions.length > 0 && <Card className="portfolio-summary"><div className="portfolio-total"><span>Invested value</span><strong>{formatQuote(portfolioTotals.invested, "INR")}</strong></div><div className="portfolio-total"><span>Current value</span><strong>{formatQuote(portfolioTotals.currentValue, "INR")}</strong></div><div className={`portfolio-total ${portfolioTotals.profitLoss >= 0 ? "positive" : "negative"}`}><span>Unrealized P/L</span><strong>{portfolioTotals.profitLoss >= 0 ? "+" : ""}{formatQuote(portfolioTotals.profitLoss, "INR")}</strong><small>{portfolioTotals.invested ? `${portfolioTotals.profitLoss >= 0 ? "+" : ""}${(portfolioTotals.profitLoss / portfolioTotals.invested * 100).toFixed(2)}%` : ""}</small></div><div className="portfolio-coverage">{portfolioPositions.length} of {stocks.length} positions with average price, quantity, and an INR quote</div></Card>}
     <nav className="student-profile-tabs stock-tabs" aria-label="Stock sections">
-      <Button variant={stockTab === "stocks" ? "primary" : "outline"} aria-pressed={stockTab === "stocks"} onClick={() => setStockTab("stocks")}><TrendingUp size={14} />Tracked stocks<Badge>{stocks.length}</Badge></Button>
+      <Button variant={stockTab === "overview" ? "primary" : "outline"} aria-pressed={stockTab === "overview"} onClick={() => setStockTab("overview")}><BarChart3 size={14} />Overview</Button>
+      <Button variant={stockTab === "stocks" ? "primary" : "outline"} aria-pressed={stockTab === "stocks"} onClick={() => setStockTab("stocks")}><TrendingUp size={14} />Holdings<Badge>{stocks.length}</Badge></Button>
       <Button variant={stockTab === "manage" ? "primary" : "outline"} aria-pressed={stockTab === "manage"} onClick={() => setStockTab("manage")}><Settings2 size={14} />Add / manage<Badge>{brokers.length} brokers</Badge></Button>
-      {stockTab === "stocks" && <Button onClick={() => { resetStockForm(); setError(""); setNotice(""); setStockTab("manage"); }}><Plus size={14} />Add stock</Button>}
+      {stockTab !== "manage" && <Button onClick={() => { resetStockForm(); setError(""); setNotice(""); setStockTab("manage"); }}><Plus size={14} />Add stock</Button>}
     </nav>
+    {stockTab === "overview" && <>
+      <section className="stock-kpi-grid" aria-label="Portfolio summary">
+        <Card className="stock-kpi-card"><span>Total invested</span><strong>{portfolioPositions.length ? formatQuote(portfolioTotals.invested, "INR") : "—"}</strong><small>{portfolioPositions.length} priced positions with purchase details</small></Card>
+        <Card className="stock-kpi-card"><span>Current market value</span><strong>{portfolioPositions.length ? formatQuote(portfolioTotals.currentValue, "INR") : "—"}</strong><small>{lastUpdatedQuote ? `Prices last updated ${new Date(lastUpdatedQuote).toLocaleString()}` : "No saved quote timestamp"} · {stocks.length} stocks</small></Card>
+        <Card className={`stock-kpi-card ${portfolioTotals.profitLoss >= 0 ? "positive" : "negative"}`}><span>Unrealized P/L</span><strong>{portfolioPositions.length ? `${portfolioTotals.profitLoss >= 0 ? "+" : ""}${formatQuote(portfolioTotals.profitLoss, "INR")}` : "—"}</strong><small>{portfolioTotals.invested ? `${portfolioTotals.profitLoss >= 0 ? "+" : ""}${(portfolioTotals.profitLoss / portfolioTotals.invested * 100).toFixed(2)}% return · ${portfolioTotals.gainers} gainers · ${portfolioTotals.losers} losers` : "Add average price and quantity to track returns"}</small></Card>
+        <Card className={`stock-kpi-card ${portfolioTotals.dayProfitLoss >= 0 ? "positive" : "negative"}`}><span>Today's P/L</span><strong>{portfolioTotals.dayPositions ? `${portfolioTotals.dayProfitLoss >= 0 ? "+" : ""}${formatQuote(portfolioTotals.dayProfitLoss, "INR")}` : "—"}</strong><small>{portfolioTotals.dayPositions ? `Based on previous-close data for ${portfolioTotals.dayPositions} positions` : "Previous-close data is unavailable"}</small></Card>
+      </section>
+      <div className="stock-overview-grid">
+        <Card className="stock-analytics-card"><div className="card-head"><div><h2 className="section-title">Broker allocation</h2><p className="section-description">Current value of priced holdings with complete purchase details</p></div></div>
+          {brokerAllocations.length ? <div className="stock-allocation-list">{brokerAllocations.map((entry) => <div className="stock-allocation-row" key={entry.label}><div><strong>{entry.label}</strong><span>{formatQuote(entry.value, "INR")} · {entry.percentage.toFixed(1)}%</span></div><div className="stock-allocation-track"><span style={{ width: `${entry.percentage}%` }} /></div></div>)}</div> : <p className="section-description">Allocation will appear when holdings have an INR quote, quantity, and average purchase price.</p>}
+        </Card>
+        <Card className="stock-analytics-card"><div className="card-head"><div><h2 className="section-title">Exchange allocation</h2><p className="section-description">Based on current value, not stock count</p></div></div>
+          {exchangeAllocations.length ? <div className="stock-allocation-list">{exchangeAllocations.map((entry) => <div className="stock-allocation-row" key={entry.label}><div><strong>{entry.label}</strong><span>{formatQuote(entry.value, "INR")} · {entry.percentage.toFixed(1)}%</span></div><div className="stock-allocation-track"><span style={{ width: `${entry.percentage}%` }} /></div></div>)}</div> : <p className="section-description">No complete, priced positions to allocate yet.</p>}
+          <div className="stock-data-note"><strong>Sector exposure</strong><span>Unavailable because sector classifications are not stored for these stocks.</span></div>
+        </Card>
+        <Card className="stock-analytics-card"><div className="card-head"><div><h2 className="section-title">Top performers</h2><p className="section-description">Ranked by unrealized return on positions with complete INR data</p></div><Button variant="outline" size="sm" onClick={() => setStockTab("stocks")}>View holdings</Button></div>
+          <div className="stock-performers-grid">
+            {[{ title: "Top gainers", rows: topGainers, className: "positive" }, { title: "Top losers", rows: topLosers, className: "negative" }].map((group) => <div className="stock-performer-group" key={group.title}><h3>{group.title}</h3>{group.rows.length ? group.rows.map((position) => <div className="stock-performer-row" key={position.stock.id}><span><strong>{position.stock.symbol}</strong><small>{position.stock.name}</small></span><strong className={group.className}>{position.profitLoss >= 0 ? "+" : ""}{(position.profitLoss / position.invested * 100).toFixed(2)}%</strong></div>) : <p className="section-description">No positions to show.</p>}</div>)}
+          </div>
+        </Card>
+        <Card className="stock-analytics-card stock-insights-card"><div className="card-head"><div><h2 className="section-title">Portfolio insights</h2><p className="section-description">Data-quality signals based on saved holdings and quotes</p></div></div>
+          <div className="stock-insight-list"><span><strong>{portfolioPositions.length} / {stocks.length}</strong> positions have quote, quantity, and purchase cost data</span><span><strong>{staleQuoteCount}</strong> quotes are older than 24 hours</span><span><strong>{stocks.filter((stock) => !stock.averageBuyPrice || !(stock.quantity ?? 0)).length}</strong> stocks have incomplete purchase details</span><span><strong>{brokers.length}</strong> broker labels · <strong>{exchangeAllocations.length}</strong> exchanges represented</span></div>
+          <div className="stock-data-note"><strong>Historical portfolio performance</strong><span>Unavailable: saved price snapshots do not include historical share quantities or trades, so they cannot reliably reconstruct past portfolio value.</span></div>
+        </Card>
+      </div>
+    </>}
     {stockTab === "manage" && <div className="stock-admin-grid">
       <Card><div className="card-head"><div><h2 className="section-title">Broker names</h2><p className="section-description">Labels for grouping your saved stocks only; no broker account is connected.</p></div></div>
         <form className="broker-form" onSubmit={submitBroker}><Field label="Add a broker"><Input maxLength={60} placeholder="e.g. Zerodha" value={brokerName} onChange={(event) => setBrokerName(event.target.value)} /></Field><Button type="submit"><Plus size={14} />Add broker</Button></form>
@@ -4959,7 +5121,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
       <form className="form-grid stock-form" onSubmit={submitStock}><Field label="Stock code"><Input maxLength={30} placeholder="e.g. RELIANCE" value={symbol} onChange={(event) => { setSymbol(event.target.value); setError(""); }} /></Field><Field label="Exchange"><Select value={exchange} onChange={(event) => setExchange(event.target.value as StockExchange)}><option value="NSE">NSE</option><option value="BSE">BSE</option></Select></Field><Field className="full" label="Display name"><Input maxLength={100} placeholder="e.g. Reliance Industries" value={name} onChange={(event) => setName(event.target.value)} /></Field><Field className="full" label="Broker label (optional)"><Select value={broker} onChange={(event) => setBroker(event.target.value)}><option value="">No broker</option>{brokers.map((entry) => <option key={entry} value={entry}>{entry}</option>)}</Select></Field><Field label="Average buy price per share (INR)"><Input type="number" min="0.01" step="0.01" placeholder="Optional" value={averageBuyPrice} onChange={(event) => setAverageBuyPrice(event.target.value)} /></Field><Field label="Shares owned"><Input type="number" min="0" step="1" placeholder="Optional" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></Field><div className="full stock-form-actions"><Button type="submit"><Plus size={14} />{editingId ? "Save stock" : "Add stock"}</Button>{editingId && <Button type="button" variant="outline" onClick={resetStockForm}>Cancel</Button>}</div></form>
       </Card>
     </div>}
-    {stockTab === "stocks" && <Card className="stock-table-card"><div className="card-head"><div><h2 className="section-title">Tracked stocks</h2><p className="section-description">Showing {filteredStocks.length} of {stocks.length} {stocks.length === 1 ? "stock" : "stocks"} · Refresh all to add timestamped prices</p></div><Button variant="outline" onClick={() => refreshStocks()} disabled={busy || stocks.length === 0}><RefreshCw size={14} className={busy ? "spin" : ""} />Refresh all</Button></div>
+    {stockTab === "stocks" && <Card className="stock-table-card"><div className="card-head"><div><h2 className="section-title">Portfolio holdings</h2><p className="section-description">Showing {filteredStocks.length ? (currentStockPage - 1) * stockPageSize + 1 : 0}–{Math.min(currentStockPage * stockPageSize, filteredStocks.length)} of {filteredStocks.length} filtered stocks · {stocks.length} total</p></div><div className="stock-heading-actions"><Button variant="outline" onClick={() => void exportStockPortfolio("csv")} disabled={!filteredStocks.length}><Download size={14} />Export CSV</Button><Button variant="outline" onClick={() => void exportStockPortfolio("xlsx")} disabled={!filteredStocks.length}><Download size={14} />Export Excel</Button><Button variant="outline" onClick={() => refreshStocks()} disabled={busy || stocks.length === 0}><RefreshCw size={14} className={busy ? "spin" : ""} />Refresh all</Button></div></div>
       <div className="toolbar filter-toolbar shopping-filter-toolbar">
         <div className="search-wrap"><Search size={15} /><Input aria-label="Search stocks" placeholder="Search code, name, or broker" value={stockSearch} onChange={(event) => setStockSearch(event.target.value)} /></div>
         <div className="shopping-quick-filters">
@@ -4967,26 +5129,43 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
           <Field label="Exchange"><Select aria-label="Filter stocks by exchange" value={stockExchangeFilter} onChange={(event) => setStockExchangeFilter(event.target.value)}><option value="all">All exchanges</option><option value="NSE">NSE</option><option value="BSE">BSE</option></Select></Field>
           <Field label="Group by"><Select aria-label="Group stocks" value={stockGroupBy} onChange={(event) => { setStockGroupBy(event.target.value as typeof stockGroupBy); setCollapsedStockGroups(new Set()); }}><option value="none">No grouping</option><option value="broker">Broker</option><option value="exchange">Exchange</option></Select></Field>
         </div>
-        <FilterDrawer label="Apply filters" activeCount={[stockHoldingFilter !== "all", stockQuoteFilter !== "all", stockSortBy !== "symbol", stockSortOrder !== "asc"].filter(Boolean).length}>
+        <FilterDrawer label="Apply filters" activeCount={[stockHoldingFilter !== "all", stockQuoteFilter !== "all", stockPerformanceFilter !== "all", stockSortBy !== "symbol", stockSortOrder !== "asc"].filter(Boolean).length}>
           <Field label="Position"><Select value={stockHoldingFilter} onChange={(event) => setStockHoldingFilter(event.target.value)}><option value="all">All stocks</option><option value="holdings">Holdings</option><option value="watchlist">Watchlist only</option></Select></Field>
           <Field label="Quote"><Select value={stockQuoteFilter} onChange={(event) => setStockQuoteFilter(event.target.value)}><option value="all">Any price status</option><option value="priced">Has a price</option><option value="unpriced">No price yet</option></Select></Field>
-          <Field label="Sort by"><Select value={stockSortBy} onChange={(event) => setStockSortBy(event.target.value as typeof stockSortBy)}><option value="symbol">Stock code</option><option value="name">Name</option><option value="broker">Broker</option><option value="price">Latest price</option><option value="quantity">Shares owned</option><option value="averagePrice">Average buy price</option><option value="invested">Invested amount</option><option value="value">Current value</option><option value="profitLoss">Profit / loss</option></Select></Field>
+          <Field label="Profit / loss"><Select value={stockPerformanceFilter} onChange={(event) => setStockPerformanceFilter(event.target.value as typeof stockPerformanceFilter)}><option value="all">All positions</option><option value="profit">Profitable</option><option value="loss">Loss-making</option><option value="unavailable">Unavailable data</option></Select></Field>
+          <Field label="Sort by"><Select value={stockSortBy} onChange={(event) => setStockSortBy(event.target.value as typeof stockSortBy)}><option value="symbol">Stock code</option><option value="name">Name</option><option value="broker">Broker</option><option value="exchange">Exchange</option><option value="price">Latest price</option><option value="quantity">Shares owned</option><option value="averagePrice">Average buy price</option><option value="invested">Invested amount</option><option value="value">Current value</option><option value="profitLoss">Profit / loss</option><option value="return">Return %</option><option value="updated">Last updated</option></Select></Field>
           <Field label="Order"><Select value={stockSortOrder} onChange={(event) => setStockSortOrder(event.target.value as typeof stockSortOrder)}><option value="asc">Ascending</option><option value="desc">Descending</option></Select></Field>
-          {activeStockFilters && <Button className="stock-clear-filters" type="button" variant="outline" size="sm" onClick={() => { setStockSearch(""); setStockBrokerFilter("all"); setStockExchangeFilter("all"); setStockHoldingFilter("all"); setStockQuoteFilter("all"); }}>Clear filters</Button>}
+          {activeStockFilters && <Button className="stock-clear-filters" type="button" variant="outline" size="sm" onClick={() => { setStockSearch(""); setStockBrokerFilter("all"); setStockExchangeFilter("all"); setStockHoldingFilter("all"); setStockQuoteFilter("all"); setStockPerformanceFilter("all"); }}>Clear filters</Button>}
         </FilterDrawer>
+        <details className="stock-columns-menu"><summary>Columns</summary><div>{stockColumnOptions.map(({ key, label }) => <label key={key}><input type="checkbox" checked={stockColumns[key]} onChange={(event) => setStockColumns((columns) => ({ ...columns, [key]: event.target.checked }))} />{label}</label>)}</div></details>
+        <Field label="Density"><Select aria-label="Holdings row density" value={stockDensity} onChange={(event) => setStockDensity(event.target.value as typeof stockDensity)}><option value="compact">Compact</option><option value="comfortable">Comfortable</option></Select></Field>
+        <Field label="Rows"><Select aria-label="Rows per page" value={stockPageSize} onChange={(event) => { setStockPageSize(Number(event.target.value)); setStockPage(1); }}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></Select></Field>
         <SaveScreenViewButton screen="stocks" settings={{
           search: stockSearch,
           brokerFilter: stockBrokerFilter,
           exchangeFilter: stockExchangeFilter,
           holdingFilter: stockHoldingFilter,
           quoteFilter: stockQuoteFilter,
+          performanceFilter: stockPerformanceFilter,
           sortBy: stockSortBy,
           sortOrder: stockSortOrder,
           groupBy: stockGroupBy,
+          pageSize: String(stockPageSize),
+          density: stockDensity,
+          "column.exchange": String(stockColumns.exchange),
+          "column.broker": String(stockColumns.broker),
+          "column.quantity": String(stockColumns.quantity),
+          "column.averagePrice": String(stockColumns.averagePrice),
+          "column.price": String(stockColumns.price),
+          "column.invested": String(stockColumns.invested),
+          "column.value": String(stockColumns.value),
+          "column.profitLoss": String(stockColumns.profitLoss),
+          "column.return": String(stockColumns.return),
+          "column.updated": String(stockColumns.updated),
         }} label="stock filters, sorting, and grouping" />
-        <Badge>{filteredStocks.length} stocks</Badge>
+        <Badge>{filteredStocks.length} holdings</Badge>
       </div>
-      {stocks.length ? filteredStocks.length ? <div className="stock-list"><div className={`stock-list-header${stockGroupBy !== "none" ? " stock-list-header-grouped" : ""}`}><span>{stockSortHeading("Stock", "symbol")}</span><span>{stockSortHeading("Latest price", "price")}</span><span>{stockSortHeading("Volume", "quantity")}</span><span>{stockSortHeading("Avg price", "averagePrice")}</span><span>{stockSortHeading("Invested amount", "invested")}</span><span>{stockSortHeading("Current value", "value")}</span><span>Actions</span><span /></div>{stockGroups.map((group) => {
+      {stocks.length ? filteredStocks.length ? <div className={`stock-list stock-density-${stockDensity}`} style={stockListStyle}><div className={`stock-list-header${stockGroupBy !== "none" ? " stock-list-header-grouped" : ""}`}><span>{stockSortHeading("Stock", "symbol")}</span>{stockColumnOptions.filter(({ key }) => stockColumns[key]).map(({ key, label }) => <span key={key}>{stockSortHeading(label, key)}</span>)}<span>Actions</span><span /></div>{stockGroups.map((group) => {
         const collapsed = collapsedStockGroups.has(group.key);
         const groupTotals = group.stocks.reduce((totals, stock) => {
           const latest = latestQuotes.get(stock.id);
@@ -5022,25 +5201,34 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
         const performanceClass = comparablePosition && profitLoss !== null
           ? profitLoss >= 0 ? "positive" : "negative"
           : "";
+        const returnPercentage = comparablePosition && investedAmount && profitLoss !== null ? profitLoss / investedAmount * 100 : null;
         return <details className="stock-row stock-row-details" key={stock.id}>
           <summary className="stock-summary stock-row-summary compact-summary">
-            <div className="stock-identity"><span className="stock-code">{stock.symbol}</span><span className="stock-exchange">{stock.exchange}</span><span className="stock-name">{stock.name}</span></div>
-            <div className="stock-current">
-              <strong className={performanceClass}>{latest ? formatQuote(latest.price, latest.currency) : "—"}</strong>
-              {latest ? marketStateLabel(latest.marketState) && <small>{marketStateLabel(latest.marketState)}</small> : <small>No price</small>}
-            </div>
-            <div className="stock-position">
-              {stock.quantity ? <strong>{stock.quantity}</strong> : <span>Watchlist</span>}
-            </div>
-            <div className="stock-metric">
-              {stock.averageBuyPrice != null ? <strong className={performanceClass}>{formatQuote(stock.averageBuyPrice, "INR")}</strong> : <span>—</span>}
-            </div>
-            <div className="stock-metric">
-              {investedAmount !== null ? <strong className={performanceClass}>{formatQuote(investedAmount, "INR")}</strong> : <span>—</span>}
-            </div>
-            <div className="stock-value">
-              {currentValue !== null ? <strong className={performanceClass}>{formatQuote(currentValue, latest?.currency ?? "INR")}</strong> : <span>—</span>}
-            </div>
+            <div className="stock-identity"><span className="stock-code">{stock.symbol}</span><span className="stock-name">{stock.name}</span></div>
+            {stockColumnOptions.filter(({ key }) => stockColumns[key]).map(({ key }) => {
+              switch (key) {
+                case "exchange":
+                  return <span className="stock-col-exchange" key={key}><span className="stock-exchange">{stock.exchange}</span></span>;
+                case "broker":
+                  return <span className="stock-col-broker stock-cell-text" key={key}>{stock.broker || "No broker"}</span>;
+                case "quantity":
+                  return <span className="stock-col-quantity stock-cell-number" key={key}>{stock.quantity ? stock.quantity.toLocaleString() : "Watchlist"}</span>;
+                case "averagePrice":
+                  return <span className="stock-col-averagePrice stock-cell-number" key={key}>{stock.averageBuyPrice != null ? formatQuote(stock.averageBuyPrice, "INR") : "—"}</span>;
+                case "price":
+                  return <span className={`stock-col-price stock-cell-number ${performanceClass}`} key={key}>{latest ? formatQuote(latest.price, latest.currency) : "—"}</span>;
+                case "invested":
+                  return <span className="stock-col-invested stock-cell-number" key={key}>{investedAmount !== null ? formatQuote(investedAmount, "INR") : "—"}</span>;
+                case "value":
+                  return <span className={`stock-col-value stock-cell-number ${performanceClass}`} key={key}>{currentValue !== null ? formatQuote(currentValue, latest?.currency ?? "INR") : "—"}</span>;
+                case "profitLoss":
+                  return <span className={`stock-col-profitLoss stock-cell-number ${performanceClass}`} key={key}>{comparablePosition && profitLoss !== null ? `${profitLoss >= 0 ? "+" : ""}${formatQuote(profitLoss, "INR")}` : "—"}</span>;
+                case "return":
+                  return <span className={`stock-col-return stock-cell-number ${performanceClass}`} key={key}>{returnPercentage !== null ? `${returnPercentage >= 0 ? "+" : ""}${returnPercentage.toFixed(2)}%` : "—"}</span>;
+                case "updated":
+                  return <span className="stock-col-updated stock-cell-text" key={key}>{latest ? <time dateTime={latest.timestamp} title={new Date(latest.timestamp).toLocaleString()}>{new Date(latest.timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time> : "—"}</span>;
+              }
+            })}
             <div className="table-actions">
               <button className="icon-button" aria-label={`Refresh ${stock.symbol}`} disabled={busy} onClick={(event) => { event.preventDefault(); refreshStock(stock); }}><RefreshCw size={14} /></button>
               <button className="icon-button" aria-label={`Edit ${stock.symbol}`} onClick={(event) => { event.preventDefault(); editStock(stock); }}><Pencil size={14} /></button>
@@ -5076,6 +5264,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
       })}</div>}
         </div>;
       })}</div> : <EmptyState icon={<Filter size={18} />} title="No stocks match these filters" description="Try changing your search or filters to see more stocks." /> : <EmptyState icon={<TrendingUp size={18} />} title="No stocks tracked yet" description="Add an NSE or BSE code above, then refresh it to save its current price." />}
+      {filteredStocks.length > stockPageSize && <div className="stock-pagination"><span>Page {currentStockPage} of {stockPageCount}</span><div><Button size="sm" variant="outline" disabled={currentStockPage <= 1} onClick={() => setStockPage((page) => Math.max(1, page - 1))}><ChevronLeft size={14} />Previous</Button><Button size="sm" variant="outline" disabled={currentStockPage >= stockPageCount} onClick={() => setStockPage((page) => Math.min(stockPageCount, page + 1))}>Next<ChevronRight size={14} /></Button></div></div>}
     </Card>}
     {manualQuoteDraft && <Modal title={`Enter price for ${stocks.find((stock) => stock.id === manualQuoteDraft.stockId)?.symbol ?? "stock"}`} onClose={() => { setManualQuoteDraft(null); setManualQuoteError(""); }}>
       <form className="form-grid" onSubmit={saveManualQuote}>
