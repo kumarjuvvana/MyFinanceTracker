@@ -16343,9 +16343,20 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
         title,
         accounts: filteredAccounts.filter((account) => (groupBy === "bank" ? account.bankName : account.accountType) === title),
       }));
-  const reportedBalances = filteredAccounts.flatMap((account) =>
-    account.currentBalance == null ? [] : [account.currentBalance]);
-  const totalReportedBalance = reportedBalances.reduce((total, balance) => total + balance, 0);
+  const isCreditCard = (account: BankAccount) =>
+    account.currentOutstanding != null || /\bcredit[\s_-]*cards?\b/i.test(account.accountType);
+  const isSavings = (account: BankAccount) => !isCreditCard(account) && /\bsavings?\b/i.test(account.accountType);
+  const savingsAccounts = filteredAccounts.filter(isSavings);
+  const savingsSnapshots = savingsAccounts.filter((account) => account.currentBalance != null);
+  const creditCardAccounts = filteredAccounts.filter(isCreditCard);
+  const creditCardSnapshots = creditCardAccounts.filter((account) => account.currentOutstanding != null);
+  const otherBalanceAccounts = filteredAccounts.filter((account) =>
+    !isSavings(account) && !isCreditCard(account) && account.currentBalance != null);
+  const savingsTotal = savingsSnapshots.reduce((total, account) => total + (account.currentBalance ?? 0), 0);
+  const creditCardTotal = creditCardSnapshots.reduce((total, account) => total + (account.currentOutstanding ?? 0), 0);
+  const otherBalanceTotal = otherBalanceAccounts.reduce((total, account) => total + (account.currentBalance ?? 0), 0);
+  const formatInr = (amount: number) =>
+    new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(amount);
 
   async function syncBalances() {
     setSyncing(true);
@@ -16390,7 +16401,23 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
     <div className="alert"><Landmark size={15} style={{ flex: "none", marginTop: 1 }} /><span>These details, dated balance snapshots, and imported transaction details are stored in a readable Supabase table and included in JSON backups. Anyone with database/service-role access can read them. Account numbers are masked on screen by default. Never store PINs, passwords, one-time codes, or recovery codes.</span></div>
     {error && <div className="alert alert-error" role="alert">{error}</div>}
     {syncReport && <div className="alert" role="status">{syncReport}</div>}
-    {reportedBalances.length > 0 && <div className="asset-total-list"><Card className="asset-total-card"><div><span>Total reported balance · INR</span><strong>{new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(totalReportedBalance)}</strong></div><div><span>Accounts with a balance snapshot</span><strong>{reportedBalances.length} of {filteredAccounts.length}</strong></div></Card></div>}
+    <div className="asset-total-list">
+      <Card className="asset-total-card">
+        <div><span>Savings total · INR</span><strong>{formatInr(savingsTotal)}</strong></div>
+        <div><span>Savings accounts</span><strong>{savingsAccounts.length}</strong></div>
+        <div><span>Balance snapshots</span><strong>{savingsSnapshots.length} of {savingsAccounts.length}</strong></div>
+      </Card>
+      <Card className="asset-total-card">
+        <div><span>Credit-card outstanding · INR</span><strong>{formatInr(creditCardTotal)}</strong></div>
+        <div><span>Credit cards</span><strong>{creditCardAccounts.length}</strong></div>
+        <div><span>Outstanding snapshots</span><strong>{creditCardSnapshots.length} of {creditCardAccounts.length}</strong></div>
+      </Card>
+      {otherBalanceAccounts.length > 0 && <Card className="asset-total-card">
+        <div><span>Other reported balances · INR</span><strong>{formatInr(otherBalanceTotal)}</strong></div>
+        <div><span>Other accounts with a balance</span><strong>{otherBalanceAccounts.length}</strong></div>
+        <div><span>Account types</span><strong>{[...new Set(otherBalanceAccounts.map((account) => account.accountType))].join(", ")}</strong></div>
+      </Card>}
+    </div>
     <div className="toolbar filter-toolbar shopping-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search bank accounts" placeholder="Search bank, account holder, branch, code..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
       <div className="shopping-quick-filters">
