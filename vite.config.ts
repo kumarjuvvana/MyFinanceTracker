@@ -11,7 +11,6 @@ import documentsHandler from "./api/documents";
 import databaseHandler from "./api/database";
 import usageHandler from "./api/usage";
 import financeSourceHandler from "./api/finance-source";
-import syncBankBalancesHandler from "./api/sync-bank-balances";
 import gmailOAuthHandler, { gmailOAuthCallbackHandler } from "./server/gmail-oauth";
 import gmailSchedulesHandler from "./server/gmail-schedules";
 import dataAuthHandler from "./src/lib/dataAuth";
@@ -25,6 +24,12 @@ type ApiRequest = {
 };
 type ApiResponse = Pick<ServerResponse, "statusCode" | "setHeader" | "end">;
 type ApiHandler = (request: ApiRequest, response: ApiResponse) => void | Promise<void>;
+
+const syncBankBalancesRoute: ApiHandler = (request, response) => {
+  const route = new URL(request.url ?? "/", "http://localhost");
+  route.searchParams.set("resource", "bank-balance-sync");
+  return dataHandler({ ...request, url: `${route.pathname}${route.search}` }, response);
+};
 
 function hostingUsagePlugin() {
   let config: ResolvedConfig;
@@ -80,7 +85,7 @@ export default defineConfig(({ command, mode }) => {
           ["/api/database", databaseHandler],
           ["/api/usage", usageHandler],
           ["/api/finance-source", financeSourceHandler],
-          ["/api/sync-bank-balances", syncBankBalancesHandler],
+          ["/api/sync-bank-balances", syncBankBalancesRoute],
           ["/api/gmail-oauth", gmailOAuthHandler],
           ["/api/gmail-oauth-callback", gmailOAuthCallbackHandler],
           ["/api/gmail-schedules", gmailSchedulesHandler],

@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/sync-bank-balances",
+      "destination": "/api/data?resource=bank-balance-sync"
+    },
+    {
       "source": "/api/stock-price",
       "destination": "/api/market-data?handler=stock"
     },
