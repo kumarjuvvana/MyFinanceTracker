@@ -16008,8 +16008,8 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
           tabIndex={children.length > 0 ? 0 : undefined}
           aria-expanded={children.length > 0 ? expanded : undefined}
           aria-label={children.length > 0 ? `${expanded ? "Hide" : "Show"} children of ${member.name}` : undefined}
-          title={children.length > 0 ? "Double-click to show or hide children" : undefined}
-          onDoubleClick={children.length > 0 ? () => toggleTreeNode(member.id) : undefined}
+          title={children.length > 0 ? "Click to show or hide children" : undefined}
+          onClick={children.length > 0 ? () => toggleTreeNode(member.id) : undefined}
           onKeyDown={children.length > 0 ? (event) => {
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
@@ -16072,8 +16072,8 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
                 tabIndex={focusTreeChildren.length > 0 ? 0 : undefined}
                 aria-expanded={focusTreeChildren.length > 0 ? expanded : undefined}
                 aria-label={focusTreeChildren.length > 0 ? `${expanded ? "Hide" : "Show"} children of ${member.name}` : undefined}
-                title={focusTreeChildren.length > 0 ? "Double-click to show or hide children" : undefined}
-                onDoubleClick={focusTreeChildren.length > 0 ? () => toggleTreeNode(member.id) : undefined}
+                title={focusTreeChildren.length > 0 ? "Click to show or hide children" : undefined}
+                onClick={focusTreeChildren.length > 0 ? () => toggleTreeNode(member.id) : undefined}
                 onKeyDown={focusTreeChildren.length > 0 ? (event) => {
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
