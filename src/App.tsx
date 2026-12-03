@@ -15781,7 +15781,7 @@ function FamilyRelationshipsModal({ members, relationships, focusPersonId, onClo
   </Modal>;
 }
 
-function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsChange }: {
+function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsChange, onReorder }: {
   members: FamilyMember[];
   relationships: FamilyRelationshipLink[];
   onSave: (
@@ -15791,6 +15791,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   ) => void;
   onDelete: (member: FamilyMember) => void;
   onRelationshipsChange: (relationships: FamilyRelationshipLink[]) => void;
+  onReorder: (members: FamilyMember[]) => Promise<boolean>;
 }) {
   const savedView = useSavedScreenView("family");
   const [view, setView] = useState<RecordViewMode | "tree">(() => savedView.view === "tree" ? "tree" : savedViewMode(savedView));
@@ -15802,6 +15803,15 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [relationshipFilter, setRelationshipFilter] = useState(() => savedView.relationshipFilter ?? "All relationships");
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "relationship", ["relationship", "none"]));
+  const [isReordering, setIsReordering] = useState(false);
+  const [orderDraft, setOrderDraft] = useState<FamilyMember[] | null>(null);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const previousViewRef = useRef<{
+    view: RecordViewMode | "tree";
+    search: string;
+    relationshipFilter: string;
+    groupBy: typeof groupBy;
+  } | null>(null);
   const [currentDate, setCurrentDate] = useState(today);
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -15832,13 +15842,18 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const query = search.trim().toLocaleLowerCase();
   const childrenCount = members.filter((member) => relationshipFor(member) === "Child").length;
   const relativesCount = members.filter((member) => !["Self", "Spouse", "Child"].includes(relationshipFor(member))).length;
-  const visibleMembers = [...members].filter((member) =>
+  const orderedMembers = isReordering && orderDraft ? orderDraft : members;
+  const filteredMembers = [...orderedMembers].filter((member) =>
     (relationshipFilter === "All relationships" || relationshipFor(member) === relationshipFilter || relationshipLabelFor(member) === relationshipFilter) &&
     (!query || [
       member.name, relationshipLabelFor(member), member.birthPlace, member.currentResidence,
       member.education, member.institution, member.occupation, member.organization, member.notes,
-    ].some((value) => value.toLocaleLowerCase().includes(query))))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    ].some((value) => value.toLocaleLowerCase().includes(query))));
+  const visibleMembers = isReordering
+    ? filteredMembers
+    : filteredMembers.sort((a, b) => a.name.localeCompare(b.name));
+  const orderChanged = orderDraft !== null &&
+    orderDraft.some((member, index) => member.id !== members[index]?.id);
   const relationshipFilters = [...new Set([
     "Self",
     "Unlinked",
@@ -15847,7 +15862,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     ...members.map((member) => member.rootRelationshipLabel?.trim() ?? ""),
     ...(relationshipFilter === "All relationships" ? [] : [relationshipFilter]),
   ])].sort((a, b) => a.localeCompare(b));
-  const familyGroups = groupBy === "relationship"
+  const familyGroups = !isReordering && groupBy === "relationship"
     ? [...new Set(visibleMembers.map(relationshipFor))].sort((a, b) => a.localeCompare(b))
       .map((title) => ({ title, members: visibleMembers.filter((member) => relationshipFor(member) === title) }))
     : [{ title: "", members: visibleMembers }];
@@ -15867,6 +15882,51 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
       for (const id of resolvedRelationships.get(member.id)?.pathPersonIds ?? [member.id]) includedTreeMembers.add(id);
     }
     if (focusPersonId) includedTreeMembers.add(focusPersonId);
+  }
+
+  function startReordering() {
+    previousViewRef.current = { view, search, relationshipFilter, groupBy };
+    setOrderDraft([...members]);
+    setView("table");
+    setSearch("");
+    setRelationshipFilter("All relationships");
+    setGroupBy("none");
+    setIsReordering(true);
+  }
+
+  function finishReordering() {
+    setIsReordering(false);
+    setOrderDraft(null);
+    const previousView = previousViewRef.current;
+    previousViewRef.current = null;
+    if (previousView) {
+      setView(previousView.view);
+      setSearch(previousView.search);
+      setRelationshipFilter(previousView.relationshipFilter);
+      setGroupBy(previousView.groupBy);
+    }
+  }
+
+  function moveMember(memberId: string, direction: -1 | 1) {
+    setOrderDraft((current) => {
+      if (!current) return current;
+      const currentIndex = current.findIndex((member) => member.id === memberId);
+      const nextIndex = currentIndex + direction;
+      if (currentIndex < 0 || nextIndex < 0 || nextIndex >= current.length) return current;
+      const reordered = [...current];
+      [reordered[currentIndex], reordered[nextIndex]] = [reordered[nextIndex], reordered[currentIndex]];
+      return reordered;
+    });
+  }
+
+  async function saveMemberOrder() {
+    if (!orderDraft || savingOrder) return;
+    setSavingOrder(true);
+    try {
+      if (await onReorder(orderDraft)) finishReordering();
+    } finally {
+      setSavingOrder(false);
+    }
   }
 
   function confirmDelete(member: FamilyMember) {
@@ -15929,15 +15989,24 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     </div>
     <div className="alert"><UsersRound size={15} style={{ flex: "none", marginTop: 1 }} /><span>Birth year, birthplace, residence, phone, and email are optional. Family information is shared Everyday Tracker data visible to people with access; get consent before adding another adult’s contact details and avoid sensitive information.</span></div>
     <div className="toolbar filter-toolbar family-filter-toolbar">
-      <div className="search-wrap"><Search size={15} /><Input aria-label="Search family members" placeholder="Search name, relationship, place, education, or work..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-      <FilterDrawer activeCount={relationshipFilter === "All relationships" ? 0 : 1}><Field label="Relationship"><Select aria-label="Filter family members by relationship" value={relationshipFilter} onChange={(event) => setRelationshipFilter(event.target.value)}><option>All relationships</option>{relationshipFilters.map((filter) => <option key={filter}>{filter}</option>)}</Select></Field></FilterDrawer>
-      <Field className="family-group-control" label="Group by"><Select aria-label="Group family members" value={groupBy} onChange={(event) => setGroupBy(event.target.value as "relationship" | "none")}><option value="relationship">Relationship</option><option value="none">No grouping</option></Select></Field>
+      {!isReordering && <>
+        <div className="search-wrap"><Search size={15} /><Input aria-label="Search family members" placeholder="Search name, relationship, place, education, or work..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+        <FilterDrawer activeCount={relationshipFilter === "All relationships" ? 0 : 1}><Field label="Relationship"><Select aria-label="Filter family members by relationship" value={relationshipFilter} onChange={(event) => setRelationshipFilter(event.target.value)}><option>All relationships</option>{relationshipFilters.map((filter) => <option key={filter}>{filter}</option>)}</Select></Field></FilterDrawer>
+        <Field className="family-group-control" label="Group by"><Select aria-label="Group family members" value={groupBy} onChange={(event) => setGroupBy(event.target.value as "relationship" | "none")}><option value="relationship">Relationship</option><option value="none">No grouping</option></Select></Field>
+      </>}
       <div className="document-view-switch" role="group" aria-label="Family members display mode">
-        <Button type="button" size="sm" variant={view === "grid" ? "primary" : "outline"} aria-pressed={view === "grid"} onClick={() => setView("grid")}>Grid</Button>
-        <Button type="button" size="sm" variant={view === "list" ? "primary" : "outline"} aria-pressed={view === "list"} onClick={() => setView("list")}>List</Button>
-        <Button type="button" size="sm" variant={view === "table" ? "primary" : "outline"} aria-pressed={view === "table"} onClick={() => setView("table")}>Table</Button>
-        <Button type="button" size="sm" variant={view === "tree" ? "primary" : "outline"} aria-pressed={view === "tree"} onClick={() => setView("tree")}><ListTree size={14} />Tree</Button>
-        <SaveScreenViewButton screen="family" settings={{ search, relationshipFilter, groupBy, rootPersonId: focusPersonId, view }} label="Family filters, root person, and display" />
+        {isReordering ? <>
+          <span className="section-description">Move rows to set their saved positions.</span>
+          <Button type="button" size="sm" disabled={!orderChanged || savingOrder} onClick={() => void saveMemberOrder()}>{savingOrder ? "Saving order..." : "Save order"}</Button>
+          <Button type="button" size="sm" variant="outline" disabled={savingOrder} onClick={finishReordering}>Cancel</Button>
+        </> : <>
+          <Button type="button" size="sm" variant={view === "grid" ? "primary" : "outline"} aria-pressed={view === "grid"} onClick={() => setView("grid")}>Grid</Button>
+          <Button type="button" size="sm" variant={view === "list" ? "primary" : "outline"} aria-pressed={view === "list"} onClick={() => setView("list")}>List</Button>
+          <Button type="button" size="sm" variant={view === "table" ? "primary" : "outline"} aria-pressed={view === "table"} onClick={() => setView("table")}>Table</Button>
+          <Button type="button" size="sm" variant={view === "tree" ? "primary" : "outline"} aria-pressed={view === "tree"} onClick={() => setView("tree")}><ListTree size={14} />Tree</Button>
+          <Button type="button" size="sm" variant="outline" disabled={members.length < 2} onClick={startReordering}>Reorder positions</Button>
+          <SaveScreenViewButton screen="family" settings={{ search, relationshipFilter, groupBy, rootPersonId: focusPersonId, view }} label="Family filters, root person, and display" />
+        </>}
       </div>
       <Badge>{visibleMembers.length} {visibleMembers.length === 1 ? "member" : "members"}</Badge>
     </div>
@@ -15959,8 +16028,12 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
       : <div className="family-record-groups">{familyGroups.map((group) => <section key={group.title || "all-members"}>
       {group.title && <h2 className="shopping-record-group-title">{group.title}<span>{group.members.length}</span></h2>}
       {view === "table" ? <Card className="table-card"><table className="data-table mobile-card-table">
-        <thead><tr><th>Name</th><th>Relationship</th><th>Birth year / age</th><th>Marriage date</th><th>Residence</th><th>Contact</th><th>Education / work</th><th><span className="sr-only">Actions</span></th></tr></thead>
-        <tbody>{group.members.map((member) => <tr key={member.id}>
+        <thead><tr>{isReordering && <th>Position</th>}<th>Name</th><th>Relationship</th><th>Birth year / age</th><th>Marriage date</th><th>Residence</th><th>Contact</th><th>Education / work</th><th><span className="sr-only">Actions</span></th></tr></thead>
+        <tbody>{group.members.map((member, index) => <tr key={member.id}>
+          {isReordering && <td data-label="Position"><div className="table-actions"><strong>{index + 1}</strong>
+            <button type="button" className="icon-button" aria-label={`Move ${member.name} up`} title="Move up" disabled={index === 0} onClick={() => moveMember(member.id, -1)}><ArrowUp size={13} /></button>
+            <button type="button" className="icon-button" aria-label={`Move ${member.name} down`} title="Move down" disabled={index === group.members.length - 1} onClick={() => moveMember(member.id, 1)}><ArrowDown size={13} /></button>
+          </div></td>}
           <td data-label="Name"><strong>{member.name}</strong></td><td data-label="Relationship">{relationshipLabelFor(member)}</td>
           <td data-label="Birth year / age">{member.birthYear ?? "—"}{member.birthYear !== null && <small className="family-age-cell">Age {familyAge(member, currentDate)}</small>}{member.sex && member.sex !== "Unspecified" && <small className="family-age-cell">{member.sex}</small>}</td>
           <td data-label="Marriage date">{member.relationship === "Spouse" && member.marriageDate ? new Date(`${member.marriageDate}T12:00:00`).toLocaleDateString() : "—"}</td><td data-label="Residence">{member.currentResidence || "—"}</td>
@@ -20558,6 +20631,7 @@ export default function App() {
         });
       }}
       onRelationshipsChange={(relationships) => void save({ ...familyData, relationships })}
+      onReorder={(members) => save({ members, relationships: familyData.relationships })}
     />}</FamilyDatabaseGate>,
     "Schools & Colleges": <EducationRecordsPage records={data.educationRecords ?? []} profiles={data.studentProfiles ?? []} educationPlans={data.educationPlans ?? []} archivedRecords={data.archivedRecords ?? []} onSave={saveEducationRecord} onDelete={deleteEducationRecord} onSaveProfile={saveStudentProfile} onSavePlan={saveStudentEducationPlan} onArchivePlan={archiveStudentEducationPlan} onRestoreArchive={restoreArchivedRecord} onDeleteArchive={permanentlyDeleteArchivedRecord} />,
     Vehicles: <VehiclesProfilePage localView={<VehicleManagement vehicles={data.vehicles ?? []} journeys={data.vehicleJourneys ?? []} maintenance={data.vehicleMaintenance ?? []} onSaveVehicle={saveVehicle} onCopyVehicle={copyVehicle} onDeleteVehicle={deleteVehicle} onSaveJourney={saveVehicleJourney} onDeleteJourney={deleteVehicleJourney} onSaveMaintenance={saveVehicleMaintenance} onDeleteMaintenance={deleteVehicleMaintenance} />} />,
