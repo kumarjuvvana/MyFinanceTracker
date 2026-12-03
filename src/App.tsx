@@ -15803,6 +15803,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [relationshipFilter, setRelationshipFilter] = useState(() => savedView.relationshipFilter ?? "All relationships");
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "relationship", ["relationship", "none"]));
+  const [collapsedTreeNodes, setCollapsedTreeNodes] = useState<Set<string>>(() => new Set());
   const [isReordering, setIsReordering] = useState(false);
   const [orderDraft, setOrderDraft] = useState<FamilyMember[] | null>(null);
   const [savingOrder, setSavingOrder] = useState(false);
@@ -15883,6 +15884,16 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     }
     if (focusPersonId) includedTreeMembers.add(focusPersonId);
   }
+  const collapsibleTreeNodeIds = new Set(
+    [...treeChildren.entries()]
+      .filter(([personId, children]) =>
+        includedTreeMembers.has(personId) && children.some((child) => includedTreeMembers.has(child.id)))
+      .map(([personId]) => personId),
+  );
+  const focusTreeChildren = (treeChildren.get(focusPersonId) ?? [])
+    .filter((child) => includedTreeMembers.has(child.id));
+  const allTreeNodesCollapsed = collapsibleTreeNodeIds.size > 0 &&
+    [...collapsibleTreeNodeIds].every((personId) => collapsedTreeNodes.has(personId));
 
   function startReordering() {
     previousViewRef.current = { view, search, relationshipFilter, groupBy };
@@ -15929,6 +15940,23 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     }
   }
 
+  function toggleTreeNode(personId: string) {
+    setCollapsedTreeNodes((current) => {
+      const next = new Set(current);
+      if (next.has(personId)) next.delete(personId);
+      else next.add(personId);
+      return next;
+    });
+  }
+
+  function showAllTreeNodes() {
+    setCollapsedTreeNodes(new Set());
+  }
+
+  function hideAllTreeNodes() {
+    setCollapsedTreeNodes(new Set(collapsibleTreeNodeIds));
+  }
+
   function confirmDelete(member: FamilyMember) {
     if (window.confirm(`Move "${member.name}" to the archive?`)) onDelete(member);
   }
@@ -15971,12 +15999,13 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
 
   function renderTreeMember(member: FamilyMember): ReactNode {
     const children = (treeChildren.get(member.id) ?? []).filter((child) => includedTreeMembers.has(child.id));
+    const expanded = !collapsedTreeNodes.has(member.id);
     return <li key={member.id}>
       <div className="family-tree-person">
-        <div><strong>{member.name}</strong><span>{relationshipLabelFor(member)}</span>{member.relationship === "Spouse" && member.marriageDate && <span>Married {new Date(`${member.marriageDate}T12:00:00`).toLocaleDateString()}</span>}</div>
+        <div>{children.length > 0 && <button type="button" className="icon-button" aria-label={`${expanded ? "Hide" : "Show"} children of ${member.name}`} aria-expanded={expanded} title={expanded ? "Hide children" : "Show children"} onClick={() => toggleTreeNode(member.id)}>{expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button>}<strong>{member.name}</strong><span>{relationshipLabelFor(member)}</span>{member.relationship === "Spouse" && member.marriageDate && <span>Married {new Date(`${member.marriageDate}T12:00:00`).toLocaleDateString()}</span>}</div>
         {memberActions(member)}
       </div>
-      {children.length > 0 && <ul>{children.map(renderTreeMember)}</ul>}
+      {children.length > 0 && expanded && <ul>{children.map(renderTreeMember)}</ul>}
     </li>;
   }
 
@@ -16010,14 +16039,18 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
       </div>
       <Badge>{visibleMembers.length} {visibleMembers.length === 1 ? "member" : "members"}</Badge>
     </div>
+    {view === "tree" && <div className="toolbar family-tree-controls">
+      <Button type="button" size="sm" variant="outline" disabled={collapsedTreeNodes.size === 0} onClick={showAllTreeNodes}>Show all</Button>
+      <Button type="button" size="sm" variant="outline" disabled={allTreeNodesCollapsed} onClick={hideAllTreeNodes}>Hide all</Button>
+    </div>}
     {view === "tree" && <div className="family-tree-root-picker"><FamilyPersonPicker members={members} value={focusPersonId} onChange={setFocusPersonId} label="Root / Focus person" placeholder="Search for a root person..." /></div>}
     {visibleMembers.length ? view === "tree" ? focusPersonId
       ? <div className="family-tree-panel">
         <ul className="family-tree"><li className="family-tree-root">
           {members.filter((member) => member.id === focusPersonId).map((member) => <div className="family-tree-person" key={member.id}>
-            <div><strong>{member.name}</strong><span>Self · Root person</span></div>{memberActions(member)}
+            <div>{focusTreeChildren.length > 0 && <button type="button" className="icon-button" aria-label={`${collapsedTreeNodes.has(member.id) ? "Show" : "Hide"} children of ${member.name}`} aria-expanded={!collapsedTreeNodes.has(member.id)} title={collapsedTreeNodes.has(member.id) ? "Show children" : "Hide children"} onClick={() => toggleTreeNode(member.id)}>{collapsedTreeNodes.has(member.id) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>}<strong>{member.name}</strong><span>Self · Root person</span></div>{memberActions(member)}
           </div>)}
-          <ul>{(treeChildren.get(focusPersonId) ?? []).filter((child) => includedTreeMembers.has(child.id)).map(renderTreeMember)}</ul>
+          {focusTreeChildren.length > 0 && !collapsedTreeNodes.has(focusPersonId) && <ul>{focusTreeChildren.map(renderTreeMember)}</ul>}
         </li></ul>
         {unlinkedMembers.filter((member) => includedTreeMembers.has(member.id)).length > 0 && <section className="family-tree-unlinked">
           <h3>Not connected to {members.find((member) => member.id === focusPersonId)?.name}</h3>
