@@ -16002,7 +16002,23 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     const expanded = !collapsedTreeNodes.has(member.id);
     return <li key={member.id}>
       <div className="family-tree-person">
-        <div>{children.length > 0 && <button type="button" className="icon-button" aria-label={`${expanded ? "Hide" : "Show"} children of ${member.name}`} aria-expanded={expanded} title={expanded ? "Hide children" : "Show children"} onClick={() => toggleTreeNode(member.id)}>{expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button>}<strong>{member.name}</strong><span>{relationshipLabelFor(member)}</span>{member.relationship === "Spouse" && member.marriageDate && <span>Married {new Date(`${member.marriageDate}T12:00:00`).toLocaleDateString()}</span>}</div>
+        <div
+          className={children.length > 0 ? "family-tree-node-toggle" : undefined}
+          role={children.length > 0 ? "button" : undefined}
+          tabIndex={children.length > 0 ? 0 : undefined}
+          aria-expanded={children.length > 0 ? expanded : undefined}
+          aria-label={children.length > 0 ? `${expanded ? "Hide" : "Show"} children of ${member.name}` : undefined}
+          title={children.length > 0 ? "Double-click to show or hide children" : undefined}
+          onDoubleClick={children.length > 0 ? () => toggleTreeNode(member.id) : undefined}
+          onKeyDown={children.length > 0 ? (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              toggleTreeNode(member.id);
+            }
+          } : undefined}
+        >
+          <strong>{member.name}</strong><span>{relationshipLabelFor(member)}</span>{member.relationship === "Spouse" && member.marriageDate && <span>Married {new Date(`${member.marriageDate}T12:00:00`).toLocaleDateString()}</span>}
+        </div>
         {memberActions(member)}
       </div>
       {children.length > 0 && expanded && <ul>{children.map(renderTreeMember)}</ul>}
@@ -16047,9 +16063,27 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     {visibleMembers.length ? view === "tree" ? focusPersonId
       ? <div className="family-tree-panel">
         <ul className="family-tree"><li className="family-tree-root">
-          {members.filter((member) => member.id === focusPersonId).map((member) => <div className="family-tree-person" key={member.id}>
-            <div>{focusTreeChildren.length > 0 && <button type="button" className="icon-button" aria-label={`${collapsedTreeNodes.has(member.id) ? "Show" : "Hide"} children of ${member.name}`} aria-expanded={!collapsedTreeNodes.has(member.id)} title={collapsedTreeNodes.has(member.id) ? "Show children" : "Hide children"} onClick={() => toggleTreeNode(member.id)}>{collapsedTreeNodes.has(member.id) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>}<strong>{member.name}</strong><span>Self · Root person</span></div>{memberActions(member)}
-          </div>)}
+          {members.filter((member) => member.id === focusPersonId).map((member) => {
+            const expanded = !collapsedTreeNodes.has(member.id);
+            return <div className="family-tree-person" key={member.id}>
+              <div
+                className={focusTreeChildren.length > 0 ? "family-tree-node-toggle" : undefined}
+                role={focusTreeChildren.length > 0 ? "button" : undefined}
+                tabIndex={focusTreeChildren.length > 0 ? 0 : undefined}
+                aria-expanded={focusTreeChildren.length > 0 ? expanded : undefined}
+                aria-label={focusTreeChildren.length > 0 ? `${expanded ? "Hide" : "Show"} children of ${member.name}` : undefined}
+                title={focusTreeChildren.length > 0 ? "Double-click to show or hide children" : undefined}
+                onDoubleClick={focusTreeChildren.length > 0 ? () => toggleTreeNode(member.id) : undefined}
+                onKeyDown={focusTreeChildren.length > 0 ? (event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    toggleTreeNode(member.id);
+                  }
+                } : undefined}
+              ><strong>{member.name}</strong><span>Self · Root person</span></div>
+              {memberActions(member)}
+            </div>;
+          })}
           {focusTreeChildren.length > 0 && !collapsedTreeNodes.has(focusPersonId) && <ul>{focusTreeChildren.map(renderTreeMember)}</ul>}
         </li></ul>
         {unlinkedMembers.filter((member) => includedTreeMembers.has(member.id)).length > 0 && <section className="family-tree-unlinked">

@@ -1694,6 +1694,8 @@ button.fleet-bar-row:disabled{cursor:default}
 .family-tree-person{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:10px 12px;border:1px solid #e8ede6;border-radius:10px;background:#fff}
 .family-card-head>.table-actions,.family-tree-person>.table-actions{flex-wrap:wrap;justify-content:flex-end}
 .family-tree-person>div:first-child{display:grid;gap:4px;min-width:0}
+.family-tree-node-toggle{cursor:pointer;user-select:none}
+.family-tree-node-toggle:focus-visible{outline:2px solid #4f8d48;outline-offset:3px;border-radius:3px}
 .family-tree-person>div:first-child strong{font-size:11px;overflow-wrap:anywhere}
 .family-tree-person>div:first-child span{font-size:9px;color:#858d83;overflow-wrap:anywhere}
 .family-tree-root>.family-tree-person{border-color:#cddfca;background:#f5faf3}
