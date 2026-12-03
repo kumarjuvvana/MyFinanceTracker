@@ -122,12 +122,19 @@ export async function loadDaybookDataForServer(): Promise<StoredData | null> {
 
   const row: unknown = result[0];
   if (typeof row !== "object" || row === null || !("data" in row) ||
-    !("revision" in row) || typeof row.revision !== "string" || !validateData(row.data)) {
+    !("revision" in row) || typeof row.revision !== "string" || !isRecord(row.data)) {
+    throw new Error("The shared Daybook data in Supabase is invalid. Restore a valid JSON backup before saving.");
+  }
+  // Discard the legacy Family payload; the Family screen loads records from its assigned profile.
+  const primaryData = { ...row.data };
+  delete primaryData.familyMembers;
+  delete primaryData.familyRelationships;
+  if (!validateData(primaryData)) {
     throw new Error("The shared Daybook data in Supabase is invalid. Restore a valid JSON backup before saving.");
   }
   const reminderCategories = await loadReminderCategories();
   return {
-    data: normalizeTrackerData({ ...row.data, reminderCategories }),
+    data: normalizeTrackerData({ ...primaryData, reminderCategories }),
     revision: row.revision,
   };
 }
@@ -189,9 +196,13 @@ async function loadReminderCategories(): Promise<string[]> {
 }
 
 async function saveData(data: TrackerData, expectedRevision: string | null): Promise<string | null> {
+  // Omitting these keys prevents the primary Supabase RPC from touching its legacy Family tables.
+  const primaryData = { ...data };
+  delete primaryData.familyMembers;
+  delete primaryData.familyRelationships;
   const response = await supabaseRequest("rpc/save_daybook_data_with_devotional_songs", {
     method: "POST",
-    body: JSON.stringify({ p_data: data, p_expected_revision: expectedRevision }),
+    body: JSON.stringify({ p_data: primaryData, p_expected_revision: expectedRevision }),
   });
   const result: unknown = await response.json();
   if (!Array.isArray(result)) {

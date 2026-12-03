@@ -22,6 +22,7 @@ import { DatabaseConnectionsPage } from "./components/DatabaseConnectionsPage";
 import { ExternalAppsPage } from "./components/ExternalAppsPage";
 import { clearVehiclesProfileSessionPassphrase, VehiclesProfilePage } from "./components/VehiclesProfilePage";
 import { clearDocumentModulesSessionPassphrase, DocumentModulesDatabaseGate } from "./components/DocumentModulesDatabaseGate";
+import { clearFamilyDatabaseSessionPassphrase, FamilyDatabaseGate } from "./components/FamilyDatabaseGate";
 import { loadDatabaseConnectionVault } from "./lib/databaseConnectionsApi";
 import { loadCloudUsage, loadDeploymentUsage, type CloudUsage, type DeploymentUsage } from "./lib/usageApi";
 import { createCredentialVault, decryptCredentialVaultWithKey, unlockCredentialVault, updateCredentialVault, type UnlockedCredentialVault } from "./lib/credentialVault";
@@ -873,7 +874,7 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
       ].slice(0, 4),
     },
     family: {
-      title: "Family", page: "Family", emptyMessage: "No family members added yet.",
+      title: "Family", page: "Family", emptyMessage: "Open Family to connect to its assigned database and load records.",
       entries: (data.familyMembers ?? []).slice(0, 4).map((member) => ({ title: member.name, detail: [member.relationship === "Other" ? member.relationshipDetail : member.relationship, member.currentResidence].filter(Boolean).join(" · ") })),
     },
     schools: {
@@ -19009,6 +19010,7 @@ export default function App() {
       await signOut();
       const vehiclesPassphraseCleared = clearVehiclesProfileSessionPassphrase();
       const documentModulesPassphraseCleared = clearDocumentModulesSessionPassphrase();
+      const familyDatabasePassphraseCleared = clearFamilyDatabaseSessionPassphrase();
       authenticatedRef.current = false;
       setAuthenticated(false);
       setData(null);
@@ -19017,7 +19019,9 @@ export default function App() {
       setSyncMessage("");
       setError(vehiclesPassphraseCleared
         ? documentModulesPassphraseCleared
-          ? ""
+          ? familyDatabasePassphraseCleared
+            ? ""
+            : "Signed out, but the remembered Family database passphrase could not be cleared. Close this browser tab to remove it."
           : "Signed out, but the remembered document database passphrase could not be cleared. Close this browser tab to remove it."
         : "Signed out, but the remembered Vehicles passphrase could not be cleared. Close this browser tab to remove it.");
       setNotice("");
@@ -20234,39 +20238,6 @@ export default function App() {
       professionalSkills: (previous.professionalSkills ?? []).filter((current) => current.id !== record.id),
     }));
   }
-  function saveFamilyMember(
-    member: Omit<FamilyMember, "id">,
-    id?: string,
-    anchor?: FamilyAnchorSelection & { previousPersonId?: string },
-  ) {
-    const memberId = id ?? createId();
-    update((previous) => ({
-      ...previous,
-      familyMembers: id
-        ? (previous.familyMembers ?? []).map((current) => current.id === id ? { ...member, id } : current)
-        : [{ ...member, id: memberId }, ...(previous.familyMembers ?? [])],
-      familyRelationships: (() => {
-        const currentRelationships = previous.familyRelationships ?? [];
-        if (!anchor || (!id && !anchor.personId)) return currentRelationships;
-
-        const replacedAnchorIds = new Set([anchor.previousPersonId, anchor.personId].filter((personId): personId is string => Boolean(personId)));
-        const withoutPreviousPair = currentRelationships.filter((link) =>
-          !((link.sourcePersonId === memberId && replacedAnchorIds.has(link.targetPersonId)) ||
-            (replacedAnchorIds.has(link.sourcePersonId) && link.targetPersonId === memberId)));
-        return anchor.personId
-          ? [...withoutPreviousPair, ...createFamilyRelationshipPair(anchor.personId, memberId, anchor.category, anchor.specificRole)]
-          : withoutPreviousPair;
-      })(),
-    }));
-  }
-  function deleteFamilyMember(member: FamilyMember) {
-    update((previous) => ({
-      ...withArchivedRecord(previous, member.name, { familyMembers: [member] }),
-      familyMembers: (previous.familyMembers ?? []).filter((current) => current.id !== member.id),
-      familyRelationships: (previous.familyRelationships ?? []).filter((relationship) =>
-        relationship.sourcePersonId !== member.id && relationship.targetPersonId !== member.id),
-    }));
-  }
   async function previewBackup(file: File): Promise<TrackerData | null> {
     try {
       const parsed: unknown = JSON.parse(await file.text());
@@ -20550,13 +20521,44 @@ export default function App() {
     Cooking: <CookingPage recipes={data.cookingRecipes ?? []} logs={data.cookingLogs ?? []} plans={data.cookingPlans ?? []} onSaveRecipe={saveCookingRecipe} onDeleteRecipe={deleteCookingRecipe} onSaveLog={saveCookingLog} onDeleteLog={deleteCookingLog} onSavePlan={saveCookingPlan} onCopyPlan={copyCookingPlan} onDeletePlan={deleteCookingPlan} />,
     "Issues & maintenance": <IssuesMaintenancePage records={data.issueRecords ?? []} onSave={saveIssueRecord} onDelete={deleteIssueRecord} />,
     "Education & career": <EducationCareerPage education={data.personalEducation ?? []} qualifications={data.professionalQualifications ?? []} experience={data.workExperiences ?? []} skills={data.professionalSkills ?? []} onSaveEducation={savePersonalEducation} onDeleteEducation={deletePersonalEducation} onSaveQualification={saveProfessionalQualification} onDeleteQualification={deleteProfessionalQualification} onSaveExperience={saveWorkExperience} onDeleteExperience={deleteWorkExperience} onSaveSkill={saveProfessionalSkill} onDeleteSkill={deleteProfessionalSkill} />,
-    Family: <FamilyPage
-      members={data.familyMembers ?? []}
-      relationships={data.familyRelationships ?? []}
-      onSave={saveFamilyMember}
-      onDelete={deleteFamilyMember}
-      onRelationshipsChange={(relationships) => update((previous) => ({ ...previous, familyRelationships: relationships }))}
-    />,
+    Family: <FamilyDatabaseGate>{({ data: familyData, save }) => <FamilyPage
+      members={familyData.members}
+      relationships={familyData.relationships}
+      onSave={(member, id, anchor) => {
+        const memberId = id ?? createId();
+        const members = id
+          ? familyData.members.map((current) => current.id === id ? { ...member, id } : current)
+          : [{ ...member, id: memberId }, ...familyData.members];
+        let relationships = familyData.relationships;
+        if (anchor && (id || anchor.personId)) {
+          const replacedAnchorIds = new Set(
+            [anchor.previousPersonId, anchor.personId].filter((personId): personId is string => Boolean(personId)),
+          );
+          relationships = relationships.filter((link) =>
+            !((link.sourcePersonId === memberId && replacedAnchorIds.has(link.targetPersonId)) ||
+              (replacedAnchorIds.has(link.sourcePersonId) && link.targetPersonId === memberId)));
+          if (anchor.personId) {
+            relationships = [
+              ...relationships,
+              ...createFamilyRelationshipPair(anchor.personId, memberId, anchor.category, anchor.specificRole),
+            ];
+          }
+        }
+        void save({ members, relationships });
+      }}
+      onDelete={(member) => {
+        void save({
+          members: familyData.members.filter((current) => current.id !== member.id),
+          relationships: familyData.relationships.filter((relationship) =>
+            relationship.sourcePersonId !== member.id && relationship.targetPersonId !== member.id),
+        }).then((saved) => {
+          if (saved) {
+            update((previous) => withArchivedRecord(previous, member.name, { familyMembers: [member] }));
+          }
+        });
+      }}
+      onRelationshipsChange={(relationships) => void save({ ...familyData, relationships })}
+    />}</FamilyDatabaseGate>,
     "Schools & Colleges": <EducationRecordsPage records={data.educationRecords ?? []} profiles={data.studentProfiles ?? []} educationPlans={data.educationPlans ?? []} archivedRecords={data.archivedRecords ?? []} onSave={saveEducationRecord} onDelete={deleteEducationRecord} onSaveProfile={saveStudentProfile} onSavePlan={saveStudentEducationPlan} onArchivePlan={archiveStudentEducationPlan} onRestoreArchive={restoreArchivedRecord} onDeleteArchive={permanentlyDeleteArchivedRecord} />,
     Vehicles: <VehiclesProfilePage localView={<VehicleManagement vehicles={data.vehicles ?? []} journeys={data.vehicleJourneys ?? []} maintenance={data.vehicleMaintenance ?? []} onSaveVehicle={saveVehicle} onCopyVehicle={copyVehicle} onDeleteVehicle={deleteVehicle} onSaveJourney={saveVehicleJourney} onDeleteJourney={deleteVehicleJourney} onSaveMaintenance={saveVehicleMaintenance} onDeleteMaintenance={deleteVehicleMaintenance} />} />,
     Electricity: <ElectricityPage readings={data.electricityReadings ?? []} onSave={saveElectricityReading} onDelete={deleteElectricityReading} />,

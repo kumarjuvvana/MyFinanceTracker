@@ -5,3 +5,4 @@ dist
 .env*
 !.env.example
 supabase/manual-import-daybook.sql
+supabase/manual-migrate-family-to-kiran.sql
