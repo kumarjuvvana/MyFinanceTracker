@@ -11,7 +11,7 @@ import { GlobalSearchPage } from "./components/GlobalSearchPage";
 import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
 import { PdfDocumentViewer } from "./components/PdfDocumentViewer";
 import { DocumentAnalysisPanel } from "./components/DocumentAnalysisPanel";
-import { activityLinkHref, createId, exportCsv, exportCsvRows, formatCurrency as formatMoney, isSafeActivityLink, isSafeExternalLink, monthKey, normalizeTrackerData, STORAGE_KEY, today, validateData } from "./lib/data";
+import { activityLinkHref, createId, exportCsv, exportCsvRows, formatCurrency as formatMoney, isSafeActivityLink, isSafeExternalLink, isValidFamilyDateOnly, monthKey, normalizeTrackerData, STORAGE_KEY, today, validateData } from "./lib/data";
 import { checkSession, loadSharedData, saveSharedData, saveSharedPreferences, signIn, signOut, syncBankBalances, validateAccessPassword, type BankBalanceSyncResult } from "./lib/dataApi";
 import { loadCookingInventory, saveCookingInventory } from "./lib/cookingInventoryApi";
 import { loadImportantDates, saveImportantDates } from "./lib/importantDatesApi";
@@ -15578,14 +15578,13 @@ function FamilyMemberModal({ initial, copySource, members, relationships, rootPe
       setError(`Enter a birth year from 1800 to ${new Date().getFullYear()}, or leave it blank.`);
       return;
     }
-    if (dateOfBirth && (Number.isNaN(Date.parse(`${dateOfBirth}T00:00:00`)) || dateOfBirth > today())) {
+    if (dateOfBirth && (!isValidFamilyDateOnly(dateOfBirth) || dateOfBirth > today())) {
       setError("Enter a valid date of birth that is not in the future.");
       return;
     }
     if (marriageDate && (
-      !/^\d{4}-\d{2}-\d{2}$/.test(marriageDate) ||
-      Number.isNaN(Date.parse(`${marriageDate}T00:00:00`)) ||
-      new Date(`${marriageDate}T00:00:00`).toISOString().slice(0, 10) !== marriageDate
+      !isValidFamilyDateOnly(marriageDate) ||
+      marriageDate < "1800-01-01"
     )) {
       setError("Enter a valid marriage date.");
       return;
