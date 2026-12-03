@@ -20528,7 +20528,7 @@ export default function App() {
         const memberId = id ?? createId();
         const members = id
           ? familyData.members.map((current) => current.id === id ? { ...member, id } : current)
-          : [{ ...member, id: memberId }, ...familyData.members];
+          : [...familyData.members, { ...member, id: memberId }];
         let relationships = familyData.relationships;
         if (anchor && (id || anchor.personId)) {
           const replacedAnchorIds = new Set(
