@@ -4,6 +4,8 @@ import { isAuthenticated, isSameOrigin } from "../src/lib/dataAuth.js";
 import { loadUnlockedDatabaseConnectionProfile, loadUnlockedDatabaseConnectionProfiles } from "../server/databaseConnections.js";
 import { inspectSqlStatement, sqlConfirmationPhrase } from "./databaseSql.js";
 import { isDocumentFileAttachment, isDocumentStoragePath, MAX_DOCUMENT_ATTACHMENTS, MAX_DOCUMENT_FILE_BYTES } from "../src/lib/documentFiles.js";
+import { validateData } from "../src/lib/data.js";
+import type { FamilyMember, FamilyRelationshipLink } from "../src/types.js";
 import { getProfileStorageCredentials, measureBucketUsage } from "../server/documentStorage.js";
 
 const { Client, Pool } = pg;
@@ -25,6 +27,8 @@ const IDENTIFIER_PATTERN = /^[a-z_][a-z0-9_]*$/i;
 const MAX_PAGE_SIZE = 50;
 const MAX_DOCUMENT_MODULE_RECORDS = 5000;
 const DOCUMENT_MODULES = ["Documents", "Personal Documents", "Account credentials"] as const;
+const FAMILY_PROFILE_NAME = "kiran-families-manager";
+const FAMILY_TABLES = ["family_members", "family_relationships"] as const;
 
 interface ApiRequest {
   method?: string;
@@ -737,8 +741,19 @@ async function validateSqlTables(client: pg.PoolClient | pg.Client, tables: stri
   }
 }
 
-async function getSavedProfileClient(profileId: string, passphrase: string): Promise<pg.Client> {
+async function getSavedProfileClient(
+  profileId: string,
+  passphrase: string,
+  requireFamilyProfile = false,
+): Promise<pg.Client> {
   const profile = await loadUnlockedDatabaseConnectionProfile(profileId, passphrase);
+  if (requireFamilyProfile) {
+    const modules = profile.modules.map((module) => module.trim().toLocaleLowerCase());
+    if (profile.name.trim().toLocaleLowerCase() !== FAMILY_PROFILE_NAME ||
+      modules.length !== 1 || modules[0] !== "family") {
+      throw new Error("The selected saved database profile is not assigned exclusively to Family.");
+    }
+  }
   const connectionString = parseSupabaseConnectionString(profile.connectionString);
   const caCertificate = parseSupabaseCaCertificate(profile.caCertificate);
   if (!connectionString || caCertificate === null) {
@@ -753,6 +768,133 @@ async function getSavedProfileClient(profileId: string, passphrase: string): Pro
   });
   await profileClient.connect();
   return profileClient;
+}
+
+async function confirmFamilyTables(client: pg.Client) {
+  const present = await Promise.all(FAMILY_TABLES.map((table) => publicTableExists(client, table)));
+  const missing = FAMILY_TABLES.filter((_, index) => !present[index]);
+  if (missing.length) {
+    throw new Error(`The Family database is missing ${missing.join(", ")}. Run the Family migration SQL in the kiran-families project first.`);
+  }
+}
+
+async function readSavedProfileFamilyData(body: Record<string, unknown>, response: ApiResponse) {
+  if (!validProfileCredentials(body)) {
+    respond(response, 400, { error: "Unlock the saved Family database profile before continuing." });
+    return;
+  }
+  const profileClient = await getSavedProfileClient(body.profileId, body.passphrase, true);
+  let transactionOpen = false;
+  try {
+    await profileClient.query("begin read only");
+    transactionOpen = true;
+    await confirmFamilyTables(profileClient);
+    const [members, relationships] = await Promise.all([
+      profileClient.query<{ id: string; record: FamilyMember }>(
+        "select id, record from public.family_members order by position, id",
+      ),
+      profileClient.query<FamilyRelationshipLink>(
+        `select source_person_id as "sourcePersonId",
+                target_person_id as "targetPersonId",
+                category,
+                specific_role as "specificRole"
+         from public.family_relationships
+         order by position, source_person_id, target_person_id`,
+      ),
+    ]);
+    await profileClient.query("commit");
+    transactionOpen = false;
+    respond(response, 200, {
+      members: members.rows.map((row) => row.record),
+      relationships: relationships.rows,
+    });
+  } finally {
+    if (transactionOpen) {
+      try {
+        await profileClient.query("rollback");
+      } catch {
+        console.error("Family profile read transaction rollback failed.");
+      }
+    }
+    try {
+      await profileClient.end();
+    } catch {
+      console.error("Family profile read connection cleanup failed.");
+    }
+  }
+}
+
+function isValidFamilyPayload(body: Record<string, unknown>): body is Record<string, unknown> & {
+  members: FamilyMember[];
+  relationships: FamilyRelationshipLink[];
+} {
+  return Array.isArray(body.members) && Array.isArray(body.relationships) && validateData({
+    version: 1,
+    items: [],
+    purchases: [],
+    trips: [],
+    familyMembers: body.members,
+    familyRelationships: body.relationships,
+  });
+}
+
+async function mutateSavedProfileFamilyData(body: Record<string, unknown>, response: ApiResponse) {
+  if (!validProfileCredentials(body)) {
+    respond(response, 400, { error: "Unlock the saved Family database profile before saving." });
+    return;
+  }
+  if (!isValidFamilyPayload(body)) {
+    respond(response, 400, { error: "The Family members or relationship links are invalid. No changes were saved." });
+    return;
+  }
+  const profileClient = await getSavedProfileClient(body.profileId, body.passphrase, true);
+  let transactionOpen = false;
+  try {
+    await profileClient.query("begin");
+    transactionOpen = true;
+    await confirmFamilyTables(profileClient);
+    await profileClient.query("lock table public.family_members in exclusive mode");
+    await profileClient.query("lock table public.family_relationships in exclusive mode");
+    await profileClient.query("delete from public.family_relationships");
+    await profileClient.query("delete from public.family_members");
+
+    for (const [index, member] of body.members.entries()) {
+      await profileClient.query(
+        "insert into public.family_members (id, position, record) values ($1, $2, $3::jsonb)",
+        [member.id, index + 1, JSON.stringify(member)],
+      );
+    }
+    for (const [index, relationship] of body.relationships.entries()) {
+      await profileClient.query(
+        `insert into public.family_relationships
+          (source_person_id, target_person_id, category, specific_role, position)
+         values ($1, $2, $3, $4, $5)`,
+        [
+          relationship.sourcePersonId,
+          relationship.targetPersonId,
+          relationship.category,
+          relationship.specificRole ?? "",
+          index + 1,
+        ],
+      );
+    }
+    await profileClient.query("commit");
+    transactionOpen = false;
+    respond(response, 200, { saved: true });
+  } finally {
+    if (transactionOpen) {
+      try {
+        await profileClient.query("rollback");
+      } catch {
+        console.error("Family profile write transaction rollback failed.");
+      }
+    }
+    try {
+      await profileClient.end();
+    } catch {
+      console.error("Family profile write connection cleanup failed.");
+    }
+  }
 }
 
 async function loadSavedProfileHostingUsage(body: Record<string, unknown>, response: ApiResponse) {
@@ -1033,6 +1175,7 @@ async function databaseHandler(request: ApiRequest, response: ApiResponse) {
           body.action !== "profile-review-sql" && body.action !== "profile-execute-sql" &&
           body.action !== "profile-vehicles-data" && body.action !== "profile-vehicles-mutate" &&
           body.action !== "profile-document-modules-data" && body.action !== "profile-document-modules-mutate" &&
+          body.action !== "profile-family-data-load" && body.action !== "profile-family-data-save" &&
           body.action !== "profile-hosting-usage")) {
         respond(response, 400, { error: "Choose a supported database action." });
         return;
@@ -1059,6 +1202,14 @@ async function databaseHandler(request: ApiRequest, response: ApiResponse) {
       }
       if (body.action === "profile-document-modules-mutate") {
         await mutateSavedProfileDocumentModules(body, response);
+        return;
+      }
+      if (body.action === "profile-family-data-load") {
+        await readSavedProfileFamilyData(body, response);
+        return;
+      }
+      if (body.action === "profile-family-data-save") {
+        await mutateSavedProfileFamilyData(body, response);
         return;
       }
       if (body.action === "profile-hosting-usage") {

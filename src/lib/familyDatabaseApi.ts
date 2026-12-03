@@ -12,13 +12,18 @@ async function request(
   passphrase: string,
   data?: FamilyDatabaseData,
 ): Promise<unknown> {
-  const response = await fetch("/api/family-data", {
+  const response = await fetch("/api/database", {
     method: "POST",
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ action, profileId, passphrase, ...data }),
+    body: JSON.stringify({
+      action: action === "load" ? "profile-family-data-load" : "profile-family-data-save",
+      profileId,
+      passphrase,
+      ...data,
+    }),
     cache: "no-store",
     credentials: "same-origin",
   });
