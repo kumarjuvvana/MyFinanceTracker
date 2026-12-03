@@ -90,6 +90,12 @@ function isValidFamilyRelationships(value: unknown, familyMembers: unknown): boo
   });
 }
 
+function isValidFamilyDateOnly(date: unknown): date is string {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const parsedDate = new Date(`${date}T00:00:00.000Z`);
+  return !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === date;
+}
+
 function isValidFamilyMember(value: unknown): boolean {
   if (!isRecord(value) || typeof value.id !== "string" || !value.id ||
     typeof value.name !== "string" || !value.name.trim() ||
@@ -101,16 +107,12 @@ function isValidFamilyMember(value: unknown): boolean {
     (value.birthYear !== null && (typeof value.birthYear !== "number" || !Number.isInteger(value.birthYear) ||
       value.birthYear < 1800 || value.birthYear > new Date().getFullYear())) ||
     (value.dateOfBirth !== undefined && value.dateOfBirth !== "" && (typeof value.dateOfBirth !== "string" ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(value.dateOfBirth) ||
+      !isValidFamilyDateOnly(value.dateOfBirth) ||
       value.dateOfBirth < "1800-01-01" ||
-      Number.isNaN(Date.parse(`${value.dateOfBirth}T00:00:00`)) ||
-      new Date(`${value.dateOfBirth}T00:00:00`).toISOString().slice(0, 10) !== value.dateOfBirth ||
       value.dateOfBirth > today())) ||
     (value.marriageDate !== undefined && value.marriageDate !== "" && (typeof value.marriageDate !== "string" ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(value.marriageDate) ||
-      value.marriageDate < "1800-01-01" ||
-      Number.isNaN(Date.parse(`${value.marriageDate}T00:00:00`)) ||
-      new Date(`${value.marriageDate}T00:00:00`).toISOString().slice(0, 10) !== value.marriageDate)) ||
+      !isValidFamilyDateOnly(value.marriageDate) ||
+      value.marriageDate < "1800-01-01")) ||
     typeof value.birthPlace !== "string" || typeof value.currentResidence !== "string" ||
     typeof value.phone !== "string" || typeof value.email !== "string" ||
     typeof value.education !== "string" || typeof value.institution !== "string" ||
