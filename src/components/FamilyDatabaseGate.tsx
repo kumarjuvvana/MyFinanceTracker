@@ -37,9 +37,14 @@ export function FamilyDatabaseGate({
   const [passphrase, setPassphrase] = useState("");
   const [data, setData] = useState<FamilyDatabaseData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [pendingSaves, setPendingSaves] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const resumeAttempted = useRef(false);
+  const persistedFamilyDataRef = useRef<FamilyDatabaseData | null>(null);
+  const familySaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const familyConnectionVersionRef = useRef(0);
+  const familySaveRevisionRef = useRef(0);
 
   async function connect(key: string, savedProfiles: DatabaseConnectionProfile[], remember: boolean) {
     const assigned = savedProfiles.filter(isFamilyProfile);
@@ -50,6 +55,10 @@ export function FamilyDatabaseGate({
     }
     const profile = assigned[0];
     const loaded = await loadFamilyDatabaseData(profile.id, key);
+    familyConnectionVersionRef.current += 1;
+    familySaveRevisionRef.current += 1;
+    persistedFamilyDataRef.current = loaded;
+    setPendingSaves(0);
     if (remember) {
       try {
         window.sessionStorage.setItem(FAMILY_SESSION_PASSPHRASE_KEY, key);
@@ -120,10 +129,34 @@ export function FamilyDatabaseGate({
     }
     setError("");
     setNotice("");
+    const connectionVersion = familyConnectionVersionRef.current;
+    const saveRevision = ++familySaveRevisionRef.current;
+    setData(nextData);
+    setPendingSaves((current) => current + 1);
+    const operation = familySaveQueueRef.current.then(async () => {
+      try {
+        await saveFamilyDatabaseData(profileId, passphrase, nextData);
+        if (connectionVersion === familyConnectionVersionRef.current) {
+          persistedFamilyDataRef.current = nextData;
+        }
+        return true;
+      } catch (caught) {
+        if (connectionVersion === familyConnectionVersionRef.current &&
+          saveRevision === familySaveRevisionRef.current) {
+          const persistedData = persistedFamilyDataRef.current;
+          setData(persistedData);
+          setError(caught instanceof Error ? caught.message : "The Family database update failed.");
+        }
+        return false;
+      } finally {
+        if (connectionVersion === familyConnectionVersionRef.current) {
+          setPendingSaves((current) => Math.max(0, current - 1));
+        }
+      }
+    });
+    familySaveQueueRef.current = operation.then(() => undefined, () => undefined);
     try {
-      await saveFamilyDatabaseData(profileId, passphrase, nextData);
-      setData(nextData);
-      return true;
+      return await operation;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The Family database update failed.");
       return false;
@@ -132,6 +165,10 @@ export function FamilyDatabaseGate({
 
   function lock() {
     const cleared = clearFamilyDatabaseSessionPassphrase();
+    familyConnectionVersionRef.current += 1;
+    familySaveRevisionRef.current += 1;
+    persistedFamilyDataRef.current = null;
+    setPendingSaves(0);
     setProfileId("");
     setPassphrase("");
     setData(null);
@@ -143,6 +180,7 @@ export function FamilyDatabaseGate({
     return <div className="document-modules-profile">
       <div className="document-modules-profile-bar">
         <span><Database size={14} /> Connected to {FAMILY_PROFILE_NAME}</span>
+        {pendingSaves > 0 && <span role="status">Saving Family changes...</span>}
         <Button type="button" size="sm" variant="ghost" onClick={lock}><LockKeyhole size={13} /> Lock database</Button>
       </div>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
