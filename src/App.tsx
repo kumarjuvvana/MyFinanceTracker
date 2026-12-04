@@ -4304,7 +4304,7 @@ function ReminderModal({ initial, categories, onClose, onSave }: {
       <Field className="full" label="Title"><Input autoFocus maxLength={120} required value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
       <Field label="Date"><DateInput required value={date} onValueChange={setDate} /></Field>
       <Field label="Category"><Select value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((entry) => <option key={entry}>{entry}</option>)}</Select></Field>
-      <Field className="full" label="Details (optional)"><textarea className="field textarea" rows={4} maxLength={1000} value={details} onChange={(event) => setDetails(event.target.value)} /></Field>
+      <Field className="full" label="Details (optional, up to 5,000 characters)"><textarea className="field textarea" rows={6} maxLength={5000} value={details} onChange={(event) => setDetails(event.target.value)} /></Field>
     </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
       <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : "Add reminder"}</Button></div>
     </form>
@@ -4422,7 +4422,7 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
       <Field label="Title"><Input autoFocus maxLength={120} required placeholder="e.g. Pick up a prescription" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
       <Field label="Date"><DateInput required value={date} onValueChange={setDate} /></Field>
       <Field className="full" label="Category"><div className="reminder-category-grid" role="group" aria-label="Choose reminder category">{categories.map((entry) => <button key={entry} type="button" className={`category-choice ${category === entry ? "selected" : ""}`} aria-pressed={category === entry} onClick={() => setCategory(entry)}>{entry}</button>)}</div></Field>
-      <Field className="full" label="Details (optional)"><textarea className="field textarea" rows={3} maxLength={1000} placeholder="Add any useful details..." value={details} onChange={(event) => setDetails(event.target.value)} /></Field>
+      <Field className="full" label="Details (optional, up to 5,000 characters)"><textarea className="field textarea" rows={6} maxLength={5000} placeholder="Add any useful details..." value={details} onChange={(event) => setDetails(event.target.value)} /></Field>
       {error && <div className="alert alert-error full" role="alert">{error}</div>}
       <div className="reminder-form-actions full"><Button type="submit"><Plus size={14} />Add reminder</Button><Button type="button" variant="outline" onClick={() => setActiveTab("list")}>Cancel</Button></div>
     </form></Card>}
