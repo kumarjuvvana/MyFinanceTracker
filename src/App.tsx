@@ -13175,7 +13175,7 @@ function DevotionalPage({ entries, readings, dailyPrayerLogs, resources, songs, 
   const [groupBy, setGroupBy] = useState<"date" | "none" | "type" | "title">(() => savedScreenSetting(savedView, "groupBy", activeTab === "songs" ? "title" : "date", ["date", "none", "type", "title"]));
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [calendarGroupBy, setCalendarGroupBy] = useState<"date" | "type" | "none">(() => savedScreenSetting(savedView, "calendarGroupBy", "date", ["date", "type", "none"]));
-  const [expandAllGroups, setExpandAllGroups] = useState(false);
+  const [expandAllGroups, setExpandAllGroups] = useState(true);
   const [groupExpansionRevision, setGroupExpansionRevision] = useState(0);
   const [calendarTypeFilter, setCalendarTypeFilter] = useState(() => savedView.calendarTypeFilter ?? "All record types");
   const [bookFilter, setBookFilter] = useState(() => savedView.bookFilter ?? "All books");
