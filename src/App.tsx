@@ -125,7 +125,7 @@ const DASHBOARD_WIDGET_OPTIONS: { id: DashboardWidget; label: string; descriptio
   { id: "training", label: "Training & classes", description: "Recent dated classes and lessons" },
   { id: "mindfulness", label: "Mind & habits", description: "Recent reflections and saved habits" },
   { id: "prompts", label: "AI Prompts", description: "Your saved prompt library" },
-  { id: "subscriptions", label: "Subscriptions & bills", description: "Services and recent billing activity" },
+  { id: "subscriptions", label: "Subscriptions & bills", description: "Unpaid bills due soon and recent billing activity" },
   { id: "documents", label: "Documents", description: "Recently uploaded document records" },
   { id: "devotional", label: "Devotional", description: "Recent devotional entries and prayer requests" },
   { id: "cooking", label: "Cooking", description: "Recently logged dishes and cooking lessons" },
@@ -715,20 +715,52 @@ function ActivitiesPage({ sessions, completedItemIds, onSave, onToggleItem, onSe
   </>;
 }
 
-function SpendingChart({ purchases }: { purchases: Purchase[] }) {
+function SpendingChart({ purchases, period, onPeriodChange }: {
+  purchases: Purchase[];
+  period: "week" | "month";
+  onPeriodChange: (period: "week" | "month") => void;
+}) {
   const formatCurrency = useCurrencyFormatter();
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date();
-    date.setDate(date.getDate() - (6 - index));
+  const dayCount = period === "week" ? 7 : 30;
+  const end = new Date();
+  end.setHours(0, 0, 0, 0);
+  const start = new Date(end);
+  start.setDate(start.getDate() - dayCount + 1);
+  const totalsByDate = new Map<string, number>();
+  for (const purchase of purchases) {
+    totalsByDate.set(purchase.date, (totalsByDate.get(purchase.date) ?? 0) + purchase.price);
+  }
+  const days = Array.from({ length: dayCount }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
     const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    return { key, label: date.toLocaleDateString(undefined, { weekday: "short" }), total: purchases.filter((purchase) => purchase.date === key).reduce((sum, purchase) => sum + purchase.price, 0) };
+    return {
+      key,
+      label: period === "week" ? date.toLocaleDateString(undefined, { weekday: "short" }) : index === 0 || (index + 1) % 5 === 0 ? String(date.getDate()) : "",
+      total: totalsByDate.get(key) ?? 0,
+    };
   });
   const max = Math.max(1, ...days.map((day) => day.total));
-  return <div className="bar-chart" aria-label="Spending by day for the last seven days">{days.map((day, index) =>
-    <div className="bar-group" key={day.key} title={`${day.label}: ${formatCurrency(day.total)}`}>
-      <div className="bar-column"><div className={`bar ${index === 6 ? "current" : ""}`} style={{ height: `${Math.max(4, (day.total / max) * 100)}%` }} /></div>
-      <span className="bar-label">{day.label}</span>
-    </div>)}</div>;
+  const periodTotal = days.reduce((sum, day) => sum + day.total, 0);
+  return <>
+    <div className="dashboard-spending-tools">
+      <div className="spend-summary"><strong>{formatCurrency(periodTotal)}</strong><span>recorded over the last {dayCount} days</span></div>
+      <div className="dashboard-range-switch" role="group" aria-label="Spending chart date range">
+        <button type="button" aria-pressed={period === "week"} className={period === "week" ? "is-active" : ""} onClick={() => onPeriodChange("week")}>7 days</button>
+        <button type="button" aria-pressed={period === "month"} className={period === "month" ? "is-active" : ""} onClick={() => onPeriodChange("month")}>30 days</button>
+      </div>
+    </div>
+    {periodTotal > 0
+      ? <div className={`bar-chart dashboard-spending-chart${period === "month" ? " is-month" : ""}`} role="list" aria-label={`Tracked purchases by day for the last ${dayCount} days`}>
+        {days.map((day, index) =>
+          <div className="bar-group" key={day.key} role="listitem" title={`${dateLabel(day.key)}: ${formatCurrency(day.total)}`} aria-label={`${dateLabel(day.key)}: ${formatCurrency(day.total)}`}>
+            <div className="bar-column"><div className={`bar ${index === days.length - 1 ? "current" : ""}`} style={{ height: `${Math.max(4, (day.total / max) * 100)}%` }} /></div>
+            <span className="bar-label">{day.label || "\u00a0"}</span>
+          </div>)}
+      </div>
+      : <EmptyState icon={<BarChart3 size={18} />} title="No purchases in this period" description="Recorded spending will appear here when you add a purchase." />}
+    <p className="dashboard-data-note">Shopping purchases only; imported bank activity is shown separately in Finance &amp; cashflow reports.</p>
+  </>;
 }
 
 function CategoryBreakdown({ purchases, currency }: {
@@ -736,24 +768,62 @@ function CategoryBreakdown({ purchases, currency }: {
   currency?: string;
 }) {
   const formatCurrency = useCurrencyFormatter();
-  const totals = [...new Set(purchases.map((purchase) => purchase.category))].map((category) => ({
-    category,
-    total: purchases.filter((purchase) => purchase.category === category)
-      .reduce((sum, purchase) => sum + purchase.price, 0),
-  }));
-  const max = Math.max(1, ...totals.map((entry) => entry.total));
-  const active = totals.filter((entry) => entry.total > 0);
+  const totalsByCategory = new Map<string, number>();
+  for (const purchase of purchases) {
+    totalsByCategory.set(purchase.category, (totalsByCategory.get(purchase.category) ?? 0) + purchase.price);
+  }
+  const totals = [...totalsByCategory].map(([category, total]) => ({ category, total }));
+  const active = totals.filter((entry) => entry.total > 0).sort((a, b) => b.total - a.total);
   if (!active.length) return <EmptyState icon={<BarChart3 size={18} />} title="Nothing to break down yet" description="Your category spending will show up here after your first purchase." />;
-  return <div className="category-list">{active.sort((a, b) => b.total - a.total).map(({ category, total }) =>
-    <div className="category-line" key={category}><span className="category-name">{category}</span><div className="progress-track"><div className="progress-fill" style={{ width: `${(total / max) * 100}%`, background: categoryColors[category as Category] ?? "#729777" }} /></div><span className="category-amount">{currency ? reportCurrencyAmount(total, currency) : formatCurrency(total)}</span></div>)}</div>;
+  const visible = active.slice(0, 5);
+  if (active.length > visible.length) {
+    visible.push({ category: "Other", total: active.slice(5).reduce((sum, entry) => sum + entry.total, 0) });
+  }
+  const totalSpend = active.reduce((sum, entry) => sum + entry.total, 0);
+  return <div className="category-list">{visible.map(({ category, total }, index) =>
+    <div className="category-line" key={index === 5 ? "remaining-categories" : category}>
+      <span className="category-name">{category}</span>
+      <div className="progress-track" role="img" aria-label={`${category}: ${Math.round((total / totalSpend) * 100)}% of tracked spending`}>
+        <div className="progress-fill" style={{ width: `${(total / totalSpend) * 100}%`, background: categoryColors[category as Category] ?? "#729777" }} />
+      </div>
+      <span className="category-amount"><strong>{currency ? reportCurrencyAmount(total, currency) : formatCurrency(total)}</strong><small>{Math.round((total / totalSpend) * 100)}%</small></span>
+    </div>)}</div>;
 }
 
 function RecentPurchases({ purchases, onViewAll }: { purchases: Purchase[]; onViewAll: () => void }) {
   const formatCurrency = useCurrencyFormatter();
-  return <Card><div className="card-head"><div><h2 className="section-title">Recent purchases</h2><p className="section-description">A little look at your latest outings</p></div><button className="text-link" onClick={onViewAll}>View all <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div>
+  return <Card><div className="card-head"><div><h2 className="section-title">Recent tracked purchases</h2><p className="section-description">Shopping purchases recorded in Daybook</p></div><button className="text-link" onClick={onViewAll}>View all <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div>
     {purchases.length ? <div className="recent-list">{purchases.slice(0, 5).map((purchase) =>
-      <div className="recent-row" key={purchase.id}><div className="item-dot"><ShoppingBasket size={15} /></div><div className="recent-info"><div className="recent-name">{purchase.itemName}</div><div className="recent-meta">{purchase.store} · {dateLabel(purchase.date)}</div></div><div className="recent-price">{formatCurrency(purchase.price)}</div></div>)}</div>
+      <div className="recent-row" key={purchase.id}><div className="item-dot"><ShoppingBasket size={15} /></div><div className="recent-info"><div className="recent-name">{purchase.itemName}</div><div className="recent-meta">{purchase.store} · {purchase.category} · {dateLabel(purchase.date)}</div></div><div className="recent-price">{formatCurrency(purchase.price)}</div></div>)}</div>
       : <EmptyState icon={<ShoppingBasket size={18} />} title="No purchases yet" description="Once you pick up an item, it will appear here." />}</Card>;
+}
+
+function getUpcomingBills(accounts: SubscriptionAccount[]) {
+  const cutoff = dateAfterDays(30);
+  return accounts.flatMap((account) => account.transactions
+    .filter((transaction) => !transaction.paid && transaction.dueDate && transaction.dueDate <= cutoff)
+    .map((transaction) => ({ account, transaction })))
+    .sort((left, right) => left.transaction.dueDate.localeCompare(right.transaction.dueDate));
+}
+
+function UpcomingBillsCard({ bills, onViewAll }: {
+  bills: ReturnType<typeof getUpcomingBills>;
+  onViewAll: () => void;
+}) {
+  const overdueCount = bills.filter(({ transaction }) => transaction.dueDate < today()).length;
+  return <Card className="dashboard-bills-card">
+    <div className="card-head"><div><h2 className="section-title">Upcoming bills</h2><p className="section-description">Unpaid bills due soon or past due</p></div><button className="text-link" type="button" onClick={onViewAll}>View bills <ChevronRight size={12} /></button></div>
+    {bills.length
+      ? <div className="reminder-list">{bills.slice(0, 4).map(({ account, transaction }) =>
+        <div className="reminder-row dashboard-bill-row" key={`${account.id}:${transaction.id}`}>
+          <CalendarDays size={15} />
+          <div className="recent-info"><div className="recent-name">{account.name}</div><div className="recent-meta">{account.provider} · Due {dateLabel(transaction.dueDate)}</div></div>
+          {transaction.amount !== null && <strong className="dashboard-bill-amount">{formatMoney(transaction.amount, account.currency)}</strong>}
+          <Badge tone={transaction.dueDate < today() ? "amber" : "neutral"}>{transaction.dueDate < today() ? "Overdue" : dateLabel(transaction.dueDate)}</Badge>
+        </div>)}</div>
+      : <p className="dashboard-module-empty">No unpaid bills are due in the next 30 days.</p>}
+    {bills.length > 4 && <p className="dashboard-bills-more">{bills.length - 4} more unpaid {bills.length - 4 === 1 ? "bill" : "bills"}{overdueCount ? ` · ${overdueCount} overdue` : ""}</p>}
+  </Card>;
 }
 
 interface DashboardEntry {
@@ -775,23 +845,38 @@ function DashboardModuleCard({ title, page, entries, emptyMessage, onPage }: {
 }
 
 function Dashboard({ data, documentModulesData, widgets, onPage }: { data: TrackerData; documentModulesData: DocumentModulesData | null; widgets: DashboardWidget[]; onPage: (page: Page) => void }) {
+  const [spendingPeriod, setSpendingPeriod] = useState<"week" | "month">("week");
   const formatCurrency = useCurrencyFormatter();
   const currentMonth = monthKey(today());
   const daily = data.purchases.filter((purchase) => purchase.date === today()).reduce((sum, purchase) => sum + purchase.price, 0);
   const monthlyPurchases = data.purchases.filter((purchase) => monthKey(purchase.date) === currentMonth);
   const monthly = monthlyPurchases.reduce((sum, purchase) => sum + purchase.price, 0);
+  const currentDate = new Date();
+  const previousMonthStart = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
+  const previousMonthKey = `${previousMonthStart.getFullYear()}-${String(previousMonthStart.getMonth() + 1).padStart(2, "0")}`;
+  const previousMonthDay = Math.min(currentDate.getDate(), new Date(previousMonthStart.getFullYear(), previousMonthStart.getMonth() + 1, 0).getDate());
+  const previousPeriodEnd = `${previousMonthKey}-${String(previousMonthDay).padStart(2, "0")}`;
+  const previousPeriodSpend = data.purchases
+    .filter((purchase) => purchase.date >= `${previousMonthKey}-01` && purchase.date <= previousPeriodEnd)
+    .reduce((sum, purchase) => sum + purchase.price, 0);
+  const spendingChange = previousPeriodSpend
+    ? `${monthly >= previousPeriodSpend ? "+" : ""}${Math.round(((monthly - previousPeriodSpend) / previousPeriodSpend) * 100)}% vs same period last month`
+    : monthly ? "No spending recorded in this period last month" : "No recorded purchases yet";
   const pending = data.items.filter((item) => !item.purchased);
   const pendingValue = pending.reduce((sum, item) => sum + item.estimatedPrice * item.quantity, 0);
   const tripCount = data.trips.filter((trip) => monthKey(trip.date) === currentMonth).length;
+  const upcomingBills = getUpcomingBills(data.subscriptions ?? []);
   const reminders = (data.reminders ?? []).filter((reminder) => !reminder.completed && reminder.date <= dateAfterDays(7)).sort((a, b) => a.date.localeCompare(b.date));
   const documentDue = (documentModulesData?.personalDocuments ?? []).filter((record) => record.isArchived !== true && record.dueDate &&
     (daysUntil(record.dueDate) < 0 || daysUntil(record.dueDate) <= record.reminderDays))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const stats = [
-    { label: "Spent today", value: formatCurrency(daily), note: "Across all your little errands", icon: Wallet, tone: "green" },
-    { label: "Spent this month", value: formatCurrency(monthly), note: `${monthlyPurchases.length} items picked up`, icon: TrendingUp, tone: "peach" },
-    { label: "Still on your list", value: String(pending.length), note: `About ${formatCurrency(pendingValue)} planned`, icon: ShoppingCart, tone: "blue" },
-    { label: "Shopping trips", value: String(tripCount), note: "This month so far", icon: ShoppingBag, tone: "purple" },
+    { label: "Tracked spend this month", value: formatCurrency(monthly), note: `${monthlyPurchases.length} purchases · ${spendingChange}`, icon: TrendingUp, tone: "green" },
+    { label: "Spent today", value: formatCurrency(daily), note: "Recorded purchases today", icon: Wallet, tone: "peach" },
+    { label: "Planned shopping", value: formatCurrency(pendingValue), note: `${pending.length} items · not yet spent`, icon: ShoppingCart, tone: "blue" },
+    widgets.includes("subscriptions")
+      ? { label: "Bills due soon", value: String(upcomingBills.length), note: upcomingBills.some(({ transaction }) => transaction.dueDate < today()) ? "Includes overdue bills" : "Unpaid, due within 30 days", icon: CalendarDays, tone: "purple" }
+      : { label: "Shopping trips", value: String(tripCount), note: "This month so far", icon: ShoppingBag, tone: "purple" },
   ];
   const moduleCards: Record<Exclude<DashboardWidget, "shopping" | "reminders" | "personalDocuments">, { title: string; page: Page; emptyMessage: string; entries: DashboardEntry[] }> = {
     stocks: {
@@ -893,16 +978,19 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
       entries: [...(data.electricityReadings ?? [])].sort((a, b) => b.readingDate.localeCompare(a.readingDate)).slice(0, 4).map((entry) => ({ title: `${entry.meterName} · ${entry.meterReading.toLocaleString()} kWh`, detail: [entry.location, dateLabel(entry.readingDate), entry.paid ? "Paid" : entry.billAmount !== null ? `Unpaid · ${formatCurrency(entry.billAmount)}` : "Bill not recorded"].filter(Boolean).join(" · ") })),
     },
   };
-  return <><PageHeading eyebrow="Your little corner of calm" title="Good things, in check." subtitle="A personal snapshot of the screens you choose." action={widgets.includes("shopping") ? <Button onClick={() => onPage("Shopping list")}><Plus size={15} /> Add to list</Button> : undefined} />
+  return <><PageHeading eyebrow="Personal finance" title="Finance overview" subtitle="Tracked spending, upcoming bills, and the rest of your day." action={widgets.includes("shopping") ? <Button onClick={() => onPage("Shopping list")}><Plus size={15} /> Add to shopping list</Button> : undefined} />
     {widgets.includes("shopping") && <>
       <div className="stat-grid">{stats.map(({ label, value, note, icon: Icon, tone }) => <Card className="stat-card" key={label}><div className="stat-top"><span>{label}</span><span className={`stat-icon icon-${tone}`}><Icon size={16} /></span></div><p className="stat-value">{value}</p><div className="stat-foot">{note}</div></Card>)}</div>
-      <div className="section-grid"><Card><div className="card-head"><div><h2 className="section-title">Your spending, lately</h2><p className="section-description">The last seven days, at a glance</p></div><Badge tone="green"><TrendingUp size={11} /> This week</Badge></div><div className="spend-summary"><strong>{formatCurrency(data.purchases.filter((purchase) => {
-        const start = new Date(); start.setDate(start.getDate() - 6); return purchase.date >= start.toISOString().slice(0, 10);
-      }).reduce((sum, purchase) => sum + purchase.price, 0))}</strong><span>in the last 7 days</span></div><SpendingChart purchases={data.purchases} /></Card>
-        <RecentPurchases purchases={[...data.purchases].sort((a, b) => b.date.localeCompare(a.date))} onViewAll={() => onPage("Purchase history")} /></div>
-      <div className="section-grid"><Card><div className="card-head"><div><h2 className="section-title">A few things to pick up</h2><p className="section-description">Your next trip is already taking shape</p></div><button className="text-link" onClick={() => onPage("Shopping list")}>See the list <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div>
+      {widgets.includes("subscriptions") && <UpcomingBillsCard bills={upcomingBills} onViewAll={() => onPage("Subscriptions & bills")} />}
+      <div className="section-grid dashboard-primary-grid">
+        <Card className="dashboard-spending-card"><div className="card-head"><div><h2 className="section-title">Tracked spending</h2><p className="section-description">Daily purchases across the selected period</p></div></div><SpendingChart purchases={data.purchases} period={spendingPeriod} onPeriodChange={setSpendingPeriod} /></Card>
+        <Card><div className="card-head"><div><h2 className="section-title">Spending by category</h2><p className="section-description">This month · share of tracked purchases</p></div><button className="text-link" onClick={() => onPage("Reports & Analytics")}>Full report <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div><CategoryBreakdown purchases={monthlyPurchases} /></Card>
+      </div>
+      <div className="section-grid dashboard-activity-grid">
+        <RecentPurchases purchases={[...data.purchases].sort((a, b) => b.date.localeCompare(a.date))} onViewAll={() => onPage("Purchase history")} />
+        <Card><div className="card-head"><div><h2 className="section-title">Shopping list estimate</h2><p className="section-description">Planned costs, not recorded spending</p></div><button className="text-link" onClick={() => onPage("Shopping list")}>Open list <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div>
         {pending.slice(0, 4).length ? <div className="recent-list">{pending.slice(0, 4).map((item) => <div className="recent-row" key={item.id}><div className="item-dot"><Leaf size={15} /></div><div className="recent-info"><div className="recent-name">{item.name}</div><div className="recent-meta">{item.quantity} {item.unit} · {item.category}</div></div><div className="recent-price">{formatCurrency(item.estimatedPrice * item.quantity)}</div></div>)}</div> : <EmptyState icon={<CheckCircle2 size={18} />} title="All caught up!" description="Your shopping list is clear. Enjoy the moment." />}</Card>
-        <Card><div className="card-head"><div><h2 className="section-title">Where it goes</h2><p className="section-description">This month's spending by category</p></div><button className="text-link" onClick={() => onPage("Reports & Analytics")}>Full report <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div><CategoryBreakdown purchases={monthlyPurchases} /></Card></div>
+      </div>
     </>}
     {widgets.includes("reminders") && <Card className="dashboard-reminders"><div className="card-head"><div><h2 className="section-title">Notes & reminders</h2><p className="section-description">Due now or coming up in the next 7 days</p></div><button className="text-link" onClick={() => onPage("Notes & reminders")}>See all <ChevronRight size={12} /></button></div>{reminders.length ? <div className="reminder-list">{reminders.slice(0, 4).map((reminder) => <div className="reminder-row" key={reminder.id}><Bell size={15} /><div className="recent-info"><div className="recent-name">{reminder.title}</div><div className="recent-meta">{reminder.category || "General"} · <LinkifiedText>{reminder.details || "No extra details"}</LinkifiedText></div></div><Badge tone={reminder.date < today() ? "amber" : "green"}>{reminder.date < today() ? "Overdue" : reminder.date === today() ? "Today" : dateLabel(reminder.date)}</Badge></div>)}</div> : <p className="dashboard-module-empty">No upcoming reminders.</p>}</Card>}
     <ImportantDatesDashboardCard onPage={onPage} />
@@ -910,8 +998,8 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
       const remaining = daysUntil(record.dueDate);
       return <div className="reminder-row" key={record.id}><FileText size={15} /><div className="recent-info"><div className="recent-name">{record.title}</div><div className="recent-meta">{record.type} · Due {dateLabel(record.dueDate)}</div></div><Badge tone="amber">{remaining < 0 ? "Past due" : remaining === 0 ? "Today" : `${remaining} days`}</Badge></div>;
     })}</div> : <p className="dashboard-module-empty">{documentModulesData ? "No documents or policy dates need attention." : "Open Personal Documents to connect and load due dates."}</p>}</Card>}
-    <div className="dashboard-module-grid">{DASHBOARD_WIDGET_OPTIONS.filter((option): option is typeof option & { id: Exclude<DashboardWidget, "shopping" | "reminders" | "personalDocuments"> } =>
-      widgets.includes(option.id) && option.id !== "shopping" && option.id !== "reminders" && option.id !== "personalDocuments")
+    <div className="dashboard-module-grid">{DASHBOARD_WIDGET_OPTIONS.filter((option): option is typeof option & { id: Exclude<DashboardWidget, "shopping" | "reminders" | "personalDocuments" | "subscriptions"> } =>
+      widgets.includes(option.id) && option.id !== "shopping" && option.id !== "reminders" && option.id !== "personalDocuments" && option.id !== "subscriptions")
       .map(({ id }) => {
         const module = moduleCards[id];
         return <DashboardModuleCard key={id} title={module.title} page={module.page} entries={module.entries} emptyMessage={module.emptyMessage} onPage={onPage} />;

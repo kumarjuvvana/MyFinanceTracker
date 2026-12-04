@@ -223,6 +223,33 @@ button{cursor:pointer}
 .app-shell.dark .dashboard-widget-option strong{color:#e3e8e2}
 .app-shell.dark .dashboard-widget-option small,.app-shell.dark .dashboard-module-empty{color:#a7b0a7}
 .app-shell.dark .dashboard-module-entry{border-color:#343d35}
+.stat-card .stat-foot{line-height:1.45;overflow-wrap:anywhere}
+.dashboard-spending-card{min-width:0}
+.dashboard-spending-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+.dashboard-spending-tools .spend-summary{flex-wrap:wrap;margin:0}
+.dashboard-range-switch{display:inline-flex;flex:none;gap:3px;padding:3px;border:1px solid var(--border-color,#e4e8e2);border-radius:9px;background:var(--card-background,#fff)}
+.dashboard-range-switch button{min-height:29px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--text-secondary,#6e766d);font-family:inherit;font-size:10px;font-weight:600;cursor:pointer}
+.dashboard-range-switch button.is-active{background:var(--button-background,#356a4a);color:#fff}
+.dashboard-range-switch button:focus-visible{outline:2px solid var(--primary-color,#356a4a);outline-offset:2px}
+.dashboard-spending-chart{gap:clamp(3px,1vw,10px);height:158px}
+.dashboard-spending-chart .bar-group{gap:5px}
+.dashboard-spending-chart .bar-column{height:124px}
+.dashboard-spending-chart .bar{max-width:34px}
+.dashboard-spending-chart.is-month{gap:clamp(2px,.55vw,7px)}
+.dashboard-spending-chart.is-month .bar{width:min(20px,75%)}
+.dashboard-data-note{margin:10px 0 0;color:var(--text-secondary,#92998f);font-size:10px;line-height:1.5}
+.category-line{grid-template-columns:minmax(0,102px) minmax(20px,1fr) minmax(76px,auto)}
+.category-amount{display:grid;gap:2px}
+.category-amount strong{font:inherit}
+.category-amount small{font-size:9px;font-weight:500;color:var(--text-secondary,#92998f)}
+.dashboard-bills-card{margin-top:18px}
+.dashboard-bill-row{border-color:var(--border-color,#f0f1ee)}
+.dashboard-bill-row>svg{flex:none;color:var(--primary-color,#658167)}
+.dashboard-bill-amount{color:var(--text-primary,#424a42);font-size:11px;white-space:nowrap}
+.dashboard-bills-more{margin:8px 0 0;color:var(--text-secondary,#92998f);font-size:10px}
+.app-shell.dark .dashboard-bill-amount{color:#e3e8e2}
+.app-shell.dark .dashboard-range-switch button.is-active{color:#fff}
+.dashboard-primary-grid,.dashboard-activity-grid{align-items:stretch}
 .reminder-list{display:grid}
 .reminder-row{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid #f0f1ee;color:#6b816d}
 .reminder-row:last-child{border-bottom:0}
@@ -2091,6 +2118,14 @@ button.fleet-bar-row:disabled{cursor:default}
   .dashboard-reminders .recent-name,.dashboard-reminders .recent-meta{white-space:normal;overflow-wrap:anywhere}
   .dashboard-module-grid{grid-template-columns:minmax(0,1fr)}
   .dashboard-widget-options{grid-template-columns:minmax(0,1fr)}
+  .dashboard-spending-tools{align-items:flex-start;flex-direction:column}
+  .dashboard-spending-chart.is-month{gap:2px}
+  .dashboard-spending-chart.is-month .bar-label{font-size:8px}
+  .dashboard-bill-row{align-items:flex-start;flex-wrap:wrap}
+  .dashboard-bill-row .recent-info{flex:1 1 calc(100% - 32px);width:auto}
+  .dashboard-bill-row .badge{margin-left:26px}
+  .dashboard-bill-amount{margin-left:26px}
+  .category-line{grid-template-columns:minmax(0,92px) minmax(20px,1fr) minmax(76px,auto)}
 }
 .personal-record-list{display:grid;gap:14px}
 .personal-record-card{padding:18px}
