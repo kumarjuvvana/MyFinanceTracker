@@ -632,7 +632,29 @@ export interface MorningExerciseLog {
   count: number | null;
   intensity: ExerciseIntensity;
   notes: string;
+  energyLevel?: number;
+  bodyCondition?: string;
+  discomfortNotes?: string;
+  status?: "completed" | "partial";
 }
+
+export interface MorningExerciseTargets {
+  enabled: boolean;
+  dailyDurationMinutes: number;
+  dailyWalkingMinutes: number;
+  dailyPushUpReps: number;
+  dailyDeepKneeBendReps: number;
+  weeklyActiveDays: number;
+}
+
+export const DEFAULT_MORNING_EXERCISE_TARGETS: MorningExerciseTargets = {
+  enabled: true,
+  dailyDurationMinutes: 30,
+  dailyWalkingMinutes: 20,
+  dailyPushUpReps: 10,
+  dailyDeepKneeBendReps: 10,
+  weeklyActiveDays: 5,
+};
 
 export type TrainingDeliveryMode = "In-person class" | "Online class" | "Virtual class" | "Self-study";
 
@@ -1322,6 +1344,7 @@ export interface TrackerPreferences {
   assetManagerVisibleTypes?: AssetManagerVisibleType[];
   assetManagerHiddenItems?: Partial<Record<AssetManagerVisibleType, string[]>>;
   monthlyShoppingBudget?: number;
+  morningExerciseTargets?: MorningExerciseTargets;
   savedReportViews?: SavedReportView[];
   savedScreenViews?: Record<string, Record<string, string>>;
   forecastSavingsGoal?: ForecastSavingsGoal;
@@ -1379,6 +1402,7 @@ export const DEFAULT_TRACKER_PREFERENCES: TrackerPreferences = {
   showScreenDescriptions: true,
   groupMenus: true,
   menuSortOrder: "current",
+  morningExerciseTargets: DEFAULT_MORNING_EXERCISE_TARGETS,
   externalApps: [],
   externalAppCategories: [],
   activitySessions: DEFAULT_ACTIVITY_SESSIONS.map((session) => ({ ...session, items: [] })),

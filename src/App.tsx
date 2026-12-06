@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
+import { ExerciseBarChart, ExerciseConsistencyCalendar } from "./components/MorningExerciseAnalytics";
 import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
 import { PdfDocumentViewer } from "./components/PdfDocumentViewer";
 import { DocumentAnalysisPanel } from "./components/DocumentAnalysisPanel";
@@ -35,6 +36,9 @@ import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CU
 import { DESIGN_THEMES, type DesignTheme } from "./types";
 import { EDUCATION_PLAN_COST_CATEGORIES, type StudentEducationPlan, type StudentProfile } from "./types";
 import type { VehicleMaintenanceType } from "./types";
+import type { MorningExerciseTargets } from "./types";
+import { DEFAULT_MORNING_EXERCISE_TARGETS } from "./types";
+import { buildMorningExerciseAnalytics } from "./lib/morningExerciseAnalytics";
 import type { CookingPlan } from "./types";
 import type { DailyBibleReading } from "./types";
 import type { CookingInventoryUsage } from "./types";
@@ -11289,16 +11293,18 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
   </>;
 }
 
-function MorningExercisePage({ logs, activities, onSave, onArchive, onSaveActivities }: {
+function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onSaveActivities, onSaveTargets }: {
   logs: MorningExerciseLog[];
   activities: string[];
+  targets: MorningExerciseTargets;
   onSave: (logs: Array<Omit<MorningExerciseLog, "id"> & { id?: string }>, replaceDate?: string) => void;
   onArchive: (log: MorningExerciseLog) => void;
   onSaveActivities: (activities: string[], rename?: { previousName: string; nextName: string }) => void;
+  onSaveTargets: (targets: MorningExerciseTargets) => Promise<void>;
 }) {
   const savedView = useSavedScreenView("morning-exercise");
   type ExerciseRowDraft = Omit<MorningExerciseLog, "id" | "date"> & { id?: string };
-  const [activeTab, setActiveTab] = useState<"log" | "records" | "activities">("records");
+  const [activeTab, setActiveTab] = useState<"log" | "records" | "progress" | "reports" | "activities">("records");
   const [exerciseDate, setExerciseDate] = useState(today);
   const [editingDate, setEditingDate] = useState<string | null>(null);
   const [copyingDate, setCopyingDate] = useState<string | null>(null);
@@ -11310,7 +11316,16 @@ function MorningExercisePage({ logs, activities, onSave, onArchive, onSaveActivi
     count: null,
     intensity: "Moderate",
     notes: "",
+    energyLevel: undefined,
+    bodyCondition: "",
+    discomfortNotes: "",
+    status: "completed",
   }]);
+  const [targetsDraft, setTargetsDraft] = useState(targets);
+  const [targetsSaving, setTargetsSaving] = useState(false);
+  const [targetsMessage, setTargetsMessage] = useState("");
+  const [targetsError, setTargetsError] = useState("");
+  const [reportError, setReportError] = useState("");
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [activityFilter, setActivityFilter] = useState(() => savedView.activityFilter ?? "");
@@ -11324,6 +11339,12 @@ function MorningExercisePage({ logs, activities, onSave, onArchive, onSaveActivi
   const [activityDraft, setActivityDraft] = useState("");
   const [activityError, setActivityError] = useState("");
   const [exerciseError, setExerciseError] = useState("");
+  useEffect(() => setTargetsDraft(targets), [targets]);
+  function updateTargetsDraft(patch: Partial<MorningExerciseTargets>) {
+    setTargetsDraft((current) => ({ ...current, ...patch }));
+    setTargetsMessage("");
+    setTargetsError("");
+  }
   const query = search.trim().toLocaleLowerCase();
   const formActivities = [...new Set([...activities, ...draftRows.map((row) => row.activity)])];
   const visibleLogs = [...logs].filter((log) =>
@@ -11332,7 +11353,7 @@ function MorningExercisePage({ logs, activities, onSave, onArchive, onSaveActivi
     (!intensityFilter || log.intensity === intensityFilter) &&
     (!dateFrom || log.date >= dateFrom) &&
     (!dateTo || log.date <= dateTo) &&
-    [log.date, log.activity, log.intensity, log.notes, log.daypart ?? "Morning"].some((value) => value.toLocaleLowerCase().includes(query)));
+    [log.date, log.activity, log.intensity, log.notes, log.daypart ?? "Morning", log.bodyCondition ?? "", log.discomfortNotes ?? "", log.status ?? "completed", String(log.energyLevel ?? "")].some((value) => value.toLocaleLowerCase().includes(query)));
   const visibleDayGroups = [...new Set(visibleLogs.map((log) => log.date))]
     .sort((a, b) => b.localeCompare(a))
     .map((date) => ({ date, logs: visibleLogs.filter((log) => log.date === date) }));
@@ -11343,12 +11364,72 @@ function MorningExercisePage({ logs, activities, onSave, onArchive, onSaveActivi
       ? EXERCISE_DAYPARTS.filter((part) => visibleLogs.some((log) => (log.daypart ?? "Morning") === part))
         .map((title) => ({ title, logs: visibleLogs.filter((log) => (log.daypart ?? "Morning") === title) }))
       : [];
-  const weekStart = new Date(`${today()}T00:00:00`);
-  weekStart.setDate(weekStart.getDate() - 6);
-  const weekStartKey = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, "0")}-${String(weekStart.getDate()).padStart(2, "0")}`;
-  const recentLogs = logs.filter((log) => log.date >= weekStartKey && log.date <= today());
-  const recentMinutes = recentLogs.reduce((total, log) => total + (log.durationMinutes ?? 0), 0);
-  const recentDays = new Set(recentLogs.map((log) => log.date)).size;
+  const exerciseToday = today();
+  const exerciseAnalytics = useMemo(() => buildMorningExerciseAnalytics(logs, exerciseToday), [logs, exerciseToday]);
+  const currentMonthLabel = new Date(`${exerciseToday}T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const targetProgress = [
+    { label: "Daily duration", value: exerciseAnalytics.today.minutes, target: targetsDraft.dailyDurationMinutes, unit: "min" },
+    { label: "Walking", value: exerciseAnalytics.today.walkingMinutes, target: targetsDraft.dailyWalkingMinutes, unit: "min" },
+    { label: "Push-ups", value: exerciseAnalytics.today.pushUpReps, target: targetsDraft.dailyPushUpReps, unit: "reps" },
+    { label: "Deep knee bends", value: exerciseAnalytics.today.deepKneeBendReps, target: targetsDraft.dailyDeepKneeBendReps, unit: "reps" },
+  ];
+  const weeklyGoalPercent = Math.min(100, Math.round(exerciseAnalytics.thisWeek.activeDays / targetsDraft.weeklyActiveDays * 100));
+
+  async function saveTargets() {
+    setTargetsSaving(true);
+    setTargetsMessage("");
+    setTargetsError("");
+    try {
+      await onSaveTargets(targetsDraft);
+      setTargetsMessage("Exercise targets saved.");
+    } catch (caught) {
+      setTargetsError(caught instanceof Error ? caught.message : "Could not save exercise targets.");
+    } finally {
+      setTargetsSaving(false);
+    }
+  }
+
+  async function exportExerciseWorkbook() {
+    setReportError("");
+    try {
+      const spreadsheet = await import("@e965/xlsx");
+      const summaryRows = [
+        { Period: "This week", Sessions: exerciseAnalytics.thisWeek.sessions, "Active days": exerciseAnalytics.thisWeek.activeDays, "Exercise minutes": exerciseAnalytics.thisWeek.minutes, "Walking minutes": exerciseAnalytics.thisWeek.walkingMinutes, "Push-up reps": exerciseAnalytics.thisWeek.pushUpReps, "Deep knee bend reps": exerciseAnalytics.thisWeek.deepKneeBendReps, "Completed sessions (%)": exerciseAnalytics.thisWeek.completionPercent },
+        { Period: "This month", Sessions: exerciseAnalytics.thisMonth.sessions, "Active days": exerciseAnalytics.thisMonth.activeDays, "Exercise minutes": exerciseAnalytics.thisMonth.minutes, "Walking minutes": exerciseAnalytics.thisMonth.walkingMinutes, "Push-up reps": exerciseAnalytics.thisMonth.pushUpReps, "Deep knee bend reps": exerciseAnalytics.thisMonth.deepKneeBendReps, "Completed sessions (%)": exerciseAnalytics.thisMonth.completionPercent },
+      ];
+      const recordRows = [...logs].sort((a, b) => a.date.localeCompare(b.date)).map((log) => ({
+        Date: log.date,
+        Daypart: log.daypart ?? "Morning",
+        Time: log.time ?? "",
+        Activity: log.activity,
+        "Duration (minutes)": log.durationMinutes ?? "",
+        "Repetitions / count": log.count ?? "",
+        Intensity: log.intensity,
+        Status: log.status ?? "completed",
+        "Energy (1-5)": log.energyLevel ?? "",
+        "Body condition": log.bodyCondition ?? "",
+        Notes: log.notes,
+        "Pain / discomfort": log.discomfortNotes ?? "",
+      }));
+      const milestoneRows = exerciseAnalytics.milestones.map((milestone) => ({
+        Milestone: milestone.title,
+        Details: milestone.detail,
+        Date: milestone.date,
+      }));
+      const workbook = spreadsheet.utils.book_new();
+      spreadsheet.utils.book_append_sheet(workbook, spreadsheet.utils.json_to_sheet(summaryRows), "Summary");
+      spreadsheet.utils.book_append_sheet(workbook, spreadsheet.utils.json_to_sheet(recordRows), "Exercise records");
+      if (milestoneRows.length) spreadsheet.utils.book_append_sheet(workbook, spreadsheet.utils.json_to_sheet(milestoneRows), "Milestones");
+      spreadsheet.writeFile(workbook, "morning-exercise-report.xlsx");
+    } catch (caught) {
+      setReportError(caught instanceof Error ? `Could not export the Excel report: ${caught.message}` : "Could not export the Excel report.");
+    }
+  }
+
+  function exportExercisePdf() {
+    setReportError("");
+    window.print();
+  }
 
   function editDay(date: string) {
     setExerciseDate(date);
@@ -11363,6 +11444,10 @@ function MorningExercisePage({ logs, activities, onSave, onArchive, onSaveActivi
       count: log.count ?? null,
       intensity: log.intensity,
       notes: log.notes,
+      energyLevel: log.energyLevel,
+      bodyCondition: log.bodyCondition ?? "",
+      discomfortNotes: log.discomfortNotes ?? "",
+      status: log.status,
     })));
     setExerciseError("");
   }
@@ -11379,6 +11464,10 @@ function MorningExercisePage({ logs, activities, onSave, onArchive, onSaveActivi
       count: log.count ?? null,
       intensity: log.intensity,
       notes: log.notes,
+      energyLevel: log.energyLevel,
+      bodyCondition: log.bodyCondition ?? "",
+      discomfortNotes: log.discomfortNotes ?? "",
+      status: log.status,
     })));
     setExerciseError("");
   }
@@ -11395,6 +11484,10 @@ function MorningExercisePage({ logs, activities, onSave, onArchive, onSaveActivi
       count: null,
       intensity: "Moderate",
       notes: "",
+      energyLevel: undefined,
+      bodyCondition: "",
+      discomfortNotes: "",
+      status: "completed",
     }]);
   }
 
@@ -11411,6 +11504,10 @@ function MorningExercisePage({ logs, activities, onSave, onArchive, onSaveActivi
       count: null,
       intensity: "Moderate",
       notes: "",
+      energyLevel: undefined,
+      bodyCondition: "",
+      discomfortNotes: "",
+      status: "completed",
     }]);
   }
 
@@ -11437,9 +11534,28 @@ function MorningExercisePage({ logs, activities, onSave, onArchive, onSaveActivi
         setExerciseError(`${row.activity || "Exercise"}: count must be between 1 and 1,000,000.`);
         return;
       }
+      if (row.energyLevel !== undefined && (!Number.isInteger(row.energyLevel) || row.energyLevel < 1 || row.energyLevel > 5)) {
+        setExerciseError(`${row.activity || "Exercise"}: energy level must be between 1 and 5.`);
+        return;
+      }
+      if ((row.bodyCondition ?? "").length > 200 || (row.discomfortNotes ?? "").length > 5000) {
+        setExerciseError(`${row.activity || "Exercise"}: body condition and discomfort notes exceed their character limits.`);
+        return;
+      }
     }
     setExerciseError("");
-    onSave(draftRows.map((row) => ({ ...row, date: exerciseDate, activity: row.activity.trim(), time: row.time ?? "", daypart: row.daypart ?? "Morning", notes: row.notes.trim() })), editingDate ?? undefined);
+    onSave(draftRows.map((row) => ({
+      ...row,
+      date: exerciseDate,
+      activity: row.activity.trim(),
+      time: row.time ?? "",
+      daypart: row.daypart ?? "Morning",
+      notes: row.notes.trim(),
+      energyLevel: row.energyLevel,
+      bodyCondition: row.bodyCondition?.trim() || undefined,
+      discomfortNotes: row.discomfortNotes?.trim() || undefined,
+      status: row.status,
+    })), editingDate ?? undefined);
     resetForm();
   }
 
@@ -11498,13 +11614,14 @@ function MorningExercisePage({ logs, activities, onSave, onArchive, onSaveActivi
     return <div className={`exercise-day-list${view === "grid" ? " record-grid-layout" : view === "list" ? " record-list-layout" : ""}`}>{dateGroups.map(({ date, logs: dayLogs }) => <Card className="exercise-day-card" key={date}>
       <div className="exercise-day-head"><div><h2>{dateLabel(date)}</h2><p>{dayLogs.length} {dayLogs.length === 1 ? "activity" : "activities"} recorded</p></div><div className="table-actions"><Button size="sm" variant="outline" onClick={() => copyDay(date)}><Copy size={13} />Copy day</Button><Button size="sm" variant="outline" onClick={() => editDay(date)}><Pencil size={13} />Edit day</Button></div></div>
       <div className="table-card"><table className="data-table mobile-card-table">
-        <thead><tr><th>Session</th><th>Activity</th><th>Duration / count</th><th>Intensity</th><th>Notes</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Session</th><th>Activity</th><th>Duration / count</th><th>Intensity</th><th>Completion & wellbeing</th><th>Notes / discomfort</th><th>Actions</th></tr></thead>
         <tbody>{dayLogs.map((log) => <tr key={log.id}>
           <td data-label="Session">{log.daypart ?? "Morning"}{log.time ? ` · ${log.time}` : ""}</td>
           <td data-label="Activity"><span className="table-primary">{log.activity}</span></td>
           <td data-label="Duration / count">{[log.durationMinutes !== null ? `${log.durationMinutes} min` : "", log.count != null ? `${log.count} reps / count` : ""].filter(Boolean).join(" · ")}</td>
           <td data-label="Intensity">{log.intensity}</td>
-          <td data-label="Notes"><LinkifiedText>{log.notes}</LinkifiedText></td>
+          <td data-label="Completion & wellbeing">{log.status === "partial" ? "Partial" : "Completed"}{log.energyLevel ? ` · Energy ${log.energyLevel}/5` : ""}{log.bodyCondition ? ` · ${log.bodyCondition}` : ""}</td>
+          <td data-label="Notes / discomfort"><LinkifiedText>{[log.notes, log.discomfortNotes].filter(Boolean).join(" · ") || "—"}</LinkifiedText></td>
           <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Archive ${log.activity} exercise on ${log.date}`} onClick={() => archiveLog(log)}><Archive size={14} /></button></div></td>
         </tr>)}</tbody>
       </table></div>
@@ -11526,7 +11643,11 @@ function MorningExercisePage({ logs, activities, onSave, onArchive, onSaveActivi
           <Field label="Duration (minutes, optional)"><Input type="number" min={1} max={1440} step={1} placeholder="e.g. 30" value={row.durationMinutes ?? ""} onChange={(event) => updateDraftRow(index, { durationMinutes: event.target.value ? Number(event.target.value) : null })} /></Field>
           <Field label="Repetitions / count (optional)"><Input type="number" min={1} max={1000000} step={1} placeholder="e.g. 20" value={row.count ?? ""} onChange={(event) => updateDraftRow(index, { count: event.target.value ? Number(event.target.value) : null })} /></Field>
           <Field label="Intensity"><Select value={row.intensity} onChange={(event) => updateDraftRow(index, { intensity: event.target.value as ExerciseIntensity })}>{EXERCISE_INTENSITIES.map((intensity) => <option key={intensity}>{intensity}</option>)}</Select></Field>
+          <Field label="Completion status"><Select value={row.status ?? "completed"} onChange={(event) => updateDraftRow(index, { status: event.target.value as "completed" | "partial" })}><option value="completed">Completed</option><option value="partial">Partial</option></Select></Field>
+          <Field label="Energy level (optional, 1–5)"><Select value={row.energyLevel ?? ""} onChange={(event) => updateDraftRow(index, { energyLevel: event.target.value ? Number(event.target.value) : undefined })}><option value="">Not recorded</option>{[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>{level}{level === 1 ? " · Very low" : level === 5 ? " · Excellent" : ""}</option>)}</Select></Field>
+          <Field label="Body condition (optional)"><Input maxLength={200} placeholder="e.g. Good, tired, sore" value={row.bodyCondition ?? ""} onChange={(event) => updateDraftRow(index, { bodyCondition: event.target.value })} /></Field>
           <Field className="full" label="Notes (optional)"><textarea className="field textarea" rows={2} maxLength={5000} placeholder="How did it feel? Add any detail you want to remember." value={row.notes} onChange={(event) => updateDraftRow(index, { notes: event.target.value })} /></Field>
+          <Field className="full" label="Pain or discomfort (optional)"><textarea className="field textarea" rows={2} maxLength={5000} placeholder="Record any pain, strain, or discomfort." value={row.discomfortNotes ?? ""} onChange={(event) => updateDraftRow(index, { discomfortNotes: event.target.value })} /></Field>
         </div>
       </div>)}</div>
       {exerciseError && <div className="alert alert-error" style={{ marginTop: 12 }} role="alert">{exerciseError}</div>}
@@ -11536,14 +11657,34 @@ function MorningExercisePage({ logs, activities, onSave, onArchive, onSaveActivi
 
   return <>
     <PageHeading eyebrow="Personal growth" title="Morning exercise" subtitle="Keep a simple record of your morning movement, duration or repetitions, and how it felt." />
-    <div className="mindful-summary">
-      <Card><span>Exercise sessions · last 7 days</span><strong>{recentLogs.length}</strong></Card>
-      <Card><span>Days active · last 7 days</span><strong>{recentDays} / 7</strong></Card>
-      <Card><span>Minutes · last 7 days</span><strong>{recentMinutes}</strong></Card>
+    <div className="exercise-summary-grid">
+      <Card><span>Exercise duration · this week</span><strong>{exerciseAnalytics.thisWeek.minutes} min</strong></Card>
+      <Card><span>Active days · this week</span><strong>{exerciseAnalytics.thisWeek.activeDays} / 7</strong></Card>
+      <Card><span>Current streak</span><strong>{exerciseAnalytics.currentStreak} days</strong><small>Longest: {exerciseAnalytics.longestStreak} days</small></Card>
+      <Card><span>Sessions completed · this week</span><strong>{exerciseAnalytics.thisWeek.completionPercent}%</strong><small>{exerciseAnalytics.thisWeek.completedSessions} of {exerciseAnalytics.thisWeek.sessions} sessions</small></Card>
+      <Card><span>Walking duration · this week</span><strong>{exerciseAnalytics.thisWeek.walkingMinutes} min</strong></Card>
     </div>
+    {targetsDraft.enabled && <Card className="exercise-target-overview">
+      <div className="exercise-analytics-heading"><div><h2 className="section-title">Today’s target progress</h2><p className="section-description">Daily exercise targets and this week’s active-day goal</p></div><Badge>{weeklyGoalPercent}% of weekly goal</Badge></div>
+      <div className="exercise-target-progress-grid">
+        {targetProgress.map((item) => {
+          const percent = Math.min(100, Math.round(item.value / item.target * 100));
+          return <div className="exercise-target-progress" key={item.label}>
+            <div><span>{item.label}</span><strong>{item.value} / {item.target} {item.unit}</strong></div>
+            <div className="exercise-target-track" role="progressbar" aria-label={`${item.label} target`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: `${percent}%` }} /></div>
+          </div>;
+        })}
+        <div className="exercise-target-progress">
+          <div><span>Weekly active days</span><strong>{exerciseAnalytics.thisWeek.activeDays} / {targetsDraft.weeklyActiveDays} days</strong></div>
+          <div className="exercise-target-track" role="progressbar" aria-label="Weekly active days target" aria-valuemin={0} aria-valuemax={100} aria-valuenow={weeklyGoalPercent}><span style={{ width: `${weeklyGoalPercent}%` }} /></div>
+        </div>
+      </div>
+    </Card>}
     <nav className="student-profile-tabs" aria-label="Morning exercise sections">
       <Button variant={activeTab === "log" ? "primary" : "outline"} aria-pressed={activeTab === "log"} onClick={() => setActiveTab("log")}><Plus size={14} />Log exercises</Button>
       <Button variant={activeTab === "records" ? "primary" : "outline"} aria-pressed={activeTab === "records"} onClick={() => setActiveTab("records")}><ClipboardList size={14} />Exercise records <Badge>{logs.length}</Badge></Button>
+      <Button variant={activeTab === "progress" ? "primary" : "outline"} aria-pressed={activeTab === "progress"} onClick={() => setActiveTab("progress")}><TrendingUp size={14} />Progress</Button>
+      <Button variant={activeTab === "reports" ? "primary" : "outline"} aria-pressed={activeTab === "reports"} onClick={() => setActiveTab("reports")}><FileText size={14} />Reports</Button>
       <Button variant={activeTab === "activities" ? "primary" : "outline"} aria-pressed={activeTab === "activities"} onClick={() => setActiveTab("activities")}><Dumbbell size={14} />Activities <Badge>{activities.length}</Badge></Button>
     </nav>
     {activeTab === "log" && <>
@@ -11561,10 +11702,63 @@ function MorningExercisePage({ logs, activities, onSave, onArchive, onSaveActivi
       {activityError && <div className="alert alert-error" style={{ marginTop: 12 }} role="alert">{activityError}</div>}
     </Card>
     </>}
+    {activeTab === "progress" && <>
+      <div className="exercise-analytics-grid">
+        <ExerciseBarChart title="Daily duration" description="Exercise minutes recorded over the last seven days." points={exerciseAnalytics.dailyDuration} series={[{ label: "Minutes", metric: "minutes", color: "green" }]} />
+        <ExerciseBarChart title="Weekly activity trend" description="Total exercise minutes by week for the last 12 weeks." points={exerciseAnalytics.weeklyTrend} series={[{ label: "Minutes", metric: "minutes", color: "green" }]} />
+        <ExerciseBarChart title="Monthly consistency trend" description="Active exercise days in each of the last 12 months." points={exerciseAnalytics.monthlyTrend} series={[{ label: "Active days", metric: "activeDays", color: "teal" }]} />
+        <ExerciseBarChart title="Repetition progress" description="Weekly totals from activities named Push-ups and Deep knee bends (or Squats)." points={exerciseAnalytics.weeklyTrend} series={[
+          { label: "Push-ups", metric: "pushUpReps", color: "green" },
+          { label: "Deep knee bends", metric: "deepKneeBendReps", color: "teal" },
+        ]} />
+        <ExerciseConsistencyCalendar monthLabel={currentMonthLabel} days={exerciseAnalytics.monthlyCalendar} />
+      </div>
+      <Card className="exercise-target-settings">
+        <div className="exercise-analytics-heading"><div><h2 className="section-title">Exercise targets</h2><p className="section-description">Targets are optional and saved to your existing shared preferences.</p></div></div>
+        <form onSubmit={(event) => { event.preventDefault(); void saveTargets(); }}>
+          <label className="exercise-target-switch"><input type="checkbox" disabled={targetsSaving} checked={targetsDraft.enabled} onChange={(event) => updateTargetsDraft({ enabled: event.target.checked })} /><span>Enable target tracking</span></label>
+          <div className="exercise-target-form-grid">
+            <Field label="Daily exercise duration (minutes)"><Input type="number" disabled={targetsSaving} min={1} max={1440} step={1} value={targetsDraft.dailyDurationMinutes} onChange={(event) => updateTargetsDraft({ dailyDurationMinutes: Number(event.target.value) })} /></Field>
+            <Field label="Daily walking (minutes)"><Input type="number" disabled={targetsSaving} min={1} max={1440} step={1} value={targetsDraft.dailyWalkingMinutes} onChange={(event) => updateTargetsDraft({ dailyWalkingMinutes: Number(event.target.value) })} /></Field>
+            <Field label="Daily push-ups (repetitions)"><Input type="number" disabled={targetsSaving} min={1} max={1000000} step={1} value={targetsDraft.dailyPushUpReps} onChange={(event) => updateTargetsDraft({ dailyPushUpReps: Number(event.target.value) })} /></Field>
+            <Field label="Daily deep knee bends (repetitions)"><Input type="number" disabled={targetsSaving} min={1} max={1000000} step={1} value={targetsDraft.dailyDeepKneeBendReps} onChange={(event) => updateTargetsDraft({ dailyDeepKneeBendReps: Number(event.target.value) })} /></Field>
+            <Field label="Weekly active-day goal"><Input type="number" disabled={targetsSaving} min={1} max={7} step={1} value={targetsDraft.weeklyActiveDays} onChange={(event) => updateTargetsDraft({ weeklyActiveDays: Number(event.target.value) })} /></Field>
+          </div>
+          {targetsError && <div className="alert alert-error" role="alert">{targetsError}</div>}
+          {targetsMessage && <div className="alert alert-success" role="status">{targetsMessage}</div>}
+          <div className="connector-actions"><Button type="submit" disabled={targetsSaving}>{targetsSaving ? "Saving targets…" : "Save targets"}</Button></div>
+        </form>
+      </Card>
+    </>}
+    {activeTab === "reports" && <>
+      <Card className="exercise-report-card">
+        <div className="card-head"><div><h2 className="section-title">Exercise reports</h2><p className="section-description">Summaries and milestones are calculated from your saved records only.</p></div>
+          <div className="exercise-report-actions"><Button type="button" variant="outline" onClick={() => void exportExerciseWorkbook()} disabled={!logs.length}><Download size={14} />Export Excel</Button><Button type="button" variant="outline" onClick={exportExercisePdf} disabled={!logs.length}><FileDown size={14} />Export PDF</Button></div>
+        </div>
+        {reportError && <div className="alert alert-error" role="alert">{reportError}</div>}
+        <div className="exercise-report-period-grid">
+          {[{ title: "This week", summary: exerciseAnalytics.thisWeek }, { title: currentMonthLabel, summary: exerciseAnalytics.thisMonth }].map(({ title, summary }) => <section className="exercise-report-period" key={title}>
+            <h3>{title}</h3><p>{dateLabel(summary.startDate)} – {dateLabel(summary.endDate)}</p>
+            <dl><div><dt>Duration</dt><dd>{summary.minutes} min</dd></div><div><dt>Active days</dt><dd>{summary.activeDays}</dd></div><div><dt>Walking</dt><dd>{summary.walkingMinutes} min</dd></div><div><dt>Sessions completed</dt><dd>{summary.completionPercent}%</dd></div><div><dt>Push-ups</dt><dd>{summary.pushUpReps}</dd></div><div><dt>Deep knee bends</dt><dd>{summary.deepKneeBendReps}</dd></div></dl>
+          </section>)}
+        </div>
+        <section className="exercise-milestones"><h3>Personal milestones</h3>{exerciseAnalytics.milestones.length
+          ? <ul>{exerciseAnalytics.milestones.slice(0, 12).map((milestone) => <li key={milestone.id}><span><strong>{milestone.title}</strong><small>{milestone.detail}</small></span><time dateTime={milestone.date}>{dateLabel(milestone.date)}</time></li>)}</ul>
+          : <p>Milestones will appear as you log real exercise sessions.</p>}</section>
+      </Card>
+      <Card className="exercise-print-report">
+        <p className="eyebrow">Everyday Tracker · Morning Exercise</p><h1>Exercise activity report</h1><p>Generated {dateLabel(today())}. All values below are calculated from saved exercise records.</p>
+        <div className="exercise-report-table-wrap"><table><thead><tr><th>Period</th><th>Sessions</th><th>Active days</th><th>Duration</th><th>Walking</th><th>Push-ups</th><th>Deep knee bends</th><th>Completed</th></tr></thead><tbody>
+          {[{ title: "This week", summary: exerciseAnalytics.thisWeek }, { title: currentMonthLabel, summary: exerciseAnalytics.thisMonth }].map(({ title, summary }) => <tr key={title}><td>{title}</td><td>{summary.sessions}</td><td>{summary.activeDays}</td><td>{summary.minutes} min</td><td>{summary.walkingMinutes} min</td><td>{summary.pushUpReps}</td><td>{summary.deepKneeBendReps}</td><td>{summary.completionPercent}%</td></tr>)}
+        </tbody></table></div>
+        <h2>Personal milestones</h2><ul>{exerciseAnalytics.milestones.map((milestone) => <li key={milestone.id}>{dateLabel(milestone.date)} · {milestone.title} — {milestone.detail}</li>)}</ul>
+        <h2>Recorded exercise sessions</h2><div className="exercise-report-table-wrap"><table><thead><tr><th>Date</th><th>Activity</th><th>Duration</th><th>Repetitions</th><th>Status</th><th>Energy</th><th>Body condition</th><th>Notes / discomfort</th></tr></thead><tbody>{[...logs].sort((a, b) => a.date.localeCompare(b.date)).map((log) => <tr key={log.id}><td>{dateLabel(log.date)}</td><td>{log.activity}</td><td>{log.durationMinutes ?? "—"}</td><td>{log.count ?? "—"}</td><td>{log.status ?? "completed"}</td><td>{log.energyLevel ?? "—"}</td><td>{log.bodyCondition ?? "—"}</td><td>{[log.notes, log.discomfortNotes].filter(Boolean).join(" · ") || "—"}</td></tr>)}</tbody></table></div>
+      </Card>
+    </>}
     {activeTab === "records" && <>
     {(editingDate || copyingDate) && exerciseEntryForm}
     <div className="toolbar filter-toolbar">
-      <div className="search-wrap"><Search size={15} /><Input aria-label="Search exercise logs" placeholder="Search date, activity, notes..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+      <div className="search-wrap"><Search size={15} /><Input aria-label="Search exercise logs" placeholder="Search date, activity, notes, wellbeing..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
       <FilterDrawer activeCount={[activityFilter, daypartFilter, intensityFilter, dateFrom, dateTo].filter(Boolean).length}>
         <Field label="Activity"><Select aria-label="Filter by exercise activity" value={activityFilter} onChange={(event) => setActivityFilter(event.target.value)}><option value="">All activities</option>{[...new Set(logs.map((log) => log.activity))].sort((a, b) => a.localeCompare(b)).map((activity) => <option key={activity}>{activity}</option>)}</Select></Field>
         <Field label="Daypart"><Select aria-label="Filter by exercise daypart" value={daypartFilter} onChange={(event) => setDaypartFilter(event.target.value)}><option value="">All dayparts</option>{EXERCISE_DAYPARTS.map((part) => <option key={part}>{part}</option>)}</Select></Field>
@@ -19534,6 +19728,17 @@ export default function App() {
       },
     }));
   }
+  function saveMorningExerciseTargets(targets: MorningExerciseTargets): Promise<void> {
+    return persistPreferenceUpdate((previous) => ({
+      ...previous,
+      preferences: {
+        ...DEFAULT_TRACKER_PREFERENCES,
+        ...previous.preferences,
+        dashboardWidgets: [...(previous.preferences?.dashboardWidgets ?? DEFAULT_TRACKER_PREFERENCES.dashboardWidgets)],
+        morningExerciseTargets: targets,
+      },
+    }));
+  }
   function saveReportPreferences(mutator: (previous: TrackerPreferences) => TrackerPreferences): Promise<void> {
     return persistPreferenceUpdate((previous) => ({
       ...previous,
@@ -20741,7 +20946,7 @@ export default function App() {
       }}
       onResetAll={() => updatePreferences((current) => ({ ...current, activityCompletedItemIds: [] }))}
     />,
-    "Morning exercise": <MorningExercisePage logs={data.morningExerciseLogs ?? []} activities={data.morningExerciseActivities ?? [...MORNING_EXERCISE_OPTIONS]} onSave={saveMorningExerciseLogs} onArchive={archiveMorningExerciseLog} onSaveActivities={saveMorningExerciseActivities} />,
+    "Morning exercise": <MorningExercisePage logs={data.morningExerciseLogs ?? []} activities={data.morningExerciseActivities ?? [...MORNING_EXERCISE_OPTIONS]} targets={data.preferences?.morningExerciseTargets ?? DEFAULT_MORNING_EXERCISE_TARGETS} onSave={saveMorningExerciseLogs} onArchive={archiveMorningExerciseLog} onSaveActivities={saveMorningExerciseActivities} onSaveTargets={saveMorningExerciseTargets} />,
     "AI Prompts": <PromptManagerPage records={data.promptRecords ?? []} onSave={savePromptRecord} onDelete={deletePromptRecord} onCopy={(record) => void copyPromptToClipboard(record)} />,
     "Training & classes": <TrainingClassesPage sessions={data.trainingSessions ?? []} onSave={saveTrainingSession} onDelete={deleteTrainingSession} />,
     Devotional: <DevotionalPage entries={data.devotionalEntries ?? []} readings={data.dailyBibleReadings ?? []} dailyPrayerLogs={data.dailyPrayerLogs ?? []} resources={data.devotionalResources ?? []} songs={data.devotionalSongs ?? []} requests={data.prayerRequests ?? []} onSaveEntry={saveDevotionalEntry} onDeleteEntry={deleteDevotionalEntry} onSaveReading={saveDailyBibleReading} onDeleteReading={deleteDailyBibleReading} onSaveDailyPrayerLog={saveDailyPrayerLog} onDeleteDailyPrayerLog={deleteDailyPrayerLog} onSaveResource={saveDevotionalResource} onDeleteResource={deleteDevotionalResource} onSaveSong={saveDevotionalSong} onDeleteSong={deleteDevotionalSong} onSaveRequest={savePrayerRequest} onDeleteRequest={deletePrayerRequest} />,

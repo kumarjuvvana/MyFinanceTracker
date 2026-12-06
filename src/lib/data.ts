@@ -402,6 +402,23 @@ export function validateData(value: unknown): value is TrackerData {
         (typeof preferences.monthlyShoppingBudget === "number" &&
           Number.isFinite(preferences.monthlyShoppingBudget) &&
           preferences.monthlyShoppingBudget >= 0)) &&
+      (preferences.morningExerciseTargets === undefined || (isRecord(preferences.morningExerciseTargets) &&
+        typeof preferences.morningExerciseTargets.enabled === "boolean" &&
+        typeof preferences.morningExerciseTargets.dailyDurationMinutes === "number" &&
+        Number.isInteger(preferences.morningExerciseTargets.dailyDurationMinutes) &&
+        preferences.morningExerciseTargets.dailyDurationMinutes >= 1 && preferences.morningExerciseTargets.dailyDurationMinutes <= 1440 &&
+        typeof preferences.morningExerciseTargets.dailyWalkingMinutes === "number" &&
+        Number.isInteger(preferences.morningExerciseTargets.dailyWalkingMinutes) &&
+        preferences.morningExerciseTargets.dailyWalkingMinutes >= 1 && preferences.morningExerciseTargets.dailyWalkingMinutes <= 1440 &&
+        typeof preferences.morningExerciseTargets.dailyPushUpReps === "number" &&
+        Number.isInteger(preferences.morningExerciseTargets.dailyPushUpReps) &&
+        preferences.morningExerciseTargets.dailyPushUpReps >= 1 && preferences.morningExerciseTargets.dailyPushUpReps <= 1000000 &&
+        typeof preferences.morningExerciseTargets.dailyDeepKneeBendReps === "number" &&
+        Number.isInteger(preferences.morningExerciseTargets.dailyDeepKneeBendReps) &&
+        preferences.morningExerciseTargets.dailyDeepKneeBendReps >= 1 && preferences.morningExerciseTargets.dailyDeepKneeBendReps <= 1000000 &&
+        typeof preferences.morningExerciseTargets.weeklyActiveDays === "number" &&
+        Number.isInteger(preferences.morningExerciseTargets.weeklyActiveDays) &&
+        preferences.morningExerciseTargets.weeklyActiveDays >= 1 && preferences.morningExerciseTargets.weeklyActiveDays <= 7)) &&
       (preferences.savedReportViews === undefined || isValidSavedReportViews(preferences.savedReportViews)) &&
       (preferences.savedScreenViews === undefined || (isRecord(preferences.savedScreenViews) &&
         Object.entries(preferences.savedScreenViews).length <= 60 &&
@@ -1106,7 +1123,12 @@ export function validateData(value: unknown): value is TrackerData {
         Number.isInteger(entry.count) && entry.count >= 1 && entry.count <= 1000000)) &&
       ((entry.durationMinutes !== undefined && entry.durationMinutes !== null) || (entry.count !== undefined && entry.count !== null)) &&
       EXERCISE_INTENSITIES.includes(entry.intensity as ExerciseIntensity) &&
-      typeof entry.notes === "string" && entry.notes.length <= 5000));
+      typeof entry.notes === "string" && entry.notes.length <= 5000 &&
+      (entry.energyLevel === undefined || (typeof entry.energyLevel === "number" &&
+        Number.isInteger(entry.energyLevel) && entry.energyLevel >= 1 && entry.energyLevel <= 5)) &&
+      (entry.bodyCondition === undefined || typeof entry.bodyCondition === "string" && entry.bodyCondition.length <= 200) &&
+      (entry.discomfortNotes === undefined || typeof entry.discomfortNotes === "string" && entry.discomfortNotes.length <= 5000) &&
+      (entry.status === undefined || entry.status === "completed" || entry.status === "partial")));
   const morningExerciseActivitiesOk = value.morningExerciseActivities === undefined ||
     (Array.isArray(value.morningExerciseActivities) && value.morningExerciseActivities.length <= 200 &&
       value.morningExerciseActivities.every((activity) =>
