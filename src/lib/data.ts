@@ -419,6 +419,11 @@ export function validateData(value: unknown): value is TrackerData {
         typeof preferences.morningExerciseTargets.weeklyActiveDays === "number" &&
         Number.isInteger(preferences.morningExerciseTargets.weeklyActiveDays) &&
         preferences.morningExerciseTargets.weeklyActiveDays >= 1 && preferences.morningExerciseTargets.weeklyActiveDays <= 7)) &&
+      (preferences.mindfulHabitCategories === undefined || (Array.isArray(preferences.mindfulHabitCategories) &&
+        preferences.mindfulHabitCategories.length <= 40 &&
+        preferences.mindfulHabitCategories.every((category) => typeof category === "string" &&
+          category.trim().length > 0 && category.length <= 80) &&
+        new Set(preferences.mindfulHabitCategories.map((category) => category.trim().toLocaleLowerCase())).size === preferences.mindfulHabitCategories.length)) &&
       (preferences.savedReportViews === undefined || isValidSavedReportViews(preferences.savedReportViews)) &&
       (preferences.savedScreenViews === undefined || (isRecord(preferences.savedScreenViews) &&
         Object.entries(preferences.savedScreenViews).length <= 60 &&
@@ -1088,12 +1093,19 @@ export function validateData(value: unknown): value is TrackerData {
     const completedDatesOk = entry.completedDates === undefined || (Array.isArray(entry.completedDates) &&
       entry.completedDates.every((date) => typeof date === "string" && !Number.isNaN(Date.parse(date))) &&
       new Set(entry.completedDates).size === entry.completedDates.length);
+    const partialDatesOk = entry.partialDates === undefined || (Array.isArray(entry.partialDates) &&
+      entry.partialDates.every((date) => typeof date === "string" && !Number.isNaN(Date.parse(date))) &&
+      new Set(entry.partialDates).size === entry.partialDates.length);
     const missedReasonsOk = entry.missedReasons === undefined || (Array.isArray(entry.missedReasons) &&
       entry.missedReasons.every((reason) => isRecord(reason) &&
         typeof reason.date === "string" && !Number.isNaN(Date.parse(reason.date)) &&
         typeof reason.reason === "string" && reason.reason.trim().length > 0 && reason.reason.length <= 500) &&
       new Set(entry.missedReasons.map((reason) => isRecord(reason) ? reason.date : "")).size === entry.missedReasons.length);
-    return completedDatesOk && missedReasonsOk &&
+    return completedDatesOk && partialDatesOk && missedReasonsOk &&
+      (entry.category === undefined || typeof entry.category === "string" && entry.category.length <= 80) &&
+      (entry.targetFrequency === undefined || entry.targetFrequency === "daily" || entry.targetFrequency === "weekly" || entry.targetFrequency === "monthly") &&
+      (entry.targetCount === undefined || typeof entry.targetCount === "number" &&
+        Number.isInteger(entry.targetCount) && entry.targetCount >= 1 && entry.targetCount <= 3650) &&
       (entry.startDate === undefined || entry.startDate === "" ||
         (typeof entry.startDate === "string" && !Number.isNaN(Date.parse(entry.startDate)))) &&
       (entry.targetDays === undefined || entry.targetDays === null ||
@@ -1109,7 +1121,13 @@ export function validateData(value: unknown): value is TrackerData {
     typeof entry.response === "string" && entry.response.length <= 5000 &&
     typeof entry.positiveAction === "string" && entry.positiveAction.length <= 5000 &&
     typeof entry.reflection === "string" && entry.reflection.length <= 5000 &&
-    Array.isArray(entry.completedHabitIds) && entry.completedHabitIds.every((id) => typeof id === "string")));
+    Array.isArray(entry.completedHabitIds) && entry.completedHabitIds.every((id) => typeof id === "string") &&
+    (entry.whatWentWell === undefined || typeof entry.whatWentWell === "string" && entry.whatWentWell.length <= 5000) &&
+    (entry.needsImprovement === undefined || typeof entry.needsImprovement === "string" && entry.needsImprovement.length <= 5000) &&
+    (entry.gratitude === undefined || typeof entry.gratitude === "string" && entry.gratitude.length <= 5000) &&
+    (entry.personalNotes === undefined || typeof entry.personalNotes === "string" && entry.personalNotes.length <= 5000) &&
+    (entry.createdAt === undefined || typeof entry.createdAt === "string" && !Number.isNaN(Date.parse(entry.createdAt))) &&
+    (entry.updatedAt === undefined || typeof entry.updatedAt === "string" && !Number.isNaN(Date.parse(entry.updatedAt)))));
   const morningExerciseLogsOk = value.morningExerciseLogs === undefined || (Array.isArray(value.morningExerciseLogs) &&
     value.morningExerciseLogs.every((entry) => isRecord(entry) &&
       typeof entry.id === "string" && entry.id.length > 0 &&

@@ -2600,6 +2600,81 @@ button.fleet-bar-row:disabled{cursor:default}
 .mindful-log-section p{margin:0;color:#515a51;font-size:12px;line-height:1.55;white-space:pre-wrap}
 .mindful-log-section.mindful-positive{padding:10px 12px;border-radius:9px;background:#f1f7f0}
 .mindful-log-section.mindful-positive>span{color:#4f7956}
+.mindful-summary-enhanced{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.mindful-category-dashboard,.mindful-category-manager,.mindful-calendar-card,.mindful-calendar-history,.mindful-insights-card{margin-bottom:14px}
+.mindful-category-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:13px 20px}
+.mindful-category-metrics>div{display:grid;gap:7px;min-width:0}
+.mindful-category-metrics>div>div:first-child{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;font-size:10px}
+.mindful-category-metrics>div>div:first-child span{color:#737d73}
+.mindful-category-metrics>div>div:first-child strong{color:#405746;text-align:right}
+.app-shell.dark .mindful-category-metrics>div>div:first-child span{color:#a7b0a7}
+.app-shell.dark .mindful-category-metrics>div>div:first-child strong{color:#d7e5d6}
+.mindful-category-manager>.card-head{margin-bottom:12px}
+.mindful-category-manager .inline-form{align-items:flex-end}
+.mindful-category-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.mindful-calendar-controls{display:flex;align-items:center;gap:6px}
+.mindful-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.mindful-calendar-weekday{text-align:center;color:#818a80;font-size:9px;font-weight:700}
+.mindful-calendar-day{display:grid;align-content:center;justify-items:center;gap:3px;min-width:0;min-height:44px;padding:4px;border:1px solid transparent;border-radius:9px;background:#f4f6f2;color:#566257;cursor:pointer}
+.mindful-calendar-day strong{font-size:11px}
+.mindful-calendar-day small{font-size:8px}
+.mindful-calendar-day.outside-month{opacity:.42}
+.mindful-calendar-day.has-completed{background:#dcebdd;color:#315d39}
+.mindful-calendar-day.has-partial{background:#e8e2c6;color:#766328}
+.mindful-calendar-day.has-missed{background:#f3e2dd;color:#8b4e43}
+.mindful-calendar-day.has-untracked{background:#f0f2ef;color:#818a80}
+.mindful-calendar-day.selected{border-color:#4c8059;box-shadow:0 0 0 2px #4c80591c}
+.mindful-calendar-day.today strong{text-decoration:underline;text-underline-offset:3px}
+.mindful-calendar-legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.mindful-calendar-legend>span{display:inline-flex;align-items:center;gap:5px;color:#737d73;font-size:9px}
+.mindful-calendar-legend i{width:9px;height:9px;border-radius:3px;background:#f0f2ef}
+.mindful-calendar-legend i.completed{background:#dcebdd}
+.mindful-calendar-legend i.partial{background:#e8e2c6}
+.mindful-calendar-legend i.missed{background:#f3e2dd}
+.mindful-calendar-history-list{display:grid}
+.mindful-calendar-history-list>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid #eef0ec}
+.mindful-calendar-history-list>div>span{display:grid;gap:3px;min-width:0}
+.mindful-calendar-history-list strong{font-size:11px;color:#424a42;overflow-wrap:anywhere}
+.mindful-calendar-history-list small{font-size:9px;color:#818a80;overflow-wrap:anywhere}
+.mindful-calendar-reflections{margin-top:15px}
+.mindful-calendar-reflections>h3{color:#465247;font:700 12px Manrope,sans-serif}
+.mindful-journal-timestamps{margin:0;color:#8a9389;font-size:9px}
+.app-shell.dark .mindful-calendar-weekday,.app-shell.dark .mindful-calendar-legend>span{color:#a7b0a7}
+.app-shell.dark .mindful-calendar-day{background:#303a31;color:#d4ded2}
+.app-shell.dark .mindful-calendar-day.has-completed{background:#36553a;color:#e3eee2}
+.app-shell.dark .mindful-calendar-day.has-partial{background:#655b37;color:#fff4c9}
+.app-shell.dark .mindful-calendar-day.has-missed{background:#603e38;color:#ffe1d8}
+.app-shell.dark .mindful-calendar-day.has-untracked{background:#353b36;color:#a7b0a7}
+.app-shell.dark .mindful-calendar-history-list>div{border-color:#343d35}
+.app-shell.dark .mindful-calendar-history-list strong,.app-shell.dark .mindful-calendar-reflections>h3{color:#e3e8e2}
+.app-shell.dark .mindful-calendar-history-list small,.app-shell.dark .mindful-journal-timestamps{color:#a7b0a7}
+.mindful-trend-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.mindful-trend-card{min-width:0}
+.mindful-trend-bars{height:150px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:end;gap:7px;margin-top:14px;padding-bottom:2px;border-bottom:1px solid #e8ece6}
+.mindful-trend-bars>div{height:100%;display:flex;min-width:0;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px}
+.mindful-trend-bars>div>span{height:calc(100% - 18px);width:min(24px,75%);display:flex;align-items:flex-end;border-radius:5px 5px 0 0;background:#eff3ee}
+.mindful-trend-bars>div i{display:block;width:100%;min-height:2px;border-radius:5px 5px 0 0;background:linear-gradient(180deg,#73aa78,#4d8056)}
+.mindful-trend-bars small{max-width:100%;overflow:hidden;color:#788277;font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.app-shell.dark .mindful-trend-bars{border-color:#3a463d}
+.app-shell.dark .mindful-trend-bars>div>span{background:#343e35}
+.app-shell.dark .mindful-trend-bars small{color:#a7b0a7}
+.mindful-insights-card>.card-head{margin-bottom:14px}
+.mindful-insights-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mindful-insights-grid>section,.mindful-insight-suggestions{min-width:0;padding:13px;border:1px solid #e8ece6;border-radius:11px}
+.mindful-insights-grid h3,.mindful-insight-suggestions h3{margin:0;color:#465247;font:700 11px Manrope,sans-serif}
+.mindful-insights-grid ul,.mindful-insight-suggestions ul{display:grid;gap:8px;margin:10px 0 0;padding:0;list-style:none}
+.mindful-insights-grid li{display:flex;justify-content:space-between;gap:8px;font-size:10px}
+.mindful-insights-grid li strong{color:#455247}
+.mindful-insights-grid li span,.mindful-insights-grid p,.mindful-insight-suggestions li,.mindful-insight-suggestions p{color:#737d73;font-size:10px;line-height:1.5}
+.mindful-insights-grid p,.mindful-insight-suggestions p{margin:8px 0 0}
+.mindful-insight-suggestions{margin-top:12px;background:#f4f8f2}
+.mindful-insight-suggestions li{padding-left:12px;position:relative}
+.mindful-insight-suggestions li:before{content:"•";position:absolute;left:1px;color:#4f8057}
+.app-shell.dark .mindful-insights-grid>section,.app-shell.dark .mindful-insight-suggestions{border-color:#3a463d;background:#232c25}
+.app-shell.dark .mindful-insights-grid h3,.app-shell.dark .mindful-insights-grid li strong,.app-shell.dark .mindful-insight-suggestions h3{color:#e3e8e2}
+.app-shell.dark .mindful-insights-grid li span,.app-shell.dark .mindful-insights-grid p,.app-shell.dark .mindful-insight-suggestions li,.app-shell.dark .mindful-insight-suggestions p{color:#a7b0a7}
+.mindful-habit-checklist{max-height:210px;overflow:auto}
+.mindful-journal-timestamps{font-size:9px}
 .mindful-practiced{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .mindful-habit-checklist{min-width:0;margin:0;padding:12px;border:1px solid #e6eae4;border-radius:9px}
 .mindful-habit-checklist legend{padding:0 5px;color:#5e675f;font-size:11px;font-weight:700}

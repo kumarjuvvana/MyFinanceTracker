@@ -592,9 +592,13 @@ export interface MindfulHabit {
   id: string;
   title: string;
   description: string;
+  category?: string;
+  targetFrequency?: "daily" | "weekly" | "monthly";
+  targetCount?: number;
   startDate?: string;
   targetDays?: number | null;
   completedDates?: string[];
+  partialDates?: string[];
   missedReasons?: { date: string; reason: string }[];
 }
 
@@ -610,7 +614,22 @@ export interface MindfulnessLog {
   positiveAction: string;
   reflection: string;
   completedHabitIds: string[];
+  whatWentWell?: string;
+  needsImprovement?: string;
+  gratitude?: string;
+  personalNotes?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
+
+export const DEFAULT_MINDFUL_HABIT_CATEGORIES = [
+  "Emotional control",
+  "Food discipline",
+  "Digital discipline",
+  "Spiritual growth",
+  "Health and wellness",
+  "Personal discipline",
+] as const;
 
 export const MORNING_EXERCISE_OPTIONS = [
   "Walking", "Brisk walking", "Jogging", "Running", "Yoga", "Stretching",
@@ -1345,6 +1364,7 @@ export interface TrackerPreferences {
   assetManagerHiddenItems?: Partial<Record<AssetManagerVisibleType, string[]>>;
   monthlyShoppingBudget?: number;
   morningExerciseTargets?: MorningExerciseTargets;
+  mindfulHabitCategories?: string[];
   savedReportViews?: SavedReportView[];
   savedScreenViews?: Record<string, Record<string, string>>;
   forecastSavingsGoal?: ForecastSavingsGoal;

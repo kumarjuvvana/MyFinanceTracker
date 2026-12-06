@@ -38,7 +38,9 @@ import { EDUCATION_PLAN_COST_CATEGORIES, type StudentEducationPlan, type Student
 import type { VehicleMaintenanceType } from "./types";
 import type { MorningExerciseTargets } from "./types";
 import { DEFAULT_MORNING_EXERCISE_TARGETS } from "./types";
+import { DEFAULT_MINDFUL_HABIT_CATEGORIES } from "./types";
 import { buildMorningExerciseAnalytics } from "./lib/morningExerciseAnalytics";
+import { buildMindfulnessAnalytics } from "./lib/mindfulnessAnalytics";
 import type { CookingPlan } from "./types";
 import type { DailyBibleReading } from "./types";
 import type { CookingInventoryUsage } from "./types";
@@ -10846,11 +10848,12 @@ function PromptManagerPage({ records, onSave, onDelete, onCopy }: {
 }
 
 function emptyMindfulHabit(): Omit<MindfulHabit, "id"> {
-  return { title: "", description: "", startDate: today(), targetDays: 30, completedDates: [] };
+  return { title: "", description: "", category: "Personal discipline", targetFrequency: "daily", targetCount: 1, startDate: today(), targetDays: 30, completedDates: [] };
 }
 
-function MindfulHabitModal({ initial, onClose, onSave }: {
+function MindfulHabitModal({ initial, categories, onClose, onSave }: {
   initial: MindfulHabit | null;
+  categories: string[];
   onClose: () => void;
   onSave: (habit: Omit<MindfulHabit, "id">) => void;
 }) {
@@ -10872,6 +10875,9 @@ function MindfulHabitModal({ initial, onClose, onSave }: {
       ...habit,
       title: habit.title.trim(),
       description: habit.description.trim(),
+      category: habit.category?.trim() || "Uncategorized",
+      targetFrequency: habit.targetFrequency ?? "daily",
+      targetCount: habit.targetCount ?? 1,
       startDate: habit.startDate || today(),
       targetDays,
       completedDates: habit.completedDates ?? [],
@@ -10882,8 +10888,11 @@ function MindfulHabitModal({ initial, onClose, onSave }: {
     <form onSubmit={submit}><div className="form-grid">
       <Field className="full" label="Habit (required)"><Input autoFocus required maxLength={120} placeholder="e.g. Pause before replying when upset" value={habit.title} onChange={(event) => setHabit((current) => ({ ...current, title: event.target.value }))} /></Field>
       <Field className="full" label="What does this look like for you?"><textarea className="field textarea" rows={3} maxLength={5000} placeholder="Optional reminder or description" value={habit.description} onChange={(event) => setHabit((current) => ({ ...current, description: event.target.value }))} /></Field>
+      <Field label="Category"><Select value={habit.category ?? "Uncategorized"} onChange={(event) => setHabit((current) => ({ ...current, category: event.target.value }))}>{categories.map((category) => <option key={category}>{category}</option>)}</Select></Field>
       <Field label="Start date"><DateInput required value={habit.startDate || today()} onValueChange={(startDate) => setHabit((current) => ({ ...current, startDate }))} /></Field>
       <Field label="Target duration (days)"><Input type="number" min={1} max={3650} step={1} placeholder="Leave blank for ongoing" value={habit.targetDays ?? ""} onChange={(event) => setHabit((current) => ({ ...current, targetDays: event.target.value ? Number(event.target.value) : null }))} /></Field>
+      <Field label="Target frequency"><Select value={habit.targetFrequency ?? "daily"} onChange={(event) => setHabit((current) => ({ ...current, targetFrequency: event.target.value as "daily" | "weekly" | "monthly" }))}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></Select></Field>
+      <Field label="Target check-ins per period"><Input type="number" min={1} max={3650} step={1} required value={habit.targetCount ?? 1} onChange={(event) => setHabit((current) => ({ ...current, targetCount: Number(event.target.value) }))} /><span className="section-description">For example, 5 times per week.</span></Field>
     </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
       <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : "Add habit"}</Button></div>
     </form>
@@ -10941,6 +10950,10 @@ function MindfulnessLogModal({ initial, habits, onClose, onSave }: {
     positiveAction: "",
     reflection: "",
     completedHabitIds: [],
+    whatWentWell: "",
+    needsImprovement: "",
+    gratitude: "",
+    personalNotes: "",
   });
   const [error, setError] = useState("");
   const hiddenCompletedHabits = initial?.completedHabitIds.filter((id) => !habits.some((habit) => habit.id === id)) ?? [];
@@ -10957,6 +10970,10 @@ function MindfulnessLogModal({ initial, habits, onClose, onSave }: {
       response: log.response.trim(),
       positiveAction: log.positiveAction.trim(),
       reflection: log.reflection.trim(),
+      whatWentWell: log.whatWentWell?.trim() ?? "",
+      needsImprovement: log.needsImprovement?.trim() ?? "",
+      gratitude: log.gratitude?.trim() ?? "",
+      personalNotes: log.personalNotes?.trim() ?? "",
       completedHabitIds: [...new Set([...hiddenCompletedHabits, ...log.completedHabitIds])],
     });
   }
@@ -10973,12 +10990,17 @@ function MindfulnessLogModal({ initial, habits, onClose, onSave }: {
   return <Modal title={initial ? "Edit reflection" : "Add reflection"} onClose={onClose} wide>
     <form onSubmit={submit}><div className="form-grid">
       <Field label="Date"><DateInput required value={log.date} onValueChange={(date) => setLog((current) => ({ ...current, date }))} /></Field>
-      <Field label="Emotion"><Select value={log.emotion} onChange={(event) => setLog((current) => ({ ...current, emotion: event.target.value as MindfulnessEmotion }))}><option>Anger</option><option>Frustration</option><option>Stress</option><option>Calm</option><option>Love / kindness</option><option>Gratitude</option><option>Other</option></Select></Field>
+      <Field label="Mood"><Select value={log.emotion} onChange={(event) => setLog((current) => ({ ...current, emotion: event.target.value as MindfulnessEmotion }))}><option>Anger</option><option>Frustration</option><option>Stress</option><option>Calm</option><option>Love / kindness</option><option>Gratitude</option><option>Other</option></Select></Field>
       <Field label="Intensity (1–5)"><Select value={log.intensity} onChange={(event) => setLog((current) => ({ ...current, intensity: Number(event.target.value) }))}>{[1, 2, 3, 4, 5].map((level) => <option value={level} key={level}>{level}{level === 1 ? " · gentle" : level === 5 ? " · very strong" : ""}</option>)}</Select></Field>
       <Field className="full" label="What was happening?"><textarea className="field textarea" rows={2} maxLength={5000} placeholder="Optional trigger or situation" value={log.trigger} onChange={(event) => setLog((current) => ({ ...current, trigger: event.target.value }))} /></Field>
       <Field className="full" label="How did you respond?"><textarea className="field textarea" rows={2} maxLength={5000} placeholder="Notice what you did without judging yourself." value={log.response} onChange={(event) => setLog((current) => ({ ...current, response: event.target.value }))} /></Field>
       <Field className="full" label="Positive action / kindness"><textarea className="field textarea" rows={2} maxLength={5000} placeholder="A pause, a kind word, gratitude, or another helpful choice" value={log.positiveAction} onChange={(event) => setLog((current) => ({ ...current, positiveAction: event.target.value }))} /></Field>
       <Field className="full" label="Reflection / what might help next time?"><textarea className="field textarea" rows={3} maxLength={5000} placeholder="Optional notes to help you learn from the moment" value={log.reflection} onChange={(event) => setLog((current) => ({ ...current, reflection: event.target.value }))} /></Field>
+      <Field className="full" label="What went well?"><textarea className="field textarea" rows={2} maxLength={5000} value={log.whatWentWell ?? ""} onChange={(event) => setLog((current) => ({ ...current, whatWentWell: event.target.value }))} /></Field>
+      <Field className="full" label="What needs improvement?"><textarea className="field textarea" rows={2} maxLength={5000} value={log.needsImprovement ?? ""} onChange={(event) => setLog((current) => ({ ...current, needsImprovement: event.target.value }))} /></Field>
+      <Field className="full" label="Gratitude"><textarea className="field textarea" rows={2} maxLength={5000} placeholder="What are you grateful for today?" value={log.gratitude ?? ""} onChange={(event) => setLog((current) => ({ ...current, gratitude: event.target.value }))} /></Field>
+      <Field className="full" label="Personal notes"><textarea className="field textarea" rows={3} maxLength={5000} value={log.personalNotes ?? ""} onChange={(event) => setLog((current) => ({ ...current, personalNotes: event.target.value }))} /></Field>
+      {initial?.createdAt && <p className="section-description full">Created {new Date(initial.createdAt).toLocaleString()}{initial.updatedAt ? ` · Last edited ${new Date(initial.updatedAt).toLocaleString()}` : ""}</p>}
       {habits.length > 0 && <fieldset className="mindful-habit-checklist full"><legend>Positive habits practiced</legend><div>{habits.map((habit) => <label key={habit.id}><input type="checkbox" checked={log.completedHabitIds.includes(habit.id)} onChange={() => toggleHabit(habit.id)} /><span><strong>{habit.title}</strong>{habit.description && <small>{habit.description}</small>}</span></label>)}</div></fieldset>}
     </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
       <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{initial ? "Save reflection" : "Save reflection"}</Button></div>
@@ -11017,17 +11039,19 @@ function HabitMissedReason({ habit, date, onSave }: {
   </div>;
 }
 
-function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog, onArchiveLog }: {
+function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit, onSaveLog, onArchiveLog, onSaveCategories }: {
   habits: MindfulHabit[];
   logs: MindfulnessLog[];
+  categories: string[];
   onSaveHabit: (habit: Omit<MindfulHabit, "id">, id?: string) => void;
   onArchiveHabit: (habit: MindfulHabit) => void;
   onSaveLog: (log: Omit<MindfulnessLog, "id">, id?: string) => void;
   onArchiveLog: (log: MindfulnessLog) => void;
+  onSaveCategories: (categories: string[]) => Promise<void>;
 }) {
   const savedHabitView = useSavedScreenView("mind-habits");
   const savedReflectionView = useSavedScreenView("mind-reflections");
-  const [activeTab, setActiveTab] = useState<"habits" | "reflections">("habits");
+  const [activeTab, setActiveTab] = useState<"habits" | "reflections" | "calendar" | "insights">("habits");
   const [habitView, setHabitView] = useState<RecordViewMode>(() => savedViewMode(savedHabitView));
   const [reflectionView, setReflectionView] = useState<RecordViewMode>(() => savedViewMode(savedReflectionView));
   const [habitEditor, setHabitEditor] = useState<MindfulHabit | null | undefined>(undefined);
@@ -11044,47 +11068,67 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
   const [habitSearch, setHabitSearch] = useState(() => savedHabitView.search ?? "");
   const [habitSort, setHabitSort] = useState(() => savedScreenSetting(savedHabitView, "sortBy", "title", ["title", "started-newest"]));
   const [habitStatusFilter, setHabitStatusFilter] = useState(() => savedHabitView.statusFilter ?? "All check-ins");
-  const [habitGroupBy, setHabitGroupBy] = useState(() => savedScreenSetting(savedHabitView, "groupBy", "status", ["status", "none"]));
+  const [habitCategoryFilter, setHabitCategoryFilter] = useState(() => savedHabitView.categoryFilter ?? "All categories");
+  const [habitGroupBy, setHabitGroupBy] = useState(() => savedScreenSetting(savedHabitView, "groupBy", "status", ["status", "category", "none"]));
+  const [newCategory, setNewCategory] = useState("");
+  const [categorySaving, setCategorySaving] = useState(false);
+  const [categoryMessage, setCategoryMessage] = useState("");
+  const [categoryError, setCategoryError] = useState("");
+  const [mindfulnessReportError, setMindfulnessReportError] = useState("");
+  const [calendarMonth, setCalendarMonth] = useState(() => today().slice(0, 7));
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(today);
   const query = search.trim().toLocaleLowerCase();
   const habitQuery = habitSearch.trim().toLocaleLowerCase();
   const visibleLogs = [...logs]
     .filter((log) => emotionFilter === "All emotions" || log.emotion === emotionFilter)
     .filter((log) => (!reflectionDateFrom || log.date >= reflectionDateFrom) && (!reflectionDateTo || log.date <= reflectionDateTo))
-    .filter((log) => [log.date, log.emotion, log.trigger, log.response, log.positiveAction, log.reflection]
+    .filter((log) => [log.date, log.emotion, log.trigger, log.response, log.positiveAction, log.reflection, log.whatWentWell ?? "", log.needsImprovement ?? "", log.gratitude ?? "", log.personalNotes ?? ""]
       .some((value) => value.toLocaleLowerCase().includes(query)))
     .sort((a, b) => b.date.localeCompare(a.date));
-  const since = new Date(`${today()}T00:00:00`);
-  since.setDate(since.getDate() - 6);
-  const sinceDate = `${since.getFullYear()}-${String(since.getMonth() + 1).padStart(2, "0")}-${String(since.getDate()).padStart(2, "0")}`;
-  const recentLogs = logs.filter((log) => log.date >= sinceDate && log.date <= today());
-  const recentDays = new Set(recentLogs.map((log) => log.date)).size;
-  const recentHabitPracticeKeys = new Set([
-    ...habits.flatMap((habit) => (habit.completedDates ?? [])
-      .filter((date) => date >= sinceDate && date <= today())
-      .map((date) => `${date}:${habit.id}`)),
-    ...recentLogs.flatMap((log) => log.completedHabitIds.map((id) => `${log.date}:${id}`)),
-  ]);
-  const recentHabitPractices = recentHabitPracticeKeys.size;
+  const todayKey = today();
+  const analytics = useMemo(() => buildMindfulnessAnalytics(habits, logs, todayKey, calendarMonth), [habits, logs, todayKey, calendarMonth]);
+  const habitCategories = [...new Set([
+    ...DEFAULT_MINDFUL_HABIT_CATEGORIES,
+    "Uncategorized",
+    ...categories,
+    ...habits.map((habit) => habit.category ?? "").filter(Boolean),
+  ])];
+  const monthDate = new Date(`${calendarMonth}-01T12:00:00`);
+  const calendarMonthLabel = monthDate.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const selectedDateLogs = logs.filter((log) => log.date === selectedCalendarDate).sort((a, b) => a.emotion.localeCompare(b.emotion));
+  const selectedDateHabits = habits.map((habit) => {
+    const complete = (habit.completedDates ?? []).includes(selectedCalendarDate) ||
+      logs.some((log) => log.date === selectedCalendarDate && log.completedHabitIds.includes(habit.id));
+    const partial = !complete && (habit.partialDates ?? []).includes(selectedCalendarDate);
+    const missed = !complete && !partial && Boolean(habit.missedReasons?.some((entry) => entry.date === selectedCalendarDate));
+    return { habit, status: complete ? "completed" : partial ? "partial" : missed ? "missed" : "untracked", reason: habit.missedReasons?.find((entry) => entry.date === selectedCalendarDate)?.reason ?? "" };
+  }).filter(({ habit }) => !habit.startDate || selectedCalendarDate >= habit.startDate);
   const habitNames = new Map(habits.map((habit) => [habit.id, habit.title]));
   const isHabitCheckedOnTrackingDate = (habit: MindfulHabit) => (habit.completedDates ?? []).includes(trackingDate) ||
     logs.some((log) => log.date === trackingDate && log.completedHabitIds.includes(habit.id));
+  const isHabitPartialOnTrackingDate = (habit: MindfulHabit) =>
+    !isHabitCheckedOnTrackingDate(habit) && (habit.partialDates ?? []).includes(trackingDate);
   const visibleHabits = [...habits]
-    .filter((habit) => [habit.title, habit.description].some((value) => value.toLocaleLowerCase().includes(habitQuery)))
+    .filter((habit) => [habit.title, habit.description, habit.category ?? ""].some((value) => value.toLocaleLowerCase().includes(habitQuery)))
+    .filter((habit) => habitCategoryFilter === "All categories" || (habit.category ?? "Uncategorized") === habitCategoryFilter)
     .filter((habit) => {
       const checked = isHabitCheckedOnTrackingDate(habit);
+      const partial = isHabitPartialOnTrackingDate(habit);
       return habitStatusFilter === "All check-ins" ||
-        (habitStatusFilter === "Checked in" ? checked : !checked);
+        (habitStatusFilter === "Checked in" ? checked : habitStatusFilter === "Partial" ? partial : !checked && !partial);
     })
     .sort((a, b) => habitSort === "started-newest"
       ? (b.startDate ?? "").localeCompare(a.startDate ?? "") || a.title.localeCompare(b.title)
       : a.title.localeCompare(b.title));
-  const habitGroups = habitGroupBy === "none" ? [] : ["Checked in", "Not checked in"]
-    .map((title) => ({
+  const habitGroups = habitGroupBy === "none" ? [] : (habitGroupBy === "category"
+    ? habitCategories.map((title) => ({ key: title, title, habits: visibleHabits.filter((habit) => (habit.category ?? "Uncategorized") === title) }))
+    : ["Checked in", "Partial", "Not checked in"].map((title) => ({
       key: title,
       title,
-      habits: visibleHabits.filter((habit) => isHabitCheckedOnTrackingDate(habit) === (title === "Checked in")),
-    }))
-    .filter((group) => group.habits.length > 0);
+      habits: visibleHabits.filter((habit) => title === "Checked in"
+        ? isHabitCheckedOnTrackingDate(habit)
+        : title === "Partial" ? isHabitPartialOnTrackingDate(habit) : !isHabitCheckedOnTrackingDate(habit) && !isHabitPartialOnTrackingDate(habit)),
+    }))).filter((group) => group.habits.length > 0);
   const reflectionGroups = (() => {
     const groups = new Map<string, MindfulnessLog[]>();
     for (const log of visibleLogs) {
@@ -11096,6 +11140,40 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
   function setReflectionGroupsExpanded(expanded: boolean) {
     setExpandReflectionGroups(expanded);
     setReflectionGroupRevision((revision) => revision + 1);
+  }
+
+  async function addHabitCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const category = newCategory.trim();
+    const currentCategories = [...new Set([...DEFAULT_MINDFUL_HABIT_CATEGORIES, "Uncategorized", ...categories, ...habits.map((habit) => habit.category ?? "")])];
+    if (!category || category.length > 80 || currentCategories.some((entry) => entry.toLocaleLowerCase() === category.toLocaleLowerCase())) {
+      setCategoryError("Enter a unique category name (up to 80 characters).");
+      setCategoryMessage("");
+      return;
+    }
+    if (categories.length >= 34) {
+      setCategoryError("You can add up to 34 custom categories.");
+      return;
+    }
+    setCategorySaving(true);
+    setCategoryError("");
+    setCategoryMessage("");
+    try {
+      await onSaveCategories([...categories, category]);
+      setNewCategory("");
+      setCategoryMessage(`Added “${category}”. You can now assign it to a habit.`);
+    } catch (caught) {
+      setCategoryError(caught instanceof Error ? caught.message : "Could not save this category.");
+    } finally {
+      setCategorySaving(false);
+    }
+  }
+
+  function changeCalendarMonth(offset: number) {
+    const nextMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + offset, 1, 12);
+    const nextKey = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, "0")}`;
+    setCalendarMonth(nextKey);
+    setSelectedCalendarDate(`${nextKey}-01`);
   }
 
   function habitProgress(habit: MindfulHabit) {
@@ -11117,7 +11195,20 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
       date >= startDate && date <= throughDate);
     const progressTotal = targetDays ?? elapsedDays;
     const percent = progressTotal > 0 ? Math.min(100, Math.round(completedDates.length / progressTotal * 100)) : 0;
-    return { startDate, targetDays, targetEndDate, elapsedDays, completedCount: completedDates.length, percent };
+    const targetMetric = (habit.targetFrequency ?? "daily") === "monthly"
+      ? analytics.monthlyHabitMetrics.find((metric) => metric.id === habit.id)
+      : analytics.weeklyHabitMetrics.find((metric) => metric.id === habit.id);
+    return {
+      startDate,
+      targetDays,
+      targetEndDate,
+      elapsedDays,
+      completedCount: completedDates.length,
+      percent,
+      cadenceLabel: (habit.targetFrequency ?? "daily") === "daily" ? "today" : (habit.targetFrequency ?? "daily") === "weekly" ? "this week" : "this month",
+      cadenceCompleted: targetMetric?.completed ?? 0,
+      cadenceExpected: targetMetric?.expected ?? 0,
+    };
   }
 
   function habitCheckInState(habit: MindfulHabit, progress = habitProgress(habit)) {
@@ -11131,14 +11222,30 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
   }
 
   function toggleHabitDate(habit: MindfulHabit) {
-    const completedDates = habit.completedDates ?? [];
     const isComplete = isHabitCheckedOnTrackingDate(habit);
+    const reflectedOnDate = logs.some((log) => log.date === trackingDate && log.completedHabitIds.includes(habit.id));
     onSaveHabit({
       ...habit,
       startDate: habit.startDate || trackingDate,
       completedDates: isComplete
-        ? completedDates.filter((date) => date !== trackingDate)
-        : [...completedDates, trackingDate].sort(),
+        ? (habit.completedDates ?? []).filter((date) => date !== trackingDate)
+        : [...new Set([...(habit.completedDates ?? []), trackingDate])].sort(),
+      partialDates: (habit.partialDates ?? []).filter((date) => date !== trackingDate),
+      missedReasons: isComplete || reflectedOnDate
+        ? habit.missedReasons
+        : (habit.missedReasons ?? []).filter((entry) => entry.date !== trackingDate),
+    }, habit.id);
+  }
+
+  function toggleHabitPartial(habit: MindfulHabit) {
+    const partialDates = habit.partialDates ?? [];
+    const isPartial = partialDates.includes(trackingDate);
+    onSaveHabit({
+      ...habit,
+      startDate: habit.startDate || trackingDate,
+      partialDates: isPartial ? partialDates.filter((date) => date !== trackingDate) : [...partialDates, trackingDate].sort(),
+      completedDates: (habit.completedDates ?? []).filter((date) => date !== trackingDate),
+      missedReasons: (habit.missedReasons ?? []).filter((entry) => entry.date !== trackingDate),
     }, habit.id);
   }
 
@@ -11159,19 +11266,72 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
   function archiveLog(log: MindfulnessLog) {
     if (window.confirm(`Move the ${log.date} reflection to the archive?`)) onArchiveLog(log);
   }
+  async function exportMindfulnessWorkbook() {
+    setMindfulnessReportError("");
+    try {
+      const spreadsheet = await import("@e965/xlsx");
+      const weeklyRows = analytics.weeklyHabitMetrics.map((metric) => ({
+        Habit: metric.title,
+        Category: metric.category,
+        "Completed check-ins": metric.completed,
+        "Partial check-ins": metric.partial,
+        "Target check-ins": metric.expected,
+        "Completion (%)": metric.completionPercent,
+        "Missed reasons": metric.missedReasons.join(" · "),
+      }));
+      const reflectionRows = logs.map((log) => ({
+        Date: log.date,
+        Mood: log.emotion,
+        Intensity: log.intensity,
+        "What went well": log.whatWentWell ?? "",
+        "Needs improvement": log.needsImprovement ?? "",
+        Gratitude: log.gratitude ?? "",
+        "Personal notes": log.personalNotes ?? "",
+        "Created at": log.createdAt ?? "",
+        "Updated at": log.updatedAt ?? "",
+      }));
+      const milestoneRows = analytics.milestones.map((milestone) => ({
+        Milestone: milestone.title,
+        Details: milestone.detail,
+        Date: milestone.date,
+      }));
+      const summaryRows = [{
+        "Weekly completion (%)": analytics.weeklyCompletionPercent,
+        "Monthly consistency (%)": analytics.monthlyConsistencyPercent,
+        "Current streak (days)": analytics.currentStreak,
+        "Longest streak (days)": analytics.longestStreak,
+        "Total reflections": analytics.totalReflections,
+      }];
+      const workbook = spreadsheet.utils.book_new();
+      spreadsheet.utils.book_append_sheet(workbook, spreadsheet.utils.json_to_sheet(summaryRows), "Summary");
+      spreadsheet.utils.book_append_sheet(workbook, spreadsheet.utils.json_to_sheet(weeklyRows), "Weekly habits");
+      spreadsheet.utils.book_append_sheet(workbook, spreadsheet.utils.json_to_sheet(reflectionRows), "Reflections");
+      if (milestoneRows.length) spreadsheet.utils.book_append_sheet(workbook, spreadsheet.utils.json_to_sheet(milestoneRows), "Milestones");
+      spreadsheet.writeFile(workbook, "mind-habits-report.xlsx");
+    } catch (caught) {
+      setMindfulnessReportError(caught instanceof Error ? `Could not export the Excel report: ${caught.message}` : "Could not export the Excel report.");
+    }
+  }
+
+  function exportMindfulnessPdf() {
+    setMindfulnessReportError("");
+    window.print();
+  }
   function renderHabitRow(habit: MindfulHabit) {
     const progress = habitProgress(habit);
     const { checked, reflectedOnDate, canCheck } = habitCheckInState(habit, progress);
+    const partial = isHabitPartialOnTrackingDate(habit);
     const targetReached = progress.targetEndDate && trackingDate > progress.targetEndDate;
     const checkInLabel = reflectedOnDate
       ? `In reflection · ${dateLabel(trackingDate)}`
       : `${checked ? "Done" : "Mark done"} · ${dateLabel(trackingDate)}`;
     return <div className="education-entry habit-tracker-row" key={habit.id}>
       <div className="habit-tracker-content">
-        <strong>{habit.title}</strong>
+        <strong>{habit.title} <Badge>{habit.category ?? "Uncategorized"}</Badge></strong>
         {habit.description && <span>{habit.description}</span>}
         <div className="habit-progress-meta">
           <span>{progress.targetDays ? `${progress.completedCount} / ${progress.targetDays} target days completed` : `Day ${progress.elapsedDays} · ${progress.completedCount} active ${progress.completedCount === 1 ? "day" : "days"}`}</span>
+          <span>{progress.cadenceCompleted} / {progress.cadenceExpected} {habit.targetFrequency ?? "daily"} target {progress.cadenceLabel}</span>
           {progress.startDate && <span>Started {dateLabel(progress.startDate)}{progress.targetEndDate ? ` · Target ends ${dateLabel(progress.targetEndDate)}` : ""}</span>}
         </div>
         <div className="habit-progress-track" role="progressbar" aria-label={`${habit.title} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent}><span style={{ width: `${progress.percent}%` }} /></div>
@@ -11180,11 +11340,12 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
       </div>
       <div className="habit-tracker-actions">
         <label className="habit-day-check"><input type="checkbox" aria-label={`Mark ${habit.title} complete on ${trackingDate}`} checked={checked} disabled={!canCheck} onChange={() => toggleHabitDate(habit)} /><span>{checkInLabel}</span></label>
+        {!checked && canCheck && <Button type="button" size="sm" variant="outline" aria-pressed={partial} onClick={() => toggleHabitPartial(habit)}>{partial ? "Partial · undo" : "Mark partial"}</Button>}
         {!checked && canCheck && <HabitMissedReason key={`${habit.id}:${trackingDate}`} habit={habit} date={trackingDate} onSave={onSaveHabit} />}
         <div className="table-actions">
           <button className="icon-button" disabled={progress.targetDays === 3650} aria-label={progress.targetDays ? `Extend ${habit.title} target` : `Set a target for ${habit.title}`} title={progress.targetDays ? "Choose how many days to extend the target" : "Choose a target duration"} onClick={() => setTargetExtensionHabit(habit)}><Plus size={14} /></button>
           <button className="icon-button" aria-label={`Edit ${habit.title}`} onClick={() => setHabitEditor(habit)}><Pencil size={14} /></button>
-          <button className="icon-button" aria-label={`Duplicate ${habit.title}`} onClick={() => onSaveHabit({ ...habit, title: `${habit.title.slice(0, 113)} (copy)`, startDate: today(), completedDates: [], missedReasons: [] })}><Copy size={14} /></button>
+          <button className="icon-button" aria-label={`Duplicate ${habit.title}`} onClick={() => onSaveHabit({ ...habit, title: `${habit.title.slice(0, 113)} (copy)`, startDate: today(), completedDates: [], partialDates: [], missedReasons: [] })}><Copy size={14} /></button>
           <button className="icon-button" aria-label={`Archive ${habit.title}`} onClick={() => archiveHabit(habit)}><Archive size={14} /></button>
         </div>
       </div>
@@ -11201,14 +11362,15 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
             ? `In reflection · ${dateLabel(trackingDate)}`
             : `${checked ? "Done" : "Mark done"} · ${dateLabel(trackingDate)}`;
           return <tr key={habit.id}>
-            <td data-label="Habit"><strong>{habit.title}</strong>{habit.description && <div>{habit.description}</div>}</td>
-            <td data-label="Progress">{progress.completedCount} / {progress.targetDays ?? progress.elapsedDays} days ({progress.percent}%)</td>
+            <td data-label="Habit"><strong>{habit.title}</strong><div><Badge>{habit.category ?? "Uncategorized"}</Badge></div>{habit.description && <div>{habit.description}</div>}</td>
+            <td data-label="Progress">{progress.completedCount} / {progress.targetDays ?? progress.elapsedDays} days ({progress.percent}%) · {progress.cadenceCompleted}/{progress.cadenceExpected} {progress.cadenceLabel}</td>
             <td data-label="Started">{progress.startDate ? dateLabel(progress.startDate) : "Not set"}</td>
             <td data-label="Check-in"><div className="habit-checkin-cell">
               <label className="habit-day-check"><input type="checkbox" aria-label={`Mark ${habit.title} complete on ${trackingDate}`} checked={checked} disabled={!canCheck} onChange={() => toggleHabitDate(habit)} /><span>{checkInLabel}</span></label>
+              {!checked && canCheck && <Button type="button" size="sm" variant="outline" aria-pressed={isHabitPartialOnTrackingDate(habit)} onClick={() => toggleHabitPartial(habit)}>{isHabitPartialOnTrackingDate(habit) ? "Partial · undo" : "Mark partial"}</Button>}
               {!checked && canCheck && <HabitMissedReason key={`${habit.id}:${trackingDate}`} habit={habit} date={trackingDate} onSave={onSaveHabit} />}
             </div></td>
-            <td data-label="Actions"><div className="table-actions"><button className="icon-button" disabled={progress.targetDays === 3650} aria-label={`Extend ${habit.title} target`} onClick={() => setTargetExtensionHabit(habit)}><Plus size={14} /></button><button className="icon-button" aria-label={`Edit ${habit.title}`} onClick={() => setHabitEditor(habit)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Duplicate ${habit.title}`} onClick={() => onSaveHabit({ ...habit, title: `${habit.title.slice(0, 113)} (copy)`, startDate: today(), completedDates: [], missedReasons: [] })}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${habit.title}`} onClick={() => archiveHabit(habit)}><Archive size={14} /></button></div></td>
+            <td data-label="Actions"><div className="table-actions"><button className="icon-button" disabled={progress.targetDays === 3650} aria-label={`Extend ${habit.title} target`} onClick={() => setTargetExtensionHabit(habit)}><Plus size={14} /></button><button className="icon-button" aria-label={`Edit ${habit.title}`} onClick={() => setHabitEditor(habit)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Duplicate ${habit.title}`} onClick={() => onSaveHabit({ ...habit, title: `${habit.title.slice(0, 113)} (copy)`, startDate: today(), completedDates: [], partialDates: [], missedReasons: [] })}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${habit.title}`} onClick={() => archiveHabit(habit)}><Archive size={14} /></button></div></td>
           </tr>;
         })}</tbody>
       </table></div>;
@@ -11218,10 +11380,10 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
   function renderReflectionCards(entries: MindfulnessLog[]) {
     if (reflectionView === "table") {
       return <Card className="table-card"><table className="data-table mobile-card-table">
-        <thead><tr><th>Date</th><th>Emotion</th><th>Situation</th><th>Response / reflection</th><th>Habits practiced</th><th><span className="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th>Date / timestamps</th><th>Mood</th><th>What went well / improvement</th><th>Gratitude / notes</th><th>Habits practiced</th><th><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>{entries.map((log) => <tr key={log.id}>
-          <td data-label="Date">{dateLabel(log.date)}</td><td data-label="Emotion">{log.emotion} · {log.intensity}/5</td>
-          <td data-label="Situation">{log.trigger || "—"}</td><td data-label="Response / reflection">{[log.response, log.positiveAction, log.reflection].filter(Boolean).join(" · ") || "—"}</td>
+          <td data-label="Date / timestamps">{dateLabel(log.date)}{log.createdAt && <div className="table-secondary">Created {new Date(log.createdAt).toLocaleString()}</div>}{log.updatedAt && <div className="table-secondary">Edited {new Date(log.updatedAt).toLocaleString()}</div>}</td><td data-label="Mood">{log.emotion} · {log.intensity}/5</td>
+          <td data-label="What went well / improvement">{[log.whatWentWell, log.needsImprovement, log.response, log.reflection].filter(Boolean).join(" · ") || "—"}</td><td data-label="Gratitude / notes">{[log.gratitude, log.personalNotes, log.positiveAction, log.trigger].filter(Boolean).join(" · ") || "—"}</td>
           <td data-label="Habits practiced">{log.completedHabitIds.map((id) => habitNames.get(id) ?? "Past habit").join(", ") || "—"}</td>
           <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit reflection for ${log.date}`} onClick={() => setLogEditor(log)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy reflection for ${log.date}`} onClick={() => onSaveLog({ ...log, date: today() })}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive reflection for ${log.date}`} onClick={() => archiveLog(log)}><Archive size={14} /></button></div></td>
         </tr>)}</tbody>
@@ -11233,31 +11395,58 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
       {log.response && <div className="mindful-log-section"><span>Response</span><p>{log.response}</p></div>}
       {log.positiveAction && <div className="mindful-log-section mindful-positive"><span>Positive action</span><p>{log.positiveAction}</p></div>}
       {log.reflection && <div className="mindful-log-section"><span>Reflection</span><p>{log.reflection}</p></div>}
+      {log.whatWentWell && <div className="mindful-log-section mindful-positive"><span>What went well</span><p>{log.whatWentWell}</p></div>}
+      {log.needsImprovement && <div className="mindful-log-section"><span>What needs improvement</span><p>{log.needsImprovement}</p></div>}
+      {log.gratitude && <div className="mindful-log-section mindful-positive"><span>Gratitude</span><p>{log.gratitude}</p></div>}
+      {log.personalNotes && <div className="mindful-log-section"><span>Personal notes</span><p>{log.personalNotes}</p></div>}
+      {(log.createdAt || log.updatedAt) && <p className="mindful-journal-timestamps">{log.createdAt ? `Created ${new Date(log.createdAt).toLocaleString()}` : ""}{log.updatedAt ? ` · Edited ${new Date(log.updatedAt).toLocaleString()}` : ""}</p>}
       {log.completedHabitIds.length > 0 && <div className="mindful-practiced"><strong>Habits practiced</strong>{log.completedHabitIds.map((id) => <Badge key={id}>{habitNames.get(id) ?? "Past habit"}</Badge>)}</div>}
     </Card>)}</div>;
   }
 
   return <>
-    <PageHeading eyebrow="Practice with patience" title="Mind & habits" subtitle="Build daily habits, track progress toward a target, and reflect on emotions and meaningful actions." action={activeTab === "habits" ? <Button onClick={() => setHabitEditor(null)}><Plus size={15} /> Add habit</Button> : <Button onClick={() => setLogEditor(null)}><Plus size={15} /> Add reflection</Button>} />
+    <PageHeading eyebrow="Practice with patience" title="Mind & habits" subtitle="Build daily habits, track progress toward a target, and reflect on emotions and meaningful actions." action={activeTab === "habits" ? <Button onClick={() => setHabitEditor(null)}><Plus size={15} /> Add habit</Button> : activeTab === "reflections" ? <Button onClick={() => setLogEditor(null)}><Plus size={15} /> Add reflection</Button> : undefined} />
     <div className="alert"><Heart size={15} style={{ flex: "none", marginTop: 1 }} /><span>A gentle personal journal, not a medical assessment. Progress is about noticing and practicing, not being perfect. These notes are saved in your shared Everyday Tracker data.</span></div>
-    <div className="mindful-summary"><Card><span>Days reflected · last 7 days</span><strong>{recentDays} / 7</strong></Card><Card><span>Habit practices · last 7 days</span><strong>{recentHabitPractices}</strong></Card><Card><span>Positive habits</span><strong>{habits.length}</strong></Card></div>
+    <div className="mindful-summary mindful-summary-enhanced">
+      <Card><span>Weekly habit completion</span><strong>{analytics.weeklyCompletionPercent}%</strong></Card>
+      <Card><span>Monthly consistency</span><strong>{analytics.monthlyConsistencyPercent}%</strong></Card>
+      <Card><span>Current streak · longest</span><strong>{analytics.currentStreak} · {analytics.longestStreak} days</strong></Card>
+      <Card><span>Total reflections</span><strong>{analytics.totalReflections}</strong></Card>
+    </div>
+    {analytics.monthlyCategoryMetrics.length > 0 && <Card className="mindful-category-dashboard">
+      <div className="card-head"><div><h2 className="section-title">Category completion this month</h2><p className="section-description">Calculated from habit check-ins recorded this month.</p></div></div>
+      <div className="mindful-category-metrics">{analytics.monthlyCategoryMetrics.map((metric) => <div key={metric.category}>
+        <div><span>{metric.category}</span><strong>{metric.completionPercent}% · {metric.completed}/{metric.expected}</strong></div>
+        <div className="habit-progress-track" role="progressbar" aria-label={`${metric.category} monthly completion`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={metric.completionPercent}><span style={{ width: `${metric.completionPercent}%` }} /></div>
+      </div>)}</div>
+    </Card>}
     <nav className="student-profile-tabs" aria-label="Mind and habits sections">
       <Button variant={activeTab === "habits" ? "primary" : "outline"} aria-pressed={activeTab === "habits"} onClick={() => setActiveTab("habits")}><Heart size={14} />Habit tracker <Badge>{habits.length}</Badge></Button>
       <Button variant={activeTab === "reflections" ? "primary" : "outline"} aria-pressed={activeTab === "reflections"} onClick={() => setActiveTab("reflections")}><FileText size={14} />Reflections <Badge>{logs.length}</Badge></Button>
+      <Button variant={activeTab === "calendar" ? "primary" : "outline"} aria-pressed={activeTab === "calendar"} onClick={() => setActiveTab("calendar")}><CalendarDays size={14} />Habit calendar</Button>
+      <Button variant={activeTab === "insights" ? "primary" : "outline"} aria-pressed={activeTab === "insights"} onClick={() => setActiveTab("insights")}><TrendingUp size={14} />Progress & insights</Button>
     </nav>
     {activeTab === "habits" && <>
       <div className="toolbar filter-toolbar shopping-filter-toolbar">
         <div className="search-wrap"><Search size={15} /><Input aria-label="Search habits" placeholder="Search habit name or description..." value={habitSearch} onChange={(event) => setHabitSearch(event.target.value)} /></div>
         <div className="shopping-quick-filters">
-          <Field label="Check-in"><Select aria-label="Filter habits by check-in status" value={habitStatusFilter} onChange={(event) => setHabitStatusFilter(event.target.value)}><option>All check-ins</option><option>Checked in</option><option>Not checked in</option></Select></Field>
-          <Field label="Group by"><Select aria-label="Group habits" value={habitGroupBy} onChange={(event) => setHabitGroupBy(event.target.value)}><option value="status">Check-in status</option><option value="none">No grouping</option></Select></Field>
+          <Field label="Category"><Select aria-label="Filter habits by category" value={habitCategoryFilter} onChange={(event) => setHabitCategoryFilter(event.target.value)}><option>All categories</option>{habitCategories.map((category) => <option key={category}>{category}</option>)}</Select></Field>
+          <Field label="Check-in"><Select aria-label="Filter habits by check-in status" value={habitStatusFilter} onChange={(event) => setHabitStatusFilter(event.target.value)}><option>All check-ins</option><option>Checked in</option><option>Partial</option><option>Not checked in</option></Select></Field>
+          <Field label="Group by"><Select aria-label="Group habits" value={habitGroupBy} onChange={(event) => setHabitGroupBy(event.target.value)}><option value="status">Check-in status</option><option value="category">Category</option><option value="none">No grouping</option></Select></Field>
         </div>
-        <FilterDrawer label="Apply filters" activeCount={habitSort !== "title" ? 1 : 0}>
+        <FilterDrawer label="Apply filters" activeCount={Number(habitSort !== "title") + Number(habitCategoryFilter !== "All categories")}>
           <Field label="Sort by"><Select aria-label="Sort habits" value={habitSort} onChange={(event) => setHabitSort(event.target.value)}><option value="title">Name</option><option value="started-newest">Start date (newest)</option></Select></Field>
         </FilterDrawer>
-        <RecordViewToggle value={habitView} onChange={setHabitView} label="Habits" screen="mind-habits" settings={{ search: habitSearch, statusFilter: habitStatusFilter, groupBy: habitGroupBy, sortBy: habitSort }} />
+        <RecordViewToggle value={habitView} onChange={setHabitView} label="Habits" screen="mind-habits" settings={{ search: habitSearch, categoryFilter: habitCategoryFilter, statusFilter: habitStatusFilter, groupBy: habitGroupBy, sortBy: habitSort }} />
         <Badge>{visibleHabits.length} {visibleHabits.length === 1 ? "habit" : "habits"}</Badge>
       </div>
+      <Card className="mindful-category-manager">
+        <div className="card-head"><div><h2 className="section-title">Habit categories</h2><p className="section-description">Choose a suggested category or create one that fits your practice.</p></div></div>
+        <form className="inline-form" onSubmit={(event) => void addHabitCategory(event)}><Field label="New custom category"><Input required maxLength={80} placeholder="e.g. Morning routine" value={newCategory} disabled={categorySaving} onChange={(event) => { setNewCategory(event.target.value); setCategoryError(""); setCategoryMessage(""); }} /></Field><Button type="submit" disabled={categorySaving}>{categorySaving ? "Saving…" : "Add category"}</Button></form>
+        {categoryError && <div className="alert alert-error" role="alert">{categoryError}</div>}
+        {categoryMessage && <div className="alert alert-success" role="status">{categoryMessage}</div>}
+        <div className="mindful-category-chips">{habitCategories.map((category) => <Badge key={category}>{category}</Badge>)}</div>
+      </Card>
       <Card className="mindful-habits-card">
         <div className="toolbar habit-date-toolbar"><Field label="Track habits for"><DateInput required value={trackingDate} onValueChange={setTrackingDate} /></Field><span>Check a habit when you complete it on that date.</span></div>
         {visibleHabits.length ? habitGroupBy === "none"
@@ -11266,9 +11455,62 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
           : <EmptyState icon={<Heart size={18} />} title={habits.length ? "No matching habits" : "No habits to track yet"} description={habits.length ? "Try another search or check-in filter." : "Add a repeatable habit to begin checking in each day."} />}
       </Card>
     </>}
+    {activeTab === "calendar" && <>
+      <Card className="mindful-calendar-card">
+        <div className="card-head"><div><h2 className="section-title">Habit history · {calendarMonthLabel}</h2><p className="section-description">Select a date to review completed, partial, missed, and untracked habits. Future dates stay untracked.</p></div><div className="mindful-calendar-controls"><Button type="button" size="sm" variant="outline" aria-label="Previous month" onClick={() => changeCalendarMonth(-1)}><ChevronLeft size={14} /></Button><Button type="button" size="sm" variant="outline" onClick={() => { setCalendarMonth(today().slice(0, 7)); setSelectedCalendarDate(today()); }}>This month</Button><Button type="button" size="sm" variant="outline" aria-label="Next month" onClick={() => changeCalendarMonth(1)}><ChevronRight size={14} /></Button></div></div>
+        <div className="mindful-calendar-grid" role="group" aria-label={`${calendarMonthLabel} habit calendar`}>
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => <span className="mindful-calendar-weekday" key={day}>{day}</span>)}
+          {analytics.currentMonthCalendar.map((day) => {
+            const date = new Date(`${day.date}T12:00:00`);
+            const outsideMonth = day.date.slice(0, 7) !== calendarMonth;
+            const stateClass = day.completed ? "has-completed" : day.partial ? "has-partial" : day.missed ? "has-missed" : day.date <= todayKey && day.total ? "has-untracked" : "";
+            return <button type="button" key={day.date} className={`mindful-calendar-day ${stateClass}${outsideMonth ? " outside-month" : ""}${selectedCalendarDate === day.date ? " selected" : ""}${day.date === todayKey ? " today" : ""}`} aria-pressed={selectedCalendarDate === day.date} aria-label={`${dateLabel(day.date)}: ${day.completed} completed, ${day.partial} partial, ${day.missed} missed, ${day.untracked} untracked`} onClick={() => setSelectedCalendarDate(day.date)}>
+              <strong>{date.getDate()}</strong>{day.total > 0 && <small>{day.completed}/{day.total}</small>}
+            </button>;
+          })}
+        </div>
+        <div className="mindful-calendar-legend"><span><i className="completed" />Completed</span><span><i className="partial" />Partial</span><span><i className="missed" />Missed</span><span><i className="untracked" />Untracked</span></div>
+      </Card>
+      <Card className="mindful-calendar-history">
+        <div className="card-head"><div><h2 className="section-title">{dateLabel(selectedCalendarDate)} · habit history</h2><p className="section-description">Based on saved check-ins, reflection entries, and missed-day reasons.</p></div><Badge>{selectedDateHabits.length} habits</Badge></div>
+        {selectedDateHabits.length ? <div className="mindful-calendar-history-list">{selectedDateHabits.map(({ habit, status, reason }) => <div key={habit.id}>
+          <span><strong>{habit.title}</strong><small>{habit.category ?? "Uncategorized"}{reason ? ` · ${reason}` : ""}</small></span><Badge tone={status === "completed" ? "green" : status === "missed" ? "amber" : status === "partial" ? "blue" : "neutral"}>{status}</Badge>
+        </div>)}</div> : <EmptyState icon={<CalendarDays size={18} />} title="No habits on this date" description="Habits created later will not appear in earlier history." />}
+        {selectedDateLogs.length > 0 && <div className="mindful-calendar-reflections"><h3>Daily reflections</h3>{renderReflectionCards(selectedDateLogs)}</div>}
+      </Card>
+    </>}
+    {activeTab === "insights" && <>
+      <Card className="mindful-report-card">
+        <div className="card-head">
+          <div><h2 className="section-title">Reports and milestones</h2><p className="section-description">Weekly and monthly totals are calculated from saved habit records and reflections.</p></div>
+          <div className="table-actions">
+            <Button type="button" size="sm" variant="outline" onClick={() => void exportMindfulnessWorkbook()}>Export Excel</Button>
+            <Button type="button" size="sm" variant="outline" onClick={exportMindfulnessPdf}>Print / PDF</Button>
+          </div>
+        </div>
+        {mindfulnessReportError && <div className="alert alert-error" role="alert">{mindfulnessReportError}</div>}
+        {analytics.milestones.length ? <div className="mindful-milestones">
+          {analytics.milestones.slice(0, 8).map((milestone) => <div key={milestone.id}><Badge tone="green">{dateLabel(milestone.date)}</Badge><span><strong>{milestone.title}</strong><small>{milestone.detail}</small></span></div>)}
+        </div> : <p className="section-description">Milestones will appear as real check-ins and reflections accumulate.</p>}
+      </Card>
+      <div className="mindful-trend-grid">
+        <Card className="mindful-trend-card"><h2 className="section-title">Weekly completion trend</h2><p className="section-description">Completed check-ins compared with each habit’s target pace.</p><div className="mindful-trend-bars">{analytics.weeklyTrend.map((point) => <div key={point.key} title={`${point.label}: ${point.completionPercent}%`}><span><i style={{ height: `${point.completionPercent}%` }} /></span><small>{point.label}</small></div>)}</div></Card>
+        <Card className="mindful-trend-card"><h2 className="section-title">Monthly consistency trend</h2><p className="section-description">Monthly completion against the habits’ daily, weekly, or monthly targets.</p><div className="mindful-trend-bars">{analytics.monthlyTrend.map((point) => <div key={point.key} title={`${point.label}: ${point.completionPercent}%`}><span><i style={{ height: `${point.completionPercent}%` }} /></span><small>{point.label}</small></div>)}</div></Card>
+      </div>
+      <Card className="mindful-insights-card">
+        <div className="card-head"><div><h2 className="section-title">Weekly reflection insights</h2><p className="section-description">Supportive summaries based on this week’s saved habits and journal entries—not a medical or psychological assessment.</p></div><Sparkles size={17} /></div>
+        <div className="mindful-insights-grid">
+          <section><h3>Most consistent</h3>{analytics.insights.mostConsistent.length ? <ul>{analytics.insights.mostConsistent.map((metric) => <li key={metric.id}><strong>{metric.title}</strong><span>{metric.completionPercent}% · {metric.completed}/{metric.expected}</span></li>)}</ul> : <p>Start tracking a habit to see consistency highlights.</p>}</section>
+          <section><h3>Could use attention</h3>{analytics.insights.needsAttention.length ? <ul>{analytics.insights.needsAttention.map((metric) => <li key={metric.id}><strong>{metric.title}</strong><span>{metric.completionPercent}% · {metric.completed}/{metric.expected}</span></li>)}</ul> : <p>No low-completion habits stand out this week.</p>}</section>
+          <section><h3>Common missed-day reasons</h3>{analytics.insights.commonMissedReasons.length ? <ul>{analytics.insights.commonMissedReasons.map(({ reason, count }) => <li key={reason}><strong>{reason}</strong><span>{count} {count === 1 ? "time" : "times"}</span></li>)}</ul> : <p>No missed-day reasons were recorded this week.</p>}</section>
+          <section><h3>Positive patterns</h3>{analytics.insights.positivePatterns.length ? <ul>{analytics.insights.positivePatterns.map((pattern) => <li key={pattern}><span>{pattern}</span></li>)}</ul> : <p>Journal notes about what went well or gratitude will help surface positive patterns.</p>}</section>
+        </div>
+        <section className="mindful-insight-suggestions"><h3>Small, supportive ideas</h3>{analytics.insights.suggestions.length ? <ul>{analytics.insights.suggestions.map((suggestion) => <li key={suggestion}>{suggestion}</li>)}</ul> : <p>Keep choosing a sustainable pace that works for you.</p>}</section>
+      </Card>
+    </>}
     {activeTab === "reflections" && <>
     <div className="toolbar filter-toolbar shopping-filter-toolbar">
-      <div className="search-wrap"><Search size={15} /><Input aria-label="Search reflections" placeholder="Search date, emotion, situation, response..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+      <div className="search-wrap"><Search size={15} /><Input aria-label="Search reflections" placeholder="Search date, mood, gratitude, notes..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
       <div className="shopping-quick-filters">
         <Field label="Emotion"><Select aria-label="Filter reflections by emotion" value={emotionFilter} onChange={(event) => setEmotionFilter(event.target.value)}><option>All emotions</option><option>Anger</option><option>Frustration</option><option>Stress</option><option>Calm</option><option>Love / kindness</option><option>Gratitude</option><option>Other</option></Select></Field>
         <Field label="Group by"><Select aria-label="Group reflections" value={reflectionGroupBy} onChange={(event) => { setReflectionGroupBy(event.target.value); setExpandReflectionGroups(false); }}><option value="date">Date</option><option value="emotion">Emotion</option><option value="none">No grouping</option></Select></Field>
@@ -11287,7 +11529,7 @@ function MindfulnessPage({ habits, logs, onSaveHabit, onArchiveHabit, onSaveLog,
         : <div className="record-date-groups">{reflectionGroups.map(([emotion, entries]) => <DevotionalRecordGroup key={emotion} title={emotion} count={entries.length} expandAll={reflectionGroupsExpanded} expansionRevision={reflectionGroupRevision}>{renderReflectionCards(entries)}</DevotionalRecordGroup>)}</div>
       : <Card><EmptyState icon={<Heart size={18} />} title={logs.length ? "No matching reflections" : "No reflections yet"} description={logs.length ? "Try another search, emotion, or date range." : "Add a reflection when you want to note a feeling, a response, or a positive moment."} /></Card>}
     </>}
-    {habitEditor !== undefined && <MindfulHabitModal key={habitEditor?.id ?? "new-mindful-habit"} initial={habitEditor} onClose={() => setHabitEditor(undefined)} onSave={(habit) => { onSaveHabit(habit, habitEditor?.id); setHabitEditor(undefined); }} />}
+    {habitEditor !== undefined && <MindfulHabitModal key={habitEditor?.id ?? "new-mindful-habit"} initial={habitEditor} categories={habitCategories} onClose={() => setHabitEditor(undefined)} onSave={(habit) => { onSaveHabit(habit, habitEditor?.id); setHabitEditor(undefined); }} />}
     {targetExtensionHabit && <HabitTargetExtensionModal key={targetExtensionHabit.id} habit={targetExtensionHabit} onClose={() => setTargetExtensionHabit(null)} onSave={(days) => extendHabitTarget(targetExtensionHabit, days)} />}
     {logEditor !== undefined && <MindfulnessLogModal key={logEditor?.id ?? "new-mindfulness-log"} initial={logEditor} habits={habits} onClose={() => setLogEditor(undefined)} onSave={(log) => { onSaveLog(log, logEditor?.id); setLogEditor(undefined); }} />}
   </>;
@@ -19739,6 +19981,17 @@ export default function App() {
       },
     }));
   }
+  function saveMindfulHabitCategories(categories: string[]): Promise<void> {
+    return persistPreferenceUpdate((previous) => ({
+      ...previous,
+      preferences: {
+        ...DEFAULT_TRACKER_PREFERENCES,
+        ...previous.preferences,
+        dashboardWidgets: [...(previous.preferences?.dashboardWidgets ?? DEFAULT_TRACKER_PREFERENCES.dashboardWidgets)],
+        mindfulHabitCategories: categories,
+      },
+    }));
+  }
   function saveReportPreferences(mutator: (previous: TrackerPreferences) => TrackerPreferences): Promise<void> {
     return persistPreferenceUpdate((previous) => ({
       ...previous,
@@ -20235,11 +20488,14 @@ export default function App() {
     }));
   }
   function saveMindfulnessLog(log: Omit<MindfulnessLog, "id">, id?: string) {
+    const savedAt = new Date().toISOString();
     update((previous) => ({
       ...previous,
       mindfulnessLogs: id
-        ? (previous.mindfulnessLogs ?? []).map((entry) => entry.id === id ? { ...log, id } : entry)
-        : [{ ...log, id: createId() }, ...(previous.mindfulnessLogs ?? [])],
+        ? (previous.mindfulnessLogs ?? []).map((entry) => entry.id === id
+          ? { ...log, id, createdAt: entry.createdAt ?? savedAt, updatedAt: savedAt }
+          : entry)
+        : [{ ...log, id: createId(), createdAt: savedAt, updatedAt: savedAt }, ...(previous.mindfulnessLogs ?? [])],
     }));
   }
   function archiveMindfulnessLog(log: MindfulnessLog) {
@@ -20902,7 +21158,7 @@ export default function App() {
         bankAccounts: (previous.bankAccounts ?? []).filter((entry) => entry.id !== account.id),
       }))} />,
     "Learning": <LearningPage records={data.learningRecords ?? []} onSave={saveLearningRecord} onDelete={deleteLearningRecord} />,
-    "Mind & habits": <MindfulnessPage habits={data.mindfulHabits ?? []} logs={data.mindfulnessLogs ?? []} onSaveHabit={saveMindfulHabit} onArchiveHabit={archiveMindfulHabit} onSaveLog={saveMindfulnessLog} onArchiveLog={archiveMindfulnessLog} />,
+    "Mind & habits": <MindfulnessPage habits={data.mindfulHabits ?? []} logs={data.mindfulnessLogs ?? []} categories={data.preferences?.mindfulHabitCategories ?? []} onSaveHabit={saveMindfulHabit} onArchiveHabit={archiveMindfulHabit} onSaveLog={saveMindfulnessLog} onArchiveLog={archiveMindfulnessLog} onSaveCategories={saveMindfulHabitCategories} />,
     Activities: <ActivitiesPage
       sessions={data.preferences?.activitySessions ?? DEFAULT_TRACKER_PREFERENCES.activitySessions ?? []}
       completedItemIds={data.preferences?.activityCompletedItemIds ?? []}
