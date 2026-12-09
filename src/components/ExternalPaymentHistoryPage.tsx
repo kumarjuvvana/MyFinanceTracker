@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus, RefreshCw, Search, Pencil, X, Save } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, Field, Input, RecordViewToggle, Select, type RecordViewMode, useSavedScreenView } from "./ui";
 import { loadFinanceSourceDataset, type FinanceSourceRecord } from "../lib/externalFinanceSource";
+import { PaginationControls } from "./PaginationControls";
 
 type Payment = FinanceSourceRecord & {
   id: string; date: string; amount: string; currency?: string; category?: string;
@@ -30,6 +31,9 @@ export function ExternalPaymentHistoryPage() {
   const [sortBy,setSortBy] = useState(saved.sortBy ?? "date-newest");
   const [groupBy,setGroupBy] = useState(saved.groupBy ?? "date");
   const [view,setView] = useState<RecordViewMode>((saved.view === "grid" || saved.view === "list" || saved.view === "table") ? saved.view : "table");
+  const [page,setPage] = useState(0);
+  const [pageSize,setPageSize] = useState(25);
+  useEffect(() => { setPage(0); }, [search,category,method,account,type,status,from,to,sortBy,groupBy]);
   const [editing,setEditing] = useState<Payment | null>(null);
   const [editorOpen,setEditorOpen] = useState(false);
   const [draft,setDraft] = useState<Draft>(blankDraft());
@@ -59,7 +63,7 @@ export function ExternalPaymentHistoryPage() {
   const groups = useMemo(()=>{
     if(groupBy==="none") return [];
     const keyOf=(r:Payment)=>groupBy==="month" ? r.date.slice(0,7) : groupBy==="category" ? r.category||"Uncategorised" : groupBy==="account" ? r.account||"Unspecified account" : groupBy==="method" ? r.method||"Unspecified method" : r.date;
-    const map=new Map<string,Payment[]>(); filtered.forEach(r=>{const k=keyOf(r);map.set(k,[...(map.get(k)||[]),r]);});
+    const map=new Map<string,Payment[]>(); pageRecords.forEach(r=>{const k=keyOf(r);map.set(k,[...(map.get(k)||[]),r]);});
     return [...map.entries()].map(([key,items])=>({key,title:groupBy==="date"?labelDate(key):groupBy==="month"?new Date(key+"-01T12:00:00").toLocaleDateString(undefined,{month:"long",year:"numeric"}):key,items}));
   },[filtered,groupBy]);
   function startNew(){setEditing(null);setDraft(blankDraft());setEditorOpen(true);setNotice("");}
