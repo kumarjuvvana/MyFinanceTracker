@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CalendarDays, CircleDollarSign, Pencil, Plus, RefreshCw, Search, ShoppingBag, Store as StoreIcon } from "lucide-react";
-import { Badge, Button, Card, DateInput, EmptyState, Field, Input, Modal, RecordViewToggle, Select, type RecordViewMode, useSavedScreenView } from "./ui";
+import { CalendarDays, CircleDollarSign, Grid2X2, List, Pencil, Plus, RefreshCw, Save, Search, ShoppingBag, Store as StoreIcon, Table2 } from "lucide-react";
+import { Badge, Button, Card, DateInput, EmptyState, Field, Input, Modal, Select } from "./ui";
 import { loadExternalShoppingPayments, type ExternalShoppingPayment } from "../lib/shoppingCashflow";
 import { today } from "../lib/data";
 
 const SHOPPING_CATEGORIES = ["Groceries","Vegetables","Fruits","Food & Tiffins","Coffees & Teas","Coffee Mixures","Water & SoftDrinks","Bakery Products","Shopping-Clothes","Pickles","Curries","ICE  Creams","Self Care & Grooming","Electricals","Constructions","Medicine"] as const;
+type RecordViewMode = "grid" | "list" | "table";
+type SavedTripsView = { search?: string; storeFilter?: string; categoryFilter?: string; from?: string; to?: string; groupBy?: string; sortBy?: string; view?: RecordViewMode };
+const TRIPS_VIEW_KEY = "myfinancetracker.external-shopping-trips.view";
+function readSavedTripsView(): SavedTripsView { try { return JSON.parse(window.localStorage.getItem(TRIPS_VIEW_KEY) ?? "{}") as SavedTripsView; } catch { return {}; } }
 type PaymentDraft = { id?: string; date: string; traderName: string; category: string; amount: string; notes: string; method: string; account: string };
 type TripGroup = { id: string; date: string; store: string; payments: ExternalShoppingPayment[]; total: number };
 function money(value: number, currency = "INR") { try { return new Intl.NumberFormat("en-IN",{style:"currency",currency,maximumFractionDigits:2}).format(value); } catch { return value.toFixed(2); } }
@@ -12,7 +16,7 @@ function dateText(value: string) { return value ? new Date(`${value}T12:00:00`).
 function errorText(body: unknown, fallback: string) { return typeof body==="object" && body!==null && "error" in body && typeof (body as {error?:unknown}).error==="string" ? (body as {error:string}).error : fallback; }
 
 export function ExternalShoppingTripsPage() {
-  const saved = useSavedScreenView("external-shopping-trips");
+  const [saved] = useState(readSavedTripsView);
   const [payments,setPayments] = useState<ExternalShoppingPayment[]>([]);
   const [loading,setLoading] = useState(true);
   const [saving,setSaving] = useState(false);
@@ -29,6 +33,7 @@ export function ExternalShoppingTripsPage() {
   const [view,setView] = useState<RecordViewMode>(saved.view==="grid"||saved.view==="list"||saved.view==="table" ? saved.view : "table");
   const [editor,setEditor] = useState<PaymentDraft|null>(null);
   const [expanded,setExpanded] = useState<string[]>([]);
+  const [viewSaved,setViewSaved] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -101,7 +106,7 @@ export function ExternalShoppingTripsPage() {
       <Field label="Group by"><Select value={groupBy} onChange={(e)=>setGroupBy(e.target.value)}><option value="date">Date</option><option value="month">Month</option><option value="shop">Shop</option><option value="none">No grouping</option></Select></Field>
       <Field label="Sort"><Select value={sortBy} onChange={(e)=>setSortBy(e.target.value)}><option value="date-newest">Date newest</option><option value="date-oldest">Date oldest</option><option value="shop">Shop A–Z</option><option value="amount-highest">Amount highest</option></Select></Field>
       <div className="external-trip-date-filters"><Field label="From"><DateInput value={from} onValueChange={setFrom}/></Field><Field label="To"><DateInput value={to} min={from||undefined} onValueChange={setTo}/></Field></div>
-      <RecordViewToggle value={view} onChange={setView} label="Shopping trips" screen="external-shopping-trips" settings={{search,storeFilter,categoryFilter,from,to,groupBy,sortBy}}/><Badge>{trips.length} trips</Badge></div>
+      <div className="document-view-switch" role="group" aria-label="Shopping trips display mode"><Button type="button" size="sm" variant={view==="grid"?"primary":"outline"} aria-pressed={view==="grid"} onClick={()=>setView("grid")}><Grid2X2 size={14}/>Grid</Button><Button type="button" size="sm" variant={view==="list"?"primary":"outline"} aria-pressed={view==="list"} onClick={()=>setView("list")}><List size={14}/>List</Button><Button type="button" size="sm" variant={view==="table"?"primary":"outline"} aria-pressed={view==="table"} onClick={()=>setView("table")}><Table2 size={14}/>Table</Button><Button type="button" size="sm" variant="outline" onClick={()=>{try{window.localStorage.setItem(TRIPS_VIEW_KEY,JSON.stringify({search,storeFilter,categoryFilter,from,to,groupBy,sortBy,view}));setViewSaved(true);setNotice("Shopping trips view saved in this browser only. No internal database was used.");}catch{setError("Could not save this view in browser storage.");}}}><Save size={14}/>{viewSaved?"Saved":"Save view"}</Button></div><Badge>{trips.length} trips</Badge></div>
     {activeFilters>0&&<p className="section-description">{activeFilters} active filters · {paymentCount} source payments match.</p>}
     {loading?<Card><p className="section-description">Loading payments from the external database…</p></Card>:trips.length?<div className="external-trip-groups">{tripGroups.map((group)=><section key={group.key} className="external-trip-group">{groupBy!=="none"&&<h2 className="section-title">{group.title} <Badge>{group.trips.length}</Badge></h2>}
       {view==="table"?<Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Date</th><th>Shop</th><th>Payments</th><th>Categories</th><th>Total</th><th>Details</th></tr></thead><tbody>{group.trips.map((trip)=><tr key={trip.id}><td data-label="Date">{dateText(trip.date)}</td><td data-label="Shop"><strong>{trip.store}</strong></td><td data-label="Payments">{trip.payments.length}</td><td data-label="Categories">{[...new Set(trip.payments.map((p)=>p.category))].join(", ")}</td><td data-label="Total" className="table-total">{money(trip.total)}</td><td data-label="Details"><button className="text-link" type="button" onClick={()=>setExpanded((cur)=>cur.includes(trip.id)?cur.filter((id)=>id!==trip.id):[...cur,trip.id])}>{expanded.includes(trip.id)?"Hide":"View"} payments</button>{expanded.includes(trip.id)&&<div className="external-trip-table-details">{trip.payments.map((p)=><div key={p.id}><span>{p.notes||p.category}</span><strong>{money(p.amount,p.currency)}</strong><button className="icon-button" type="button" aria-label="Edit payment" onClick={()=>editPayment(p,trip.store)}><Pencil size={13}/></button></div>)}</div>}</td></tr>)}</tbody></table></Card>:<div className={`trip-grid ${view==="grid"?"record-grid-layout":"record-list-layout"}`}>{group.trips.map(renderTrip)}</div>}
