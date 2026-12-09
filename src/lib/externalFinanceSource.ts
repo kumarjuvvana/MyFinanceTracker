@@ -14,7 +14,7 @@ export const FINANCE_SOURCE_DATASETS = [
     dateLabel: "Payment date",
     amountField: "amount",
     currencyField: "currency",
-    fields: ["date", "payee", "traderName", "category", "amount", "currency", "method", "type", "status", "account", "quantity", "unit"],
+    fields: ["date", "payee", "traderName", "category", "amount", "currency", "method", "type", "status", "account", "quantity", "unit", "notes"],
   },
   {
     id: "incomes",
