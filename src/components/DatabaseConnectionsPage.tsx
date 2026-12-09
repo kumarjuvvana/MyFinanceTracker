@@ -38,7 +38,7 @@ function connectionDetails(profile: DatabaseConnectionProfile) {
     const isPooler = uri.hostname.endsWith(".pooler.supabase.com");
     const projectRef = uri.hostname.startsWith("db.")
       ? uri.hostname.slice(3).split(".")[0]
-      : isPooler ? username.split(".").at(-1) ?? "" : "";
+      : isPooler ? username.split(".").pop() ?? "" : "";
     const account = username || "Not specified";
     const maskedCredentials = username ? username + ":••••••••@" : "••••••••@";
     const maskedUri = uri.protocol + "//" + maskedCredentials + uri.hostname + (uri.port ? ":" + uri.port : "") + "/" + database + (uri.searchParams.has("sslmode") ? "?sslmode=" + encodeURIComponent(uri.searchParams.get("sslmode") ?? "") : "");
