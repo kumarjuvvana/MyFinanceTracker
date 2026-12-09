@@ -281,7 +281,7 @@ export default async function financeSourceHandler(request: ApiRequest, response
       const quantity = input.quantity === null || input.quantity === undefined || input.quantity === "" ? null : Number(input.quantity);
       const unitPrice = input.unitPrice === null || input.unitPrice === undefined || input.unitPrice === "" ? null : Number(input.unitPrice);
       const currency = typeof input.currency === "string" ? input.currency.trim().toUpperCase() : "INR";
-      if (!productName || productName.length > 200 || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) ||
+      if (!productName || productName.length > 200 || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
           !Number.isFinite(totalPrice) || totalPrice < 0 || !/^[A-Z]{3}$/.test(currency) ||
           (quantity !== null && (!Number.isFinite(quantity) || quantity <= 0)) ||
           (unitPrice !== null && (!Number.isFinite(unitPrice) || unitPrice < 0))) {
