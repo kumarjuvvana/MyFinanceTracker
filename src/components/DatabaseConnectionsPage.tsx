@@ -18,7 +18,6 @@ import {
   type DatabaseConnectionProfile,
 } from "../lib/databaseConnectionProfiles";
 import type { EncryptedVault } from "../types";
-import { loadDatabaseConnectionRegistry, saveDatabaseConnectionRegistry, type DatabaseConnectionRegistryRecord } from "../lib/databaseConnectionRegistryApi";
 
 function moduleNames(value: string): string[] {
   return [...new Set(value.split(",").map((module) => module.trim()).filter(Boolean))];
@@ -53,7 +52,9 @@ function connectionDetails(profile: DatabaseConnectionProfile) {
 function registryRecordFromProfile(profile: DatabaseConnectionProfile): DatabaseConnectionRegistryRecord {
   const details = connectionDetails(profile);
   const storageUrl = profile.storageUrl ?? "";
-  const ref = details.projectRef || (() => { try { return new URL(storageUrl).hostname.split(".")[0]; } catch { return ""; } })();
+  const ref = details.projectRef && details.projectRef !== "—"
+    ? details.projectRef
+    : (() => { try { return new URL(storageUrl).hostname.split(".")[0]; } catch { return ""; } })();
   const projectUrl = storageUrl || (ref ? `https://${ref}.supabase.co` : "");
   const dashboardUrl = ref ? `https://supabase.com/dashboard/project/${ref}` : "";
   return {
@@ -66,7 +67,8 @@ function registryRecordFromProfile(profile: DatabaseConnectionProfile): Database
     assigned_modules: profile.modules, status: "Active", notes: "",
   };
 }
-\nexport function DatabaseConnectionsPage() {
+
+export function DatabaseConnectionsPage() {
   const [vault, setVault] = useState<EncryptedVault | null>(null);
   const [profiles, setProfiles] = useState<DatabaseConnectionProfile[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -94,7 +96,6 @@ function registryRecordFromProfile(profile: DatabaseConnectionProfile): Database
   const [profileRows, setProfileRows] = useState<DatabaseRows | null>(null);
   const [profileBrowseBusy, setProfileBrowseBusy] = useState(false);
   const [profileBrowseError, setProfileBrowseError] = useState("");
-  const [registryRecords, setRegistryRecords] = useState<DatabaseConnectionRegistryRecord[]>([]);
   const [selectedRegistryId, setSelectedRegistryId] = useState("");
 
   useEffect(() => {
@@ -394,7 +395,7 @@ function registryRecordFromProfile(profile: DatabaseConnectionProfile): Database
           <Card className="connector-card"><div className="card-head"><div><h2 className="section-title">Saved connection profiles</h2><p className="section-description">Assignments remain labels for other modules. Use Read tables to browse this database without changing any data.</p></div><Badge>{profiles.length}</Badge></div>
             {profiles.length
               ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Connection</th><th>Provider</th><th>Project ID</th><th>Database</th><th>Host</th><th>Modules</th><th>Status</th><th>Actions</th></tr></thead><tbody>{profiles.map((profile) => {
-                const record = registryRecords.find((item) => item.id === profile.id) ?? registryRecordFromProfile(profile);
+                const record = registryRecordFromProfile(profile);
                 const expanded = selectedRegistryId === profile.id;
                 return <><tr key={profile.id}><td><button type="button" className="text-button" onClick={() => setSelectedRegistryId(expanded ? "" : profile.id)}>{profile.name}</button></td><td>{record.provider}</td><td>{record.project_id || "—"}</td><td>{record.database_name}</td><td>{record.host}</td><td>{record.assigned_modules.join(", ") || "—"}</td><td><Badge>{record.status}</Badge></td><td><div className="table-actions"><Button type="button" size="sm" variant="outline" disabled={busy || profileBrowseBusy} onClick={() => void browseProfile(profile)}>Read tables</Button><button type="button" className="icon-button" aria-label={`Edit ${profile.name}`} onClick={() => editProfile(profile)}><Pencil size={14}/></button><button type="button" className="icon-button" aria-label={`Remove ${profile.name}`} onClick={() => void removeProfile(profile)}><Trash2 size={14}/></button></div></td></tr>{expanded && <tr key={profile.id + "-details"}><td colSpan={8}><div className="database-connection-meta"><div><span>Project name</span><strong>{record.project_name}</strong></div><div><span>Project reference / ID</span><strong>{record.project_id || "Not detected"}</strong></div><div><span>Database account</span><strong>{record.database_user}</strong></div><div><span>Port</span><strong>{record.port}</strong></div><div><span>Region</span><strong>{record.region || "Not recorded"}</strong></div><div><span>Environment</span><strong>{record.environment}</strong></div><div><span>Project URL</span><strong>{record.project_url || "—"}</strong></div><div><span>Dashboard</span><strong>{record.dashboard_url ? <a href={record.dashboard_url} target="_blank" rel="noreferrer">Open dashboard</a> : "—"}</strong></div><div><span>SQL Editor</span><strong>{record.sql_editor_url ? <a href={record.sql_editor_url} target="_blank" rel="noreferrer">Open SQL Editor</a> : "—"}</strong></div><div><span>API URL</span><strong>{record.api_url || "—"}</strong></div><div><span>Storage URL / bucket</span><strong>{record.storage_url || "—"} · {record.storage_bucket || "—"}</strong></div><div><span>CA certificate</span><strong>{profile.caCertificate ? "Configured · encrypted" : "Not configured"}</strong></div><div><span>Storage secret</span><strong>{profile.storageServiceRoleKey ? "Configured · encrypted" : "Not configured"}</strong></div><div className="database-connection-uri"><span>Connection string · password masked</span><code>{connectionDetails(profile).maskedUri}</code></div></div></td></tr>}</>;
               })}</tbody></table></div>
