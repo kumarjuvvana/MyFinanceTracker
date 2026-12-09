@@ -238,9 +238,9 @@ export default async function financeSourceHandler(request: ApiRequest, response
       const notes = typeof input.notes === "string" ? input.notes.trim() : "";
       const method = typeof input.method === "string" ? input.method.trim() : "";
       const account = typeof input.account === "string" ? input.account.trim() : "";
-      const currency = typeof input.currency === "string" ? input.currency.trim().toUpperCase() : "INR";
-      const type = typeof input.type === "string" ? input.type.trim() : "Bill";
-      const status = typeof input.status === "string" ? input.status.trim() : "paid";
+      const currency = typeof input.currency === "string" ? input.currency.trim().toUpperCase() : action === "updatePayment" ? null : "INR";
+      const type = typeof input.type === "string" ? input.type.trim() : action === "updatePayment" ? null : "Bill";
+      const status = typeof input.status === "string" ? input.status.trim() : action === "updatePayment" ? null : "paid";
       const quantityText = input.quantity === undefined || input.quantity === null || input.quantity === "" ? null : String(input.quantity);
       const quantity = quantityText === null ? null : Number(quantityText);
       const unit = typeof input.unit === "string" ? input.unit.trim() : "";
@@ -248,7 +248,7 @@ export default async function financeSourceHandler(request: ApiRequest, response
         !date || !Number.isFinite(amount) || amount < 0 || amount > 100000000 ||
         !category || category.length > 120 || !traderName || traderName.length > 160 ||
         method.length > 80 || account.length > 160 || notes.length > 5000 ||
-        !/^[A-Z]{3}$/.test(currency) || !type || type.length > 60 || !status || status.length > 60 ||
+        (currency !== null && !/^[A-Z]{3}$/.test(currency)) || (type !== null && (!type || type.length > 60)) || (status !== null && (!status || status.length > 60)) ||
         (quantity !== null && (!Number.isFinite(quantity) || quantity < 0 || quantity > 1000000)) || unit.length > 40) {
         respond(response, 400, { error: "Enter a valid date, non-negative amount, currency, category, payee / trader, type and status. Notes may contain up to 5,000 characters." }); return;
       }
