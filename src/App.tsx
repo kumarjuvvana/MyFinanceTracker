@@ -1831,7 +1831,7 @@ function PriceHistory() {
     setExternalPriceError("");
     loadFinanceSourceDataset("product_price_logs", from, to, controller.signal)
       .then((rows) => {
-        const mapped = rows.map((row): Purchase => {
+        const mapped = rows.map((row): ExternalPriceRecord => {
           const quantity = row.quantity === null || row.quantity === undefined || row.quantity === "" ? 1 : Number(row.quantity);
           const price = Number(row.totalPrice);
           if (typeof row.id !== "string" || typeof row.date !== "string" ||
@@ -1868,9 +1868,10 @@ function PriceHistory() {
         if (!controller.signal.aborted) setLoadingExternalPrices(false);
       });
     return () => controller.abort();
-  }, [from, to]);
+  }, [from, to, priceReloadRevision]);
 
-  const names = [...new Set(externalPurchases.map((purchase) => purchase.itemName))].sort();
+  const visibleExternalPurchases = externalPurchases.filter((purchase) => showArchivedPrices ? Boolean(purchase.archivedAt) : !purchase.archivedAt);
+  const names = [...new Set(visibleExternalPurchases.map((purchase) => purchase.itemName))].sort();
   const stores = [...new Set(visibleExternalPurchases.map((purchase) => purchase.store))].sort((a, b) => a.localeCompare(b));
   const categories = [...new Set(visibleExternalPurchases.map((purchase) => purchase.category))].sort((a, b) => a.localeCompare(b));
   const purchases = [...visibleExternalPurchases].filter((purchase) =>
@@ -1898,7 +1899,27 @@ function PriceHistory() {
     title: groupBy === "date" ? `Price history · ${dateLabel(key)}` : key,
     records: pagePurchases.filter((purchase) => purchaseGroupKey(purchase) === key),
   }));
-  async function submitPriceEditor(event: FormEvent<HTMLFormElement>) {\n    event.preventDefault();\n    if (!priceEditor) return;\n    setPriceSaving(true); setPriceActionMessage("");\n    try {\n      const action = priceEditor.id ? "price-update" : "price-create";\n      const payload = { ...priceEditor, totalPrice: Number(priceEditor.totalPrice), quantity: priceEditor.quantity ? Number(priceEditor.quantity) : null, unitPrice: priceEditor.unitPrice ? Number(priceEditor.unitPrice) : null };\n      await saveExternalPriceAction(action, payload);\n      setPriceEditor(null); setPriceReloadRevision((value) => value + 1);\n      setPriceActionMessage(priceEditor.id ? "Price record updated." : "Price record created.");\n    } catch (caught) { setPriceActionMessage(caught instanceof Error ? caught.message : "Could not save price record."); }\n    finally { setPriceSaving(false); }\n  }\n  async function runPriceAction(action: "price-archive" | "price-restore" | "price-delete", purchase: ExternalPriceRecord) {\n    if (action === "price-delete" && !window.confirm(`Permanently delete the price record for ${purchase.itemName} dated ${purchase.date}? This cannot be undone.`)) return;\n    if (action === "price-archive" && !window.confirm(`Archive the price record for ${purchase.itemName} dated ${purchase.date}? It will be hidden from the active list.`)) return;\n    setPriceActionMessage("");\n    try { await saveExternalPriceAction(action, { id: purchase.id }); setPriceReloadRevision((value) => value + 1); setPriceActionMessage(action === "price-delete" ? "Price record permanently deleted." : action === "price-archive" ? "Price record archived." : "Price record restored."); }\n    catch (caught) { setPriceActionMessage(caught instanceof Error ? caught.message : "Could not update price record."); }\n  }\n  function setPriceGroupsExpanded(expanded: boolean) {
+  async function submitPriceEditor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!priceEditor) return;
+    setPriceSaving(true); setPriceActionMessage("");
+    try {
+      const action = priceEditor.id ? "price-update" : "price-create";
+      const payload = { ...priceEditor, totalPrice: Number(priceEditor.totalPrice), quantity: priceEditor.quantity ? Number(priceEditor.quantity) : null, unitPrice: priceEditor.unitPrice ? Number(priceEditor.unitPrice) : null };
+      await saveExternalPriceAction(action, payload);
+      setPriceEditor(null); setPriceReloadRevision((value) => value + 1);
+      setPriceActionMessage(priceEditor.id ? "Price record updated." : "Price record created.");
+    } catch (caught) { setPriceActionMessage(caught instanceof Error ? caught.message : "Could not save price record."); }
+    finally { setPriceSaving(false); }
+  }
+  async function runPriceAction(action: "price-archive" | "price-restore" | "price-delete", purchase: ExternalPriceRecord) {
+    if (action === "price-delete" && !window.confirm(`Permanently delete the price record for ${purchase.itemName} dated ${purchase.date}? This cannot be undone.`)) return;
+    if (action === "price-archive" && !window.confirm(`Archive the price record for ${purchase.itemName} dated ${purchase.date}? It will be hidden from the active list.`)) return;
+    setPriceActionMessage("");
+    try { await saveExternalPriceAction(action, { id: purchase.id }); setPriceReloadRevision((value) => value + 1); setPriceActionMessage(action === "price-delete" ? "Price record permanently deleted." : action === "price-archive" ? "Price record archived." : "Price record restored."); }
+    catch (caught) { setPriceActionMessage(caught instanceof Error ? caught.message : "Could not update price record."); }
+  }
+  function setPriceGroupsExpanded(expanded: boolean) {
     setGroupsExpanded(expanded);
     setGroupExpansionRevision((revision) => revision + 1);
   }
