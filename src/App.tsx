@@ -1376,6 +1376,147 @@ function ItemModal({ initial, products, onClose, onSave }: { initial?: ShoppingI
   </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }}>{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : "Add item"}</Button></div></form></Modal>;
 }
 
+
+function ExternalShoppingListPage() {
+  const formatCurrency = useCurrencyFormatter();
+  const [lists, setLists] = useState<FinanceSourceRecord[]>([]);
+  const [items, setItems] = useState<FinanceSourceRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [purchasedOverrides, setPurchasedOverrides] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    Promise.all([
+      loadFinanceSourceDataset("shopping_lists", "", "", controller.signal),
+      loadFinanceSourceDataset("shopping_items", "", "", controller.signal),
+    ]).then(([listRecords, itemRecords]) => {
+      if (controller.signal.aborted) return;
+      setLists(listRecords);
+      setItems(itemRecords);
+      setExpanded(Object.fromEntries(listRecords.map((record) => [String(record.id), true])));
+      setPurchasedOverrides({});
+    }).catch((caught: unknown) => {
+      if (!controller.signal.aborted) {
+        setError(caught instanceof Error ? caught.message : "Could not load the external shopping list.");
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, []);
+
+  const numberValue = (value: unknown) => {
+    const parsed = Number(value ?? 0);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  const labelValue = (value: unknown, fallback = "") => typeof value === "string" ? value : fallback;
+  const filteredLists = lists.filter((list) => {
+    const title = labelValue(list.title, "Untitled list");
+    return title.toLocaleLowerCase().includes(search.toLocaleLowerCase()) ||
+      items.some((item) => String(item.listId) === String(list.id) &&
+        labelValue(item.name).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+  });
+  const allItemTotal = items.reduce((sum, item) => sum + numberValue(item.price) * numberValue(item.quantity || 1), 0);
+  const selectedTotal = items.reduce((sum, item) => {
+    const selected = purchasedOverrides[String(item.id)] ?? item.isPurchased === true;
+    return sum + (selected ? numberValue(item.price) * numberValue(item.quantity || 1) : 0);
+  }, 0);
+  const pendingTotal = allItemTotal - selectedTotal;
+  const completedCount = items.filter((item) => purchasedOverrides[String(item.id)] ?? item.isPurchased === true).length;
+
+  const panelStyle: CSSProperties = { background: "var(--surface, #fff)", border: "1px solid var(--border, #e5e7eb)", borderRadius: 16, padding: 18, minWidth: 0 };
+  const mutedStyle: CSSProperties = { color: "var(--muted, #6b7280)", fontSize: 12 };
+  const amountStyle: CSSProperties = { fontSize: 20, fontWeight: 700, letterSpacing: "-.03em", marginTop: 5 };
+  const buttonStyle: CSSProperties = { border: "1px solid var(--border, #d1d5db)", background: "var(--surface, #fff)", color: "var(--text, #111827)", borderRadius: 9, padding: "8px 12px", cursor: "pointer", fontWeight: 600 };
+  const dateLabel = (value: unknown) => {
+    const raw = labelValue(value);
+    if (!raw) return "Date not set";
+    const parsed = new Date(raw + (raw.length === 10 ? "T00:00:00" : ""));
+    return Number.isNaN(parsed.getTime()) ? raw : parsed.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  };
+
+  return <div style={{ display: "grid", gap: 18 }}>
+    <PageHeading eyebrow="External database · read-only" title="Shopping list" subtitle="Your saved shopping lists and their item-level checklist, loaded from the connected MyFinanceTracker database." />
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "stretch" }}>
+      {[
+        { label: "Planned list budget", value: formatCurrency(lists.reduce((sum, list) => sum + numberValue(list.tentativeAmount), 0)), note: "Sum of parent-list planned amounts" },
+        { label: "Selected items", value: formatCurrency(selectedTotal), note: completedCount + " of " + items.length + " items checked" },
+        { label: "Pending items", value: formatCurrency(pendingTotal), note: (items.length - completedCount) + " items still unchecked" },
+        { label: "Combined item estimate", value: formatCurrency(allItemTotal), note: "Quantity × unit price across all items" },
+      ].map((stat) => <div key={stat.label} style={{ ...panelStyle, flex: "1 1 190px" }}>
+        <div style={mutedStyle}>{stat.label}</div><div style={amountStyle}>{stat.value}</div><div style={{ ...mutedStyle, marginTop: 5 }}>{stat.note}</div>
+      </div>)}
+    </div>
+    <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ flex: "1 1 260px", minWidth: 0 }}>
+        <Input aria-label="Search shopping lists and items" placeholder="Search lists or items..." value={search} onChange={(event) => setSearch(event.target.value)} />
+      </div>
+      <div style={{ ...mutedStyle, whiteSpace: "nowrap" }}>{filteredLists.length} lists · {items.length} items</div>
+      <div style={{ ...mutedStyle, marginLeft: "auto" }}>Green = selected · muted with strikethrough = picked up</div>
+    </div>
+    {loading ? <Card><div style={{ padding: 24, textAlign: "center" }}>Loading external shopping lists...</div></Card>
+      : error ? <Card><div className="alert alert-error" role="alert">{error}</div></Card>
+      : filteredLists.length === 0 ? <Card><EmptyState icon={<ClipboardList size={18} />} title="No shopping lists found" description={search ? "Try another search term." : "No records were returned by the connected external database."} /></Card>
+      : filteredLists.map((list) => {
+        const listId = String(list.id);
+        const listItems = items.filter((item) => String(item.listId) === listId)
+          .sort((a, b) => numberValue(a.sortOrder) - numberValue(b.sortOrder));
+        const selected = listItems.filter((item) => purchasedOverrides[String(item.id)] ?? item.isPurchased === true);
+        const pending = listItems.filter((item) => !(purchasedOverrides[String(item.id)] ?? item.isPurchased === true));
+        const pickedTotal = selected.reduce((sum, item) => sum + numberValue(item.price) * numberValue(item.quantity || 1), 0);
+        const remainingTotal = pending.reduce((sum, item) => sum + numberValue(item.price) * numberValue(item.quantity || 1), 0);
+        const itemTotal = pickedTotal + remainingTotal;
+        const planned = numberValue(list.tentativeAmount);
+        const isOpen = expanded[listId] ?? true;
+        return <section key={listId} style={{ ...panelStyle, display: "grid", gap: 15 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 17, fontWeight: 700 }}>{labelValue(list.title, "Untitled shopping list")}</div>
+              <div style={{ ...mutedStyle, marginTop: 5 }}>Planned date: {dateLabel(list.date)} · {selected.length}/{listItems.length} picked up</div>
+            </div>
+            <button type="button" style={buttonStyle} aria-expanded={isOpen} onClick={() => setExpanded((current) => ({ ...current, [listId]: !isOpen }))}>{isOpen ? "Collapse list" : "View checklist"}</button>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 10 }}>
+            <div style={{ background: "var(--subtle-surface, #f8fafc)", borderRadius: 10, padding: 12 }}><div style={mutedStyle}>Planned budget</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(planned)}</div></div>
+            <div style={{ background: "#ecfdf5", color: "#166534", borderRadius: 10, padding: 12 }}><div style={{ fontSize: 11, opacity: .8 }}>Selected / purchased</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(pickedTotal)}</div></div>
+            <div style={{ background: "#fff7ed", color: "#9a3412", borderRadius: 10, padding: 12 }}><div style={{ fontSize: 11, opacity: .8 }}>Remaining / pending</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(remainingTotal)}</div></div>
+            <div style={{ background: "var(--subtle-surface, #f8fafc)", borderRadius: 10, padding: 12 }}><div style={mutedStyle}>All item totals</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(itemTotal)}</div></div>
+          </div>
+          <div style={{ height: 7, borderRadius: 99, overflow: "hidden", background: "var(--border, #e5e7eb)" }}><div style={{ height: "100%", width: (listItems.length ? selected.length / listItems.length * 100 : 0) + "%", background: "#16a34a", borderRadius: 99, transition: "width .2s ease" }} /></div>
+          {isOpen && <div style={{ display: "grid", gap: 8 }}>
+            {listItems.length === 0 ? <div style={{ ...mutedStyle, padding: 12 }}>No items are linked to this list.</div> : listItems.map((item) => {
+              const checked = purchasedOverrides[String(item.id)] ?? item.isPurchased === true;
+              const quantity = numberValue(item.quantity || 1);
+              const unitPrice = numberValue(item.price);
+              const total = quantity * unitPrice;
+              return <label key={String(item.id)} style={{ display: "flex", gap: 12, alignItems: "center", padding: "12px 13px", borderRadius: 11, border: "1px solid " + (checked ? "#86efac" : "var(--border, #e5e7eb)"), background: checked ? "#f0fdf4" : "var(--surface, #fff)", cursor: "pointer", minWidth: 0 }}>
+                <input type="checkbox" checked={checked} onChange={() => setPurchasedOverrides((current) => ({ ...current, [String(item.id)]: !checked }))} style={{ width: 18, height: 18, accentColor: "#16a34a", flex: "0 0 auto" }} />
+                <span style={{ flex: "1 1 auto", minWidth: 0 }}>
+                  <span style={{ display: "block", fontWeight: 650, color: checked ? "#64748b" : "var(--text, #111827)", textDecoration: checked ? "line-through" : "none" }}>{labelValue(item.name, "Unnamed item")}</span>
+                  <span style={{ display: "block", ...mutedStyle, marginTop: 3 }}>{quantity} {labelValue(item.unit, "unit")} × {formatCurrency(unitPrice)} per unit</span>
+                </span>
+                <span style={{ textAlign: "right", flex: "0 0 auto" }}>
+                  <span style={{ display: "block", fontWeight: 700, color: checked ? "#64748b" : "var(--text, #111827)", textDecoration: checked ? "line-through" : "none" }}>{formatCurrency(total)}</span>
+                  <span style={{ ...mutedStyle, display: "block", marginTop: 3 }}>{checked ? "Selected" : "Pending"}</span>
+                </span>
+              </label>;
+            })}
+          </div>}
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", borderTop: "1px solid var(--border, #e5e7eb)", paddingTop: 12 }}>
+            <span style={mutedStyle}>List total from item prices: <strong style={{ color: "var(--text, #111827)" }}>{formatCurrency(itemTotal)}</strong></span>
+            <span style={mutedStyle}>Planned budget variance: <strong style={{ color: planned - itemTotal >= 0 ? "#15803d" : "#b91c1c" }}>{formatCurrency(planned - itemTotal)}</strong></span>
+          </div>
+        </section>;
+      })}
+    <div style={mutedStyle}>Source: external MyFinanceTracker database · read-only. Checklist selections are temporary and reset when this page is reloaded. No database records are created, edited, or deleted.</div>
+  </div>;
+}
+
 function ShoppingList({ data, onToggle, onAdd, onEdit, onCopy, onDelete }: { data: TrackerData; onToggle: (item: ShoppingItem) => void; onAdd: () => void; onEdit: (item: ShoppingItem) => void; onCopy: (item: ShoppingItem) => void; onDelete: (item: ShoppingItem) => void }) {
   const savedView = useSavedScreenView("shopping-list");
   const formatCurrency = useCurrencyFormatter();
@@ -21036,7 +21177,7 @@ export default function App() {
     Favorites: <FavoritesPage pages={favoritePages} saving={favoriteSavePending} onNavigate={changePage} onRemove={toggleFavoritePage} />,
     "External apps": <ExternalAppsPage apps={preferences.externalApps ?? []} categories={preferences.externalAppCategories ?? []} saving={preferenceSavePending} onSave={saveExternalApp} onDelete={deleteExternalApp} onReorder={reorderExternalApps} onOpen={openExternalApp} onSaveCategories={saveExternalAppCategories} />,
     "Global search": <GlobalSearchPage data={data} documentModulesData={documentModulesData} query={globalSearchQuery} selectedKey={selectedSearchResultKey} onQueryChange={updateGlobalSearchQuery} onSelect={selectSearchResult} onGoToPage={changePage} />,
-    "Shopping list": <ShoppingList data={data} onToggle={togglePurchased} onAdd={() => setModal("add")} onEdit={setEditing} onCopy={copyItem} onDelete={deleteItem} />,
+    "Shopping list": <ExternalShoppingListPage />,
     "Shopping trips": <ShoppingTrips data={data} onAdd={() => setModal("trip")} onSave={saveTripEdits} onCopy={copyTrip} onDelete={archiveTrip} />,
     "Purchase history": <PurchaseHistory data={data} onSave={savePurchase} onCopy={copyPurchase} onDelete={archivePurchase} />,
     "Price history": <PriceHistory data={data} />,
