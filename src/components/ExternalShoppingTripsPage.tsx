@@ -115,7 +115,7 @@ export function ExternalShoppingTripsPage() {
       <Field label="Payment method"><Select value={editor.method} onChange={(e)=>setEditor((cur)=>cur?{...cur,method:e.target.value}:cur)}><option>UPI</option><option>Cash</option><option>Debit card</option><option>Credit card</option><option>Net banking</option><option>Bank transfer</option><option>Other</option></Select></Field>
       <Field label="Account / wallet"><Input maxLength={120} value={editor.account} onChange={(e)=>setEditor((cur)=>cur?{...cur,account:e.target.value}:cur)} placeholder="Optional account or wallet"/></Field>
       <Field className="full" label="Items / receipt notes"><textarea className="field textarea" rows={4} maxLength={5000} value={editor.notes} onChange={(e)=>setEditor((cur)=>cur?{...cur,notes:e.target.value}:cur)} placeholder="Enter item names, quantities, receipt details…"/></Field>
-      <p className="section-description full">Saves directly to the external payments table. New entries are paid INR UPI bills; existing payment IDs are retained when editing.</p>
+      <p className="section-description full">Saves directly to the external payments table. New entries are paid INR bills with the selected payment method and account; existing payment IDs are retained when editing.</p>
       <div className="modal-actions full"><Button type="button" variant="outline" onClick={()=>setEditor(null)} disabled={saving}>Cancel</Button><Button type="submit" disabled={saving}>{saving?"Saving…":"Save external payment"}</Button></div>
     </form></Modal>}
   </>;
