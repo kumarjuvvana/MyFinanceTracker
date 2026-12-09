@@ -9,6 +9,7 @@ import {
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
 import { ExternalMasterData } from "./components/ExternalMasterData";
+import { PaginationControls } from "./components/PaginationControls";
 import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPage";
 import { ExternalPaymentHistoryPage } from "./components/ExternalPaymentHistoryPage";
 import { ExerciseBarChart, ExerciseConsistencyCalendar } from "./components/MorningExerciseAnalytics";
@@ -547,7 +548,7 @@ function ActivitiesPage({ sessions, completedItemIds, onSave, onToggleItem, onSe
       </div>
     </Card>
     <div className="toolbar filter-toolbar">
-      <div className="search-wrap"><Search size={15} /><Input aria-label="Search activity sessions and tasks" placeholder="Search sessions, activities, or links..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+      <div className="search-wrap"><Search size={15} /><Input aria-label="Search activity sessions and tasks" placeholder="Search sessions, activities, or links..." value={search} onChange={(event) => { setSearch(event.target.value); setListPage(0); }} /></div>
       <div className="activity-filter-controls">
         <Field label="Category"><Select aria-label="Filter activities by category" value={sessionFilter} onChange={(event) => setSessionFilter(event.target.value)}>
           <option value="all">All categories</option>
@@ -1388,6 +1389,10 @@ function ExternalShoppingListPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [listPage, setListPage] = useState(0);
+  const [listPageSize, setListPageSize] = useState(10);
+  const [itemPages, setItemPages] = useState<Record<string, number>>({});
+  const [itemPageSize, setItemPageSize] = useState(10);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [purchasedOverrides, setPurchasedOverrides] = useState<Record<string, boolean>>({});
   const [savingItems, setSavingItems] = useState<Record<string, boolean>>({});
@@ -1446,6 +1451,9 @@ function ExternalShoppingListPage() {
       items.some((item) => String(item.listId) === String(list.id) &&
         labelValue(item.name).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
   });
+  const listPageCount = Math.max(1, Math.ceil(filteredLists.length / listPageSize));
+  const currentListPage = Math.min(listPage, listPageCount - 1);
+  const pageLists = filteredLists.slice(currentListPage * listPageSize, (currentListPage + 1) * listPageSize);
   const allItemTotal = items.reduce((sum, item) => sum + numberValue(item.price), 0);
   const selectedTotal = items.reduce((sum, item) => {
     const selected = purchasedOverrides[String(item.id)] ?? item.isPurchased === true;
@@ -1486,7 +1494,7 @@ function ExternalShoppingListPage() {
     {loading ? <Card><div style={{ padding: 24, textAlign: "center" }}>Loading external shopping lists...</div></Card>
       : error ? <Card><div className="alert alert-error" role="alert">{error}</div></Card>
       : filteredLists.length === 0 ? <Card><EmptyState icon={<ClipboardList size={18} />} title="No shopping lists found" description={search ? "Try another search term." : "No records were returned by the connected external database."} /></Card>
-      : filteredLists.map((list) => {
+      : pageLists.map((list) => {
         const listId = String(list.id);
         const listItems = items.filter((item) => String(item.listId) === listId)
           .sort((a, b) => numberValue(a.sortOrder) - numberValue(b.sortOrder));
@@ -1495,6 +1503,9 @@ function ExternalShoppingListPage() {
         const pickedTotal = selected.reduce((sum, item) => sum + numberValue(item.price), 0);
         const remainingTotal = pending.reduce((sum, item) => sum + numberValue(item.price), 0);
         const itemTotal = pickedTotal + remainingTotal;
+        const itemPageCount = Math.max(1, Math.ceil(listItems.length / itemPageSize));
+        const currentItemPage = Math.min(itemPages[listId] ?? 0, itemPageCount - 1);
+        const visibleListItems = listItems.slice(currentItemPage * itemPageSize, (currentItemPage + 1) * itemPageSize);
         const planned = numberValue(list.tentativeAmount);
         const isOpen = expanded[listId] ?? false;
         return <section key={listId} className="external-shopping-panel" style={{ ...panelStyle, display: "grid", gap: 10 }}>
@@ -1528,7 +1539,9 @@ function ExternalShoppingListPage() {
           <div style={{ height: 7, borderRadius: 99, overflow: "hidden", background: "var(--border, #e5e7eb)" }}><div style={{ height: "100%", width: (listItems.length ? selected.length / listItems.length * 100 : 0) + "%", background: "#16a34a", borderRadius: 99, transition: "width .2s ease" }} /></div>
           </>}
           {isOpen && <div style={{ display: "grid", gap: 8 }}>
-            {listItems.length === 0 ? <div style={{ ...mutedStyle, padding: 12 }}>No items are linked to this list.</div> : listItems.map((item) => {
+            {listItems.length === 0 ? <div style={{ ...mutedStyle, padding: 12 }}>No items are linked to this list.</div> : <>
+            <PaginationControls page={currentItemPage} pageSize={itemPageSize} total={listItems.length} onPageChange={(next) => setItemPages((current) => ({ ...current, [listId]: next }))} onPageSizeChange={(size) => { setItemPageSize(size); setItemPages((current) => ({ ...current, [listId]: 0 })); }} />
+            {visibleListItems.map((item) => {
               const checked = purchasedOverrides[String(item.id)] ?? item.isPurchased === true;
               const quantity = numberValue(item.quantity || 1);
               const unitPrice = numberValue(item.price);
@@ -1552,6 +1565,7 @@ function ExternalShoppingListPage() {
           </div>
         </section>;
       })}
+    {!loading && !error && filteredLists.length > 0 && <PaginationControls page={currentListPage} pageSize={listPageSize} total={filteredLists.length} onPageChange={setListPage} onPageSizeChange={(size) => { setListPageSize(size); setListPage(0); }} pageSizes={[5, 10, 25, 50]} />}
     <div style={mutedStyle}>Source: external finance database · purchased status saves immediately. Only the item purchased flag is updated; prices, quantities, and other records are unchanged.</div>
   </div>;
 }
