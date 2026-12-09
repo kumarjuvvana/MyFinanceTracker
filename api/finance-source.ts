@@ -40,7 +40,7 @@ const DATASETS = {
     userId: "p.user_id",
     select: `p.id::text as id, p.user_id::text as "userId", p.date::text as date,
              p.amount::text as amount, p.currency, p.category, p.payee, p.trader_name as "traderName",
-             p.method, p.type, p.status, p.account, p.quantity::text as quantity, p.unit, p.notes`,
+             p.method, p.type, p.status, p.account, p.quantity::text as quantity, p.unit`,
     order: "p.date desc, p.id",
   },
   incomes: {
@@ -102,6 +102,16 @@ const DATASETS = {
              l.planned_date::text as date, i.name, i.quantity::text as quantity, i.unit,
              i.price::text as price, i.is_purchased as "isPurchased", i.sort_order as "sortOrder"`,
     order: "l.planned_date desc nulls last, i.sort_order, i.id",
+  },
+  product_price_logs: {
+    from: "public.product_price_logs p",
+    date: "p.price_date",
+    userId: "p.user_id",
+    select: `p.id::text as id, p.price_date::text as date, p.product_name as "productName",
+             p.total_price::text as "totalPrice", p.currency, p.category, p.brand_name as "brandName",
+             p.shop_name as store, p.quantity::text as quantity, p.unit,
+             p.unit_price::text as "unitPrice", p.source, p.notes, p.archived_at::text as "archivedAt"`,
+    order: "p.price_date desc, p.product_name, p.id",
   },
 } satisfies Record<string, DatasetQuery>;
 
@@ -224,96 +234,84 @@ export default async function financeSourceHandler(request: ApiRequest, response
     if (!isAuthenticated(request)) { respond(response, 401, { error: "Your Daybook session expired. Enter the access password again." }); return; }
     if (!isSameOrigin(request)) { respond(response, 403, { error: "This request must come from the Daybook site." }); return; }
     const body = request.body;
-    if (!body || typeof body !== "object" || Array.isArray(body)) { respond(response, 400, { error: "Provide a valid external finance write request." }); return; }
+    if (!body || typeof body !== "object" || Array.isArray(body)) { respond(response, 400, { error: "Provide a valid action and record details." }); return; }
     const input = body as Record<string, unknown>;
     const action = typeof input.action === "string" ? input.action : "";
-    if (action === "updatePayment" || action === "createPayment") {
-      const paymentId = typeof input.paymentId === "string" ? input.paymentId.trim() : "";
-      const dateText = typeof input.date === "string" ? input.date.trim() : "";
-      let date: string | null = null;
-      try { date = dateParameter(dateText); } catch { date = null; }
-      const amount = typeof input.amount === "number" ? input.amount : Number(input.amount);
-      const category = typeof input.category === "string" ? input.category.trim() : "";
-      const traderName = typeof input.traderName === "string" ? input.traderName.trim() : "";
-      const notes = typeof input.notes === "string" ? input.notes.trim() : "";
-      const method = typeof input.method === "string" ? input.method.trim() : "";
-      const account = typeof input.account === "string" ? input.account.trim() : "";
-      const currency = typeof input.currency === "string" ? input.currency.trim().toUpperCase() : action === "updatePayment" ? null : "INR";
-      const type = typeof input.type === "string" ? input.type.trim() : action === "updatePayment" ? null : "Bill";
-      const status = typeof input.status === "string" ? input.status.trim() : action === "updatePayment" ? null : "paid";
-      const quantityText = input.quantity === undefined || input.quantity === null || input.quantity === "" ? null : String(input.quantity);
-      const quantity = quantityText === null ? null : Number(quantityText);
-      const unit = typeof input.unit === "string" ? input.unit.trim() : action === "updatePayment" ? null : "";
-      if ((action === "updatePayment" && (!paymentId || paymentId.length > 128)) ||
-        !date || !Number.isFinite(amount) || amount < 0 || amount > 100000000 ||
-        !category || category.length > 120 || !traderName || traderName.length > 160 ||
-        method.length > 80 || account.length > 160 || notes.length > 5000 ||
-        (currency !== null && !/^[A-Z]{3}$/.test(currency)) || (type !== null && (!type || type.length > 60)) || (status !== null && (!status || status.length > 60)) ||
-        (quantity !== null && (!Number.isFinite(quantity) || quantity < 0 || quantity > 1000000)) || (unit !== null && unit.length > 40)) {
-        respond(response, 400, { error: "Enter a valid date, non-negative amount, currency, category, payee / trader, type and status. Notes may contain up to 5,000 characters." }); return;
-      }
-      let paymentClient: pg.PoolClient | undefined;
-      let paymentTransactionOpen = false;
-      try {
-        paymentClient = await sourcePool().connect();
-        await paymentClient.query("begin");
-        paymentTransactionOpen = true;
-        const userId = sourceUserId();
-        const result = action === "updatePayment"
-          ? await paymentClient.query(
-              `update public.payments p
-               set date = $1::date, amount = $2::numeric, currency = $3, category = $4, payee = $5,
-                   trader_name = $5, method = $6, type = $7, status = $8, account = $9,
-                   quantity = $10::numeric, unit = $11, notes = $12, updated_at = now()
-               where p.id::text = $13 and p.user_id = $14::uuid
-               returning p.id::text as id, p.date::text as date, p.amount::text as amount, p.currency,
-                         p.category, p.payee, p.trader_name as "traderName", p.type, p.status,
-                         p.notes, p.method, p.account, p.quantity::text as quantity, p.unit`,
-              [date, amount, currency, category, traderName, method, type, status, account, quantity, unit, notes, paymentId, userId],
-            )
-          : await paymentClient.query(
-              `insert into public.payments
-                 (user_id, date, amount, currency, category, payee, trader_name, method, type, status, notes, account, quantity, unit)
-               values ($13::uuid, $1::date, $2::numeric, $3, $4, $5, $5, $6, $7, $8, $12, $9, $10::numeric, $11)
-               returning id::text as id, date::text as date, amount::text as amount, currency,
-                         category, payee, trader_name as "traderName", type, status, notes, method, account,
-                         quantity::text as quantity, unit`,
-              [date, amount, currency, category, traderName, method, type, status, account, quantity, unit, notes, userId],
-            );
-        if (action === "updatePayment" && result.rowCount !== 1) {
-          await paymentClient.query("rollback"); paymentTransactionOpen = false;
-          respond(response, 404, { error: "The external payment was not found for this account." }); return;
-        }
-        await paymentClient.query("commit"); paymentTransactionOpen = false;
-        respond(response, action === "createPayment" ? 201 : 200, { payment: result.rows[0] });
-      } catch (caught) {
-        if (paymentClient && paymentTransactionOpen) { try { await paymentClient.query("rollback"); } catch { /* preserve original error */ } }
-        const code = typeof caught === "object" && caught !== null && "code" in caught && typeof caught.code === "string" ? caught.code : "unknown";
-        console.error("External payment history write failed:", code);
-        const safeCode = /^[A-Z0-9_]+$/.test(code) ? code : "unknown";
-        respond(response, 503, { error: databaseFailureHint(safeCode) + " (code: " + safeCode + ")" });
-      } finally { paymentClient?.release(); }
-      return;
-    }
-    const itemId = typeof input.itemId === "string" ? input.itemId.trim() : "";
-    if (!itemId || itemId.length > 128 || typeof input.isPurchased !== "boolean") { respond(response, 400, { error: "Provide a valid shopping item ID and boolean purchased status." }); return; }
     let writeClient: pg.PoolClient | undefined;
     let transactionOpen = false;
     try {
       writeClient = await sourcePool().connect();
       await writeClient.query("begin");
       transactionOpen = true;
-      const result = await writeClient.query(
-        `update public.shopping_items i set is_purchased = $2 where i.id::text = $1 and i.user_id = $3::uuid and exists (select 1 from public.shopping_lists l where l.id = i.list_id and l.user_id = i.user_id) returning i.id::text as id, i.is_purchased as "isPurchased"` ,
-        [itemId, input.isPurchased, sourceUserId()],
-      );
-      if (result.rowCount !== 1) { await writeClient.query("rollback"); transactionOpen = false; respond(response, 404, { error: "Shopping item was not found in the external database." }); return; }
+      if (action === "shopping-item-purchased") {
+        const itemId = typeof input.itemId === "string" ? input.itemId.trim() : "";
+        if (!itemId || itemId.length > 128 || typeof input.isPurchased !== "boolean") {
+          await writeClient.query("rollback"); transactionOpen = false;
+          respond(response, 400, { error: "Provide a valid shopping item ID and boolean purchased status." }); return;
+        }
+        const result = await writeClient.query(
+          `update public.shopping_items i set is_purchased = $2 where i.id::text = $1 and i.user_id = $3::uuid and exists (select 1 from public.shopping_lists l where l.id = i.list_id and l.user_id = i.user_id) returning i.id::text as id, i.is_purchased as "isPurchased"`,
+          [itemId, input.isPurchased, sourceUserId()],
+        );
+        if (result.rowCount !== 1) { await writeClient.query("rollback"); transactionOpen = false; respond(response, 404, { error: "Shopping item was not found in the external database." }); return; }
+        await writeClient.query("commit"); transactionOpen = false;
+        respond(response, 200, { item: result.rows[0] }); return;
+      }
+      if (!["price-create", "price-update", "price-archive", "price-restore", "price-delete"].includes(action)) {
+        await writeClient.query("rollback"); transactionOpen = false;
+        respond(response, 400, { error: "Choose a supported external record action." }); return;
+      }
+      const recordId = typeof input.id === "string" ? input.id.trim() : "";
+      if (action !== "price-create" && (!/^[0-9a-f-]{36}$/i.test(recordId))) {
+        await writeClient.query("rollback"); transactionOpen = false;
+        respond(response, 400, { error: "A valid price-history record ID is required." }); return;
+      }
+      if (action === "price-delete" || action === "price-archive" || action === "price-restore") {
+        const sql = action === "price-delete"
+          ? "delete from public.product_price_logs where id = $1::uuid and user_id = $2::uuid returning id::text as id"
+          : "update public.product_price_logs set archived_at = " + (action === "price-archive" ? "now()" : "null") + ", updated_at = now() where id = $1::uuid and user_id = $2::uuid returning id::text as id, archived_at::text as \"archivedAt\"";
+        const result = await writeClient.query(sql, [recordId, sourceUserId()]);
+        if (result.rowCount !== 1) { await writeClient.query("rollback"); transactionOpen = false; respond(response, 404, { error: "Price-history record was not found in the external database." }); return; }
+        await writeClient.query("commit"); transactionOpen = false;
+        respond(response, 200, { record: result.rows[0] }); return;
+      }
+      const productName = typeof input.productName === "string" ? input.productName.trim() : "";
+      const date = typeof input.date === "string" ? input.date : "";
+      const totalPrice = Number(input.totalPrice);
+      const quantity = input.quantity === null || input.quantity === undefined || input.quantity === "" ? null : Number(input.quantity);
+      const unitPrice = input.unitPrice === null || input.unitPrice === undefined || input.unitPrice === "" ? null : Number(input.unitPrice);
+      const currency = typeof input.currency === "string" ? input.currency.trim().toUpperCase() : "INR";
+      if (!productName || productName.length > 200 || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+          !Number.isFinite(totalPrice) || totalPrice < 0 || !/^[A-Z]{3}$/.test(currency) ||
+          (quantity !== null && (!Number.isFinite(quantity) || quantity <= 0)) ||
+          (unitPrice !== null && (!Number.isFinite(unitPrice) || unitPrice < 0))) {
+        await writeClient.query("rollback"); transactionOpen = false;
+        respond(response, 400, { error: "Enter a product, valid date, non-negative total price, three-letter currency, and valid optional quantity/unit price." }); return;
+      }
+      const values = [
+        sourceUserId(), productName, date, totalPrice, currency,
+        typeof input.category === "string" ? input.category.trim().slice(0, 100) || null : null,
+        typeof input.brandName === "string" ? input.brandName.trim().slice(0, 150) || null : null,
+        typeof input.store === "string" ? input.store.trim().slice(0, 200) || null : null,
+        quantity, typeof input.unit === "string" ? input.unit.trim().slice(0, 40) || null : null,
+        unitPrice, typeof input.source === "string" ? input.source.trim().slice(0, 80) || "manual" : "manual",
+        typeof input.notes === "string" ? input.notes.trim().slice(0, 2000) || null : null,
+      ];
+      const sql = action === "price-create"
+        ? `insert into public.product_price_logs (user_id, product_name, price_date, total_price, currency, category, brand_name, shop_name, quantity, unit, unit_price, source, notes)
+           values ($1::uuid,$2,$3::date,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+           returning id::text as id, price_date::text as date, product_name as "productName", total_price::text as "totalPrice", currency, category, brand_name as "brandName", shop_name as store, quantity::text as quantity, unit, unit_price::text as "unitPrice", source, notes, archived_at::text as "archivedAt"`
+        : `update public.product_price_logs set product_name=$2, price_date=$3::date, total_price=$4, currency=$5, category=$6, brand_name=$7, shop_name=$8, quantity=$9, unit=$10, unit_price=$11, source=$12, notes=$13, updated_at=now()
+           where id=$14::uuid and user_id=$1::uuid
+           returning id::text as id, price_date::text as date, product_name as "productName", total_price::text as "totalPrice", currency, category, brand_name as "brandName", shop_name as store, quantity::text as quantity, unit, unit_price::text as "unitPrice", source, notes, archived_at::text as "archivedAt"`;
+      const result = await writeClient.query(sql, action === "price-create" ? values : [...values, recordId]);
+      if (result.rowCount !== 1) { await writeClient.query("rollback"); transactionOpen = false; respond(response, 404, { error: "Price-history record was not found in the external database." }); return; }
       await writeClient.query("commit"); transactionOpen = false;
-      respond(response, 200, { item: result.rows[0] });
+      respond(response, 200, { record: result.rows[0] });
     } catch (caught) {
       if (writeClient && transactionOpen) { try { await writeClient.query("rollback"); } catch { /* preserve original error */ } }
       const code = typeof caught === "object" && caught !== null && "code" in caught && typeof caught.code === "string" ? caught.code : "unknown";
-      console.error("External shopping item update failed:", code);
+      console.error("External finance source write failed:", code);
       const safeCode = /^[A-Z0-9_]+$/.test(code) ? code : "unknown";
       respond(response, 503, { error: databaseFailureHint(safeCode) + " (code: " + safeCode + ")" });
     } finally { writeClient?.release(); }
@@ -321,7 +319,7 @@ export default async function financeSourceHandler(request: ApiRequest, response
   }
   if (request.method !== "GET") {
     response.setHeader("Allow", "GET, POST");
-    respond(response, 405, { error: "Only GET requests are supported." });
+    respond(response, 405, { error: "Only GET and POST requests are supported." });
     return;
   }
   if (!isAuthenticated(request)) {

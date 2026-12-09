@@ -1671,7 +1671,48 @@ function TripEditor({ initial, onClose, onSave }: { initial: ShoppingTrip; onClo
   </div><div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">Save changes</Button></div></form></Modal>;
 }
 
-function PriceHistory({ data }: { data: TrackerData }) {
+type ExternalPriceRecord = Purchase & {
+  archivedAt: string | null;
+  brandName: string;
+  currency: string;
+  source: string;
+  notes: string;
+};
+type ExternalPriceDraft = {
+  id?: string;
+  date: string;
+  productName: string;
+  totalPrice: string;
+  currency: string;
+  category: string;
+  brandName: string;
+  store: string;
+  quantity: string;
+  unit: string;
+  unitPrice: string;
+  source: string;
+  notes: string;
+};
+const EMPTY_PRICE_DRAFT: ExternalPriceDraft = {
+  date: today(), productName: "", totalPrice: "", currency: "INR", category: "",
+  brandName: "", store: "", quantity: "1", unit: "unit", unitPrice: "", source: "manual", notes: "",
+};
+async function saveExternalPriceAction(action: string, payload: Record<string, unknown>) {
+  const response = await fetch("/api/finance-source", {
+    method: "POST", credentials: "same-origin", cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  let body: unknown;
+  try { body = await response.json(); } catch { throw new Error(`External database returned an invalid response (HTTP ${response.status}).`); }
+  if (!response.ok) {
+    const message = typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
+      ? body.error : `Could not save external price history (HTTP ${response.status}).`;
+    throw new Error(message);
+  }
+  return body;
+}
+function PriceHistory() {
   const savedView = useSavedScreenView("item-price-history");
   const formatCurrency = useCurrencyFormatter();
   const [search, setSearch] = useState(() => savedView.search ?? "");
@@ -1687,10 +1728,65 @@ function PriceHistory({ data }: { data: TrackerData }) {
   const [page, setPage] = useState(0);
   const [groupsExpanded, setGroupsExpanded] = useState(false);
   const [groupExpansionRevision, setGroupExpansionRevision] = useState(0);
-  const names = [...new Set(data.purchases.map((purchase) => purchase.itemName))].sort();
-  const stores = [...new Set(data.purchases.map((purchase) => purchase.store))].sort((a, b) => a.localeCompare(b));
-  const categories = [...new Set(data.purchases.map((purchase) => purchase.category))].sort((a, b) => a.localeCompare(b));
-  const purchases = [...data.purchases].filter((purchase) =>
+  const [externalPurchases, setExternalPurchases] = useState<ExternalPriceRecord[]>([]);
+  const [loadingExternalPrices, setLoadingExternalPrices] = useState(true);
+  const [externalPriceError, setExternalPriceError] = useState("");
+  const [priceReloadRevision, setPriceReloadRevision] = useState(0);
+  const [showArchivedPrices, setShowArchivedPrices] = useState(false);
+  const [priceEditor, setPriceEditor] = useState<ExternalPriceDraft | null>(null);
+  const [priceSaving, setPriceSaving] = useState(false);
+  const [priceActionMessage, setPriceActionMessage] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoadingExternalPrices(true);
+    setExternalPriceError("");
+    loadFinanceSourceDataset("product_price_logs", from, to, controller.signal)
+      .then((rows) => {
+        const mapped = rows.map((row): ExternalPriceRecord => {
+          const quantity = row.quantity === null || row.quantity === undefined || row.quantity === "" ? 1 : Number(row.quantity);
+          const price = Number(row.totalPrice);
+          if (typeof row.id !== "string" || typeof row.date !== "string" ||
+            typeof row.productName !== "string" || !Number.isFinite(price) ||
+            !Number.isFinite(quantity) || quantity <= 0) {
+            throw new Error("The external product price history contains an invalid record.");
+          }
+          return {
+            id: row.id,
+            itemId: "",
+            itemName: row.productName,
+            category: (typeof row.category === "string" && row.category ? row.category : "Others") as Category,
+            quantity,
+            unit: typeof row.unit === "string" && row.unit ? row.unit : "unit",
+            price,
+            date: row.date,
+            store: typeof row.store === "string" && row.store ? row.store : "Not recorded",
+            archivedAt: typeof row.archivedAt === "string" ? row.archivedAt : null,
+            brandName: typeof row.brandName === "string" ? row.brandName : "",
+            currency: typeof row.currency === "string" ? row.currency : "INR",
+            source: typeof row.source === "string" ? row.source : "manual",
+            notes: typeof row.notes === "string" ? row.notes : "",
+          };
+        });
+        setExternalPurchases(mapped);
+      })
+      .catch((caught) => {
+        if (!controller.signal.aborted) {
+          setExternalPurchases([]);
+          setExternalPriceError(caught instanceof Error ? caught.message : "Could not load external product price history.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingExternalPrices(false);
+      });
+    return () => controller.abort();
+  }, [from, to, priceReloadRevision]);
+
+  const visibleExternalPurchases = externalPurchases.filter((purchase) => showArchivedPrices ? Boolean(purchase.archivedAt) : !purchase.archivedAt);
+  const names = [...new Set(visibleExternalPurchases.map((purchase) => purchase.itemName))].sort();
+  const stores = [...new Set(visibleExternalPurchases.map((purchase) => purchase.store))].sort((a, b) => a.localeCompare(b));
+  const categories = [...new Set(visibleExternalPurchases.map((purchase) => purchase.category))].sort((a, b) => a.localeCompare(b));
+  const purchases = [...visibleExternalPurchases].filter((purchase) =>
     (!search || [purchase.itemName, purchase.store, purchase.category, purchase.unit].join(" ").toLocaleLowerCase().includes(search.toLocaleLowerCase())) &&
     (item === "All items" || purchase.itemName === item) &&
     (store === "All stores" || purchase.store === store) &&
@@ -1715,14 +1811,35 @@ function PriceHistory({ data }: { data: TrackerData }) {
     title: groupBy === "date" ? `Price history · ${dateLabel(key)}` : key,
     records: pagePurchases.filter((purchase) => purchaseGroupKey(purchase) === key),
   }));
+  async function submitPriceEditor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!priceEditor) return;
+    setPriceSaving(true); setPriceActionMessage("");
+    try {
+      const action = priceEditor.id ? "price-update" : "price-create";
+      const payload = { ...priceEditor, totalPrice: Number(priceEditor.totalPrice), quantity: priceEditor.quantity ? Number(priceEditor.quantity) : null, unitPrice: priceEditor.unitPrice ? Number(priceEditor.unitPrice) : null };
+      await saveExternalPriceAction(action, payload);
+      setPriceEditor(null); setPriceReloadRevision((value) => value + 1);
+      setPriceActionMessage(priceEditor.id ? "Price record updated." : "Price record created.");
+    } catch (caught) { setPriceActionMessage(caught instanceof Error ? caught.message : "Could not save price record."); }
+    finally { setPriceSaving(false); }
+  }
+  async function runPriceAction(action: "price-archive" | "price-restore" | "price-delete", purchase: ExternalPriceRecord) {
+    if (action === "price-delete" && !window.confirm(`Permanently delete the price record for ${purchase.itemName} dated ${purchase.date}? This cannot be undone.`)) return;
+    if (action === "price-archive" && !window.confirm(`Archive the price record for ${purchase.itemName} dated ${purchase.date}? It will be hidden from the active list.`)) return;
+    setPriceActionMessage("");
+    try { await saveExternalPriceAction(action, { id: purchase.id }); setPriceReloadRevision((value) => value + 1); setPriceActionMessage(action === "price-delete" ? "Price record permanently deleted." : action === "price-archive" ? "Price record archived." : "Price record restored."); }
+    catch (caught) { setPriceActionMessage(caught instanceof Error ? caught.message : "Could not update price record."); }
+  }
   function setPriceGroupsExpanded(expanded: boolean) {
     setGroupsExpanded(expanded);
     setGroupExpansionRevision((revision) => revision + 1);
   }
-  const renderPriceHistory = (records: Purchase[]) => view === "table"
-    ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Item</th><th>Date</th><th>Store</th><th>Quantity</th><th>Price paid</th><th>Unit price</th></tr></thead><tbody>{records.map((purchase) => <tr key={purchase.id}><td data-label="Item"><div className="table-primary">{purchase.itemName}</div><div className="table-secondary">{purchase.category}</div></td><td data-label="Date">{dateLabel(purchase.date)}</td><td data-label="Store">{purchase.store}</td><td data-label="Quantity">{purchase.quantity} {purchase.unit}</td><td data-label="Price paid" className="table-total">{formatCurrency(purchase.price)}</td><td data-label="Unit price">{formatCurrency(purchase.price / purchase.quantity)} <span className="table-secondary">/ {purchase.unit}</span></td></tr>)}</tbody></table></Card>
-    : <div className={`price-history-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{records.map((purchase) => <Card className="price-history-card" key={purchase.id}><div className="purchase-history-card-head"><div><div className="table-primary">{purchase.itemName}</div><div className="table-secondary">{dateLabel(purchase.date)} · {purchase.store}</div></div><strong className="table-total">{formatCurrency(purchase.price)}</strong></div><div className="purchase-history-card-meta"><Badge>{purchase.category}</Badge><span>{purchase.quantity} {purchase.unit} · {formatCurrency(purchase.price / purchase.quantity)} / {purchase.unit}</span></div></Card>)}</div>;
-  return <><PageHeading eyebrow="A little perspective" title="Item price history" subtitle="See how the things you buy have changed over time." />
+  const renderPriceHistory = (records: ExternalPriceRecord[]) => view === "table"
+    ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Item</th><th>Date</th><th>Store</th><th>Quantity</th><th>Price paid</th><th>Unit price</th><th>Actions</th></tr></thead><tbody>{records.map((purchase) => <tr key={purchase.id}><td data-label="Item"><div className="table-primary">{purchase.itemName}</div><div className="table-secondary">{purchase.category}</div></td><td data-label="Date">{dateLabel(purchase.date)}</td><td data-label="Store">{purchase.store}</td><td data-label="Quantity">{purchase.quantity} {purchase.unit}</td><td data-label="Price paid" className="table-total">{formatCurrency(purchase.price)}</td><td data-label="Unit price">{formatCurrency(purchase.price / purchase.quantity)} <span className="table-secondary">/ {purchase.unit}</span></td><td data-label="Actions" className="table-actions"><Button type="button" size="sm" variant="outline" onClick={() => setPriceEditor({ id: purchase.id, date: purchase.date, productName: purchase.itemName, totalPrice: String(purchase.price), currency: purchase.currency, category: purchase.category === "Others" ? "" : purchase.category, brandName: purchase.brandName, store: purchase.store === "Not recorded" ? "" : purchase.store, quantity: String(purchase.quantity), unit: purchase.unit, unitPrice: "", source: purchase.source, notes: purchase.notes })}><Pencil size={13} /> Edit</Button>{showArchivedPrices ? <Button type="button" size="sm" variant="outline" onClick={() => void runPriceAction("price-restore", purchase)}>Restore</Button> : <Button type="button" size="sm" variant="outline" onClick={() => void runPriceAction("price-archive", purchase)}><Archive size={13} /> Archive</Button>}<Button type="button" size="sm" variant="outline" onClick={() => void runPriceAction("price-delete", purchase)}><Trash2 size={13} /> Delete</Button></td></tr>)}</tbody></table></Card>
+    : <div className={`price-history-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{records.map((purchase) => <Card className="price-history-card" key={purchase.id}><div className="purchase-history-card-head"><div><div className="table-primary">{purchase.itemName}</div><div className="table-secondary">{dateLabel(purchase.date)} · {purchase.store}</div></div><strong className="table-total">{formatCurrency(purchase.price)}</strong></div><div className="purchase-history-card-meta"><Badge>{purchase.category}</Badge><span>{purchase.quantity} {purchase.unit} · {formatCurrency(purchase.price / purchase.quantity)} / {purchase.unit}</span></div><div className="toolbar"><Button type="button" size="sm" variant="outline" onClick={() => setPriceEditor({ id: purchase.id, date: purchase.date, productName: purchase.itemName, totalPrice: String(purchase.price), currency: purchase.currency, category: purchase.category === "Others" ? "" : purchase.category, brandName: purchase.brandName, store: purchase.store === "Not recorded" ? "" : purchase.store, quantity: String(purchase.quantity), unit: purchase.unit, unitPrice: "", source: purchase.source, notes: purchase.notes })}><Pencil size={13} /> Edit</Button>{showArchivedPrices ? <Button type="button" size="sm" variant="outline" onClick={() => void runPriceAction("price-restore", purchase)}>Restore</Button> : <Button type="button" size="sm" variant="outline" onClick={() => void runPriceAction("price-archive", purchase)}><Archive size={13} /> Archive</Button>}<Button type="button" size="sm" variant="outline" onClick={() => void runPriceAction("price-delete", purchase)}><Trash2 size={13} /> Delete</Button></div></Card>)}</div>;
+  return <><PageHeading eyebrow="External shopping database" title="Price logs" subtitle="Live, editable records from MyFinanceTracker Supabase · product_price_logs." />
+    <div className="toolbar"><Button type="button" onClick={() => setPriceEditor({ ...EMPTY_PRICE_DRAFT })}><Plus size={14} /> Add price record</Button><Button type="button" variant="outline" onClick={() => setShowArchivedPrices((value) => !value)}><Archive size={14} /> {showArchivedPrices ? "Show active records" : "Show archived records"}</Button>{priceActionMessage && <span role="status" className="report-action-message">{priceActionMessage}</span>}</div>
     <div className="toolbar filter-toolbar shopping-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search price history" placeholder="Search items, stores, or categories..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></div>
       <div className="shopping-quick-filters">
@@ -1732,19 +1849,22 @@ function PriceHistory({ data }: { data: TrackerData }) {
         <Field className="shopping-group-control" label="Group by"><Select aria-label="Group price history" value={groupBy} onChange={(event) => { setGroupBy(event.target.value); setPage(0); }}><option value="item">Item</option><option value="category">Category</option><option value="store">Store</option><option value="date">Date</option><option value="none">No grouping</option></Select></Field>
       </div>
       <FilterDrawer label="Apply filters" activeCount={[Boolean(from), Boolean(to), sortBy !== "date-oldest"].filter(Boolean).length}>
-        <Field label="From date"><DateInput className="filter-date" aria-label="From date" value={from} onValueChange={setFrom} /></Field>
-        <Field label="To date"><DateInput className="filter-date" aria-label="To date" min={from || undefined} value={to} onValueChange={setTo} /></Field>
+        <Field label="From date"><DateInput className="filter-date" aria-label="From date" value={from} onValueChange={(value) => { setFrom(value); setPage(0); }} /></Field>
+        <Field label="To date"><DateInput className="filter-date" aria-label="To date" min={from || undefined} value={to} onValueChange={(value) => { setTo(value); setPage(0); }} /></Field>
         <Field label="Sort by"><Select aria-label="Sort price history" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="date-oldest">Date (oldest)</option><option value="date-newest">Date (newest)</option><option value="item">Item (A–Z)</option><option value="price-highest">Price paid (highest)</option><option value="unit-price-highest">Unit price (highest)</option></Select></Field>
       </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label="Item price history" screen="item-price-history" settings={{ search, itemFilter: item, storeFilter: store, categoryFilter: category, from, to, sortBy, groupBy, pageSize: String(pageSize) }} />
-      <Badge>{purchases.length} records</Badge>
+      <RecordViewToggle value={view} onChange={setView} label="Price logs" screen="item-price-history" settings={{ search, itemFilter: item, storeFilter: store, categoryFilter: category, from, to, sortBy, groupBy, pageSize: String(pageSize) }} />
+      <Badge>{loadingExternalPrices ? "Loading external records…" : `${purchases.length} external records`}</Badge>
     </div>
-    {purchases.length > 0 && <ReportPagination count={purchases.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} className="shopping-pagination" />}
-    {purchases.length ? groupBy === "none" ? renderPriceHistory(pagePurchases) : <>
+    {priceEditor && <Modal title={priceEditor.id ? "Edit price record" : "Create price record"} onClose={() => !priceSaving && setPriceEditor(null)} wide><form className="form-grid" onSubmit={(event) => void submitPriceEditor(event)}><Field label="Product name"><Input required maxLength={200} value={priceEditor.productName} onChange={(event) => setPriceEditor({ ...priceEditor, productName: event.target.value })} /></Field><Field label="Purchase date"><DateInput value={priceEditor.date} onValueChange={(value) => setPriceEditor({ ...priceEditor, date: value })} /></Field><Field label="Total price"><Input required type="number" min="0" step="0.01" value={priceEditor.totalPrice} onChange={(event) => setPriceEditor({ ...priceEditor, totalPrice: event.target.value })} /></Field><Field label="Currency"><Input required maxLength={3} value={priceEditor.currency} onChange={(event) => setPriceEditor({ ...priceEditor, currency: event.target.value.toUpperCase() })} /></Field><Field label="Category"><Input value={priceEditor.category} onChange={(event) => setPriceEditor({ ...priceEditor, category: event.target.value })} /></Field><Field label="Brand"><Input value={priceEditor.brandName} onChange={(event) => setPriceEditor({ ...priceEditor, brandName: event.target.value })} /></Field><Field label="Store"><Input value={priceEditor.store} onChange={(event) => setPriceEditor({ ...priceEditor, store: event.target.value })} /></Field><Field label="Quantity"><Input type="number" min="0.0001" step="any" value={priceEditor.quantity} onChange={(event) => setPriceEditor({ ...priceEditor, quantity: event.target.value })} /></Field><Field label="Unit"><Input value={priceEditor.unit} onChange={(event) => setPriceEditor({ ...priceEditor, unit: event.target.value })} /></Field><Field label="Unit price (optional)"><Input type="number" min="0" step="any" value={priceEditor.unitPrice} onChange={(event) => setPriceEditor({ ...priceEditor, unitPrice: event.target.value })} /></Field><Field label="Source"><Input value={priceEditor.source} onChange={(event) => setPriceEditor({ ...priceEditor, source: event.target.value })} /></Field><Field label="Notes"><Input value={priceEditor.notes} onChange={(event) => setPriceEditor({ ...priceEditor, notes: event.target.value })} /></Field><div className="modal-actions"><Button type="button" variant="outline" disabled={priceSaving} onClick={() => setPriceEditor(null)}>Cancel</Button><Button type="submit" disabled={priceSaving}>{priceSaving ? "Saving…" : priceEditor.id ? "Save changes" : "Create record"}</Button></div></form></Modal>}
+    {loadingExternalPrices ? <Card><EmptyState icon={<History size={18} />} title="Loading external price history" description="Reading product_price_logs from the connected Supabase database." /></Card>
+      : externalPriceError ? <Card><EmptyState icon={<Database size={18} />} title="Could not load external price history" description={externalPriceError} /></Card>
+      : purchases.length > 0 && <ReportPagination count={purchases.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} className="shopping-pagination" />}
+    {!loadingExternalPrices && !externalPriceError && (purchases.length ? groupBy === "none" ? renderPriceHistory(pagePurchases) : <>
       <div className="record-group-actions"><Button type="button" size="sm" variant="outline" onClick={() => setPriceGroupsExpanded(true)}>Show all</Button><Button type="button" size="sm" variant="outline" onClick={() => setPriceGroupsExpanded(false)}>Hide all</Button></div>
       <div className="record-date-groups">{purchaseGroups.map((group) => <DevotionalRecordGroup key={`${groupBy}:${group.key}`} title={group.title} count={group.records.length} expandAll={groupsExpanded} expansionRevision={groupExpansionRevision}>{renderPriceHistory(group.records)}</DevotionalRecordGroup>)}</div>
-    </> : <Card className="table-card"><EmptyState icon={<ArrowLeftRight size={18} />} title={data.purchases.length ? "No matching price history" : "No price history yet"} description={data.purchases.length ? "Try changing the item, store, category, or date filters." : "Record a few purchases to see their price history here."} /></Card>}
-    {purchases.length > 0 && <ReportPagination count={purchases.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} className="shopping-pagination" />}
+    </> : <Card className="table-card"><EmptyState icon={<ArrowLeftRight size={18} />} title={externalPurchases.length ? "No matching external price history" : "No external price history yet"} description={externalPurchases.length ? "Try changing the item, store, category, or date filters." : "No rows were returned from product_price_logs in the external database."} /></Card>)}
+    {purchases.length > 0 && !loadingExternalPrices && !externalPriceError && <ReportPagination count={purchases.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} className="shopping-pagination" />}
   </>;
 }
 
@@ -21012,7 +21132,7 @@ export default function App() {
     "Shopping list": <ExternalShoppingListPage />,
     "Shopping trips": <ExternalShoppingTripsPage />,
     "Purchase history": <ExternalPaymentHistoryPage />,
-    "Price history": <PriceHistory data={data} />,
+    "Price history": <PriceHistory />,
     Reports: <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Reports & Analytics": <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} />,

@@ -14,7 +14,7 @@ export const FINANCE_SOURCE_DATASETS = [
     dateLabel: "Payment date",
     amountField: "amount",
     currencyField: "currency",
-    fields: ["date", "payee", "traderName", "category", "amount", "currency", "method", "type", "status", "account", "quantity", "unit", "notes"],
+    fields: ["date", "payee", "traderName", "category", "amount", "currency", "method", "type", "status", "account", "quantity", "unit"],
   },
   {
     id: "incomes",
@@ -65,6 +65,14 @@ export const FINANCE_SOURCE_DATASETS = [
     dateLabel: "Parent list planned date",
     amountField: "price",
     fields: ["date", "listId", "name", "quantity", "unit", "price", "isPurchased", "sortOrder"],
+  },
+  {
+    id: "product_price_logs",
+    label: "Product price history",
+    dateLabel: "Purchase date",
+    amountField: "totalPrice",
+    currencyField: "currency",
+    fields: ["date", "productName", "totalPrice", "currency", "category", "brandName", "store", "quantity", "unit", "unitPrice", "source", "notes", "archivedAt"],
   },
 ] as const satisfies readonly FinanceSourceDatasetInfo[];
 
