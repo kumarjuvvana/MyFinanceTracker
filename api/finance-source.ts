@@ -110,7 +110,7 @@ const DATASETS = {
     select: `p.id::text as id, p.price_date::text as date, p.product_name as "productName",
              p.total_price::text as "totalPrice", p.currency, p.category, p.brand_name as "brandName",
              p.shop_name as store, p.quantity::text as quantity, p.unit,
-             p.unit_price::text as "unitPrice", p.source, p.notes`,
+             p.unit_price::text as "unitPrice", p.source, p.notes, p.archived_at::text as "archivedAt"`,
     order: "p.price_date desc, p.product_name, p.id",
   },
 } satisfies Record<string, DatasetQuery>;
@@ -234,35 +234,92 @@ export default async function financeSourceHandler(request: ApiRequest, response
     if (!isAuthenticated(request)) { respond(response, 401, { error: "Your Daybook session expired. Enter the access password again." }); return; }
     if (!isSameOrigin(request)) { respond(response, 403, { error: "This request must come from the Daybook site." }); return; }
     const body = request.body;
-    if (!body || typeof body !== "object" || Array.isArray(body)) { respond(response, 400, { error: "Provide a shopping item ID and purchased status." }); return; }
+    if (!body || typeof body !== "object" || Array.isArray(body)) { respond(response, 400, { error: "Provide a valid action and record details." }); return; }
     const input = body as Record<string, unknown>;
-    const itemId = typeof input.itemId === "string" ? input.itemId.trim() : "";
-    if (!itemId || itemId.length > 128 || typeof input.isPurchased !== "boolean") { respond(response, 400, { error: "Provide a valid shopping item ID and boolean purchased status." }); return; }
+    const action = typeof input.action === "string" ? input.action : "";
     let writeClient: pg.PoolClient | undefined;
     let transactionOpen = false;
     try {
       writeClient = await sourcePool().connect();
       await writeClient.query("begin");
       transactionOpen = true;
-      const result = await writeClient.query(
-        `update public.shopping_items i set is_purchased = $2 where i.id::text = $1 and i.user_id = $3::uuid and exists (select 1 from public.shopping_lists l where l.id = i.list_id and l.user_id = i.user_id) returning i.id::text as id, i.is_purchased as "isPurchased"` ,
-        [itemId, input.isPurchased, sourceUserId()],
-      );
-      if (result.rowCount !== 1) { await writeClient.query("rollback"); transactionOpen = false; respond(response, 404, { error: "Shopping item was not found in the external database." }); return; }
+      if (action === "shopping-item-purchased") {
+        const itemId = typeof input.itemId === "string" ? input.itemId.trim() : "";
+        if (!itemId || itemId.length > 128 || typeof input.isPurchased !== "boolean") {
+          await writeClient.query("rollback"); transactionOpen = false;
+          respond(response, 400, { error: "Provide a valid shopping item ID and boolean purchased status." }); return;
+        }
+        const result = await writeClient.query(
+          `update public.shopping_items i set is_purchased = $2 where i.id::text = $1 and i.user_id = $3::uuid and exists (select 1 from public.shopping_lists l where l.id = i.list_id and l.user_id = i.user_id) returning i.id::text as id, i.is_purchased as "isPurchased"`,
+          [itemId, input.isPurchased, sourceUserId()],
+        );
+        if (result.rowCount !== 1) { await writeClient.query("rollback"); transactionOpen = false; respond(response, 404, { error: "Shopping item was not found in the external database." }); return; }
+        await writeClient.query("commit"); transactionOpen = false;
+        respond(response, 200, { item: result.rows[0] }); return;
+      }
+      if (!["price-create", "price-update", "price-archive", "price-restore", "price-delete"].includes(action)) {
+        await writeClient.query("rollback"); transactionOpen = false;
+        respond(response, 400, { error: "Choose a supported external record action." }); return;
+      }
+      const recordId = typeof input.id === "string" ? input.id.trim() : "";
+      if (action !== "price-create" && (!/^[0-9a-f-]{36}$/i.test(recordId))) {
+        await writeClient.query("rollback"); transactionOpen = false;
+        respond(response, 400, { error: "A valid price-history record ID is required." }); return;
+      }
+      if (action === "price-delete" || action === "price-archive" || action === "price-restore") {
+        const sql = action === "price-delete"
+          ? "delete from public.product_price_logs where id = $1::uuid and user_id = $2::uuid returning id::text as id"
+          : "update public.product_price_logs set archived_at = " + (action === "price-archive" ? "now()" : "null") + ", updated_at = now() where id = $1::uuid and user_id = $2::uuid returning id::text as id, archived_at::text as \"archivedAt\"";
+        const result = await writeClient.query(sql, [recordId, sourceUserId()]);
+        if (result.rowCount !== 1) { await writeClient.query("rollback"); transactionOpen = false; respond(response, 404, { error: "Price-history record was not found in the external database." }); return; }
+        await writeClient.query("commit"); transactionOpen = false;
+        respond(response, 200, { record: result.rows[0] }); return;
+      }
+      const productName = typeof input.productName === "string" ? input.productName.trim() : "";
+      const date = typeof input.date === "string" ? input.date : "";
+      const totalPrice = Number(input.totalPrice);
+      const quantity = input.quantity === null || input.quantity === undefined || input.quantity === "" ? null : Number(input.quantity);
+      const unitPrice = input.unitPrice === null || input.unitPrice === undefined || input.unitPrice === "" ? null : Number(input.unitPrice);
+      const currency = typeof input.currency === "string" ? input.currency.trim().toUpperCase() : "INR";
+      if (!productName || productName.length > 200 || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) ||
+          !Number.isFinite(totalPrice) || totalPrice < 0 || !/^[A-Z]{3}$/.test(currency) ||
+          (quantity !== null && (!Number.isFinite(quantity) || quantity <= 0)) ||
+          (unitPrice !== null && (!Number.isFinite(unitPrice) || unitPrice < 0))) {
+        await writeClient.query("rollback"); transactionOpen = false;
+        respond(response, 400, { error: "Enter a product, valid date, non-negative total price, three-letter currency, and valid optional quantity/unit price." }); return;
+      }
+      const values = [
+        sourceUserId(), productName, date, totalPrice, currency,
+        typeof input.category === "string" ? input.category.trim().slice(0, 100) || null : null,
+        typeof input.brandName === "string" ? input.brandName.trim().slice(0, 150) || null : null,
+        typeof input.store === "string" ? input.store.trim().slice(0, 200) || null : null,
+        quantity, typeof input.unit === "string" ? input.unit.trim().slice(0, 40) || null : null,
+        unitPrice, typeof input.source === "string" ? input.source.trim().slice(0, 80) || "manual" : "manual",
+        typeof input.notes === "string" ? input.notes.trim().slice(0, 2000) || null : null,
+      ];
+      const sql = action === "price-create"
+        ? `insert into public.product_price_logs (user_id, product_name, price_date, total_price, currency, category, brand_name, shop_name, quantity, unit, unit_price, source, notes)
+           values ($1::uuid,$2,$3::date,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+           returning id::text as id, price_date::text as date, product_name as "productName", total_price::text as "totalPrice", currency, category, brand_name as "brandName", shop_name as store, quantity::text as quantity, unit, unit_price::text as "unitPrice", source, notes, archived_at::text as "archivedAt"`
+        : `update public.product_price_logs set product_name=$2, price_date=$3::date, total_price=$4, currency=$5, category=$6, brand_name=$7, shop_name=$8, quantity=$9, unit=$10, unit_price=$11, source=$12, notes=$13, updated_at=now()
+           where id=$14::uuid and user_id=$1::uuid
+           returning id::text as id, price_date::text as date, product_name as "productName", total_price::text as "totalPrice", currency, category, brand_name as "brandName", shop_name as store, quantity::text as quantity, unit, unit_price::text as "unitPrice", source, notes, archived_at::text as "archivedAt"`;
+      const result = await writeClient.query(sql, action === "price-create" ? values : [...values, recordId]);
+      if (result.rowCount !== 1) { await writeClient.query("rollback"); transactionOpen = false; respond(response, 404, { error: "Price-history record was not found in the external database." }); return; }
       await writeClient.query("commit"); transactionOpen = false;
-      respond(response, 200, { item: result.rows[0] });
+      respond(response, 200, { record: result.rows[0] });
     } catch (caught) {
       if (writeClient && transactionOpen) { try { await writeClient.query("rollback"); } catch { /* preserve original error */ } }
       const code = typeof caught === "object" && caught !== null && "code" in caught && typeof caught.code === "string" ? caught.code : "unknown";
-      console.error("External shopping item update failed:", code);
+      console.error("External finance source write failed:", code);
       const safeCode = /^[A-Z0-9_]+$/.test(code) ? code : "unknown";
       respond(response, 503, { error: databaseFailureHint(safeCode) + " (code: " + safeCode + ")" });
     } finally { writeClient?.release(); }
     return;
   }
   if (request.method !== "GET") {
-    response.setHeader("Allow", "GET");
-    respond(response, 405, { error: "Only GET requests are supported." });
+    response.setHeader("Allow", "GET, POST");
+    respond(response, 405, { error: "Only GET and POST requests are supported." });
     return;
   }
   if (!isAuthenticated(request)) {
