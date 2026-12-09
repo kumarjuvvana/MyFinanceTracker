@@ -1398,7 +1398,7 @@ function ExternalShoppingListPage() {
       if (controller.signal.aborted) return;
       setLists(listRecords);
       setItems(itemRecords);
-      setExpanded(Object.fromEntries(listRecords.map((record) => [String(record.id), true])));
+      setExpanded(Object.fromEntries(listRecords.map((record) => [String(record.id), false])));
       setPurchasedOverrides({});
     }).catch((caught: unknown) => {
       if (!controller.signal.aborted) {
@@ -1471,7 +1471,7 @@ function ExternalShoppingListPage() {
         const remainingTotal = pending.reduce((sum, item) => sum + numberValue(item.price), 0);
         const itemTotal = pickedTotal + remainingTotal;
         const planned = numberValue(list.tentativeAmount);
-        const isOpen = expanded[listId] ?? true;
+        const isOpen = expanded[listId] ?? false;
         return <section key={listId} className="external-shopping-panel" style={{ ...panelStyle, display: "grid", gap: 10 }}>
           <div
             className="external-shopping-header"
@@ -1493,13 +1493,15 @@ function ExternalShoppingListPage() {
             </div>
             <ChevronDown size={17} className={"external-shopping-chevron" + (isOpen ? " is-expanded" : "")} />
           </div>
+          {isOpen && <>
           <div className="external-shopping-summary" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(125px,1fr))", gap: 8 }}>
             <div className="external-shopping-summary-card" style={{ background: "var(--subtle-surface, #f8fafc)", borderRadius: 9, padding: 9 }}><div style={mutedStyle}>Planned budget</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(planned)}</div></div>
             <div className="external-shopping-summary-card is-selected" style={{ background: "var(--shopping-selected-bg, rgba(22,163,74,.12))", color: "var(--text, #166534)", border: "1px solid var(--shopping-selected-border, rgba(22,163,74,.35))", borderRadius: 9, padding: 9 }}><div style={{ fontSize: 11, opacity: .8 }}>Selected / purchased</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(pickedTotal)}</div></div>
             <div className="external-shopping-summary-card is-pending" style={{ background: "var(--shopping-pending-bg, rgba(217,119,6,.12))", color: "var(--text, #9a3412)", border: "1px solid var(--shopping-pending-border, rgba(217,119,6,.35))", borderRadius: 9, padding: 9 }}><div style={{ fontSize: 11, opacity: .8 }}>Remaining / pending</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(remainingTotal)}</div></div>
-            <div style={{ background: "var(--subtle-surface, #f8fafc)", borderRadius: 10, padding: 12 }}><div style={mutedStyle}>All item totals</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(itemTotal)}</div></div>
+            <div className="external-shopping-summary-card" style={{ background: "var(--subtle-surface, #f8fafc)", color: "var(--text, #111827)", border: "1px solid var(--border, #e5e7eb)", borderRadius: 9, padding: 9 }}><div style={{ color: "var(--muted, #6b7280)", fontSize: 12 }}>All item totals</div><div style={{ color: "var(--text, #111827)", fontWeight: 700, marginTop: 4 }}>{formatCurrency(itemTotal)}</div></div>
           </div>
           <div style={{ height: 7, borderRadius: 99, overflow: "hidden", background: "var(--border, #e5e7eb)" }}><div style={{ height: "100%", width: (listItems.length ? selected.length / listItems.length * 100 : 0) + "%", background: "#16a34a", borderRadius: 99, transition: "width .2s ease" }} /></div>
+          </>}
           {isOpen && <div style={{ display: "grid", gap: 8 }}>
             {listItems.length === 0 ? <div style={{ ...mutedStyle, padding: 12 }}>No items are linked to this list.</div> : listItems.map((item) => {
               const checked = purchasedOverrides[String(item.id)] ?? item.isPurchased === true;
