@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
+import { ExternalMasterData } from "./components/ExternalMasterData";
 import { ExerciseBarChart, ExerciseConsistencyCalendar } from "./components/MorningExerciseAnalytics";
 import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
 import { PdfDocumentViewer } from "./components/PdfDocumentViewer";
@@ -21252,15 +21253,7 @@ export default function App() {
     "Reports & Analytics": <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} />,
     "Important dates": <ImportantDatesPage />,
-    "Master data": <MasterData stores={data.stores ?? []} products={data.products ?? []} reminders={data.reminders ?? []} reminderCategories={data.reminderCategories ?? []} onAddStore={addStore} onSaveStore={saveStore} onDeleteStore={(id) => update((previous) => {
-      const store = (previous.stores ?? []).find((entry) => entry.id === id);
-      if (!store) return previous;
-      return { ...withArchivedRecord(previous, `Store: ${store.name}`, { stores: [store] }), stores: (previous.stores ?? []).filter((entry) => entry.id !== id) };
-    })} onAddProduct={addProduct} onSaveProduct={saveProduct} onDeleteProduct={(id) => update((previous) => {
-      const product = (previous.products ?? []).find((entry) => entry.id === id);
-      if (!product) return previous;
-      return { ...withArchivedRecord(previous, `Product: ${product.name}`, { products: [product] }), products: (previous.products ?? []).filter((entry) => entry.id !== id) };
-    })} onAddReminderCategory={addReminderCategory} onRenameReminderCategory={renameReminderCategory} onDeleteReminderCategory={deleteReminderCategory} />,
+    "Master data": <ExternalMasterData />,
     Stocks: <StockWorkspace stocks={data.stocks ?? []} brokers={data.brokers ?? []} quotes={data.stockQuotes ?? []} onSaveStock={saveStock} onDeleteStock={deleteStock} onAddBroker={addBroker} onRenameBroker={renameBroker} onDeleteBroker={deleteBroker} onSaveQuote={saveStockQuote} />,
     "Asset manager": <AssetManager assets={data.assets ?? []} stocks={data.stocks ?? []} stockQuotes={data.stockQuotes ?? []} bankAccounts={data.bankAccounts ?? []} vehicles={data.vehicles ?? []} savedVisibleTypes={data.preferences?.assetManagerVisibleTypes ?? ASSET_MANAGER_VISIBLE_TYPES} savedHiddenItems={data.preferences?.assetManagerHiddenItems ?? {}} onSave={saveAsset} onDelete={deleteAsset} onOpenStocks={() => changePage("Stocks")} onOpenBankAccounts={() => changePage("Bank accounts")} onSaveVehicle={saveVehicle} onSaveVehicleValuation={saveVehicleValuation} onOpenVehicles={() => changePage("Vehicles")} onSaveStockQuote={saveStockQuote} onRefreshMutualFundNavs={(navUpdates) => {
       const updatesById = new Map(navUpdates.map((entry) => [entry.id, entry]));
