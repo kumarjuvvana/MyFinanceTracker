@@ -31,6 +31,7 @@ export function ExternalPaymentHistoryPage() {
   const [groupBy,setGroupBy] = useState(saved.groupBy ?? "date");
   const [view,setView] = useState<RecordViewMode>((saved.view === "grid" || saved.view === "list" || saved.view === "table") ? saved.view : "table");
   const [editing,setEditing] = useState<Payment | null>(null);
+  const [editorOpen,setEditorOpen] = useState(false);
   const [draft,setDraft] = useState<Draft>(blankDraft());
   const [saving,setSaving] = useState(false);
   const [notice,setNotice] = useState("");
@@ -61,8 +62,8 @@ export function ExternalPaymentHistoryPage() {
     const map=new Map<string,Payment[]>(); filtered.forEach(r=>{const k=keyOf(r);map.set(k,[...(map.get(k)||[]),r]);});
     return [...map.entries()].map(([key,items])=>({key,title:groupBy==="date"?labelDate(key):groupBy==="month"?new Date(key+"-01T12:00:00").toLocaleDateString(undefined,{month:"long",year:"numeric"}):key,items}));
   },[filtered,groupBy]);
-  function startNew(){setEditing(null);setDraft(blankDraft());setNotice("");}
-  function startEdit(r:Payment){setEditing(r);setDraft({date:value(r,"date"),amount:value(r,"amount"),currency:value(r,"currency")||"INR",category:value(r,"category"),traderName:value(r,"traderName")||value(r,"payee"),method:value(r,"method")||"UPI",type:value(r,"type")||"Bill",status:value(r,"status")||"paid",account:value(r,"account"),quantity:value(r,"quantity")||"1",unit:value(r,"unit"),notes:value(r,"notes")});setNotice("");}
+  function startNew(){setEditing(null);setDraft(blankDraft());setEditorOpen(true);setNotice("");}
+  function startEdit(r:Payment){setEditorOpen(true);setEditing(r);setDraft({date:value(r,"date"),amount:value(r,"amount"),currency:value(r,"currency")||"INR",category:value(r,"category"),traderName:value(r,"traderName")||value(r,"payee"),method:value(r,"method")||"UPI",type:value(r,"type")||"Bill",status:value(r,"status")||"paid",account:value(r,"account"),quantity:value(r,"quantity")||"1",unit:value(r,"unit"),notes:value(r,"notes")});setNotice("");}
   async function save(){
     if(!draft.date || !draft.amount || !draft.category.trim() || !draft.traderName.trim() || !Number.isFinite(Number(draft.amount)) || Number(draft.amount)<0){setNotice("Enter a valid date, amount, category and payee / trader.");return;}
     setSaving(true);setNotice("");
@@ -70,7 +71,7 @@ export function ExternalPaymentHistoryPage() {
       const response=await fetch("/api/finance-source",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:editing?"updatePayment":"createPayment",paymentId:editing?.id,...draft,amount:Number(draft.amount)})});
       const body=await response.json();
       if(!response.ok) throw new Error(typeof body.error==="string"?body.error:"Could not save the external payment.");
-      setEditing(null);setNotice(editing?"External payment updated.":"New external payment created.");await reload();
+      setEditing(null);setEditorOpen(false);setNotice(editing?"External payment updated.":"New external payment created.");await reload();
     }catch(e){setNotice(e instanceof Error?e.message:"Could not save the payment.");}
     finally{setSaving(false);}
   }
@@ -81,7 +82,7 @@ export function ExternalPaymentHistoryPage() {
   return <><div className="page-heading"><div><div className="page-eyebrow">External source · Lovable finance database</div><h1>Purchase history</h1><p>All payment transactions from the connected external MyFinanceTracker database.</p></div><div className="page-heading-actions"><Button onClick={startNew}><Plus size={15}/> New payment</Button><Button variant="outline" onClick={()=>void reload()} disabled={loading}><RefreshCw size={15}/> Refresh</Button></div></div>
     <div className="history-summary"><span className="section-description">{filtered.length} of {records.length} external payment records</span><strong>Total · {money(total,filtered[0]?.currency||"INR")}</strong></div>
     {notice&&<p role="status" className="section-description">{notice}</p>}
-    {(editing!==null || notice==="") && <Card className="table-card"><div className="toolbar"><strong>{editing?"Edit external payment":"Create external payment"}</strong><Button size="sm" variant="ghost" onClick={()=>{setEditing(null);setNotice("Editor closed.");}}><X size={14}/> Close</Button></div><div className="shopping-quick-filters">
+    {editorOpen && <Card className="table-card"><div className="toolbar"><strong>{editing?"Edit external payment":"Create external payment"}</strong><Button size="sm" variant="ghost" onClick={()=>{setEditing(null);setEditorOpen(false);}}><X size={14}/> Close</Button></div><div className="shopping-quick-filters">
       <Field label="Date"><DateInput value={draft.date} onValueChange={v=>setDraft(d=>({...d,date:v}))}/></Field>
       <Field label="Amount"><Input type="number" min="0" step="0.01" value={draft.amount} onChange={e=>setDraft(d=>({...d,amount:e.target.value}))}/></Field>
       <Field label="Currency"><Input value={draft.currency} onChange={e=>setDraft(d=>({...d,currency:e.target.value.toUpperCase()}))}/></Field>
