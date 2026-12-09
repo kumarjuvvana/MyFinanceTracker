@@ -60,12 +60,15 @@ export function ExternalPaymentHistoryPage() {
       (status==="All statuses" || r.status===status) && (!from || r.date>=from) && (!to || r.date<=to);
   }).sort((a,b)=>sortBy==="date-oldest" ? a.date.localeCompare(b.date) : sortBy==="amount-highest" ? Number(b.amount)-Number(a.amount) : sortBy==="payee" ? String(a.traderName||a.payee).localeCompare(String(b.traderName||b.payee)) : b.date.localeCompare(a.date)),[records,search,category,method,account,type,status,from,to,sortBy]);
   const total=filtered.reduce((sum,r)=>sum+Number(r.amount||0),0);
+  const pageCount=Math.max(1,Math.ceil(filtered.length/pageSize));
+  const currentPage=Math.min(page,pageCount-1);
+  const pageRecords=filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize);
   const groups = useMemo(()=>{
     if(groupBy==="none") return [];
     const keyOf=(r:Payment)=>groupBy==="month" ? r.date.slice(0,7) : groupBy==="category" ? r.category||"Uncategorised" : groupBy==="account" ? r.account||"Unspecified account" : groupBy==="method" ? r.method||"Unspecified method" : r.date;
     const map=new Map<string,Payment[]>(); pageRecords.forEach(r=>{const k=keyOf(r);map.set(k,[...(map.get(k)||[]),r]);});
     return [...map.entries()].map(([key,items])=>({key,title:groupBy==="date"?labelDate(key):groupBy==="month"?new Date(key+"-01T12:00:00").toLocaleDateString(undefined,{month:"long",year:"numeric"}):key,items}));
-  },[filtered,groupBy]);
+  },[pageRecords,groupBy]);
   function startNew(){setEditing(null);setDraft(blankDraft());setEditorOpen(true);setNotice("");}
   function startEdit(r:Payment){setEditorOpen(true);setEditing(r);setDraft({date:value(r,"date"),amount:value(r,"amount"),currency:value(r,"currency")||"INR",category:value(r,"category"),traderName:value(r,"traderName")||value(r,"payee"),method:value(r,"method")||"UPI",type:value(r,"type")||"Bill",status:value(r,"status")||"paid",account:value(r,"account"),quantity:value(r,"quantity")||"1",unit:value(r,"unit"),notes:value(r,"notes")});setNotice("");}
   async function save(){
@@ -112,6 +115,6 @@ export function ExternalPaymentHistoryPage() {
       <div className="shopping-quick-filters"><Field label="From"><DateInput value={from} onValueChange={setFrom}/></Field><Field label="To"><DateInput value={to} onValueChange={setTo}/></Field><Field label="Sort"><Select value={sortBy} onChange={e=>setSortBy(e.target.value)}><option value="date-newest">Date newest</option><option value="date-oldest">Date oldest</option><option value="amount-highest">Amount highest</option><option value="payee">Payee A–Z</option></Select></Field></div>
       <RecordViewToggle value={view} onChange={setView} label="External payment history" screen="external-payment-history" settings={{search,categoryFilter:category,methodFilter:method,accountFilter:account,typeFilter:type,statusFilter:status,from,to,sortBy,groupBy}}/><Badge>{filtered.length} records</Badge>
     </div>
-    {loading?<Card><p>Loading external payment records…</p></Card>:error?<Card><EmptyState icon={<Search size={18}/>} title="External payments unavailable" description={error}/><Button onClick={()=>void reload()}>Retry</Button></Card>:filtered.length?controls(filtered):<Card><EmptyState icon={<Search size={18}/>} title="No payments match" description="Adjust the filters or create a new payment."/></Card>}
+    {loading?<Card><p>Loading external payment records…</p></Card>:error?<Card><EmptyState icon={<Search size={18}/>} title="External payments unavailable" description={error}/><Button onClick={()=>void reload()}>Retry</Button></Card>:filtered.length?<><PaginationControls page={currentPage} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={(size)=>{setPageSize(size);setPage(0);}} />{controls(pageRecords)}<PaginationControls page={currentPage} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={(size)=>{setPageSize(size);setPage(0);}} /></>:<Card><EmptyState icon={<Search size={18}/>} title="No payments match" description="Adjust the filters or create a new payment."/></Card>}
   </>;
 }
