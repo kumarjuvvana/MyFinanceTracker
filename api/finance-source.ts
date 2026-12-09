@@ -243,7 +243,7 @@ export default async function financeSourceHandler(request: ApiRequest, response
       const status = typeof input.status === "string" ? input.status.trim() : action === "updatePayment" ? null : "paid";
       const quantityText = input.quantity === undefined || input.quantity === null || input.quantity === "" ? null : String(input.quantity);
       const quantity = quantityText === null ? null : Number(quantityText);
-      const unit = typeof input.unit === "string" ? input.unit.trim() : "";
+      const unit = typeof input.unit === "string" ? input.unit.trim() : action === "updatePayment" ? null : "";
       if ((action === "updatePayment" && (!paymentId || paymentId.length > 128)) ||
         !date || !Number.isFinite(amount) || amount < 0 || amount > 100000000 ||
         !category || category.length > 120 || !traderName || traderName.length > 160 ||
