@@ -34,7 +34,7 @@ function connectionDetails(profile: DatabaseConnectionProfile) {
   try {
     const uri = new URL(profile.connectionString);
     const username = decodeURIComponent(uri.username);
-    const database = decodeURIComponent(uri.pathname.replace(/^\\/+/, "")) || "postgres";
+    const database = decodeURIComponent(uri.pathname.replace(/^\/+/, "")) || "postgres";
     const isPooler = uri.hostname.endsWith(".pooler.supabase.com");
     const projectRef = uri.hostname.startsWith("db.")
       ? uri.hostname.slice(3).split(".")[0]
