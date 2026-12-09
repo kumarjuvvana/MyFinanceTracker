@@ -1378,7 +1378,7 @@ function ItemModal({ initial, products, onClose, onSave }: { initial?: ShoppingI
 
 
 function ExternalShoppingListPage() {
-  const formatCurrency = useCurrencyFormatter();
+  const formatCurrency = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value);
   const [lists, setLists] = useState<FinanceSourceRecord[]>([]);
   const [items, setItems] = useState<FinanceSourceRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1421,10 +1421,10 @@ function ExternalShoppingListPage() {
       items.some((item) => String(item.listId) === String(list.id) &&
         labelValue(item.name).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
   });
-  const allItemTotal = items.reduce((sum, item) => sum + numberValue(item.price) * numberValue(item.quantity || 1), 0);
+  const allItemTotal = items.reduce((sum, item) => sum + numberValue(item.price), 0);
   const selectedTotal = items.reduce((sum, item) => {
     const selected = purchasedOverrides[String(item.id)] ?? item.isPurchased === true;
-    return sum + (selected ? numberValue(item.price) * numberValue(item.quantity || 1) : 0);
+    return sum + (selected ? numberValue(item.price) : 0);
   }, 0);
   const pendingTotal = allItemTotal - selectedTotal;
   const completedCount = items.filter((item) => purchasedOverrides[String(item.id)] ?? item.isPurchased === true).length;
@@ -1441,13 +1441,13 @@ function ExternalShoppingListPage() {
   };
 
   return <div style={{ display: "grid", gap: 18 }}>
-    <PageHeading eyebrow="External database · read-only" title="Shopping list" subtitle="Your saved shopping lists and their item-level checklist, loaded from the connected MyFinanceTracker database." />
+    <PageHeading eyebrow="External database · read-only · INR" title="Shopping list" subtitle="Your saved shopping lists and their item-level checklist, loaded from the connected MyFinanceTracker database." />
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "stretch" }}>
       {[
         { label: "Planned list budget", value: formatCurrency(lists.reduce((sum, list) => sum + numberValue(list.tentativeAmount), 0)), note: "Sum of parent-list planned amounts" },
         { label: "Selected items", value: formatCurrency(selectedTotal), note: completedCount + " of " + items.length + " items checked" },
         { label: "Pending items", value: formatCurrency(pendingTotal), note: (items.length - completedCount) + " items still unchecked" },
-        { label: "Combined item estimate", value: formatCurrency(allItemTotal), note: "Quantity × unit price across all items" },
+        { label: "Combined item estimate", value: formatCurrency(allItemTotal), note: "Sum of saved item prices from the database" },
       ].map((stat) => <div key={stat.label} style={{ ...panelStyle, flex: "1 1 190px" }}>
         <div style={mutedStyle}>{stat.label}</div><div style={amountStyle}>{stat.value}</div><div style={{ ...mutedStyle, marginTop: 5 }}>{stat.note}</div>
       </div>)}
@@ -1468,8 +1468,8 @@ function ExternalShoppingListPage() {
           .sort((a, b) => numberValue(a.sortOrder) - numberValue(b.sortOrder));
         const selected = listItems.filter((item) => purchasedOverrides[String(item.id)] ?? item.isPurchased === true);
         const pending = listItems.filter((item) => !(purchasedOverrides[String(item.id)] ?? item.isPurchased === true));
-        const pickedTotal = selected.reduce((sum, item) => sum + numberValue(item.price) * numberValue(item.quantity || 1), 0);
-        const remainingTotal = pending.reduce((sum, item) => sum + numberValue(item.price) * numberValue(item.quantity || 1), 0);
+        const pickedTotal = selected.reduce((sum, item) => sum + numberValue(item.price), 0);
+        const remainingTotal = pending.reduce((sum, item) => sum + numberValue(item.price), 0);
         const itemTotal = pickedTotal + remainingTotal;
         const planned = numberValue(list.tentativeAmount);
         const isOpen = expanded[listId] ?? true;
@@ -1479,12 +1479,12 @@ function ExternalShoppingListPage() {
               <div style={{ fontSize: 17, fontWeight: 700 }}>{labelValue(list.title, "Untitled shopping list")}</div>
               <div style={{ ...mutedStyle, marginTop: 5 }}>Planned date: {dateLabel(list.date)} · {selected.length}/{listItems.length} picked up</div>
             </div>
-            <button type="button" style={buttonStyle} aria-expanded={isOpen} onClick={() => setExpanded((current) => ({ ...current, [listId]: !isOpen }))}>{isOpen ? "Collapse list" : "View checklist"}</button>
+            <button type="button" style={buttonStyle} aria-expanded={isOpen} onClick={() => setExpanded((current) => ({ ...current, [listId]: !isOpen }))}>{isOpen ? "Hide list" : "Show list"}</button>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 10 }}>
             <div style={{ background: "var(--subtle-surface, #f8fafc)", borderRadius: 10, padding: 12 }}><div style={mutedStyle}>Planned budget</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(planned)}</div></div>
-            <div style={{ background: "#ecfdf5", color: "#166534", borderRadius: 10, padding: 12 }}><div style={{ fontSize: 11, opacity: .8 }}>Selected / purchased</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(pickedTotal)}</div></div>
-            <div style={{ background: "#fff7ed", color: "#9a3412", borderRadius: 10, padding: 12 }}><div style={{ fontSize: 11, opacity: .8 }}>Remaining / pending</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(remainingTotal)}</div></div>
+            <div style={{ background: "var(--shopping-selected-bg, rgba(22,163,74,.12))", color: "var(--text, #166534)", border: "1px solid var(--shopping-selected-border, rgba(22,163,74,.35))", borderRadius: 10, padding: 12 }}><div style={{ fontSize: 11, opacity: .8 }}>Selected / purchased</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(pickedTotal)}</div></div>
+            <div style={{ background: "var(--shopping-pending-bg, rgba(217,119,6,.12))", color: "var(--text, #9a3412)", border: "1px solid var(--shopping-pending-border, rgba(217,119,6,.35))", borderRadius: 10, padding: 12 }}><div style={{ fontSize: 11, opacity: .8 }}>Remaining / pending</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(remainingTotal)}</div></div>
             <div style={{ background: "var(--subtle-surface, #f8fafc)", borderRadius: 10, padding: 12 }}><div style={mutedStyle}>All item totals</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(itemTotal)}</div></div>
           </div>
           <div style={{ height: 7, borderRadius: 99, overflow: "hidden", background: "var(--border, #e5e7eb)" }}><div style={{ height: "100%", width: (listItems.length ? selected.length / listItems.length * 100 : 0) + "%", background: "#16a34a", borderRadius: 99, transition: "width .2s ease" }} /></div>
@@ -1493,12 +1493,12 @@ function ExternalShoppingListPage() {
               const checked = purchasedOverrides[String(item.id)] ?? item.isPurchased === true;
               const quantity = numberValue(item.quantity || 1);
               const unitPrice = numberValue(item.price);
-              const total = quantity * unitPrice;
-              return <label key={String(item.id)} style={{ display: "flex", gap: 12, alignItems: "center", padding: "12px 13px", borderRadius: 11, border: "1px solid " + (checked ? "#86efac" : "var(--border, #e5e7eb)"), background: checked ? "#f0fdf4" : "var(--surface, #fff)", cursor: "pointer", minWidth: 0 }}>
+              const total = unitPrice;
+              return <label key={String(item.id)} style={{ display: "flex", gap: 12, alignItems: "center", padding: "12px 13px", borderRadius: 11, border: "1px solid " + (checked ? "var(--shopping-selected-border, rgba(22,163,74,.55))" : "var(--border, #e5e7eb)"), background: checked ? "var(--shopping-selected-bg, rgba(22,163,74,.12))" : "var(--surface, #fff)", cursor: "pointer", minWidth: 0 }}>
                 <input type="checkbox" checked={checked} onChange={() => setPurchasedOverrides((current) => ({ ...current, [String(item.id)]: !checked }))} style={{ width: 18, height: 18, accentColor: "#16a34a", flex: "0 0 auto" }} />
                 <span style={{ flex: "1 1 auto", minWidth: 0 }}>
-                  <span style={{ display: "block", fontWeight: 650, color: checked ? "#64748b" : "var(--text, #111827)", textDecoration: checked ? "line-through" : "none" }}>{labelValue(item.name, "Unnamed item")}</span>
-                  <span style={{ display: "block", ...mutedStyle, marginTop: 3 }}>{quantity} {labelValue(item.unit, "unit")} × {formatCurrency(unitPrice)} per unit</span>
+                  <span style={{ display: "block", fontWeight: 650, color: checked ? "var(--muted, #64748b)" : "var(--text, #111827)", textDecoration: checked ? "line-through" : "none" }}>{labelValue(item.name, "Unnamed item")}</span>
+                  <span style={{ display: "block", ...mutedStyle, marginTop: 3 }}>{quantity} {labelValue(item.unit, "unit")} · saved price</span>
                 </span>
                 <span style={{ textAlign: "right", flex: "0 0 auto" }}>
                   <span style={{ display: "block", fontWeight: 700, color: checked ? "#64748b" : "var(--text, #111827)", textDecoration: checked ? "line-through" : "none" }}>{formatCurrency(total)}</span>
