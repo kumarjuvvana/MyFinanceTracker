@@ -173,7 +173,7 @@ button{cursor:pointer}
 .database-connection-row>div:first-child{min-width:0}
 .database-connection-row strong{overflow-wrap:anywhere}
 .database-connection-row p{margin:5px 0 0;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
-.database-connection-row>.table-actions{flex:none}
+.database-connection-row>.table-actions{flex:none}.database-connection-entry{padding:8px 0 14px;border-top:1px solid var(--border)}.database-connection-entry:first-child{border-top:0}.database-connection-entry .database-connection-row{border:0;padding:8px 4px 12px}.database-connection-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;padding:0 4px}.database-connection-meta>div{display:grid;gap:4px;min-width:0;padding:9px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}.database-connection-meta span{color:var(--muted);font-size:10px;font-weight:600;letter-spacing:.02em}.database-connection-meta strong,.database-connection-meta code{font-size:11px;overflow-wrap:anywhere;word-break:break-word}.database-connection-meta code{font-family:Consolas,monospace}.database-connection-meta .database-connection-uri{grid-column:1/-1}.app-shell.dark .database-connection-meta>div{background:var(--surface-subtle,#202720)}
 .database-storage-section{padding-top:14px;border-top:1px solid var(--border)}
 .gmail-authorization{display:grid;justify-items:start;gap:12px;margin:12px 0}
 .gmail-authorization .alert{margin:0}
