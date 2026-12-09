@@ -4,7 +4,7 @@ import { Badge, Button, Card, DateInput, EmptyState, Field, Input, Modal, Record
 import { loadExternalShoppingPayments, type ExternalShoppingPayment } from "../lib/shoppingCashflow";
 import { today } from "../lib/data";
 
-const SHOPPING_CATEGORIES = ["Groceries","Vegetables","Fruits","Food & Tiffins","Coffees & Teas","Coffee Mixures","Water & SoftDrinks","Bakery Products","Shopping-Clothes","Pickles","Curries","ICE  Creams"] as const;
+const SHOPPING_CATEGORIES = ["Groceries","Vegetables","Fruits","Food & Tiffins","Coffees & Teas","Coffee Mixures","Water & SoftDrinks","Bakery Products","Shopping-Clothes","Pickles","Curries","ICE  Creams","Self Care & Grooming","Electricals","Constructions","Medicine"] as const;
 type PaymentDraft = { id?: string; date: string; traderName: string; category: string; amount: string; notes: string };
 type TripGroup = { id: string; date: string; store: string; payments: ExternalShoppingPayment[]; total: number };
 function money(value: number, currency = "INR") { try { return new Intl.NumberFormat("en-IN",{style:"currency",currency,maximumFractionDigits:2}).format(value); } catch { return value.toFixed(2); } }
@@ -20,12 +20,12 @@ export function ExternalShoppingTripsPage() {
   const [notice,setNotice] = useState("");
   const [refreshVersion,setRefreshVersion] = useState(0);
   const [search,setSearch] = useState(saved.search ?? "");
-  const [storeFilter,setStoreFilter] = useState(saved.storeFilter ?? "All shops");
+  const [storeFilter,setStoreFilter] = useState(saved.storeFilter === "All stores" ? "All shops" : saved.storeFilter ?? "All shops");
   const [categoryFilter,setCategoryFilter] = useState(saved.categoryFilter ?? "All categories");
   const [from,setFrom] = useState(saved.from ?? "");
   const [to,setTo] = useState(saved.to ?? "");
-  const [groupBy,setGroupBy] = useState(saved.groupBy ?? "date");
-  const [sortBy,setSortBy] = useState(saved.sortBy ?? "date-newest");
+  const [groupBy,setGroupBy] = useState(saved.groupBy === "store" ? "shop" : ["date","month","shop","none"].includes(saved.groupBy ?? "") ? saved.groupBy! : "date");
+  const [sortBy,setSortBy] = useState(saved.sortBy === "store" ? "shop" : saved.sortBy === "total-highest" ? "amount-highest" : ["date-newest","date-oldest","shop","amount-highest"].includes(saved.sortBy ?? "") ? saved.sortBy! : "date-newest");
   const [view,setView] = useState<RecordViewMode>(saved.view==="grid"||saved.view==="list"||saved.view==="table" ? saved.view : "table");
   const [editor,setEditor] = useState<PaymentDraft|null>(null);
   const [expanded,setExpanded] = useState<string[]>([]);
@@ -45,7 +45,8 @@ export function ExternalShoppingTripsPage() {
   const shops = useMemo(() => [...new Set(eligible.map((p) => p.traderName||p.payee||"Unknown shop"))].sort((a,b)=>a.localeCompare(b)),[eligible]);
   const trips = useMemo(() => {
     const grouped = new Map<string,TripGroup>();
-    for(const p of eligible) {
+    const categoryPayments = categoryFilter === "All categories" ? eligible : eligible.filter((p) => p.category === categoryFilter);
+    for(const p of categoryPayments) {
       const store=p.traderName||p.payee||"Unknown shop", id=`${p.date}::${store.toLocaleLowerCase()}`;
       const group=grouped.get(id)??{id,date:p.date,store,payments:[],total:0};
       group.payments.push(p); group.total+=p.amount; grouped.set(id,group);
