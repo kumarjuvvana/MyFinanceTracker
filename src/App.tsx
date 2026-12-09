@@ -1432,7 +1432,6 @@ function ExternalShoppingListPage() {
   const panelStyle: CSSProperties = { background: "var(--surface, #fff)", border: "1px solid var(--border, #e5e7eb)", borderRadius: 12, padding: 12, minWidth: 0 };
   const mutedStyle: CSSProperties = { color: "var(--muted, #6b7280)", fontSize: 12 };
   const amountStyle: CSSProperties = { fontSize: 18, fontWeight: 700, letterSpacing: "-.03em", marginTop: 3 };
-  const buttonStyle: CSSProperties = { border: "1px solid var(--border, #d1d5db)", background: "var(--surface, #fff)", color: "var(--text, #111827)", borderRadius: 8, width: 34, height: 34, padding: 0, display: "grid", placeItems: "center", cursor: "pointer", flex: "0 0 auto" };
   const dateLabel = (value: unknown) => {
     const raw = labelValue(value);
     if (!raw) return "Date not set";
