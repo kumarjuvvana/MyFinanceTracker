@@ -249,7 +249,7 @@ export default async function financeSourceHandler(request: ApiRequest, response
         !category || category.length > 120 || !traderName || traderName.length > 160 ||
         method.length > 80 || account.length > 160 || notes.length > 5000 ||
         (currency !== null && !/^[A-Z]{3}$/.test(currency)) || (type !== null && (!type || type.length > 60)) || (status !== null && (!status || status.length > 60)) ||
-        (quantity !== null && (!Number.isFinite(quantity) || quantity < 0 || quantity > 1000000)) || unit.length > 40) {
+        (quantity !== null && (!Number.isFinite(quantity) || quantity < 0 || quantity > 1000000)) || (unit !== null && unit.length > 40)) {
         respond(response, 400, { error: "Enter a valid date, non-negative amount, currency, category, payee / trader, type and status. Notes may contain up to 5,000 characters." }); return;
       }
       let paymentClient: pg.PoolClient | undefined;
