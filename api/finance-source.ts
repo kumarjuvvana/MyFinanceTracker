@@ -88,7 +88,6 @@ const DATASETS = {
   shopping_lists: {
     from: "public.shopping_lists l",
     date: "l.planned_date",
-    userId: "i.user_id",
     userId: "l.user_id",
     select: `l.id::text as id, l.user_id::text as "userId", l.planned_date::text as date,
              l.title, l.tentative_amount::text as "tentativeAmount"`,
@@ -98,6 +97,7 @@ const DATASETS = {
     from: `public.shopping_items i
            join public.shopping_lists l on l.id = i.list_id and l.user_id = i.user_id`,
     date: "l.planned_date",
+    userId: "i.user_id",
     select: `i.id::text as id, i.user_id::text as "userId", i.list_id::text as "listId",
              l.planned_date::text as date, i.name, i.quantity::text as quantity, i.unit,
              i.price::text as price, i.is_purchased as "isPurchased", i.sort_order as "sortOrder"`,
