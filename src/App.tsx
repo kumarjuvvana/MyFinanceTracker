@@ -9,6 +9,7 @@ import {
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
 import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPage";
+import { ExternalPaymentHistoryPage } from "./components/ExternalPaymentHistoryPage";
 import { ExerciseBarChart, ExerciseConsistencyCalendar } from "./components/MorningExerciseAnalytics";
 import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
 import { PdfDocumentViewer } from "./components/PdfDocumentViewer";
@@ -1668,98 +1669,6 @@ function TripEditor({ initial, onClose, onSave }: { initial: ShoppingTrip; onClo
     <Field label="Store"><Input required maxLength={120} value={store} onChange={(event) => setStore(event.target.value)} /></Field>
     <Field className="full" label="Notes"><textarea className="field textarea" rows={3} maxLength={5000} value={notes} onChange={(event) => setNotes(event.target.value)} /></Field>
   </div><div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">Save changes</Button></div></form></Modal>;
-}
-
-function PurchaseEditor({ initial, onClose, onSave }: { initial: Purchase; onClose: () => void; onSave: (purchase: Omit<Purchase, "id">) => void }) {
-  const [form, setForm] = useState({
-    itemId: initial.itemId, itemName: initial.itemName, category: initial.category, quantity: initial.quantity,
-    unit: initial.unit, price: initial.price, date: initial.date, store: initial.store,
-  });
-  const [error, setError] = useState("");
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!form.itemName.trim() || !form.unit.trim() || !form.store.trim() || !form.date ||
-      !Number.isFinite(form.quantity) || form.quantity <= 0 || !Number.isFinite(form.price) || form.price < 0) {
-      setError("Enter an item, store, date, positive quantity, and non-negative price.");
-      return;
-    }
-    onSave({ ...form, itemName: form.itemName.trim(), unit: form.unit.trim(), store: form.store.trim() });
-  }
-  return <Modal title={`Edit purchase · ${initial.itemName}`} onClose={onClose}><form onSubmit={submit}><div className="form-grid">
-    <Field className="full" label="Item"><Input required maxLength={120} value={form.itemName} onChange={(event) => setForm({ ...form, itemName: event.target.value })} /></Field>
-    <Field label="Category"><Select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value as Category })}>{CATEGORIES.map((entry) => <option key={entry}>{entry}</option>)}</Select></Field>
-    <Field label="Quantity"><Input required type="number" min="0.01" step="any" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: Number(event.target.value) })} /></Field>
-    <Field label="Unit"><Input required maxLength={40} value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} /></Field>
-    <Field label="Paid"><Input required type="number" min="0" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: Number(event.target.value) })} /></Field>
-    <Field label="Date"><DateInput required value={form.date} onValueChange={(date) => setForm({ ...form, date })} /></Field>
-    <Field className="full" label="Store"><Input required maxLength={120} value={form.store} onChange={(event) => setForm({ ...form, store: event.target.value })} /></Field>
-  </div>{error && <div className="alert alert-error" role="alert">{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">Save changes</Button></div></form></Modal>;
-}
-
-function PurchaseHistory({ data, onSave, onCopy, onDelete }: { data: TrackerData; onSave: (purchase: Purchase) => void; onCopy: (purchase: Purchase) => void; onDelete: (purchase: Purchase) => void }) {
-  const savedView = useSavedScreenView("purchase-history");
-  const formatCurrency = useCurrencyFormatter();
-  const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [store, setStore] = useState(() => savedView.storeFilter ?? "All stores");
-  const [category, setCategory] = useState(() => savedView.categoryFilter ?? "All categories");
-  const [from, setFrom] = useState(() => savedView.from ?? "");
-  const [to, setTo] = useState(() => savedView.to ?? "");
-  const [sortBy, setSortBy] = useState(() => savedScreenSetting(savedView, "sortBy", "date-newest", ["date-newest", "date-oldest", "item", "price-highest"]));
-  const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "date", ["date", "month", "store", "category", "none"]));
-  const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
-  const [pageSize, setPageSize] = useState(() => savedPageSize(savedView));
-  const [page, setPage] = useState(0);
-  const [groupsExpanded, setGroupsExpanded] = useState(false);
-  const [groupExpansionRevision, setGroupExpansionRevision] = useState(0);
-  const [editing, setEditing] = useState<Purchase | null>(null);
-  const stores = [...new Set(data.purchases.map((purchase) => purchase.store))].sort();
-  const purchases = [...data.purchases].filter((purchase) => (!search || `${purchase.itemName} ${purchase.category} ${purchase.store}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) && (store === "All stores" || purchase.store === store) && (category === "All categories" || purchase.category === category) && (!from || purchase.date >= from) && (!to || purchase.date <= to)).sort((a, b) =>
-    sortBy === "date-oldest" ? a.date.localeCompare(b.date) :
-      sortBy === "item" ? a.itemName.localeCompare(b.itemName) || b.date.localeCompare(a.date) :
-        sortBy === "price-highest" ? b.price - a.price || b.date.localeCompare(a.date) : b.date.localeCompare(a.date));
-  const currentPage = Math.min(page, Math.max(0, Math.ceil(purchases.length / pageSize) - 1));
-  const pagePurchases = pageRecords(purchases, currentPage, pageSize);
-  const total = purchases.reduce((sum, purchase) => sum + purchase.price, 0);
-  const purchaseGroupKey = (purchase: Purchase) => groupBy === "store" ? purchase.store : groupBy === "category" ? purchase.category : groupBy === "month" ? monthKey(purchase.date) : purchase.date;
-  const purchaseGroups = groupBy === "none" ? [] : [...new Set(pagePurchases.map(purchaseGroupKey))].map((key) => ({
-    key,
-    title: groupBy === "month"
-      ? new Date(`${key}-01T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })
-      : groupBy === "date" ? `Purchases · ${dateLabel(key)}` : key,
-    records: pagePurchases.filter((purchase) => purchaseGroupKey(purchase) === key),
-  }));
-  function setPurchaseGroupsExpanded(expanded: boolean) {
-    setGroupsExpanded(expanded);
-    setGroupExpansionRevision((revision) => revision + 1);
-  }
-  const renderPurchases = (records: Purchase[]) => view === "table"
-    ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Date</th><th>Item</th><th>Store</th><th>Category</th><th>Quantity</th><th>Paid</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{records.map((purchase) => <tr key={purchase.id}><td data-label="Date">{dateLabel(purchase.date)}</td><td data-label="Item"><div className="table-primary">{purchase.itemName}</div></td><td data-label="Store">{purchase.store}</td><td data-label="Category"><Badge>{purchase.category}</Badge></td><td data-label="Quantity">{purchase.quantity} {purchase.unit}</td><td data-label="Paid" className="table-total">{formatCurrency(purchase.price)}</td><td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit purchase ${purchase.itemName}`} onClick={() => setEditing(purchase)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy purchase ${purchase.itemName}`} onClick={() => onCopy(purchase)}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive purchase ${purchase.itemName}`} onClick={() => onDelete(purchase)}><Archive size={14} /></button></div></td></tr>)}</tbody></table></Card>
-    : <div className={`purchase-history-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{records.map((purchase) => <Card className="purchase-history-card" key={purchase.id}><div className="purchase-history-card-head"><div><div className="table-primary">{purchase.itemName}</div><div className="table-secondary">{dateLabel(purchase.date)} · {purchase.store}</div></div><strong className="table-total">{formatCurrency(purchase.price)}</strong></div><div className="purchase-history-card-meta"><Badge>{purchase.category}</Badge><span>{purchase.quantity} {purchase.unit}</span></div><div className="table-actions"><button className="icon-button" aria-label={`Edit purchase ${purchase.itemName}`} onClick={() => setEditing(purchase)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy purchase ${purchase.itemName}`} onClick={() => onCopy(purchase)}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive purchase ${purchase.itemName}`} onClick={() => onDelete(purchase)}><Archive size={14} /></button></div></Card>)}</div>;
-  return <><PageHeading eyebrow="A record of the good stuff" title="Purchase history" subtitle="Everything you've brought home, in one place." />
-    <div className="toolbar filter-toolbar shopping-filter-toolbar">
-      <div className="search-wrap"><Search size={15} /><Input placeholder="Search items, stores, categories..." aria-label="Search purchases" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} /></div>
-      <div className="shopping-quick-filters">
-        <Field label="Store"><Select aria-label="Filter purchases by store" value={store} onChange={(event) => { setStore(event.target.value); setPage(0); }}><option>All stores</option>{stores.map((name) => <option key={name}>{name}</option>)}</Select></Field>
-        <Field label="Category"><Select aria-label="Filter purchases by category" value={category} onChange={(event) => { setCategory(event.target.value); setPage(0); }}><option>All categories</option>{CATEGORIES.map((entry) => <option key={entry}>{entry}</option>)}</Select></Field>
-        <Field className="shopping-group-control" label="Group by"><Select aria-label="Group purchases" value={groupBy} onChange={(event) => { setGroupBy(event.target.value); setPage(0); }}><option value="date">Date</option><option value="month">Month</option><option value="store">Store</option><option value="category">Category</option><option value="none">No grouping</option></Select></Field>
-      </div>
-      <FilterDrawer label="Apply filters" activeCount={[Boolean(from), Boolean(to), sortBy !== "date-newest"].filter(Boolean).length}>
-        <Field label="From date"><DateInput className="filter-date" aria-label="From date" value={from} onValueChange={setFrom} max={to || undefined} /></Field>
-        <Field label="To date"><DateInput className="filter-date" aria-label="To date" min={from || undefined} value={to} onValueChange={setTo} /></Field>
-        <Field label="Sort by"><Select aria-label="Sort purchases" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="date-newest">Date (newest)</option><option value="date-oldest">Date (oldest)</option><option value="item">Item (A–Z)</option><option value="price-highest">Paid (highest)</option></Select></Field>
-      </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label="Purchase history" screen="purchase-history" settings={{ search, storeFilter: store, categoryFilter: category, from, to, sortBy, groupBy, pageSize: String(pageSize) }} />
-      <Badge>{purchases.length} records</Badge>
-    </div>
-    <div className="history-summary"><span className="section-description" style={{ margin: 0 }}>{purchases.length} {purchases.length === 1 ? "purchase" : "purchases"} found</span><strong>Total · {formatCurrency(total)}</strong></div>
-    {purchases.length > 0 && <ReportPagination count={purchases.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} className="shopping-pagination" />}
-    {purchases.length ? <>
-      {groupBy !== "none" && <div className="record-group-actions"><Button type="button" size="sm" variant="outline" onClick={() => setPurchaseGroupsExpanded(true)}>Show all</Button><Button type="button" size="sm" variant="outline" onClick={() => setPurchaseGroupsExpanded(false)}>Hide all</Button></div>}
-      {groupBy === "none" ? renderPurchases(pagePurchases) : <div className="record-date-groups">{purchaseGroups.map((group) => <DevotionalRecordGroup key={`${groupBy}:${group.key}`} title={group.title} count={group.records.length} expandAll={groupsExpanded} expansionRevision={groupExpansionRevision}>{renderPurchases(group.records)}</DevotionalRecordGroup>)}</div>}
-    </> : <Card className="table-card"><EmptyState icon={<Search size={18} />} title="No purchases match" description="Try adjusting the dates, store, category or item search." /></Card>}
-    {purchases.length > 0 && <ReportPagination count={purchases.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} className="shopping-pagination" />}
-    {editing && <PurchaseEditor key={editing.id} initial={editing} onClose={() => setEditing(null)} onSave={(purchase) => { onSave({ ...purchase, id: editing.id, ...(editing.tripId ? { tripId: editing.tripId } : {}) }); setEditing(null); }} />}
-  </>;
 }
 
 function PriceHistory({ data }: { data: TrackerData }) {
@@ -20292,36 +20201,6 @@ export default function App() {
       };
     });
   }
-  function savePurchase(purchase: Purchase) {
-    update((previous) => ({
-      ...previous,
-      purchases: (previous.purchases ?? []).map((entry) => entry.id === purchase.id ? purchase : entry),
-    }));
-  }
-  function copyPurchase(purchase: Purchase) {
-    const standalonePurchase = { ...purchase, id: createId(), itemName: copyLabel(purchase.itemName, 160) };
-    delete standalonePurchase.tripId;
-    update((previous) => ({ ...previous, purchases: [standalonePurchase, ...previous.purchases] }));
-  }
-  function archivePurchase(purchase: Purchase) {
-    if (!window.confirm(`Move the purchase of "${purchase.itemName}" to the archive?`)) return;
-    update((previous) => {
-      const linkedTrip = purchase.tripId ? previous.trips.find((trip) => trip.id === purchase.tripId) : undefined;
-      const snapshot: ArchiveSnapshot = {
-        purchases: [purchase],
-        ...(linkedTrip ? { trips: [{ ...linkedTrip, purchaseIds: [purchase.id] }] } : {}),
-      };
-      return {
-        ...withArchivedRecord(previous, `Purchase: ${purchase.itemName}`, snapshot),
-        purchases: previous.purchases.filter((entry) => entry.id !== purchase.id),
-        trips: linkedTrip
-          ? previous.trips.map((trip) => trip.id === linkedTrip.id
-            ? { ...trip, purchaseIds: trip.purchaseIds.filter((id) => id !== purchase.id) }
-            : trip)
-          : previous.trips,
-      };
-    });
-  }
   function saveReminder(reminder: Omit<Reminder, "id">, id?: string) {
     update((previous) => ({
       ...previous,
@@ -21132,7 +21011,7 @@ export default function App() {
     "Global search": <GlobalSearchPage data={data} documentModulesData={documentModulesData} query={globalSearchQuery} selectedKey={selectedSearchResultKey} onQueryChange={updateGlobalSearchQuery} onSelect={selectSearchResult} onGoToPage={changePage} />,
     "Shopping list": <ExternalShoppingListPage />,
     "Shopping trips": <ExternalShoppingTripsPage />,
-    "Purchase history": <PurchaseHistory data={data} onSave={savePurchase} onCopy={copyPurchase} onDelete={archivePurchase} />,
+    "Purchase history": <ExternalPaymentHistoryPage />,
     "Price history": <PriceHistory data={data} />,
     Reports: <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Reports & Analytics": <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
