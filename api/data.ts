@@ -492,7 +492,11 @@ export default async function dataHandler(request: ApiRequest, response: ApiResp
 
   try {
     if (request.method === "GET") {
-      if (requestUrl.searchParams.get("resource") === "database-connection-registry") {\n        respond(response, 200, { records: await loadDatabaseConnectionRegistry() });\n        return;\n      }\n      if (requestUrl.searchParams.get("resource") === "database-connection-vault") {
+      if (requestUrl.searchParams.get("resource") === "database-connection-registry") {
+        respond(response, 200, { records: await loadDatabaseConnectionRegistry() });
+        return;
+      }
+      if (requestUrl.searchParams.get("resource") === "database-connection-vault") {
         respond(response, 200, { vault: await loadDatabaseConnectionVault() });
         return;
       }
