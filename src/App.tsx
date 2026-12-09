@@ -1474,12 +1474,25 @@ function ExternalShoppingListPage() {
         const planned = numberValue(list.tentativeAmount);
         const isOpen = expanded[listId] ?? true;
         return <section key={listId} className="external-shopping-panel" style={{ ...panelStyle, display: "grid", gap: 10 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+          <div
+            className="external-shopping-header"
+            role="button"
+            tabIndex={0}
+            aria-expanded={isOpen}
+            aria-label={(isOpen ? "Collapse " : "Expand ") + labelValue(list.title, "shopping list")}
+            onClick={() => setExpanded((current) => ({ ...current, [listId]: !isOpen }))}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                setExpanded((current) => ({ ...current, [listId]: !isOpen }));
+              }
+            }}
+          >
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 17, fontWeight: 700 }}>{labelValue(list.title, "Untitled shopping list")}</div>
-              <div style={{ ...mutedStyle, marginTop: 5 }}>Planned date: {dateLabel(list.date)} · {selected.length}/{listItems.length} picked up</div>
+              <div style={{ fontSize: 15, fontWeight: 700 }}>{labelValue(list.title, "Untitled shopping list")}</div>
+              <div style={{ ...mutedStyle, marginTop: 3 }}>Planned date: {dateLabel(list.date)} · {selected.length}/{listItems.length} picked up</div>
             </div>
-            <button type="button" className="external-shopping-toggle" style={buttonStyle} aria-label={isOpen ? "Collapse shopping list" : "Expand shopping list"} title={isOpen ? "Collapse list" : "Expand list"} aria-expanded={isOpen} onClick={() => setExpanded((current) => ({ ...current, [listId]: !isOpen }))}><ChevronDown size={17} className={isOpen ? "is-expanded" : ""} /></button>
+            <ChevronDown size={17} className={"external-shopping-chevron" + (isOpen ? " is-expanded" : "")} />
           </div>
           <div className="external-shopping-summary" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(125px,1fr))", gap: 8 }}>
             <div className="external-shopping-summary-card" style={{ background: "var(--subtle-surface, #f8fafc)", borderRadius: 9, padding: 9 }}><div style={mutedStyle}>Planned budget</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(planned)}</div></div>
