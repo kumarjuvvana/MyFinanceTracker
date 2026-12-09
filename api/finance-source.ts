@@ -103,6 +103,17 @@ const DATASETS = {
              i.price::text as price, i.is_purchased as "isPurchased", i.sort_order as "sortOrder"`,
     order: "l.planned_date desc nulls last, i.sort_order, i.id",
   },
+  product_price_logs: {
+    from: "public.product_price_logs p",
+    date: "p.price_date",
+    userId: "p.user_id",
+    select: `p.id::text as id, p.user_id::text as "userId", p.product_name as "productName",
+             p.price_date::text as "priceDate", p.total_price::text as "totalPrice", p.currency,
+             p.category, p.brand_name as "brandName", p.shop_name as "shopName",
+             p.quantity::text as quantity, p.unit, p.unit_price::text as "unitPrice",
+             p.source, p.payment_id::text as "paymentId", p.notes`,
+    order: "p.price_date desc, p.product_name, p.id",
+  },
 } satisfies Record<string, DatasetQuery>;
 
 type FinanceDataset = keyof typeof DATASETS;
@@ -227,6 +238,101 @@ export default async function financeSourceHandler(request: ApiRequest, response
     if (!body || typeof body !== "object" || Array.isArray(body)) { respond(response, 400, { error: "Provide a valid external finance write request." }); return; }
     const input = body as Record<string, unknown>;
     const action = typeof input.action === "string" ? input.action : "";
+    if (action === "createProductPriceLog" || action === "updateProductPriceLog" || action === "deleteProductPriceLog") {
+      const recordId = typeof input.recordId === "string" ? input.recordId.trim() : "";
+      if (action !== "createProductPriceLog" && (!recordId || recordId.length > 128)) {
+        respond(response, 400, { error: "Provide a valid external price record ID." }); return;
+      }
+      let priceClient: pg.PoolClient | undefined;
+      let priceTransactionOpen = false;
+      try {
+        priceClient = await sourcePool().connect();
+        await priceClient.query("begin");
+        priceTransactionOpen = true;
+        const userId = sourceUserId();
+        if (action === "deleteProductPriceLog") {
+          const deleted = await priceClient.query(
+            `delete from public.product_price_logs where id::text = $1 and user_id = $2::uuid returning id::text as id`,
+            [recordId, userId],
+          );
+          if (deleted.rowCount !== 1) {
+            await priceClient.query("rollback"); priceTransactionOpen = false;
+            respond(response, 404, { error: "The external product price record was not found for this account." }); return;
+          }
+          await priceClient.query("commit"); priceTransactionOpen = false;
+          respond(response, 200, { deletedId: deleted.rows[0].id }); return;
+        }
+        const productName = typeof input.productName === "string" ? input.productName.trim() : "";
+        const priceDate = typeof input.priceDate === "string" ? input.priceDate.trim() : "";
+        let parsedDate: string | null = null;
+        try { parsedDate = dateParameter(priceDate); } catch { parsedDate = null; }
+        const totalPrice = Number(input.totalPrice);
+        const currency = typeof input.currency === "string" ? input.currency.trim().toUpperCase() : "INR";
+        const optionalText = (key: string, max: number): string | null => {
+          const value = input[key];
+          if (value === undefined || value === null || value === "") return null;
+          return typeof value === "string" ? value.trim().slice(0, max) || null : null;
+        };
+        const optionalNumber = (key: string): number | null => {
+          const value = input[key];
+          if (value === undefined || value === null || value === "") return null;
+          const parsed = Number(value);
+          return Number.isFinite(parsed) && parsed >= 0 ? parsed : Number.NaN;
+        };
+        const category = optionalText("category", 120);
+        const brandName = optionalText("brandName", 160);
+        const shopName = optionalText("shopName", 160);
+        const quantity = optionalNumber("quantity");
+        const unit = optionalText("unit", 40);
+        const unitPrice = optionalNumber("unitPrice");
+        const source = optionalText("source", 80) ?? "manual";
+        const paymentId = optionalText("paymentId", 64);
+        const notes = optionalText("notes", 5000);
+        const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+        if (!productName || productName.length > 160 || !parsedDate || !Number.isFinite(totalPrice) ||
+          totalPrice < 0 || totalPrice > 100000000 || !/^[A-Z]{3}$/.test(currency) ||
+          Number.isNaN(quantity) || Number.isNaN(unitPrice) || (paymentId !== null && !uuidPattern.test(paymentId))) {
+          await priceClient.query("rollback"); priceTransactionOpen = false;
+          respond(response, 400, { error: "Enter a valid product, date, total price, currency, optional quantity and unit price. Payment reference must be a UUID." }); return;
+        }
+        const result = action === "updateProductPriceLog"
+          ? await priceClient.query(
+              `update public.product_price_logs set product_name=$1, price_date=$2::date, total_price=$3::numeric,
+                 currency=$4, category=$5, brand_name=$6, shop_name=$7, quantity=$8::numeric, unit=$9,
+                 unit_price=$10::numeric, source=$11, payment_id=$12::uuid, notes=$13, updated_at=now()
+               where id::text=$14 and user_id=$15::uuid
+               returning id::text as id, product_name as "productName", price_date::text as "priceDate",
+                 total_price::text as "totalPrice", currency, category, brand_name as "brandName",
+                 shop_name as "shopName", quantity::text as quantity, unit, unit_price::text as "unitPrice",
+                 source, payment_id::text as "paymentId", notes`,
+              [productName, parsedDate, totalPrice, currency, category, brandName, shopName, quantity, unit, unitPrice, source, paymentId, notes, recordId, userId],
+            )
+          : await priceClient.query(
+              `insert into public.product_price_logs
+                 (user_id, product_name, price_date, total_price, currency, category, brand_name, shop_name,
+                  quantity, unit, unit_price, source, payment_id, notes)
+               values ($1::uuid,$2,$3::date,$4::numeric,$5,$6,$7,$8,$9::numeric,$10,$11::numeric,$12,$13::uuid,$14)
+               returning id::text as id, product_name as "productName", price_date::text as "priceDate",
+                 total_price::text as "totalPrice", currency, category, brand_name as "brandName",
+                 shop_name as "shopName", quantity::text as quantity, unit, unit_price::text as "unitPrice",
+                 source, payment_id::text as "paymentId", notes`,
+              [userId, productName, parsedDate, totalPrice, currency, category, brandName, shopName, quantity, unit, unitPrice, source, paymentId, notes],
+            );
+        if (action === "updateProductPriceLog" && result.rowCount !== 1) {
+          await priceClient.query("rollback"); priceTransactionOpen = false;
+          respond(response, 404, { error: "The external product price record was not found for this account." }); return;
+        }
+        await priceClient.query("commit"); priceTransactionOpen = false;
+        respond(response, action === "createProductPriceLog" ? 201 : 200, { record: result.rows[0] });
+      } catch (caught) {
+        if (priceClient && priceTransactionOpen) { try { await priceClient.query("rollback"); } catch { /* preserve original error */ } }
+        const code = typeof caught === "object" && caught !== null && "code" in caught && typeof caught.code === "string" ? caught.code : "unknown";
+        console.error("External product price history write failed:", code);
+        const safeCode = /^[A-Z0-9_]+$/.test(code) ? code : "unknown";
+        respond(response, 503, { error: databaseFailureHint(safeCode) + " (code: " + safeCode + ")" });
+      } finally { priceClient?.release(); }
+      return;
+    }
     if (action === "updatePayment" || action === "createPayment") {
       const paymentId = typeof input.paymentId === "string" ? input.paymentId.trim() : "";
       const dateText = typeof input.date === "string" ? input.date.trim() : "";
