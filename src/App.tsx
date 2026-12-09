@@ -833,10 +833,11 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
   const monthly = monthlyShoppingPayments.reduce((sum, payment) => sum + payment.amount, 0);
   const daily = currencyShoppingPayments.filter((payment) => payment.date === today()).reduce((sum, payment) => sum + payment.amount, 0);
   const pendingExternalItems = externalShopping.items.filter((item) => item.isPurchased !== true);
+  // External shopping item.price is already the saved total estimate for that item.
+  // Do not multiply it by quantity again; that would inflate gram/ml-based items.
   const pendingValue = pendingExternalItems.reduce((sum, item) => {
     const price = Number(item.price);
-    const quantity = Number(item.quantity);
-    return sum + (Number.isFinite(price) && price >= 0 ? price : 0) * (Number.isFinite(quantity) && quantity > 0 ? quantity : 1);
+    return sum + (Number.isFinite(price) && price >= 0 ? price : 0);
   }, 0);
   const openListIds = new Set(pendingExternalItems.map((item) => String(item.listId ?? "")).filter(Boolean));
   const shoppingTrend = Array.from({ length: 6 }, (_, index) => {
