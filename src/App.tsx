@@ -9,6 +9,7 @@ import {
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
 import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPage";
+import { ExternalPaymentHistoryPage } from "./components/ExternalPaymentHistoryPage";
 import { ExerciseBarChart, ExerciseConsistencyCalendar } from "./components/MorningExerciseAnalytics";
 import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
 import { PdfDocumentViewer } from "./components/PdfDocumentViewer";
@@ -21132,7 +21133,7 @@ export default function App() {
     "Global search": <GlobalSearchPage data={data} documentModulesData={documentModulesData} query={globalSearchQuery} selectedKey={selectedSearchResultKey} onQueryChange={updateGlobalSearchQuery} onSelect={selectSearchResult} onGoToPage={changePage} />,
     "Shopping list": <ExternalShoppingListPage />,
     "Shopping trips": <ExternalShoppingTripsPage />,
-    "Purchase history": <PurchaseHistory data={data} onSave={savePurchase} onCopy={copyPurchase} onDelete={archivePurchase} />,
+    "Purchase history": <ExternalPaymentHistoryPage />,
     "Price history": <PriceHistory data={data} />,
     Reports: <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Reports & Analytics": <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
