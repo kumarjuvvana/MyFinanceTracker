@@ -99,12 +99,12 @@ export function parseExternalShoppingPayment(value: unknown): ExternalShoppingPa
   const type = textValue(row.type);
   const status = textValue(row.status);
   const unit = textValue(row.unit);
-  const notes = textValue(row.notes);
-  const method = textValue(row.method);
-  const account = textValue(row.account);
+  const notes = textValue(row.notes) ?? "";
+  const method = textValue(row.method) ?? "";
+  const account = textValue(row.account) ?? "";
   const quantity = quantityValue(row.quantity);
   if (!id || !date || !isDate(date) || amount === null || currency === null || category === null ||
-    payee === null || traderName === null || type === null || status === null || unit === null || notes === null || method === null || account === null ||
+    payee === null || traderName === null || type === null || status === null || unit === null ||
     (row.quantity !== null && row.quantity !== undefined && quantity === null)) {
     throw new Error("The external shopping source returned a payment with missing or invalid fields.");
   }
