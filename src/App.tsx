@@ -1558,6 +1558,8 @@ function ExternalShoppingListPage() {
                 </span>
               </label>;
             })}
+            <PaginationControls page={currentItemPage} pageSize={itemPageSize} total={listItems.length} onPageChange={(next) => setItemPages((current) => ({ ...current, [listId]: next }))} onPageSizeChange={(size) => { setItemPageSize(size); setItemPages((current) => ({ ...current, [listId]: 0 })); }} />
+            </>}
           </div>}
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", borderTop: "1px solid var(--border, #e5e7eb)", paddingTop: 12 }}>
             <span style={mutedStyle}>List total from item prices: <strong style={{ color: "var(--text, #111827)" }}>{formatCurrency(itemTotal)}</strong></span>
