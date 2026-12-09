@@ -30,6 +30,23 @@ function formatDatabaseValue(value: unknown): string {
   if (typeof value === "object") return JSON.stringify(value, null, 2) ?? String(value);
   return String(value);
 }
+function connectionDetails(profile: DatabaseConnectionProfile) {
+  try {
+    const uri = new URL(profile.connectionString);
+    const username = decodeURIComponent(uri.username);
+    const database = decodeURIComponent(uri.pathname.replace(/^\\/+/, "")) || "postgres";
+    const isPooler = uri.hostname.endsWith(".pooler.supabase.com");
+    const projectRef = uri.hostname.startsWith("db.")
+      ? uri.hostname.slice(3).split(".")[0]
+      : isPooler ? username.split(".").at(-1) ?? "" : "";
+    const account = username || "Not specified";
+    const maskedCredentials = username ? username + ":••••••••@" : "••••••••@";
+    const maskedUri = uri.protocol + "//" + maskedCredentials + uri.hostname + (uri.port ? ":" + uri.port : "") + "/" + database + (uri.searchParams.has("sslmode") ? "?sslmode=" + encodeURIComponent(uri.searchParams.get("sslmode") ?? "") : "");
+    return { account, host: uri.hostname, port: uri.port || "5432", database, projectRef, maskedUri };
+  } catch {
+    return { account: "Unavailable", host: "Unavailable", port: "—", database: "—", projectRef: "—", maskedUri: "Connection URI could not be parsed" };
+  }
+}
 
 export function DatabaseConnectionsPage() {
   const [vault, setVault] = useState<EncryptedVault | null>(null);
@@ -91,7 +108,7 @@ export function DatabaseConnectionsPage() {
     setStorageServiceRoleKey("");
     setStorageBucket("mydocumentsmanager-documents");
     setShowStorageServiceRoleKey(false);
-    setShowConnectionString(true);
+    setShowConnectionString(false);
     setTestedFingerprint("");
     setTestedStorageFingerprint("");
   }
@@ -249,7 +266,7 @@ export function DatabaseConnectionsPage() {
     setStorageServiceRoleKey(savedStorageServiceRoleKey);
     setStorageBucket(savedStorageBucket);
     setShowStorageServiceRoleKey(false);
-    setShowConnectionString(true);
+    setShowConnectionString(false);
     setTestedFingerprint(`${profile.connectionString.trim()}\n${profile.caCertificate.trim()}`);
     setTestedStorageFingerprint(savedStorageUrl && savedStorageServiceRoleKey
       ? `${savedStorageUrl.trim()}\n${savedStorageServiceRoleKey.trim()}\n${savedStorageBucket.trim()}`
@@ -323,8 +340,8 @@ export function DatabaseConnectionsPage() {
   }
 
   return <div className="database-connections-page">
-    <div className="page-head"><div><p className="eyebrow">Data & tools</p><h1 className="page-title">Database connections</h1><p className="page-subtitle">Save encrypted connection profiles and map them to modules for later integration.</p></div></div>
-    <div className="alert alert-warning"><Database size={15} style={{ flex: "none", marginTop: 1 }} /><span>These assignments do not change existing modules or move, overwrite, or delete their data. Database manager can connect to a saved profile directly; other modules need their own integration before using a profile. The app still needs its existing server settings to access this shared profile store.</span></div>
+    <div className="page-head"><div><p className="eyebrow">Data & tools</p><h1 className="page-title">Database connections manager</h1><p className="page-subtitle">Manage saved database accounts, connection endpoints, module assignments, and private Storage settings in one place.</p></div></div>
+    <div className="alert alert-warning"><Database size={15} style={{ flex: "none", marginTop: 1 }} /><span>This manager stores its encrypted profiles in the connected myfinance-tracker Supabase project. Module assignments are labels and do not move or rewrite module data. Database passwords, secret keys, and certificates remain encrypted; this inventory shows masked connection details only.</span></div>
     {error && <div className="alert alert-error" role="alert">{error}</div>}
     {notice && <div className="alert alert-success" role="status">{notice}</div>}
     {loading
@@ -356,10 +373,27 @@ export function DatabaseConnectionsPage() {
           </Card>
           <Card className="connector-card"><div className="card-head"><div><h2 className="section-title">Saved connection profiles</h2><p className="section-description">Assignments remain labels for other modules. Use Read tables to browse this database without changing any data.</p></div><Badge>{profiles.length}</Badge></div>
             {profiles.length
-              ? <div className="database-connection-list">{profiles.map((profile) => <div className="database-connection-row" key={profile.id}>
-                <div><strong>{profile.name}</strong><p>{profile.modules.length ? profile.modules.join(" · ") : "No modules assigned"}</p></div>
-                <div className="table-actions"><Button type="button" size="sm" variant="outline" disabled={busy || profileBrowseBusy} onClick={() => void browseProfile(profile)}>{profileBrowseBusy && browsingProfileId === profile.id ? "Reading..." : "Read tables"}</Button><button type="button" className="icon-button" aria-label={`Edit ${profile.name}`} title="Edit profile" disabled={busy || profileBrowseBusy} onClick={() => editProfile(profile)}><Pencil size={14} /></button><button type="button" className="icon-button" aria-label={`Remove ${profile.name}`} title="Remove profile without deleting database records" disabled={busy || profileBrowseBusy} onClick={() => void removeProfile(profile)}><Trash2 size={14} /></button></div>
-              </div>)}</div>
+              ? <div className="database-connection-list">{profiles.map((profile) => {
+                const details = connectionDetails(profile);
+                return <article className="database-connection-entry" key={profile.id}>
+                  <div className="database-connection-row">
+                    <div><strong>{profile.name}</strong><p>{profile.modules.length ? profile.modules.join(" · ") : "No modules assigned"}</p></div>
+                    <div className="table-actions"><Button type="button" size="sm" variant="outline" disabled={busy || profileBrowseBusy} onClick={() => void browseProfile(profile)}>{profileBrowseBusy && browsingProfileId === profile.id ? "Reading..." : "Read tables"}</Button><button type="button" className="icon-button" aria-label={`Edit ${profile.name}`} title="Edit profile" disabled={busy || profileBrowseBusy} onClick={() => editProfile(profile)}><Pencil size={14} /></button><button type="button" className="icon-button" aria-label={`Remove ${profile.name}`} title="Remove profile without deleting database records" disabled={busy || profileBrowseBusy} onClick={() => void removeProfile(profile)}><Trash2 size={14} /></button></div>
+                  </div>
+                  <div className="database-connection-meta">
+                    <div><span>Database account</span><strong>{details.account}</strong></div>
+                    <div><span>Host / endpoint</span><strong>{details.host}</strong></div>
+                    <div><span>Port</span><strong>{details.port}</strong></div>
+                    <div><span>Database</span><strong>{details.database}</strong></div>
+                    <div><span>Project reference</span><strong>{details.projectRef || "Not detected"}</strong></div>
+                    <div><span>CA certificate</span><strong>{profile.caCertificate ? "Configured · hidden" : "Not configured"}</strong></div>
+                    <div><span>Storage project</span><strong>{profile.storageUrl || "Not configured"}</strong></div>
+                    <div><span>Storage bucket</span><strong>{profile.storageBucket || "—"}</strong></div>
+                    <div><span>Storage secret</span><strong>{profile.storageServiceRoleKey ? "Configured · encrypted" : "Not configured"}</strong></div>
+                    <div className="database-connection-uri"><span>Connection string · password masked</span><code>{details.maskedUri}</code></div>
+                  </div>
+                </article>;
+              })}</div>
               : <EmptyState icon={<KeyRound size={18} />} title="No saved profiles" description="Test a connection above, assign module names, and save the first encrypted profile." />}
           </Card>
           {browsingProfileId && <Card className="database-browser"><div className="card-head"><div><h2 className="section-title">Read-only database browser</h2><p className="section-description">{profiles.find((profile) => profile.id === browsingProfileId)?.name ?? "Saved profile"} · public tables · up to 50 rows per page · passphrase is used only for this authenticated request</p></div><Badge tone="blue">Read only</Badge></div>
