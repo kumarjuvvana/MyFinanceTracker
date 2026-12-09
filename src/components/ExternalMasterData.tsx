@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Database, RefreshCw, Search, ShoppingBasket, Store } from "lucide-react";
 import "./ExternalMasterData.css";
+import { PaginationControls } from "./PaginationControls";
 
 type MasterProduct = {
   id: string;
@@ -65,6 +66,8 @@ export function ExternalMasterData() {
   const [productTotal, setProductTotal] = useState(0);
   const [storeTotal, setStoreTotal] = useState(0);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -107,7 +110,11 @@ export function ExternalMasterData() {
   const filteredStores = useMemo(() => stores.filter((entry) =>
     entry.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
   ), [stores, search]);
-  const count = tab === "products" ? productTotal : storeTotal;
+  const count = tab === "products" ? filteredProducts.length : filteredStores.length;
+  const pageCount = Math.max(1, Math.ceil(count / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visibleProducts = filteredProducts.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  const visibleStores = filteredStores.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
 
   return <section className="external-master">
     <header className="external-master-heading">
@@ -128,29 +135,30 @@ export function ExternalMasterData() {
     </div>
 
     <div className="external-master-tabs" role="tablist" aria-label="Master data screens">
-      <button type="button" role="tab" aria-selected={tab === "products"} className={tab === "products" ? "active" : ""} onClick={() => { setTab("products"); setSearch(""); }}>
+      <button type="button" role="tab" aria-selected={tab === "products"} className={tab === "products" ? "active" : ""} onClick={() => { setTab("products"); setSearch(""); setPage(0); }}>
         <ShoppingBasket size={16} /> Products <span>{productTotal}</span>
       </button>
-      <button type="button" role="tab" aria-selected={tab === "stores"} className={tab === "stores" ? "active" : ""} onClick={() => { setTab("stores"); setSearch(""); }}>
+      <button type="button" role="tab" aria-selected={tab === "stores"} className={tab === "stores" ? "active" : ""} onClick={() => { setTab("stores"); setSearch(""); setPage(0); }}>
         <Store size={16} /> Stores <span>{storeTotal}</span>
       </button>
     </div>
 
     <div className="external-master-toolbar">
-      <label><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={tab === "products" ? "Search products, categories or units…" : "Search stores…"} /></label>
-      <span>{count} external {tab}</span>
+      <label><Search size={15} /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} placeholder={tab === "products" ? "Search products, categories or units…" : "Search stores…"} /></label>
+      <span>{count} matching {tab} · {tab === "products" ? productTotal : storeTotal} total</span>
     </div>
 
     {error && <div className="external-master-error" role="alert">{error}</div>}
     {loading ? <div className="external-master-empty">Loading {tab} from Supabase…</div> :
       tab === "products" ? filteredProducts.length ? <div className="external-master-table-wrap"><table className="external-master-table">
         <thead><tr><th>Product</th><th>Category</th><th>Unit</th><th>Latest unit price</th><th>Last recorded</th><th>Price entries</th></tr></thead>
-        <tbody>{filteredProducts.map((entry) => <tr key={entry.id}><td><strong>{entry.name}</strong></td><td>{entry.category || "Uncategorized"}</td><td>{entry.unit || "—"}</td><td>{entry.unitPrice === null || entry.unitPrice === "" ? "—" : `${entry.currency || "INR"} ${Number(entry.unitPrice).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`}</td><td>{formatDate(entry.lastSeen)}</td><td>{Number(entry.priceEntries) || 1}</td></tr>)}</tbody>
+        <tbody>{visibleProducts.map((entry) => <tr key={entry.id}><td><strong>{entry.name}</strong></td><td>{entry.category || "Uncategorized"}</td><td>{entry.unit || "—"}</td><td>{entry.unitPrice === null || entry.unitPrice === "" ? "—" : `${entry.currency || "INR"} ${Number(entry.unitPrice).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`}</td><td>{formatDate(entry.lastSeen)}</td><td>{Number(entry.priceEntries) || 1}</td></tr>)}</tbody>
       </table></div> : <div className="external-master-empty">No products found in external price logs.</div>
       : filteredStores.length ? <div className="external-master-table-wrap"><table className="external-master-table">
         <thead><tr><th>Store</th><th>Last recorded</th><th>Price entries</th></tr></thead>
-        <tbody>{filteredStores.map((entry) => <tr key={entry.id}><td><strong>{entry.name}</strong></td><td>{formatDate(entry.lastSeen)}</td><td>{Number(entry.priceEntries) || 1}</td></tr>)}</tbody>
+        <tbody>{visibleStores.map((entry) => <tr key={entry.id}><td><strong>{entry.name}</strong></td><td>{formatDate(entry.lastSeen)}</td><td>{Number(entry.priceEntries) || 1}</td></tr>)}</tbody>
       </table></div> : <div className="external-master-empty">No stores found in external price logs.</div>}
+    {count > 0 && <PaginationControls page={currentPage} pageSize={pageSize} total={count} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} />}
     <p className="external-master-footnote">Read-only view · Changes to source records are not available here.</p>
   </section>;
 }
