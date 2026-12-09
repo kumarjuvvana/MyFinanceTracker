@@ -1429,10 +1429,10 @@ function ExternalShoppingListPage() {
   const pendingTotal = allItemTotal - selectedTotal;
   const completedCount = items.filter((item) => purchasedOverrides[String(item.id)] ?? item.isPurchased === true).length;
 
-  const panelStyle: CSSProperties = { background: "var(--surface, #fff)", border: "1px solid var(--border, #e5e7eb)", borderRadius: 16, padding: 18, minWidth: 0 };
+  const panelStyle: CSSProperties = { background: "var(--surface, #fff)", border: "1px solid var(--border, #e5e7eb)", borderRadius: 12, padding: 12, minWidth: 0 };
   const mutedStyle: CSSProperties = { color: "var(--muted, #6b7280)", fontSize: 12 };
-  const amountStyle: CSSProperties = { fontSize: 20, fontWeight: 700, letterSpacing: "-.03em", marginTop: 5 };
-  const buttonStyle: CSSProperties = { border: "1px solid var(--border, #d1d5db)", background: "var(--surface, #fff)", color: "var(--text, #111827)", borderRadius: 9, padding: "8px 12px", cursor: "pointer", fontWeight: 600 };
+  const amountStyle: CSSProperties = { fontSize: 18, fontWeight: 700, letterSpacing: "-.03em", marginTop: 3 };
+  const buttonStyle: CSSProperties = { border: "1px solid var(--border, #d1d5db)", background: "var(--surface, #fff)", color: "var(--text, #111827)", borderRadius: 8, width: 34, height: 34, padding: 0, display: "grid", placeItems: "center", cursor: "pointer", flex: "0 0 auto" };
   const dateLabel = (value: unknown) => {
     const raw = labelValue(value);
     if (!raw) return "Date not set";
@@ -1440,7 +1440,7 @@ function ExternalShoppingListPage() {
     return Number.isNaN(parsed.getTime()) ? raw : parsed.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
   };
 
-  return <div style={{ display: "grid", gap: 18 }}>
+  return <div className="external-shopping-page" style={{ display: "grid", gap: 10 }}>
     <PageHeading eyebrow="External database · read-only · INR" title="Shopping list" subtitle="Your saved shopping lists and their item-level checklist, loaded from the connected MyFinanceTracker database." />
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "stretch" }}>
       {[
@@ -1448,7 +1448,7 @@ function ExternalShoppingListPage() {
         { label: "Selected items", value: formatCurrency(selectedTotal), note: completedCount + " of " + items.length + " items checked" },
         { label: "Pending items", value: formatCurrency(pendingTotal), note: (items.length - completedCount) + " items still unchecked" },
         { label: "Combined item estimate", value: formatCurrency(allItemTotal), note: "Sum of saved item prices from the database" },
-      ].map((stat) => <div key={stat.label} style={{ ...panelStyle, flex: "1 1 190px" }}>
+      ].map((stat) => <div key={stat.label} style={{ ...panelStyle, flex: "1 1 160px" }}>
         <div style={mutedStyle}>{stat.label}</div><div style={amountStyle}>{stat.value}</div><div style={{ ...mutedStyle, marginTop: 5 }}>{stat.note}</div>
       </div>)}
     </div>
@@ -1473,18 +1473,18 @@ function ExternalShoppingListPage() {
         const itemTotal = pickedTotal + remainingTotal;
         const planned = numberValue(list.tentativeAmount);
         const isOpen = expanded[listId] ?? true;
-        return <section key={listId} style={{ ...panelStyle, display: "grid", gap: 15 }}>
+        return <section key={listId} className="external-shopping-panel" style={{ ...panelStyle, display: "grid", gap: 10 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 17, fontWeight: 700 }}>{labelValue(list.title, "Untitled shopping list")}</div>
               <div style={{ ...mutedStyle, marginTop: 5 }}>Planned date: {dateLabel(list.date)} · {selected.length}/{listItems.length} picked up</div>
             </div>
-            <button type="button" style={buttonStyle} aria-expanded={isOpen} onClick={() => setExpanded((current) => ({ ...current, [listId]: !isOpen }))}>{isOpen ? "Hide list" : "Show list"}</button>
+            <button type="button" className="external-shopping-toggle" style={buttonStyle} aria-label={isOpen ? "Collapse shopping list" : "Expand shopping list"} title={isOpen ? "Collapse list" : "Expand list"} aria-expanded={isOpen} onClick={() => setExpanded((current) => ({ ...current, [listId]: !isOpen }))}><ChevronDown size={17} className={isOpen ? "is-expanded" : ""} /></button>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 10 }}>
-            <div style={{ background: "var(--subtle-surface, #f8fafc)", borderRadius: 10, padding: 12 }}><div style={mutedStyle}>Planned budget</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(planned)}</div></div>
-            <div style={{ background: "var(--shopping-selected-bg, rgba(22,163,74,.12))", color: "var(--text, #166534)", border: "1px solid var(--shopping-selected-border, rgba(22,163,74,.35))", borderRadius: 10, padding: 12 }}><div style={{ fontSize: 11, opacity: .8 }}>Selected / purchased</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(pickedTotal)}</div></div>
-            <div style={{ background: "var(--shopping-pending-bg, rgba(217,119,6,.12))", color: "var(--text, #9a3412)", border: "1px solid var(--shopping-pending-border, rgba(217,119,6,.35))", borderRadius: 10, padding: 12 }}><div style={{ fontSize: 11, opacity: .8 }}>Remaining / pending</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(remainingTotal)}</div></div>
+          <div className="external-shopping-summary" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(125px,1fr))", gap: 8 }}>
+            <div className="external-shopping-summary-card" style={{ background: "var(--subtle-surface, #f8fafc)", borderRadius: 9, padding: 9 }}><div style={mutedStyle}>Planned budget</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(planned)}</div></div>
+            <div className="external-shopping-summary-card is-selected" style={{ background: "var(--shopping-selected-bg, rgba(22,163,74,.12))", color: "var(--text, #166534)", border: "1px solid var(--shopping-selected-border, rgba(22,163,74,.35))", borderRadius: 9, padding: 9 }}><div style={{ fontSize: 11, opacity: .8 }}>Selected / purchased</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(pickedTotal)}</div></div>
+            <div className="external-shopping-summary-card is-pending" style={{ background: "var(--shopping-pending-bg, rgba(217,119,6,.12))", color: "var(--text, #9a3412)", border: "1px solid var(--shopping-pending-border, rgba(217,119,6,.35))", borderRadius: 9, padding: 9 }}><div style={{ fontSize: 11, opacity: .8 }}>Remaining / pending</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(remainingTotal)}</div></div>
             <div style={{ background: "var(--subtle-surface, #f8fafc)", borderRadius: 10, padding: 12 }}><div style={mutedStyle}>All item totals</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(itemTotal)}</div></div>
           </div>
           <div style={{ height: 7, borderRadius: 99, overflow: "hidden", background: "var(--border, #e5e7eb)" }}><div style={{ height: "100%", width: (listItems.length ? selected.length / listItems.length * 100 : 0) + "%", background: "#16a34a", borderRadius: 99, transition: "width .2s ease" }} /></div>
@@ -1494,7 +1494,7 @@ function ExternalShoppingListPage() {
               const quantity = numberValue(item.quantity || 1);
               const unitPrice = numberValue(item.price);
               const total = unitPrice;
-              return <label key={String(item.id)} style={{ display: "flex", gap: 12, alignItems: "center", padding: "12px 13px", borderRadius: 11, border: "1px solid " + (checked ? "var(--shopping-selected-border, rgba(22,163,74,.55))" : "var(--border, #e5e7eb)"), background: checked ? "var(--shopping-selected-bg, rgba(22,163,74,.12))" : "var(--surface, #fff)", cursor: "pointer", minWidth: 0 }}>
+              return <label key={String(item.id)} className={"external-shopping-item" + (checked ? " is-checked" : " is-pending")} style={{ display: "flex", gap: 8, alignItems: "center", padding: "8px 10px", borderRadius: 9, border: "1px solid " + (checked ? "var(--shopping-selected-border, rgba(22,163,74,.55))" : "var(--border, #e5e7eb)"), background: checked ? "var(--shopping-selected-bg, rgba(22,163,74,.12))" : "var(--surface, #fff)", cursor: "pointer", minWidth: 0 }}>
                 <input type="checkbox" checked={checked} onChange={() => setPurchasedOverrides((current) => ({ ...current, [String(item.id)]: !checked }))} style={{ width: 18, height: 18, accentColor: "#16a34a", flex: "0 0 auto" }} />
                 <span style={{ flex: "1 1 auto", minWidth: 0 }}>
                   <span style={{ display: "block", fontWeight: 650, color: checked ? "var(--muted, #64748b)" : "var(--text, #111827)", textDecoration: checked ? "line-through" : "none" }}>{labelValue(item.name, "Unnamed item")}</span>
