@@ -984,7 +984,7 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
       entries: [...(data.electricityReadings ?? [])].sort((a, b) => b.readingDate.localeCompare(a.readingDate)).slice(0, 4).map((entry) => ({ title: `${entry.meterName} · ${entry.meterReading.toLocaleString()} kWh`, detail: [entry.location, dateLabel(entry.readingDate), entry.paid ? "Paid" : entry.billAmount !== null ? `Unpaid · ${formatCurrency(entry.billAmount)}` : "Bill not recorded"].filter(Boolean).join(" · ") })),
     },
   };
-  return <><PageHeading eyebrow="Personal finance" title="Finance overview" subtitle="Tracked spending, upcoming bills, and the rest of your day." action={widgets.includes("shopping") ? <Button onClick={() => onPage("Shopping list")}><Plus size={15} /> Add to shopping list</Button> : undefined} />
+  return <><PageHeading eyebrow="Personal finance" title="Finance overviews" subtitle="Tracked spending, upcoming bills, and the rest of your day." action={widgets.includes("shopping") ? <Button onClick={() => onPage("Shopping list")}><Plus size={15} /> Add to shopping list</Button> : undefined} />
     {widgets.includes("shopping") && <>
       <div className="stat-grid">{stats.map(({ label, value, note, icon: Icon, tone }) => <Card className="stat-card" key={label}><div className="stat-top"><span>{label}</span><span className={`stat-icon icon-${tone}`}><Icon size={16} /></span></div><p className="stat-value">{value}</p><div className="stat-foot">{note}</div></Card>)}</div>
       {widgets.includes("subscriptions") && <UpcomingBillsCard bills={upcomingBills} onViewAll={() => onPage("Subscriptions & bills")} />}
