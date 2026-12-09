@@ -66,6 +66,14 @@ export const FINANCE_SOURCE_DATASETS = [
     amountField: "price",
     fields: ["date", "listId", "name", "quantity", "unit", "price", "isPurchased", "sortOrder"],
   },
+  {
+    id: "product_price_logs",
+    label: "Product price history",
+    dateLabel: "Purchase date",
+    amountField: "totalPrice",
+    currencyField: "currency",
+    fields: ["date", "productName", "totalPrice", "currency", "category", "brandName", "store", "quantity", "unit", "unitPrice", "source", "notes"],
+  },
 ] as const satisfies readonly FinanceSourceDatasetInfo[];
 
 export type FinanceSourceDataset = (typeof FINANCE_SOURCE_DATASETS)[number]["id"];
