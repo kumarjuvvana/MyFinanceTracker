@@ -3,6 +3,7 @@ import { CalendarDays, CircleDollarSign, Grid2X2, List, Pencil, Plus, RefreshCw,
 import { Badge, Button, Card, DateInput, EmptyState, Field, Input, Modal, Select } from "./ui";
 import { loadExternalShoppingPayments, type ExternalShoppingPayment } from "../lib/shoppingCashflow";
 import { today } from "../lib/data";
+import { PaginationControls } from "./PaginationControls";
 
 const SHOPPING_CATEGORIES = ["Groceries","Vegetables","Fruits","Food & Tiffins","Coffees & Teas","Coffee Mixures","Water & SoftDrinks","Bakery Products","Shopping-Clothes","Pickles","Curries","ICE  Creams","Self Care & Grooming","Electricals","Constructions","Medicine"] as const;
 type RecordViewMode = "grid" | "list" | "table";
@@ -31,6 +32,9 @@ export function ExternalShoppingTripsPage() {
   const [groupBy,setGroupBy] = useState(saved.groupBy === "store" ? "shop" : ["date","month","shop","none"].includes(saved.groupBy ?? "") ? saved.groupBy! : "date");
   const [sortBy,setSortBy] = useState(saved.sortBy === "store" ? "shop" : saved.sortBy === "total-highest" ? "amount-highest" : ["date-newest","date-oldest","shop","amount-highest"].includes(saved.sortBy ?? "") ? saved.sortBy! : "date-newest");
   const [view,setView] = useState<RecordViewMode>(saved.view==="grid"||saved.view==="list"||saved.view==="table" ? saved.view : "table");
+  const [page,setPage] = useState(0);
+  const [pageSize,setPageSize] = useState(25);
+  useEffect(() => { setPage(0); }, [search,storeFilter,categoryFilter,from,to,sortBy,groupBy]);
   const [editor,setEditor] = useState<PaymentDraft|null>(null);
   const [expanded,setExpanded] = useState<string[]>([]);
   const [viewSaved,setViewSaved] = useState(false);
@@ -64,12 +68,15 @@ export function ExternalShoppingTripsPage() {
     }).sort((a,b)=>sortBy==="date-oldest"?a.date.localeCompare(b.date):sortBy==="shop"?a.store.localeCompare(b.store)||b.date.localeCompare(a.date):sortBy==="amount-highest"?b.total-a.total||b.date.localeCompare(a.date):b.date.localeCompare(a.date));
   },[eligible,search,storeFilter,categoryFilter,from,to,sortBy]);
 
+  const pageCount=Math.max(1,Math.ceil(trips.length/pageSize));
+  const currentPage=Math.min(page,pageCount-1);
+  const pageTrips=trips.slice(currentPage*pageSize,(currentPage+1)*pageSize);
   const tripGroups=useMemo(()=>{
-    if(groupBy==="none") return [{key:"all",title:"All shopping trips",trips}];
+    if(groupBy==="none") return [{key:"all",title:"All shopping trips",trips:pageTrips}];
     const map=new Map<string,TripGroup[]>();
-    for(const trip of trips) { const key=groupBy==="shop"?trip.store:groupBy==="month"?trip.date.slice(0,7):trip.date; map.set(key,[...(map.get(key)??[]),trip]); }
+    for(const trip of pageTrips) { const key=groupBy==="shop"?trip.store:groupBy==="month"?trip.date.slice(0,7):trip.date; map.set(key,[...(map.get(key)??[]),trip]); }
     return [...map.entries()].map(([key,records])=>({key,title:groupBy==="shop"?key:groupBy==="month"?new Date(`${key}-01T12:00:00`).toLocaleDateString("en-IN",{month:"long",year:"numeric"}):dateText(key),trips:records}));
-  },[trips,groupBy]);
+  },[pageTrips,groupBy]);
 
   async function persistPayment(draft:PaymentDraft) {
     setSaving(true);setError("");setNotice("");
@@ -107,11 +114,11 @@ export function ExternalShoppingTripsPage() {
       <Field label="Sort"><Select value={sortBy} onChange={(e)=>setSortBy(e.target.value)}><option value="date-newest">Date newest</option><option value="date-oldest">Date oldest</option><option value="shop">Shop A–Z</option><option value="amount-highest">Amount highest</option></Select></Field>
       <div className="external-trip-date-filters"><Field label="From"><DateInput value={from} onValueChange={setFrom}/></Field><Field label="To"><DateInput value={to} min={from||undefined} onValueChange={setTo}/></Field></div>
       <div className="document-view-switch" role="group" aria-label="Shopping trips display mode"><Button type="button" size="sm" variant={view==="grid"?"primary":"outline"} aria-pressed={view==="grid"} onClick={()=>setView("grid")}><Grid2X2 size={14}/>Grid</Button><Button type="button" size="sm" variant={view==="list"?"primary":"outline"} aria-pressed={view==="list"} onClick={()=>setView("list")}><List size={14}/>List</Button><Button type="button" size="sm" variant={view==="table"?"primary":"outline"} aria-pressed={view==="table"} onClick={()=>setView("table")}><Table2 size={14}/>Table</Button><Button type="button" size="sm" variant="outline" onClick={()=>{try{window.localStorage.setItem(TRIPS_VIEW_KEY,JSON.stringify({search,storeFilter,categoryFilter,from,to,groupBy,sortBy,view}));setViewSaved(true);setNotice("Shopping trips view saved in this browser only. No internal database was used.");}catch{setError("Could not save this view in browser storage.");}}}><Save size={14}/>{viewSaved?"Saved":"Save view"}</Button></div><Badge>{trips.length} trips</Badge></div>
-    {activeFilters>0&&<p className="section-description">{activeFilters} active filters · {paymentCount} source payments match.</p>}
+    {activeFilters>0&&<p className="section-description">{activeFilters} active filters · {paymentCount} source payments match.</p>}{!loading&&trips.length>0&&<PaginationControls page={currentPage} pageSize={pageSize} total={trips.length} onPageChange={setPage} onPageSizeChange={(size)=>{setPageSize(size);setPage(0);}} />}
     {loading?<Card><p className="section-description">Loading payments from the external database…</p></Card>:trips.length?<div className="external-trip-groups">{tripGroups.map((group)=><section key={group.key} className="external-trip-group">{groupBy!=="none"&&<h2 className="section-title">{group.title} <Badge>{group.trips.length}</Badge></h2>}
       {view==="table"?<Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Date</th><th>Shop</th><th>Payments</th><th>Categories</th><th>Total</th><th>Details</th></tr></thead><tbody>{group.trips.map((trip)=><tr key={trip.id}><td data-label="Date">{dateText(trip.date)}</td><td data-label="Shop"><strong>{trip.store}</strong></td><td data-label="Payments">{trip.payments.length}</td><td data-label="Categories">{[...new Set(trip.payments.map((p)=>p.category))].join(", ")}</td><td data-label="Total" className="table-total">{money(trip.total)}</td><td data-label="Details"><button className="text-link" type="button" onClick={()=>setExpanded((cur)=>cur.includes(trip.id)?cur.filter((id)=>id!==trip.id):[...cur,trip.id])}>{expanded.includes(trip.id)?"Hide":"View"} payments</button>{expanded.includes(trip.id)&&<div className="external-trip-table-details">{trip.payments.map((p)=><div key={p.id}><span>{p.notes||p.category}</span><strong>{money(p.amount,p.currency)}</strong><button className="icon-button" type="button" aria-label="Edit payment" onClick={()=>editPayment(p,trip.store)}><Pencil size={13}/></button></div>)}</div>}</td></tr>)}</tbody></table></Card>:<div className={`trip-grid ${view==="grid"?"record-grid-layout":"record-list-layout"}`}>{group.trips.map(renderTrip)}</div>}
     </section>)}</div>:<Card><EmptyState icon={<ShoppingBag size={18}/>} title="No shopping trips found" description="No paid payments match the shopping categories and filters. Add a purchase or change the filters."/></Card>}
-    <p className="section-description">Showing {paymentCount} of {eligible.length} eligible external payments · {eligible.length} payments across {new Set(eligible.map((p)=>p.date+"|"+(p.traderName||p.payee))).size} inferred visits before filters.</p>
+    {!loading&&trips.length>0&&<PaginationControls page={currentPage} pageSize={pageSize} total={trips.length} onPageChange={setPage} onPageSizeChange={(size)=>{setPageSize(size);setPage(0);}} />}\n    <p className="section-description">Showing {paymentCount} of {eligible.length} eligible external payments · {eligible.length} payments across {new Set(eligible.map((p)=>p.date+"|"+(p.traderName||p.payee))).size} inferred visits before filters.</p>
     {editor&&<Modal title={editor.id?"Edit external shopping payment":"Add purchase payment"} onClose={()=>!saving&&setEditor(null)} wide><form className="form-grid" onSubmit={(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();void persistPayment(editor);}}>
       <Field label="Purchase date"><DateInput required value={editor.date} onValueChange={(date)=>setEditor((cur)=>cur?{...cur,date}:cur)}/></Field>
       <Field label="Shop / trader"><Input required maxLength={120} value={editor.traderName} onChange={(e)=>setEditor((cur)=>cur?{...cur,traderName:e.target.value}:cur)}/></Field>
