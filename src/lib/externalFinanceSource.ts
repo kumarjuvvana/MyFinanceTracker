@@ -72,7 +72,7 @@ export const FINANCE_SOURCE_DATASETS = [
     dateLabel: "Purchase date",
     amountField: "totalPrice",
     currencyField: "currency",
-    fields: ["date", "productName", "totalPrice", "currency", "category", "brandName", "store", "quantity", "unit", "unitPrice", "source", "notes"],
+    fields: ["date", "productName", "totalPrice", "currency", "category", "brandName", "store", "quantity", "unit", "unitPrice", "source", "notes", "archivedAt"],
   },
 ] as const satisfies readonly FinanceSourceDatasetInfo[];
 
