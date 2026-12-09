@@ -9,6 +9,7 @@ interface ApiRequest {
   method?: string;
   url?: string;
   headers: Record<string, string | string[] | undefined>;
+  body?: unknown;
 }
 
 interface ApiResponse {
@@ -202,6 +203,36 @@ function requestQuery(request: ApiRequest, host: string): Query {
 }
 
 export default async function financeSourceHandler(request: ApiRequest, response: ApiResponse) {
+  if (request.method === "POST") {
+    if (!isAuthenticated(request)) { respond(response, 401, { error: "Your Daybook session expired. Enter the access password again." }); return; }
+    if (!isSameOrigin(request)) { respond(response, 403, { error: "This request must come from the Daybook site." }); return; }
+    const body = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) { respond(response, 400, { error: "Provide a shopping item ID and purchased status." }); return; }
+    const input = body as Record<string, unknown>;
+    const itemId = typeof input.itemId === "string" ? input.itemId.trim() : "";
+    if (!itemId || itemId.length > 128 || typeof input.isPurchased !== "boolean") { respond(response, 400, { error: "Provide a valid shopping item ID and boolean purchased status." }); return; }
+    let writeClient: pg.PoolClient | undefined;
+    let transactionOpen = false;
+    try {
+      writeClient = await sourcePool().connect();
+      await writeClient.query("begin");
+      transactionOpen = true;
+      const result = await writeClient.query(
+        `update public.shopping_items i set is_purchased = $2 where i.id::text = $1 and exists (select 1 from public.shopping_lists l where l.id = i.list_id and l.user_id = i.user_id) returning i.id::text as id, i.is_purchased as "isPurchased"` ,
+        [itemId, input.isPurchased],
+      );
+      if (result.rowCount !== 1) { await writeClient.query("rollback"); transactionOpen = false; respond(response, 404, { error: "Shopping item was not found in the external database." }); return; }
+      await writeClient.query("commit"); transactionOpen = false;
+      respond(response, 200, { item: result.rows[0] });
+    } catch (caught) {
+      if (writeClient && transactionOpen) { try { await writeClient.query("rollback"); } catch { /* preserve original error */ } }
+      const code = typeof caught === "object" && caught !== null && "code" in caught && typeof caught.code === "string" ? caught.code : "unknown";
+      console.error("External shopping item update failed:", code);
+      const safeCode = /^[A-Z0-9_]+$/.test(code) ? code : "unknown";
+      respond(response, 503, { error: databaseFailureHint(safeCode) + " (code: " + safeCode + ")" });
+    } finally { writeClient?.release(); }
+    return;
+  }
   if (request.method !== "GET") {
     response.setHeader("Allow", "GET");
     respond(response, 405, { error: "Only GET requests are supported." });
