@@ -10,6 +10,7 @@ import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, F
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
 import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPage";
 import { ExternalPaymentHistoryPage } from "./components/ExternalPaymentHistoryPage";
+import { ExternalPriceHistoryPage } from "./components/ExternalPriceHistoryPage";
 import { ExerciseBarChart, ExerciseConsistencyCalendar } from "./components/MorningExerciseAnalytics";
 import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
 import { PdfDocumentViewer } from "./components/PdfDocumentViewer";
@@ -21012,7 +21013,7 @@ export default function App() {
     "Shopping list": <ExternalShoppingListPage />,
     "Shopping trips": <ExternalShoppingTripsPage />,
     "Purchase history": <ExternalPaymentHistoryPage />,
-    "Price history": <PriceHistory data={data} />,
+    "Price history": <ExternalPriceHistoryPage />,
     Reports: <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Reports & Analytics": <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} />,
