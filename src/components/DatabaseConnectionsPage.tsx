@@ -67,7 +67,7 @@ export function DatabaseConnectionsPage() {
   const [storageServiceRoleKey, setStorageServiceRoleKey] = useState("");
   const [storageBucket, setStorageBucket] = useState("mydocumentsmanager-documents");
   const [showStorageServiceRoleKey, setShowStorageServiceRoleKey] = useState(false);
-  const [showConnectionString, setShowConnectionString] = useState(true);
+  const [showConnectionString, setShowConnectionString] = useState(false);
   const [testedFingerprint, setTestedFingerprint] = useState("");
   const [testedStorageFingerprint, setTestedStorageFingerprint] = useState("");
   const [browsingProfileId, setBrowsingProfileId] = useState("");
