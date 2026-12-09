@@ -103,6 +103,16 @@ const DATASETS = {
              i.price::text as price, i.is_purchased as "isPurchased", i.sort_order as "sortOrder"`,
     order: "l.planned_date desc nulls last, i.sort_order, i.id",
   },
+  product_price_logs: {
+    from: "public.product_price_logs p",
+    date: "p.price_date",
+    userId: "p.user_id",
+    select: `p.id::text as id, p.price_date::text as date, p.product_name as "productName",
+             p.total_price::text as "totalPrice", p.currency, p.category, p.brand_name as "brandName",
+             p.shop_name as store, p.quantity::text as quantity, p.unit,
+             p.unit_price::text as "unitPrice", p.source, p.notes`,
+    order: "p.price_date desc, p.product_name, p.id",
+  },
 } satisfies Record<string, DatasetQuery>;
 
 type FinanceDataset = keyof typeof DATASETS;
