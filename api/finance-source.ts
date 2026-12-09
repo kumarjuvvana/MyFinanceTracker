@@ -361,7 +361,7 @@ export default async function financeSourceHandler(request: ApiRequest, response
   let transactionOpen = false;
   try {
     const query = requestQuery(request, header(request, "x-forwarded-host").split(",")[0]?.trim() || header(request, "host"));
-    const dataset = DATASETS[query.dataset];
+    const dataset: DatasetQuery = DATASETS[query.dataset];
     client = await sourcePool().connect();
     await client.query("begin read only");
     transactionOpen = true;
