@@ -1386,6 +1386,27 @@ function ExternalShoppingListPage() {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [purchasedOverrides, setPurchasedOverrides] = useState<Record<string, boolean>>({});
+  const [savingItems, setSavingItems] = useState<Record<string, boolean>>({});
+  const [saveErrors, setSaveErrors] = useState<Record<string, string>>({});
+
+  async function updatePurchased(item: FinanceSourceRecord, nextValue: boolean) {
+    const itemId = String(item.id);
+    if (savingItems[itemId]) return;
+    const previous = purchasedOverrides[itemId] ?? item.isPurchased === true;
+    setPurchasedOverrides((current) => ({ ...current, [itemId]: nextValue }));
+    setSavingItems((current) => ({ ...current, [itemId]: true }));
+    setSaveErrors((current) => ({ ...current, [itemId]: "" }));
+    try {
+      const response = await fetch("/api/finance-source", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemId, isPurchased: nextValue }) });
+      const payload = await response.json() as { item?: { isPurchased?: boolean }; error?: string };
+      if (!response.ok || payload.item?.isPurchased !== nextValue) throw new Error(payload.error || "Could not save the purchased status.");
+      setItems((current) => current.map((entry) => String(entry.id) === itemId ? { ...entry, isPurchased: nextValue } : entry));
+      setPurchasedOverrides((current) => { const updated = { ...current }; delete updated[itemId]; return updated; });
+    } catch (caught) {
+      setPurchasedOverrides((current) => ({ ...current, [itemId]: previous }));
+      setSaveErrors((current) => ({ ...current, [itemId]: caught instanceof Error ? caught.message : "Could not save the purchased status." }));
+    } finally { setSavingItems((current) => ({ ...current, [itemId]: false })); }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1440,7 +1461,7 @@ function ExternalShoppingListPage() {
   };
 
   return <div className="external-shopping-page" style={{ display: "grid", gap: 10 }}>
-    <PageHeading eyebrow="External database · read-only · INR" title="Shopping list" subtitle="Your saved shopping lists and their item-level checklist, loaded from the connected MyFinanceTracker database." />
+    <PageHeading eyebrow="External database · saved checklist · INR" title="Shopping list" subtitle="Your saved shopping lists and their item-level checklist, loaded from the connected MyFinanceTracker database." />
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "stretch" }}>
       {[
         { label: "Planned list budget", value: formatCurrency(lists.reduce((sum, list) => sum + numberValue(list.tentativeAmount), 0)), note: "Sum of parent-list planned amounts" },
@@ -1509,10 +1530,10 @@ function ExternalShoppingListPage() {
               const unitPrice = numberValue(item.price);
               const total = unitPrice;
               return <label key={String(item.id)} className={"external-shopping-item" + (checked ? " is-checked" : " is-pending")} style={{ display: "flex", gap: 8, alignItems: "center", padding: "8px 10px", borderRadius: 9, border: "1px solid " + (checked ? "var(--shopping-selected-border, rgba(22,163,74,.55))" : "var(--border, #e5e7eb)"), background: checked ? "var(--shopping-selected-bg, rgba(22,163,74,.12))" : "var(--surface, #fff)", cursor: "pointer", minWidth: 0 }}>
-                <input type="checkbox" checked={checked} onChange={() => setPurchasedOverrides((current) => ({ ...current, [String(item.id)]: !checked }))} style={{ width: 18, height: 18, accentColor: "#16a34a", flex: "0 0 auto" }} />
+                <input type="checkbox" checked={checked} disabled={Boolean(savingItems[String(item.id)])} onChange={() => void updatePurchased(item, !checked)} aria-label={"Mark " + labelValue(item.name, "item") + (checked ? " as pending" : " as purchased")} style={{ width: 18, height: 18, accentColor: "#16a34a", flex: "0 0 auto" }} />
                 <span style={{ flex: "1 1 auto", minWidth: 0 }}>
                   <span style={{ display: "block", fontWeight: 650, color: checked ? "var(--muted, #64748b)" : "var(--text, #111827)", textDecoration: checked ? "line-through" : "none" }}>{labelValue(item.name, "Unnamed item")}</span>
-                  <span style={{ display: "block", ...mutedStyle, marginTop: 3 }}>{quantity} {labelValue(item.unit, "unit")} · saved price</span>
+                  <span style={{ display: "block", ...mutedStyle, marginTop: 3 }}>{quantity} {labelValue(item.unit, "unit")} · saved price</span>{saveErrors[String(item.id)] && <span role="alert" style={{ display: "block", color: "#b91c1c", fontSize: 11, marginTop: 3 }}>{saveErrors[String(item.id)]}</span>}{savingItems[String(item.id)] && <span style={{ display: "block", color: "var(--muted, #64748b)", fontSize: 11, marginTop: 3 }}>Saving…</span>}
                 </span>
                 <span style={{ textAlign: "right", flex: "0 0 auto" }}>
                   <span style={{ display: "block", fontWeight: 700, color: checked ? "#64748b" : "var(--text, #111827)", textDecoration: checked ? "line-through" : "none" }}>{formatCurrency(total)}</span>
@@ -1527,7 +1548,7 @@ function ExternalShoppingListPage() {
           </div>
         </section>;
       })}
-    <div style={mutedStyle}>Source: external MyFinanceTracker database · read-only. Checklist selections are temporary and reset when this page is reloaded. No database records are created, edited, or deleted.</div>
+    <div style={mutedStyle}>Source: external finance database · purchased status saves immediately. Only the item purchased flag is updated; prices, quantities, and other records are unchanged.</div>
   </div>;
 }
 
