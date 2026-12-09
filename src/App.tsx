@@ -1386,6 +1386,42 @@ function ExternalShoppingListPage() {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [purchasedOverrides, setPurchasedOverrides] = useState<Record<string, boolean>>({});
+  const [savingItems, setSavingItems] = useState<Record<string, boolean>>({});
+  const [saveErrors, setSaveErrors] = useState<Record<string, string>>({});
+
+  async function savePurchasedState(item: FinanceSourceRecord, isPurchased: boolean) {
+    const itemId = String(item.id);
+    const previousValue = purchasedOverrides[itemId];
+    setPurchasedOverrides((current) => ({ ...current, [itemId]: isPurchased }));
+    setSavingItems((current) => ({ ...current, [itemId]: true }));
+    setSaveErrors((current) => ({ ...current, [itemId]: "" }));
+    try {
+      const response = await fetch("/api/finance-source-shopping-item", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: itemId, isPurchased }),
+      });
+      let body: unknown;
+      try { body = await response.json(); } catch { body = null; }
+      if (!response.ok || typeof body !== "object" || body === null || !("isPurchased" in body) || body.isPurchased !== isPurchased) {
+        const message = typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
+          ? body.error : `Could not save this item (HTTP ${response.status}).`;
+        throw new Error(message);
+      }
+      setItems((current) => current.map((entry) => String(entry.id) === itemId ? { ...entry, isPurchased } : entry));
+      setPurchasedOverrides((current) => { const next = { ...current }; delete next[itemId]; return next; });
+    } catch (caught) {
+      setPurchasedOverrides((current) => {
+        const next = { ...current };
+        if (previousValue === undefined) delete next[itemId]; else next[itemId] = previousValue;
+        return next;
+      });
+      setSaveErrors((current) => ({ ...current, [itemId]: caught instanceof Error ? caught.message : "Could not save this item." }));
+    } finally {
+      setSavingItems((current) => ({ ...current, [itemId]: false }));
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1440,7 +1476,7 @@ function ExternalShoppingListPage() {
   };
 
   return <div className="external-shopping-page" style={{ display: "grid", gap: 10 }}>
-    <PageHeading eyebrow="External database · read-only · INR" title="Shopping list" subtitle="Your saved shopping lists and their item-level checklist, loaded from the connected MyFinanceTracker database." />
+    <PageHeading eyebrow="Connected database · editable · INR" title="Shopping list" subtitle="Your saved shopping lists and item checklist. Checking or unchecking an item saves its purchased status to the connected database." />
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "stretch" }}>
       {[
         { label: "Planned list budget", value: formatCurrency(lists.reduce((sum, list) => sum + numberValue(list.tentativeAmount), 0)), note: "Sum of parent-list planned amounts" },
@@ -1509,14 +1545,14 @@ function ExternalShoppingListPage() {
               const unitPrice = numberValue(item.price);
               const total = unitPrice;
               return <label key={String(item.id)} className={"external-shopping-item" + (checked ? " is-checked" : " is-pending")} style={{ display: "flex", gap: 8, alignItems: "center", padding: "8px 10px", borderRadius: 9, border: "1px solid " + (checked ? "var(--shopping-selected-border, rgba(22,163,74,.55))" : "var(--border, #e5e7eb)"), background: checked ? "var(--shopping-selected-bg, rgba(22,163,74,.12))" : "var(--surface, #fff)", cursor: "pointer", minWidth: 0 }}>
-                <input type="checkbox" checked={checked} onChange={() => setPurchasedOverrides((current) => ({ ...current, [String(item.id)]: !checked }))} style={{ width: 18, height: 18, accentColor: "#16a34a", flex: "0 0 auto" }} />
+                <input type="checkbox" checked={checked} disabled={Boolean(savingItems[String(item.id)])} onChange={(event) => void savePurchasedState(item, event.target.checked)} style={{ width: 18, height: 18, accentColor: "#16a34a", flex: "0 0 auto" }} />
                 <span style={{ flex: "1 1 auto", minWidth: 0 }}>
                   <span style={{ display: "block", fontWeight: 650, color: checked ? "var(--muted, #64748b)" : "var(--text, #111827)", textDecoration: checked ? "line-through" : "none" }}>{labelValue(item.name, "Unnamed item")}</span>
                   <span style={{ display: "block", ...mutedStyle, marginTop: 3 }}>{quantity} {labelValue(item.unit, "unit")} · saved price</span>
                 </span>
                 <span style={{ textAlign: "right", flex: "0 0 auto" }}>
                   <span style={{ display: "block", fontWeight: 700, color: checked ? "#64748b" : "var(--text, #111827)", textDecoration: checked ? "line-through" : "none" }}>{formatCurrency(total)}</span>
-                  <span style={{ ...mutedStyle, display: "block", marginTop: 3 }}>{checked ? "Selected" : "Pending"}</span>
+                  <span style={{ ...mutedStyle, display: "block", marginTop: 3 }}>{savingItems[String(item.id)] ? "Saving…" : "Saved · " + (checked ? "Selected" : "Pending")}</span>{saveErrors[String(item.id)] && <span role="alert" style={{ display: "block", color: "#b91c1c", fontSize: 11, maxWidth: 220 }}>{saveErrors[String(item.id)]}</span>}
                 </span>
               </label>;
             })}
@@ -1527,7 +1563,7 @@ function ExternalShoppingListPage() {
           </div>
         </section>;
       })}
-    <div style={mutedStyle}>Source: external MyFinanceTracker database · read-only. Checklist selections are temporary and reset when this page is reloaded. No database records are created, edited, or deleted.</div>
+    <div style={mutedStyle}>Source: external MyFinanceTracker database · item purchased status is saved immediately. Prices, quantities, and list records are not changed.</div>
   </div>;
 }
 
