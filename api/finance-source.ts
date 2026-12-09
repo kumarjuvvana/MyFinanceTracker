@@ -236,9 +236,10 @@ export default async function financeSourceHandler(request: ApiRequest, response
       const category = typeof input.category === "string" ? input.category.trim() : "";
       const traderName = typeof input.traderName === "string" ? input.traderName.trim() : "";
       const notes = typeof input.notes === "string" ? input.notes.trim() : "";
+      const allowedShoppingCategories = ["groceries", "vegetables", "fruits", "food & tiffins", "coffees & teas", "coffee mixures", "water & softdrinks", "bakery products", "shopping-clothes", "pickles", "curries", "ice  creams", "self care & grooming", "electricals", "constructions", "medicine"];
       if ((action === "updatePayment" && (!paymentId || paymentId.length > 128)) ||
         !date || !Number.isFinite(amount) || amount < 0 || amount > 100000000 ||
-        !category || category.length > 80 || !traderName || traderName.length > 120 || notes.length > 5000) {
+        !category || category.length > 80 || !allowedShoppingCategories.includes(category.toLocaleLowerCase()) || !traderName || traderName.length > 120 || notes.length > 5000) {
         respond(response, 400, { error: "Enter a valid date, non-negative amount, category, trader name, and notes (up to 5,000 characters)." }); return;
       }
       let paymentClient: pg.PoolClient | undefined;
@@ -253,7 +254,8 @@ export default async function financeSourceHandler(request: ApiRequest, response
               `update public.payments p
                set date = $1::date, amount = $2::numeric, category = $3, payee = $4, trader_name = $4,
                    notes = $5, updated_at = now()
-               where p.id::text = $6 and p.user_id = $7::uuid
+               where p.id::text = $6 and p.user_id = $7::uuid and lower(p.status) = 'paid'
+                 and lower(p.category) in ('groceries','vegetables','fruits','food & tiffins','coffees & teas','coffee mixures','water & softdrinks','bakery products','shopping-clothes','pickles','curries','ice  creams','self care & grooming','electricals','constructions','medicine')
                returning p.id::text as id, p.date::text as date, p.amount::text as amount, p.currency,
                          p.category, p.payee, p.trader_name as "traderName", p.type, p.status,
                          p.notes, p.method, p.account, p.quantity::text as quantity, p.unit`,
@@ -308,7 +310,7 @@ export default async function financeSourceHandler(request: ApiRequest, response
     return;
   }
   if (request.method !== "GET") {
-    response.setHeader("Allow", "GET");
+    response.setHeader("Allow", "GET, POST");
     respond(response, 405, { error: "Only GET requests are supported." });
     return;
   }
