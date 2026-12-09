@@ -1657,6 +1657,8 @@ function ShoppingTrips({ data, onAdd, onSave, onCopy, onDelete }: { data: Tracke
   </>;
 }
 
+void ShoppingTrips;
+
 function TripEditor({ initial, onClose, onSave }: { initial: ShoppingTrip; onClose: () => void; onSave: (trip: ShoppingTrip) => void }) {
   const [date, setDate] = useState(initial.date);
   const [store, setStore] = useState(initial.store);
@@ -21120,6 +21122,9 @@ export default function App() {
       entries: orderedNavigation(navigation.filter((entry) => entry.group === group), menuSortOrder),
     }));
   })();
+  void copyTrip;
+  void saveTripEdits;
+  void archiveTrip;
   const pageContent: Record<Page, ReactNode> = {
     Dashboard: <Dashboard data={data} documentModulesData={documentModulesData} widgets={dashboardWidgets} onPage={changePage} />,
     Favorites: <FavoritesPage pages={favoritePages} saving={favoriteSavePending} onNavigate={changePage} onRemove={toggleFavoritePage} />,
