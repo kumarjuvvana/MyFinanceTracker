@@ -5,7 +5,7 @@ import { loadExternalShoppingPayments, type ExternalShoppingPayment } from "../l
 import { today } from "../lib/data";
 
 const SHOPPING_CATEGORIES = ["Groceries","Vegetables","Fruits","Food & Tiffins","Coffees & Teas","Coffee Mixures","Water & SoftDrinks","Bakery Products","Shopping-Clothes","Pickles","Curries","ICE  Creams","Self Care & Grooming","Electricals","Constructions","Medicine"] as const;
-type PaymentDraft = { id?: string; date: string; traderName: string; category: string; amount: string; notes: string };
+type PaymentDraft = { id?: string; date: string; traderName: string; category: string; amount: string; notes: string; method: string; account: string };
 type TripGroup = { id: string; date: string; store: string; payments: ExternalShoppingPayment[]; total: number };
 function money(value: number, currency = "INR") { try { return new Intl.NumberFormat("en-IN",{style:"currency",currency,maximumFractionDigits:2}).format(value); } catch { return value.toFixed(2); } }
 function dateText(value: string) { return value ? new Date(`${value}T12:00:00`).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}) : "Date not recorded"; }
@@ -70,7 +70,7 @@ export function ExternalShoppingTripsPage() {
     setSaving(true);setError("");setNotice("");
     try {
       const response=await fetch("/api/finance-source",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action:draft.id?"updatePayment":"createPayment",...(draft.id?{paymentId:draft.id}:{}),date:draft.date,traderName:draft.traderName.trim(),category:draft.category,amount:Number(draft.amount),notes:draft.notes.trim()})});
+        body:JSON.stringify({action:draft.id?"updatePayment":"createPayment",...(draft.id?{paymentId:draft.id}:{}),date:draft.date,traderName:draft.traderName.trim(),category:draft.category,amount:Number(draft.amount),notes:draft.notes.trim(),method:draft.method,account:draft.account.trim()})});
       let body:unknown;try{body=await response.json();}catch{throw new Error(`External database returned an invalid response (HTTP ${response.status}).`);}
       if(!response.ok)throw new Error(errorText(body,"Could not save the external payment."));
       setEditor(null);setNotice(draft.id?"Payment details saved to the external payments table.":"Purchase payment added to the external payments table.");setRefreshVersion((v)=>v+1);
@@ -80,7 +80,7 @@ export function ExternalShoppingTripsPage() {
 
   const paymentCount=trips.reduce((sum,t)=>sum+t.payments.length,0), totalSpend=trips.reduce((sum,t)=>sum+t.total,0);
   const activeFilters=[search.trim(),storeFilter!=="All shops",categoryFilter!=="All categories",from,to].filter(Boolean).length;
-  function editPayment(p:ExternalShoppingPayment,store:string) { setEditor({id:p.id,date:p.date,traderName:p.traderName||p.payee||store,category:p.category,amount:String(p.amount),notes:p.notes}); }
+  function editPayment(p:ExternalShoppingPayment,store:string) { setEditor({id:p.id,date:p.date,traderName:p.traderName||p.payee||store,category:p.category,amount:String(p.amount),notes:p.notes,method:p.method||"UPI",account:p.account||""}); }
   function renderTrip(trip:TripGroup) {
     const open=expanded.includes(trip.id);
     return <Card className="trip-card external-trip-card" key={trip.id}>
@@ -91,7 +91,7 @@ export function ExternalShoppingTripsPage() {
   }
 
   return <>
-    <div className="page-heading"><div><p className="eyebrow">External finance database</p><h1>Shopping trips</h1><p className="section-description">Payments grouped into physical shopping visits by date and trader.</p></div><div className="page-heading-actions"><Button type="button" onClick={()=>setEditor({date:today(),traderName:"",category:"Groceries",amount:"",notes:""})}><Plus size={15}/> Add purchase</Button><Button type="button" variant="outline" onClick={()=>setRefreshVersion((v)=>v+1)} disabled={loading}><RefreshCw size={14}/> Refresh</Button></div></div>
+    <div className="page-heading"><div><p className="eyebrow">External finance database</p><h1>Shopping trips</h1><p className="section-description">Payments grouped into physical shopping visits by date and trader.</p></div><div className="page-heading-actions"><Button type="button" onClick={()=>setEditor({date:today(),traderName:"",category:"Groceries",amount:"",notes:"",method:"UPI",account:""})}><Plus size={15}/> Add purchase</Button><Button type="button" variant="outline" onClick={()=>setRefreshVersion((v)=>v+1)} disabled={loading}><RefreshCw size={14}/> Refresh</Button></div></div>
     <div className="external-trip-source-note">Source: external <strong>public.payments</strong> table only. Trips are grouped from paid shopping-category payments; no trip or payment records are copied into the app's internal database. Add/edit actions write directly to the external payments table.</div>
     {error&&<div className="alert alert-error" role="alert">{error}</div>}{notice&&<div className="alert alert-success" role="status">{notice}</div>}
     <div className="stat-grid external-trip-stats"><Card className="stat-card"><div className="stat-top"><span>Shopping trips</span><ShoppingBag size={16}/></div><p className="stat-value">{loading?"—":trips.length}</p><div className="stat-foot">Unique date + shop groups</div></Card><Card className="stat-card"><div className="stat-top"><span>Payments</span><CircleDollarSign size={16}/></div><p className="stat-value">{loading?"—":paymentCount}</p><div className="stat-foot">Paid shopping payments</div></Card><Card className="stat-card"><div className="stat-top"><span>Total spend</span></div><p className="stat-value">{loading?"—":money(totalSpend)}</p><div className="stat-foot">Current filtered result</div></Card></div>
@@ -112,6 +112,8 @@ export function ExternalShoppingTripsPage() {
       <Field label="Shop / trader"><Input required maxLength={120} value={editor.traderName} onChange={(e)=>setEditor((cur)=>cur?{...cur,traderName:e.target.value}:cur)}/></Field>
       <Field label="Category"><Select value={editor.category} onChange={(e)=>setEditor((cur)=>cur?{...cur,category:e.target.value}:cur)}>{SHOPPING_CATEGORIES.map((c)=><option key={c}>{c}</option>)}</Select></Field>
       <Field label="Amount (INR)"><Input required type="number" min="0" step="0.01" value={editor.amount} onChange={(e)=>setEditor((cur)=>cur?{...cur,amount:e.target.value}:cur)}/></Field>
+      <Field label="Payment method"><Select value={editor.method} onChange={(e)=>setEditor((cur)=>cur?{...cur,method:e.target.value}:cur)}><option>UPI</option><option>Cash</option><option>Debit card</option><option>Credit card</option><option>Net banking</option><option>Bank transfer</option><option>Other</option></Select></Field>
+      <Field label="Account / wallet"><Input maxLength={120} value={editor.account} onChange={(e)=>setEditor((cur)=>cur?{...cur,account:e.target.value}:cur)} placeholder="Optional account or wallet"/></Field>
       <Field className="full" label="Items / receipt notes"><textarea className="field textarea" rows={4} maxLength={5000} value={editor.notes} onChange={(e)=>setEditor((cur)=>cur?{...cur,notes:e.target.value}:cur)} placeholder="Enter item names, quantities, receipt details…"/></Field>
       <p className="section-description full">Saves directly to the external payments table. New entries are paid INR UPI bills; existing payment IDs are retained when editing.</p>
       <div className="modal-actions full"><Button type="button" variant="outline" onClick={()=>setEditor(null)} disabled={saving}>Cancel</Button><Button type="submit" disabled={saving}>{saving?"Saving…":"Save external payment"}</Button></div>
