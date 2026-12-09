@@ -414,7 +414,7 @@ export function DatabaseConnectionsPage() {
             </form>
           </Card>
           <Card className="connector-card"><div className="card-head"><div><h2 className="section-title">Saved connection profiles</h2><p className="section-description">Assignments remain labels for other modules. Use Read tables to browse this database without changing any data.</p></div><Badge>{profiles.length + 1}</Badge></div>
-            {profiles.length
+            {true
               ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Connection</th><th>Provider</th><th>Project ID</th><th>Database</th><th>Host</th><th>Modules</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr key={CURRENT_APP_DATABASE_PROFILE_ID}><td><strong>{CURRENT_APP_DATABASE.name}</strong><div className="section-description">Built-in · application database</div></td><td>Supabase</td><td>{CURRENT_APP_DATABASE.projectId}</td><td>{CURRENT_APP_DATABASE.database}</td><td>{CURRENT_APP_DATABASE.host}</td><td>Core application</td><td><Badge>Active</Badge></td><td><div className="table-actions"><Button type="button" size="sm" variant="outline" disabled={busy || profileBrowseBusy} onClick={() => void browseProfile(CURRENT_APP_DATABASE)}>Read tables</Button></div></td></tr>{profiles.map((profile) => {
                 const record = registryRecordFromProfile(profile);
                 const expanded = selectedRegistryId === profile.id;
