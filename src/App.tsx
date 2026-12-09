@@ -21240,6 +21240,16 @@ export default function App() {
       entries: orderedNavigation(navigation.filter((entry) => entry.group === group), menuSortOrder),
     }));
   })();
+  // Keep the previous local master-data editor implementation available for a later phase;
+  // the current route intentionally uses only the external read-only screen.
+  void MasterData;
+  void addStore;
+  void saveStore;
+  void addProduct;
+  void saveProduct;
+  void addReminderCategory;
+  void renameReminderCategory;
+  void deleteReminderCategory;
   const pageContent: Record<Page, ReactNode> = {
     Dashboard: <Dashboard data={data} documentModulesData={documentModulesData} widgets={dashboardWidgets} onPage={changePage} />,
     Favorites: <FavoritesPage pages={favoritePages} saving={favoriteSavePending} onNavigate={changePage} onRemove={toggleFavoritePage} />,
