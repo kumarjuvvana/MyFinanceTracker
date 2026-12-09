@@ -236,10 +236,12 @@ export default async function financeSourceHandler(request: ApiRequest, response
       const category = typeof input.category === "string" ? input.category.trim() : "";
       const traderName = typeof input.traderName === "string" ? input.traderName.trim() : "";
       const notes = typeof input.notes === "string" ? input.notes.trim() : "";
+      const method = typeof input.method === "string" ? input.method.trim() : "UPI";
+      const account = typeof input.account === "string" ? input.account.trim() : "";
       const allowedShoppingCategories = ["groceries", "vegetables", "fruits", "food & tiffins", "coffees & teas", "coffee mixures", "water & softdrinks", "bakery products", "shopping-clothes", "pickles", "curries", "ice  creams", "self care & grooming", "electricals", "constructions", "medicine"];
       if ((action === "updatePayment" && (!paymentId || paymentId.length > 128)) ||
         !date || !Number.isFinite(amount) || amount < 0 || amount > 100000000 ||
-        !category || category.length > 80 || !allowedShoppingCategories.includes(category.toLocaleLowerCase()) || !traderName || traderName.length > 120 || notes.length > 5000) {
+        !category || category.length > 80 || !allowedShoppingCategories.includes(category.toLocaleLowerCase()) || !traderName || traderName.length > 120 || !method || method.length > 40 || account.length > 120 || notes.length > 5000) {
         respond(response, 400, { error: "Enter a valid date, non-negative amount, category, trader name, and notes (up to 5,000 characters)." }); return;
       }
       let paymentClient: pg.PoolClient | undefined;
@@ -253,22 +255,22 @@ export default async function financeSourceHandler(request: ApiRequest, response
           ? await paymentClient.query(
               `update public.payments p
                set date = $1::date, amount = $2::numeric, category = $3, payee = $4, trader_name = $4,
-                   notes = $5, updated_at = now()
-               where p.id::text = $6 and p.user_id = $7::uuid and lower(p.status) = 'paid'
+                   notes = $5, method = $6, account = $7, updated_at = now()
+               where p.id::text = $8 and p.user_id = $9::uuid and lower(p.status) = 'paid'
                  and lower(p.category) in ('groceries','vegetables','fruits','food & tiffins','coffees & teas','coffee mixures','water & softdrinks','bakery products','shopping-clothes','pickles','curries','ice  creams','self care & grooming','electricals','constructions','medicine')
                returning p.id::text as id, p.date::text as date, p.amount::text as amount, p.currency,
                          p.category, p.payee, p.trader_name as "traderName", p.type, p.status,
                          p.notes, p.method, p.account, p.quantity::text as quantity, p.unit`,
-              [date, amount, category, traderName, notes, paymentId, userId],
+              [date, amount, category, traderName, notes, method, account, paymentId, userId],
             )
           : await paymentClient.query(
               `insert into public.payments
                  (user_id, date, amount, currency, category, payee, trader_name, method, type, status, notes, account)
-               values ($6::uuid, $1::date, $2::numeric, 'INR', $3, $4, $4, 'UPI', 'Bill', 'paid', $5, '')
+               values ($8::uuid, $1::date, $2::numeric, 'INR', $3, $4, $4, $5, 'Bill', 'paid', $6, $7)
                returning id::text as id, date::text as date, amount::text as amount, currency,
                          category, payee, trader_name as "traderName", type, status, notes, method, account,
                          quantity::text as quantity, unit`,
-              [date, amount, category, traderName, notes, userId],
+              [date, amount, category, traderName, method, notes, account, userId],
             );
         if (action === "updatePayment" && result.rowCount !== 1) {
           await paymentClient.query("rollback"); paymentTransactionOpen = false;
