@@ -1517,69 +1517,6 @@ function ExternalShoppingListPage() {
   </div>;
 }
 
-function ShoppingList({ data, onToggle, onAdd, onEdit, onCopy, onDelete }: { data: TrackerData; onToggle: (item: ShoppingItem) => void; onAdd: () => void; onEdit: (item: ShoppingItem) => void; onCopy: (item: ShoppingItem) => void; onDelete: (item: ShoppingItem) => void }) {
-  const savedView = useSavedScreenView("shopping-list");
-  const formatCurrency = useCurrencyFormatter();
-  const [filter, setFilter] = useState(() => savedView.statusFilter ?? "All items");
-  const [category, setCategory] = useState(() => savedView.categoryFilter ?? "All categories");
-  const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [sortBy, setSortBy] = useState(() => savedScreenSetting(savedView, "sortBy", "name", ["name", "category", "price-highest"]));
-  const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "category", ["category", "status", "none"]));
-  const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
-  const [pageSize, setPageSize] = useState(() => savedPageSize(savedView));
-  const [page, setPage] = useState(0);
-  const items = data.items.filter((item) =>
-    (filter === "All items" || (filter === "To buy" ? !item.purchased : item.purchased)) &&
-    (category === "All categories" || item.category === category) &&
-    item.name.toLowerCase().includes(search.toLowerCase()))
-    .sort((a, b) => sortBy === "category" ? a.category.localeCompare(b.category) || a.name.localeCompare(b.name)
-      : sortBy === "price-highest" ? b.estimatedPrice * b.quantity - a.estimatedPrice * a.quantity || a.name.localeCompare(b.name)
-        : a.name.localeCompare(b.name));
-  const currentPage = Math.min(page, Math.max(0, Math.ceil(items.length / pageSize) - 1));
-  const pageItems = pageRecords(items, currentPage, pageSize);
-  const itemGroups = groupBy === "none"
-    ? [{ key: "all", title: "", items: pageItems }]
-    : [...new Set(pageItems.map((item) => groupBy === "category"
-      ? item.category
-      : item.purchased ? "Picked up" : "To buy"))]
-      .sort((a, b) => groupBy === "category" ? a.localeCompare(b) : a === "To buy" ? -1 : 1)
-      .map((title) => ({
-        key: title,
-        title,
-        items: pageItems.filter((item) => (groupBy === "category"
-          ? item.category
-          : item.purchased ? "Picked up" : "To buy") === title),
-      }));
-  const renderItems = (records: ShoppingItem[]) => view === "table"
-    ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Item</th><th>Category</th><th>Quantity</th><th>Est. total</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{records.map((item) => <tr key={item.id}><td data-label="Item"><div style={{ display: "flex", alignItems: "center", gap: 10 }}><button className={`check-button ${item.purchased ? "checked" : ""}`} aria-label={item.purchased ? `Mark ${item.name} as not purchased` : `Mark ${item.name} as purchased`} onClick={() => onToggle(item)}>{item.purchased && <Check size={12} />}</button><div className="table-primary">{item.name}</div></div></td><td data-label="Category"><Badge>{item.category}</Badge></td><td data-label="Quantity">{item.quantity} {item.unit}</td><td data-label="Est. total" className="table-total">{formatCurrency(item.estimatedPrice * item.quantity)}<div className="table-secondary">{formatCurrency(item.estimatedPrice)} / {item.unit}</div></td><td data-label="Status"><Badge tone={item.purchased ? "green" : "amber"}>{item.purchased ? "Picked up" : "To buy"}</Badge></td><td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit ${item.name}`} onClick={() => onEdit(item)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy ${item.name}`} onClick={() => onCopy(item)}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${item.name}`} onClick={() => onDelete(item)}><Archive size={14} /></button></div></td></tr>)}</tbody></table></Card>
-    : <div className={`shopping-list-view ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{records.map((item) => <Card className="shopping-list-view-card" key={item.id}>
-      <div className="shopping-list-view-head"><button className={`check-button ${item.purchased ? "checked" : ""}`} aria-label={item.purchased ? `Mark ${item.name} as not purchased` : `Mark ${item.name} as purchased`} onClick={() => onToggle(item)}>{item.purchased && <Check size={12} />}</button><div><div className="table-primary">{item.name}</div><div className="table-secondary">{item.quantity} {item.unit} · {formatCurrency(item.estimatedPrice * item.quantity)}</div></div><Badge tone={item.purchased ? "green" : "amber"}>{item.purchased ? "Picked up" : "To buy"}</Badge></div>
-      <div className="shopping-list-view-meta"><Badge>{item.category}</Badge><span>{formatCurrency(item.estimatedPrice)} per {item.unit}</span></div>
-      <div className="table-actions"><button className="icon-button" aria-label={`Edit ${item.name}`} onClick={() => onEdit(item)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy ${item.name}`} onClick={() => onCopy(item)}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${item.name}`} onClick={() => onDelete(item)}><Archive size={14} /></button></div>
-    </Card>)}</div>;
-  return <><PageHeading eyebrow="Plan a little ahead" title="Shopping list" subtitle={`${data.items.filter((item) => !item.purchased).length} things waiting patiently for their turn.`} action={<Button onClick={onAdd}><Plus size={15} /> Add an item</Button>} />
-    <div className="toolbar filter-toolbar shopping-filter-toolbar">
-      <div className="search-wrap"><Search size={15} /><Input aria-label="Search items" placeholder="Find something..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} /></div>
-      <div className="shopping-quick-filters">
-        <Field label="Category"><Select aria-label="Filter shopping list by category" value={category} onChange={(event) => { setCategory(event.target.value); setPage(0); }}><option>All categories</option>{CATEGORIES.map((entry) => <option key={entry}>{entry}</option>)}</Select></Field>
-        <Field label="Status"><Select aria-label="Filter shopping list by status" value={filter} onChange={(event) => { setFilter(event.target.value); setPage(0); }}><option>All items</option><option>To buy</option><option>Picked up</option></Select></Field>
-        <Field className="shopping-group-control" label="Group by"><Select aria-label="Group shopping list" value={groupBy} onChange={(event) => { setGroupBy(event.target.value); setPage(0); }}><option value="category">Category</option><option value="status">Status</option><option value="none">No grouping</option></Select></Field>
-      </div>
-      <FilterDrawer label="Apply filters" activeCount={sortBy !== "name" ? 1 : 0}>
-        <Field label="Sort by"><Select aria-label="Sort shopping list" value={sortBy} onChange={(e) => setSortBy(e.target.value)}><option value="name">Name (A–Z)</option><option value="category">Category</option><option value="price-highest">Estimated total (highest)</option></Select></Field>
-      </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label="Shopping list" screen="shopping-list" settings={{ search, statusFilter: filter, categoryFilter: category, sortBy, groupBy, pageSize: String(pageSize) }} />
-      <Badge>{items.length} {items.length === 1 ? "item" : "items"}</Badge>
-    </div>
-    {items.length > 0 && <ReportPagination count={items.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} className="shopping-pagination" />}
-    {items.length ? itemGroups.map((group) => <section className="shopping-record-group" key={group.key}>
-      {group.title && <h2 className="shopping-record-group-title">{group.title}<span>{group.items.length}</span></h2>}
-      {renderItems(group.items)}
-    </section>) : <Card className="table-card"><EmptyState icon={<ClipboardList size={18} />} title={search || category !== "All categories" ? "No items found" : "A fresh start"} description={search || category !== "All categories" ? "Try adjusting or clearing your filters." : "Add a few things you need and they will be right here."} /></Card>}
-    {items.length > 0 && <ReportPagination count={items.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} className="shopping-pagination" />}
-  </>;
-}
-
 function TripModal({ data, onClose, onSave }: { data: TrackerData; onClose: () => void; onSave: (trip: Omit<ShoppingTrip, "id" | "purchaseIds">, itemIds: string[]) => void }) {
   const formatCurrency = useCurrencyFormatter();
   const [date, setDate] = useState(today());
@@ -20274,31 +20211,6 @@ export default function App() {
     const id = editing.id;
     update((previous) => ({ ...previous, items: previous.items.map((entry) => entry.id === id ? { ...entry, ...item } : entry) }));
     setEditing(null);
-  }
-  function copyItem(item: ShoppingItem) {
-    update((previous) => ({ ...previous, items: [{ ...item, id: createId(), name: `${item.name} (copy)`, purchased: false }, ...previous.items] }));
-  }
-  function togglePurchased(item: ShoppingItem) {
-    update((previous) => {
-      if (!item.purchased) {
-        const purchase: Purchase = { id: createId(), itemId: item.id, itemName: item.name, category: item.category, quantity: item.quantity, unit: item.unit, price: item.estimatedPrice * item.quantity, date: today(), store: "Quick purchase" };
-        return { ...previous, items: previous.items.map((entry) => entry.id === item.id ? { ...entry, purchased: true } : entry), purchases: [purchase, ...previous.purchases] };
-      }
-      const remove = previous.purchases.filter((purchase) => purchase.itemId === item.id && !purchase.tripId).sort((a, b) => b.date.localeCompare(a.date))[0];
-      return {
-        ...previous,
-        items: previous.items.map((entry) => entry.id === item.id ? { ...entry, purchased: false } : entry),
-        purchases: remove ? previous.purchases.filter((purchase) => purchase.id !== remove.id) : previous.purchases,
-        trips: remove ? previous.trips.map((trip) => ({ ...trip, purchaseIds: trip.purchaseIds.filter((id) => id !== remove.id) })) : previous.trips,
-      };
-    });
-  }
-  function deleteItem(item: ShoppingItem) {
-    if (!window.confirm(`Move "${item.name}" to the archive? Purchase history will be kept.`)) return;
-    update((previous) => ({
-      ...withArchivedRecord(previous, item.name, { items: [item] }),
-      items: previous.items.filter((entry) => entry.id !== item.id),
-    }));
   }
   function saveTrip(trip: Omit<ShoppingTrip, "id" | "purchaseIds">, itemIds: string[]) {
     update((previous) => {
