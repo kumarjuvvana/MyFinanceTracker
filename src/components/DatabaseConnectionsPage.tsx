@@ -18,6 +18,7 @@ import {
   type DatabaseConnectionProfile,
 } from "../lib/databaseConnectionProfiles";
 import type { EncryptedVault } from "../types";
+import type { DatabaseConnectionRegistryRecord } from "../lib/databaseConnectionRegistryApi";
 
 function moduleNames(value: string): string[] {
   return [...new Set(value.split(",").map((module) => module.trim()).filter(Boolean))];

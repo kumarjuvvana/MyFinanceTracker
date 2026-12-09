@@ -1,6 +1,9 @@
 name: Production build verification
 
 on:
+  push:
+    branches:
+      - setup/codespaces-cloud-ci
   workflow_dispatch:
 
 permissions:
