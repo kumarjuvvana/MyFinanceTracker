@@ -274,7 +274,7 @@ export default async function financeSourceHandler(request: ApiRequest, response
           : await paymentClient.query(
               `insert into public.payments
                  (user_id, date, amount, currency, category, payee, trader_name, method, type, status, notes, account, quantity, unit)
-               values ($14::uuid, $1::date, $2::numeric, $3, $4, $5, $5, $6, $7, $8, $12, $9, $10::numeric, $11)
+               values ($13::uuid, $1::date, $2::numeric, $3, $4, $5, $5, $6, $7, $8, $12, $9, $10::numeric, $11)
                returning id::text as id, date::text as date, amount::text as amount, currency,
                          category, payee, trader_name as "traderName", type, status, notes, method, account,
                          quantity::text as quantity, unit`,
