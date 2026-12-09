@@ -9,6 +9,7 @@ interface ApiRequest {
   method?: string;
   url?: string;
   headers: Record<string, string | string[] | undefined>;
+  body?: unknown;
 }
 
 interface ApiResponse {
@@ -27,6 +28,7 @@ interface Query {
 interface DatasetQuery {
   from: string;
   date: string;
+  userId: string;
   select: string;
   order: string;
 }
@@ -35,14 +37,16 @@ const DATASETS = {
   payments: {
     from: "public.payments p",
     date: "p.date",
+    userId: "p.user_id",
     select: `p.id::text as id, p.user_id::text as "userId", p.date::text as date,
              p.amount::text as amount, p.currency, p.category, p.payee, p.trader_name as "traderName",
-             p.method, p.type, p.status, p.account, p.quantity::text as quantity, p.unit`,
+             p.method, p.type, p.status, p.account, p.quantity::text as quantity, p.unit, p.notes`,
     order: "p.date desc, p.id",
   },
   incomes: {
     from: "public.incomes i",
     date: "i.date",
+    userId: "i.user_id",
     select: `i.id::text as id, i.user_id::text as "userId", i.date::text as date,
              i.amount::text as amount, i.currency, i.category, i.payer, i.source_name as "sourceName",
              i.method, i.type, i.status, i.account`,
@@ -51,6 +55,7 @@ const DATASETS = {
   recurring_transactions: {
     from: "public.recurring_transactions r",
     date: "r.next_due_date",
+    userId: "r.user_id",
     select: `r.id::text as id, r.user_id::text as "userId", r.next_due_date::text as date,
              r.title, r.amount::text as amount, r.category, r.method, r.frequency, r.active`,
     order: "r.next_due_date desc, r.id",
@@ -58,6 +63,7 @@ const DATASETS = {
   budget_targets: {
     from: "public.budget_targets b",
     date: "b.month",
+    userId: "b.user_id",
     select: `b.id::text as id, b.user_id::text as "userId", b.month::text as date,
              b.name, b.category, b.amount::text as amount, b.warning_pct as "warningPct",
              b.critical_pct as "criticalPct", b.active`,
@@ -66,6 +72,7 @@ const DATASETS = {
   debt_loans: {
     from: "public.debt_loans d",
     date: "d.opening_date",
+    userId: "d.user_id",
     select: `d.id::text as id, d.user_id::text as "userId", d.opening_date::text as date,
              d.name, d.lender, d.currency, d.opening_principal::text as "openingPrincipal",
              d.annual_rate::text as "annualRate", d.monthly_emi::text as "monthlyEmi", d.due_day as "dueDay"`,
@@ -74,12 +81,14 @@ const DATASETS = {
   balancer_months: {
     from: "public.balancer_months m",
     date: "m.month",
+    userId: "m.user_id",
     select: `m.id::text as id, m.user_id::text as "userId", m.month::text as date, m.data::text as data`,
     order: "m.month desc, m.id",
   },
   shopping_lists: {
     from: "public.shopping_lists l",
     date: "l.planned_date",
+    userId: "l.user_id",
     select: `l.id::text as id, l.user_id::text as "userId", l.planned_date::text as date,
              l.title, l.tentative_amount::text as "tentativeAmount"`,
     order: "l.planned_date desc nulls last, l.id",
@@ -88,6 +97,7 @@ const DATASETS = {
     from: `public.shopping_items i
            join public.shopping_lists l on l.id = i.list_id and l.user_id = i.user_id`,
     date: "l.planned_date",
+    userId: "i.user_id",
     select: `i.id::text as id, i.user_id::text as "userId", i.list_id::text as "listId",
              l.planned_date::text as date, i.name, i.quantity::text as quantity, i.unit,
              i.price::text as price, i.is_purchased as "isPurchased", i.sort_order as "sortOrder"`,
@@ -98,6 +108,14 @@ const DATASETS = {
 type FinanceDataset = keyof typeof DATASETS;
 
 let pool: pg.Pool | undefined;
+
+function sourceUserId(): string {
+  const value = process.env.FINANCE_SOURCE_USER_ID ?? "";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+    throw new Error("Set FINANCE_SOURCE_USER_ID to the authorized source account UUID.");
+  }
+  return value;
+}
 
 function header(request: ApiRequest, name: string): string {
   const value = request.headers[name.toLowerCase()];
@@ -202,8 +220,99 @@ function requestQuery(request: ApiRequest, host: string): Query {
 }
 
 export default async function financeSourceHandler(request: ApiRequest, response: ApiResponse) {
+  if (request.method === "POST") {
+    if (!isAuthenticated(request)) { respond(response, 401, { error: "Your Daybook session expired. Enter the access password again." }); return; }
+    if (!isSameOrigin(request)) { respond(response, 403, { error: "This request must come from the Daybook site." }); return; }
+    const body = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) { respond(response, 400, { error: "Provide a valid external finance write request." }); return; }
+    const input = body as Record<string, unknown>;
+    const action = typeof input.action === "string" ? input.action : "";
+    if (action === "updatePayment" || action === "createPayment") {
+      const paymentId = typeof input.paymentId === "string" ? input.paymentId.trim() : "";
+      const dateText = typeof input.date === "string" ? input.date.trim() : "";
+      let date: string | null = null;
+      try { date = dateParameter(dateText); } catch { date = null; }
+      const amount = typeof input.amount === "number" ? input.amount : Number(input.amount);
+      const category = typeof input.category === "string" ? input.category.trim() : "";
+      const traderName = typeof input.traderName === "string" ? input.traderName.trim() : "";
+      const notes = typeof input.notes === "string" ? input.notes.trim() : "";
+      const method = typeof input.method === "string" ? input.method.trim() : "UPI";
+      const account = typeof input.account === "string" ? input.account.trim() : "";
+      const allowedShoppingCategories = ["groceries", "vegetables", "fruits", "food & tiffins", "coffees & teas", "coffee mixures", "water & softdrinks", "bakery products", "shopping-clothes", "pickles", "curries", "ice  creams", "self care & grooming", "electricals", "constructions", "medicine"];
+      if ((action === "updatePayment" && (!paymentId || paymentId.length > 128)) ||
+        !date || !Number.isFinite(amount) || amount < 0 || amount > 100000000 ||
+        !category || category.length > 80 || !allowedShoppingCategories.includes(category.toLocaleLowerCase()) || !traderName || traderName.length > 120 || !method || method.length > 40 || account.length > 120 || notes.length > 5000) {
+        respond(response, 400, { error: "Enter a valid date, non-negative amount, category, trader name, and notes (up to 5,000 characters)." }); return;
+      }
+      let paymentClient: pg.PoolClient | undefined;
+      let paymentTransactionOpen = false;
+      try {
+        paymentClient = await sourcePool().connect();
+        await paymentClient.query("begin");
+        paymentTransactionOpen = true;
+        const userId = sourceUserId();
+        const result = action === "updatePayment"
+          ? await paymentClient.query(
+              `update public.payments p
+               set date = $1::date, amount = $2::numeric, category = $3, payee = $4, trader_name = $4,
+                   notes = $5, method = $6, account = $7, updated_at = now()
+               where p.id::text = $8 and p.user_id = $9::uuid and lower(p.status) = 'paid'
+                 and lower(p.category) in ('groceries','vegetables','fruits','food & tiffins','coffees & teas','coffee mixures','water & softdrinks','bakery products','shopping-clothes','pickles','curries','ice  creams','self care & grooming','electricals','constructions','medicine')
+               returning p.id::text as id, p.date::text as date, p.amount::text as amount, p.currency,
+                         p.category, p.payee, p.trader_name as "traderName", p.type, p.status,
+                         p.notes, p.method, p.account, p.quantity::text as quantity, p.unit`,
+              [date, amount, category, traderName, notes, method, account, paymentId, userId],
+            )
+          : await paymentClient.query(
+              `insert into public.payments
+                 (user_id, date, amount, currency, category, payee, trader_name, method, type, status, notes, account)
+               values ($8::uuid, $1::date, $2::numeric, 'INR', $3, $4, $4, $5, 'Bill', 'paid', $6, $7)
+               returning id::text as id, date::text as date, amount::text as amount, currency,
+                         category, payee, trader_name as "traderName", type, status, notes, method, account,
+                         quantity::text as quantity, unit`,
+              [date, amount, category, traderName, method, notes, account, userId],
+            );
+        if (action === "updatePayment" && result.rowCount !== 1) {
+          await paymentClient.query("rollback"); paymentTransactionOpen = false;
+          respond(response, 404, { error: "The external payment was not found for this account." }); return;
+        }
+        await paymentClient.query("commit"); paymentTransactionOpen = false;
+        respond(response, action === "createPayment" ? 201 : 200, { payment: result.rows[0] });
+      } catch (caught) {
+        if (paymentClient && paymentTransactionOpen) { try { await paymentClient.query("rollback"); } catch { /* preserve original error */ } }
+        const code = typeof caught === "object" && caught !== null && "code" in caught && typeof caught.code === "string" ? caught.code : "unknown";
+        console.error("External shopping payment write failed:", code);
+        const safeCode = /^[A-Z0-9_]+$/.test(code) ? code : "unknown";
+        respond(response, 503, { error: databaseFailureHint(safeCode) + " (code: " + safeCode + ")" });
+      } finally { paymentClient?.release(); }
+      return;
+    }
+    const itemId = typeof input.itemId === "string" ? input.itemId.trim() : "";
+    if (!itemId || itemId.length > 128 || typeof input.isPurchased !== "boolean") { respond(response, 400, { error: "Provide a valid shopping item ID and boolean purchased status." }); return; }
+    let writeClient: pg.PoolClient | undefined;
+    let transactionOpen = false;
+    try {
+      writeClient = await sourcePool().connect();
+      await writeClient.query("begin");
+      transactionOpen = true;
+      const result = await writeClient.query(
+        `update public.shopping_items i set is_purchased = $2 where i.id::text = $1 and i.user_id = $3::uuid and exists (select 1 from public.shopping_lists l where l.id = i.list_id and l.user_id = i.user_id) returning i.id::text as id, i.is_purchased as "isPurchased"` ,
+        [itemId, input.isPurchased, sourceUserId()],
+      );
+      if (result.rowCount !== 1) { await writeClient.query("rollback"); transactionOpen = false; respond(response, 404, { error: "Shopping item was not found in the external database." }); return; }
+      await writeClient.query("commit"); transactionOpen = false;
+      respond(response, 200, { item: result.rows[0] });
+    } catch (caught) {
+      if (writeClient && transactionOpen) { try { await writeClient.query("rollback"); } catch { /* preserve original error */ } }
+      const code = typeof caught === "object" && caught !== null && "code" in caught && typeof caught.code === "string" ? caught.code : "unknown";
+      console.error("External shopping item update failed:", code);
+      const safeCode = /^[A-Z0-9_]+$/.test(code) ? code : "unknown";
+      respond(response, 503, { error: databaseFailureHint(safeCode) + " (code: " + safeCode + ")" });
+    } finally { writeClient?.release(); }
+    return;
+  }
   if (request.method !== "GET") {
-    response.setHeader("Allow", "GET");
+    response.setHeader("Allow", "GET, POST");
     respond(response, 405, { error: "Only GET requests are supported." });
     return;
   }
@@ -224,9 +333,10 @@ export default async function financeSourceHandler(request: ApiRequest, response
     client = await sourcePool().connect();
     await client.query("begin read only");
     transactionOpen = true;
-    const filterValues = [query.from, query.to];
+    const filterValues = [query.from, query.to, sourceUserId()];
     const where = `where ($1::date is null or ${dataset.date} >= $1::date)
-                   and ($2::date is null or ${dataset.date} <= $2::date)`;
+                   and ($2::date is null or ${dataset.date} <= $2::date)
+                   and ${dataset.userId} = $3::uuid`;
     const countResult = await client.query<{ count: string }>(
       `select count(*)::text as count from ${dataset.from} ${where}`,
       filterValues,
@@ -238,7 +348,7 @@ export default async function financeSourceHandler(request: ApiRequest, response
        from ${dataset.from}
        ${where}
        order by ${dataset.order}
-       limit $3 offset $4`,
+       limit $4 offset $5`,
       [...filterValues, PAGE_SIZE, query.offset],
     );
     await client.query("commit");
