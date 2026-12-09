@@ -1671,32 +1671,6 @@ function TripEditor({ initial, onClose, onSave }: { initial: ShoppingTrip; onClo
   </div><div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">Save changes</Button></div></form></Modal>;
 }
 
-function PurchaseEditor({ initial, onClose, onSave }: { initial: Purchase; onClose: () => void; onSave: (purchase: Omit<Purchase, "id">) => void }) {
-  const [form, setForm] = useState({
-    itemId: initial.itemId, itemName: initial.itemName, category: initial.category, quantity: initial.quantity,
-    unit: initial.unit, price: initial.price, date: initial.date, store: initial.store,
-  });
-  const [error, setError] = useState("");
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!form.itemName.trim() || !form.unit.trim() || !form.store.trim() || !form.date ||
-      !Number.isFinite(form.quantity) || form.quantity <= 0 || !Number.isFinite(form.price) || form.price < 0) {
-      setError("Enter an item, store, date, positive quantity, and non-negative price.");
-      return;
-    }
-    onSave({ ...form, itemName: form.itemName.trim(), unit: form.unit.trim(), store: form.store.trim() });
-  }
-  return <Modal title={`Edit purchase · ${initial.itemName}`} onClose={onClose}><form onSubmit={submit}><div className="form-grid">
-    <Field className="full" label="Item"><Input required maxLength={120} value={form.itemName} onChange={(event) => setForm({ ...form, itemName: event.target.value })} /></Field>
-    <Field label="Category"><Select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value as Category })}>{CATEGORIES.map((entry) => <option key={entry}>{entry}</option>)}</Select></Field>
-    <Field label="Quantity"><Input required type="number" min="0.01" step="any" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: Number(event.target.value) })} /></Field>
-    <Field label="Unit"><Input required maxLength={40} value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} /></Field>
-    <Field label="Paid"><Input required type="number" min="0" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: Number(event.target.value) })} /></Field>
-    <Field label="Date"><DateInput required value={form.date} onValueChange={(date) => setForm({ ...form, date })} /></Field>
-    <Field className="full" label="Store"><Input required maxLength={120} value={form.store} onChange={(event) => setForm({ ...form, store: event.target.value })} /></Field>
-  </div>{error && <div className="alert alert-error" role="alert">{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">Save changes</Button></div></form></Modal>;
-}
-
 function PriceHistory({ data }: { data: TrackerData }) {
   const savedView = useSavedScreenView("item-price-history");
   const formatCurrency = useCurrencyFormatter();
