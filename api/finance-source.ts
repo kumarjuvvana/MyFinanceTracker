@@ -31,6 +31,8 @@ interface DatasetQuery {
   userId: string;
   select: string;
   order: string;
+  count?: string;
+  filter?: string;
 }
 
 const DATASETS = {
@@ -112,6 +114,30 @@ const DATASETS = {
              p.shop_name as store, p.quantity::text as quantity, p.unit,
              p.unit_price::text as "unitPrice", p.source, p.notes, p.archived_at::text as "archivedAt"`,
     order: "p.price_date desc, p.product_name, p.id",
+  },
+  master_products: {
+    from: "public.product_price_logs p",
+    date: "p.price_date",
+    userId: "p.user_id",
+    select: `distinct on (lower(trim(p.product_name))) p.id::text as id,
+             p.product_name as name, coalesce(p.category, 'Uncategorized') as category,
+             coalesce(p.unit, '') as unit, p.unit_price::text as "unitPrice",
+             p.currency, p.price_date::text as "lastSeen",
+             count(*) over (partition by lower(trim(p.product_name)))::text as "priceEntries"`,
+    order: "lower(trim(p.product_name)), p.price_date desc, p.id desc",
+    count: "count(distinct lower(trim(p.product_name)))",
+    filter: "and nullif(trim(p.product_name), '') is not null",
+  },
+  master_stores: {
+    from: "public.product_price_logs p",
+    date: "p.price_date",
+    userId: "p.user_id",
+    select: `distinct on (lower(trim(p.shop_name))) p.id::text as id,
+             p.shop_name as name, p.price_date::text as "lastSeen",
+             count(*) over (partition by lower(trim(p.shop_name)))::text as "priceEntries"`,
+    order: "lower(trim(p.shop_name)), p.price_date desc, p.id desc",
+    count: "count(distinct lower(trim(p.shop_name)))",
+    filter: "and nullif(trim(p.shop_name), '') is not null",
   },
 } satisfies Record<string, DatasetQuery>;
 
@@ -342,9 +368,9 @@ export default async function financeSourceHandler(request: ApiRequest, response
     const filterValues = [query.from, query.to, sourceUserId()];
     const where = `where ($1::date is null or ${dataset.date} >= $1::date)
                    and ($2::date is null or ${dataset.date} <= $2::date)
-                   and ${dataset.userId} = $3::uuid`;
+                   and ${dataset.userId} = $3::uuid\n                   ${dataset.filter ?? ""}`;
     const countResult = await client.query<{ count: string }>(
-      `select count(*)::text as count from ${dataset.from} ${where}`,
+      `select ${dataset.count ?? "count(*)"}::text as count from ${dataset.from} ${where}`,
       filterValues,
     );
     const total = Number(countResult.rows[0]?.count);
