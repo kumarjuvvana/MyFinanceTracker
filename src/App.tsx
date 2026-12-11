@@ -17049,7 +17049,7 @@ async function readDocumentResponse(response: Response, maxBytes: number): Promi
 function maskSensitiveDocumentText(text: string): string {
   return text
     .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/gi, "••••••••••")
-    .replace(/\b(?:\d[ \t-]?){8,18}\b/g, (value) => `•••• ${value.replace(/\D/g, "").slice(-4)}`);
+    .replace(/\b(?:\d[\s-]?){8,18}\b/g, (value) => `•••• ${value.replace(/\D/g, "").slice(-4)}`);
 }
 
 function compareDocumentScanWithSavedValues(document: DocumentAttachment, result: DocumentScanResult) {
@@ -17262,6 +17262,9 @@ function DocumentViewer({ document, attachment, source, onClose, onBack, onOpenF
   const [scanProgress, setScanProgress] = useState<DocumentScanProgress | null>(null);
   const [scanResult, setScanResult] = useState<DocumentScanResult | null>(null);
   const [scanError, setScanError] = useState("");
+  const [aadhaarVisible, setAadhaarVisible] = useState(false);
+  const [aadhaarDraft, setAadhaarDraft] = useState("");
+  const [verifiedAadhaar, setVerifiedAadhaar] = useState("");
   const attachments = getDocumentAttachments(document);
   useEffect(() => {
     setScanOpen(false);
@@ -17271,6 +17274,9 @@ function DocumentViewer({ document, attachment, source, onClose, onBack, onOpenF
     setScanProgress(null);
     setScanResult(null);
     setScanError("");
+    setAadhaarVisible(false);
+    setAadhaarDraft("");
+    setVerifiedAadhaar("");
   }, [attachment?.id, source]);
 
   if (!attachment || !source) {
@@ -17291,6 +17297,10 @@ function DocumentViewer({ document, attachment, source, onClose, onBack, onOpenF
   const isDocx = contentType === DOCUMENT_FILE_TYPES[".docx"];
   const isXlsx = contentType === DOCUMENT_FILE_TYPES[".xlsx"];
   const canScan = isPdf || [".jpg", ".jpeg", ".png", ".webp"].includes(getDocumentFileType(attachment.fileName)?.extension ?? "");
+  const isAadhaarDocument = /aadhaar|aadhar|adhar/i.test(`${document.title} ${document.documentType ?? ""} ${attachment.fileName}`);
+  const aadhaarDigits = aadhaarDraft.replace(/\D/g, "");
+  const validAadhaar = /^[2-9]\d{11}$/.test(aadhaarDigits);
+  const aadhaarIsVerified = validAadhaar && verifiedAadhaar === aadhaarDigits;
 
   async function startScan() {
     if (!canScan || !attachment || !source || scanBusy) return;
@@ -17298,6 +17308,9 @@ function DocumentViewer({ document, attachment, source, onClose, onBack, onOpenF
     setScanError("");
     setScanResult(null);
     setScanProgress(null);
+    setAadhaarVisible(false);
+    setAadhaarDraft("");
+    setVerifiedAadhaar("");
     try {
       const pages = isPdf && !scanAllPages ? parsePageSelection(scanPageSelection) : undefined;
       if (attachment.sizeBytes > DOCUMENT_SCANNER_LIMITS.maxFileBytes) {
@@ -17309,9 +17322,11 @@ function DocumentViewer({ document, attachment, source, onClose, onBack, onOpenF
       const file = new File([blob], attachment.fileName, { type: contentType });
       const result = await scanDocument(file, {
         pages,
+        extractAadhaar: isAadhaarDocument,
         onProgress: (progress) => setScanProgress(progress),
       });
       setScanResult(result);
+      setAadhaarDraft(result.aadhaarNumber ?? "");
     } catch (caught) {
       setScanError(caught instanceof Error ? caught.message : "The selected document could not be scanned.");
     } finally {
@@ -17362,6 +17377,36 @@ function DocumentViewer({ document, attachment, source, onClose, onBack, onOpenF
         <dl><div><dt>File type</dt><dd>{scanResult.fileType}</dd></div><div><dt>Total pages</dt><dd>{scanResult.totalPages}</dd></div>
           <div><dt>Pages processed</dt><dd>{scanResult.pagesProcessed}</dd></div><div><dt>Scan status</dt><dd>{scanResult.textDetected ? "Complete" : "Complete — no text detected"}</dd></div>
           <div><dt>Text detected</dt><dd>{scanResult.textDetected ? "Yes" : "No"}</dd></div><div><dt>Readability</dt><dd>{scanResult.readability}{scanResult.confidence !== null ? ` · ${scanResult.confidence}% OCR confidence` : ""}</dd></div></dl>
+        {isAadhaarDocument && <section className="document-scan-aadhaar" aria-label="Aadhaar fields">
+          <h4>Aadhaar fields · private to this unlocked document session</h4>
+          <div className="document-scan-aadhaar-field"><span>Name</span><strong>{scanResult.aadhaarName || "Not detected — review the source"}</strong></div>
+          <div className="document-scan-aadhaar-field"><span>Date of Birth</span><strong>{scanResult.aadhaarDateOfBirth || "Not detected — review the source"}</strong></div>
+          <div className="document-scan-aadhaar-field"><span>Aadhaar Number</span><div className="document-scan-aadhaar-value">
+            <strong>{validAadhaar
+              ? aadhaarVisible ? `${aadhaarDigits.slice(0, 4)} ${aadhaarDigits.slice(4, 8)} ${aadhaarDigits.slice(8)}` : `•••• •••• ${aadhaarDigits.slice(-4)}`
+              : scanResult.aadhaarNumber ? "Needs correction" : "Not detected — no digits were inferred"}</strong>
+            <Button type="button" size="sm" variant="outline" disabled={!validAadhaar} aria-label={aadhaarVisible ? "Hide full Aadhaar number" : "Show full Aadhaar number"} onClick={() => setAadhaarVisible((visible) => !visible)}>
+              {aadhaarVisible ? <EyeOff size={13} /> : <Eye size={13} />}{aadhaarVisible ? "Hide" : "Show"}
+            </Button>
+          </div></div>
+          <label className="document-scan-aadhaar-edit"><span>Correct or confirm the 12-digit OCR value</span>
+            <Input type={aadhaarVisible ? "text" : "password"} inputMode="numeric" autoComplete="off" maxLength={20} aria-label="Corrected Aadhaar number" value={aadhaarDigits} onChange={(event) => {
+              setAadhaarDraft(event.target.value.replace(/\D/g, "").slice(0, 12));
+              setVerifiedAadhaar("");
+              setAadhaarVisible(false);
+            }} />
+          </label>
+          <div className="document-scan-aadhaar-meta">
+            <span>OCR confidence: {scanResult.aadhaarConfidence !== null
+              ? `${scanResult.aadhaarConfidence}% (number area)`
+              : scanResult.confidence !== null ? `${scanResult.confidence}% (whole scan; number-area confidence unavailable)` : "Unavailable"}</span>
+            <strong>{aadhaarIsVerified ? "Verified manually for this scan" : validAadhaar ? "Needs Review" : "Needs Review — incomplete or invalid format"}</strong>
+          </div>
+          {validAadhaar && !aadhaarIsVerified && <Button type="button" size="sm" variant="outline" onClick={() => setVerifiedAadhaar(aadhaarDigits)}>
+            I checked this number against the original
+          </Button>}
+          <p>Only exactly 12 detected digits are shown. OCR never fills missing digits; this review is temporary and is not saved to Supabase.</p>
+        </section>}
         {compareDocumentScanWithSavedValues(document, scanResult).map((comparison) => <div className="document-scan-comparison" key={comparison.label}>
           <strong>{comparison.label} · saved: {maskSensitiveDocumentText(comparison.saved)}</strong>
           <span>{comparison.candidates.length ? `Scanned candidates: ${maskSensitiveDocumentText(comparison.candidates.join(", "))}` : "No corresponding candidate values found."}</span>
@@ -17829,6 +17874,7 @@ function DocumentManager({ documents, categories, totalStoredBytes, onSave, onSa
     </>}
     {editor && <DocumentModal key={editor.initial?.id ?? "new-document"} initial={editor.initial} categories={categories} onClose={() => setEditor(null)} onSave={onSave} onRenameAttachment={onRenameAttachment} />}
     {viewer && <DocumentViewer
+      key={`${viewer.document.id}-${viewer.attachment?.id ?? "attachments"}`}
       document={viewer.document}
       attachment={viewer.attachment}
       source={viewer.source}

@@ -2218,6 +2218,17 @@ button.fleet-bar-row:disabled{cursor:default}
 .document-scan-comparison{display:grid;gap:3px;padding:8px;border:1px solid var(--panel-line,#e8ece6);border-radius:7px;font-size:10px;overflow-wrap:anywhere}
 .document-scan-comparison strong{color:var(--text,#f1f5f9)}
 .document-scan-comparison span,.document-scan-comparison small{color:var(--muted,#94a3b8);line-height:1.45}
+.document-scan-aadhaar{display:grid;gap:8px;padding:10px;border:1px solid var(--panel-line,#e8ece6);border-radius:8px}
+.document-scan-aadhaar h4{margin:0;color:var(--text,#f1f5f9);font-size:11px}
+.document-scan-aadhaar-field{display:grid;grid-template-columns:minmax(100px,.6fr) minmax(0,1.4fr);align-items:center;gap:8px;font-size:10px}
+.document-scan-aadhaar-field>span,.document-scan-aadhaar-edit>span{color:var(--muted,#94a3b8)}
+.document-scan-aadhaar-field>strong{color:var(--text,#f1f5f9);overflow-wrap:anywhere}
+.document-scan-aadhaar-value{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.document-scan-aadhaar-value>strong{font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.document-scan-aadhaar-edit{display:grid;gap:5px;font-size:10px}
+.document-scan-aadhaar-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted,#94a3b8);font-size:10px}
+.document-scan-aadhaar-meta strong{color:#a57530}
+.document-scan-aadhaar p{margin:0;color:var(--muted,#94a3b8);font-size:9px;line-height:1.45}
 .document-scan-text{padding-top:8px;border-top:1px solid var(--panel-line,#e8ece6);font-size:10px}
 .document-scan-text summary{color:var(--user-accent,#0d9488);font-weight:600;cursor:pointer}
 .document-scan-text pre{max-height:300px;overflow:auto;margin:7px 0 0;padding:10px;border-radius:7px;background:var(--panel-line,#f1f3f0);color:var(--text,#f1f5f9);font:10px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -2225,6 +2236,8 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .document-scan-panel{border-color:var(--line,#343d35)}
 .app-shell.dark .document-scan-results dl>div{background:var(--line,#343d35)}
 .app-shell.dark .document-scan-comparison{border-color:var(--line,#343d35)}
+.app-shell.dark .document-scan-aadhaar{border-color:var(--line,#343d35)}
+.app-shell.dark .document-scan-aadhaar-meta strong{color:#d7ad69}
 .app-shell.dark .document-scan-text{border-color:var(--line,#343d35)}
 .document-viewer{height:min(75vh,760px);min-height:260px;display:grid;place-items:center;overflow:auto;background:#f3f5f2;border-radius:9px}
 .document-viewer-pdf{display:flex;align-items:stretch;overflow:hidden;padding:0}

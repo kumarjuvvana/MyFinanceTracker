@@ -15,11 +15,16 @@ export interface DocumentScanResult {
   confidence: number | null;
   text: string;
   numericValues: string[];
+  aadhaarNumber: string | null;
+  aadhaarConfidence: number | null;
+  aadhaarName: string | null;
+  aadhaarDateOfBirth: string | null;
   warnings: string[];
 }
 
 export interface DocumentScanOptions {
   pages?: number[] | null;
+  extractAadhaar?: boolean;
   onProgress?: (progress: DocumentScanProgress) => void;
 }
 
@@ -34,6 +39,7 @@ export const DOCUMENT_SCANNER_LIMITS: Readonly<{
 
 export function parsePageSelection(value: string): number[];
 export function extractNumericValues(text: string): string[];
+export function extractAadhaarNumber(text: string): string | null;
 export function scanPdf(file: File, options?: DocumentScanOptions): Promise<DocumentScanResult>;
 export function scanImage(file: File, options?: DocumentScanOptions): Promise<DocumentScanResult>;
 export function scanDocument(file: File, options?: DocumentScanOptions): Promise<DocumentScanResult>;

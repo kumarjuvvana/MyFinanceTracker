@@ -55,7 +55,7 @@ async function createOcrWorker() {
   return createWorker("eng", 1, { logger: () => {} });
 }
 
-function makeResult(file, extension, totalPages, pageResults, warnings) {
+function makeResult(file, extension, totalPages, pageResults, warnings, options) {
   const fullText = pageResults
     .map(({ pageNumber, text: pageText }) => `Page ${pageNumber}\n${pageText}`)
     .join("\n\n");
@@ -63,6 +63,18 @@ function makeResult(file, extension, totalPages, pageResults, warnings) {
     warnings.push(`Extracted text was shortened to ${DOCUMENT_SCANNER_LIMITS.maxExtractedCharacters.toLocaleString()} characters.`);
   }
   const text = fullText.slice(0, DOCUMENT_SCANNER_LIMITS.maxExtractedCharacters).trim();
+  const aadhaarNumber = options.extractAadhaar ? extractAadhaarNumber(text) : null;
+  const aadhaarPages = aadhaarNumber
+    ? pageResults.filter((page) => extractAadhaarNumber(page.text) === aadhaarNumber)
+    : [];
+  const fieldConfidenceValues = aadhaarPages.flatMap((page) => {
+    const wordConfidence = findAadhaarWordConfidence(page.words, aadhaarNumber);
+    return wordConfidence === null && typeof page.confidence === "number" ? [page.confidence] :
+      wordConfidence === null ? [] : [wordConfidence];
+  });
+  const aadhaarConfidence = fieldConfidenceValues.length
+    ? Math.round(fieldConfidenceValues.reduce((sum, value) => sum + value, 0) / fieldConfidenceValues.length)
+    : null;
   const confidences = pageResults
     .map((page) => page.confidence)
     .filter((confidence) => typeof confidence === "number");
@@ -90,6 +102,10 @@ function makeResult(file, extension, totalPages, pageResults, warnings) {
     confidence,
     text,
     numericValues: extractNumericValues(text),
+    aadhaarNumber,
+    aadhaarConfidence,
+    aadhaarName: options.extractAadhaar ? extractAadhaarName(text) : null,
+    aadhaarDateOfBirth: options.extractAadhaar ? extractAadhaarDateOfBirth(text) : null,
     warnings,
   };
 }
@@ -136,6 +152,55 @@ export function extractNumericValues(text) {
   return [...new Set(text.match(/(?:[$€£₹]\s*)?\b\d[\d,]*(?:\.\d{1,2})?\b/g) ?? [])].slice(0, 100);
 }
 
+export function extractAadhaarNumber(text) {
+  const candidates = text.match(/[2-9]\d(?:[\s-]*\d)*/g) ?? [];
+  for (const candidate of candidates) {
+    const digits = candidate.replace(/\D/g, "");
+    if (digits.length === 12) return digits;
+  }
+  return null;
+}
+
+function extractAadhaarName(text) {
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  for (let index = 0; index < lines.length; index += 1) {
+    const inline = /^name\s*[:\-]\s*(.{2,60})$/i.exec(lines[index]);
+    if (inline) return inline[1].trim();
+    if (/^name\s*[:\-]?\s*$/i.test(lines[index]) && lines[index + 1] && lines[index + 1].length <= 60) {
+      return lines[index + 1];
+    }
+  }
+  return null;
+}
+
+function extractAadhaarDateOfBirth(text) {
+  const match = /(?:date\s+of\s+birth|d\.?\s*o\.?\s*b\.?)\s*[:\-]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}[./-]\d{1,2}[./-]\d{1,2})/i.exec(text);
+  return match?.[1] ?? null;
+}
+
+function findAadhaarWordConfidence(words, aadhaarNumber) {
+  if (!Array.isArray(words)) return null;
+  for (let start = 0; start < words.length; start += 1) {
+    let digits = "";
+    const confidences = [];
+    for (let index = start; index < Math.min(words.length, start + 5); index += 1) {
+      const word = words[index];
+      if (typeof word.text !== "string" || !/^[\d\s-]+$/.test(word.text.trim())) break;
+      const wordDigits = word.text.replace(/\D/g, "");
+      if (!wordDigits) continue;
+      digits += wordDigits;
+      if (typeof word.confidence === "number") confidences.push(word.confidence);
+      if (digits.length >= 12) {
+        if (digits === aadhaarNumber && confidences.length) {
+          return Math.round(confidences.reduce((sum, confidence) => sum + confidence, 0) / confidences.length);
+        }
+        break;
+      }
+    }
+  }
+  return null;
+}
+
 export async function scanPdf(file, options = {}) {
   const extension = validateFile(file);
   if (extension !== ".pdf") throw new Error("The selected file is not a PDF.");
@@ -165,9 +230,10 @@ export async function scanPdf(file, options = {}) {
         if (selectableText.length >= MIN_SELECTABLE_TEXT_LENGTH) {
           pageResults.push({ pageNumber, text: selectableText, confidence: null });
         } else {
-          const originalViewport = page.getViewport({ scale: OCR_RENDER_SCALE });
+          const requestedScale = options.extractAadhaar ? 2 : OCR_RENDER_SCALE;
+          const originalViewport = page.getViewport({ scale: requestedScale });
           const scale = Math.min(1, DOCUMENT_SCANNER_LIMITS.maxImageDimension / Math.max(originalViewport.width, originalViewport.height));
-          const viewport = page.getViewport({ scale: OCR_RENDER_SCALE * scale });
+          const viewport = page.getViewport({ scale: requestedScale * scale });
           canvas = document.createElement("canvas");
           canvas.width = Math.ceil(viewport.width);
           canvas.height = Math.ceil(viewport.height);
@@ -184,6 +250,7 @@ export async function scanPdf(file, options = {}) {
             pageNumber,
             text: result.data.text.trim() || selectableText,
             confidence: result.data.confidence,
+            words: result.data.words,
           });
         }
       } finally {
@@ -210,7 +277,7 @@ export async function scanPdf(file, options = {}) {
     else if (loadingTask) await loadingTask.destroy();
   }
   if (file.size > 0 && !pageResults.length) warnings.push("No pages were processed.");
-  return makeResult(file, extension, totalPages, pageResults, warnings);
+  return makeResult(file, extension, totalPages, pageResults, warnings, options);
 }
 
 export async function scanImage(file, options = {}) {
@@ -228,11 +295,23 @@ export async function scanImage(file, options = {}) {
       throw new Error("This image exceeds the local scanning dimension limit (8,000 pixels per side and 40 megapixels).");
     }
     canvas = document.createElement("canvas");
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
+    const scale = options.extractAadhaar
+      ? Math.min(2, Math.max(1, 2600 / Math.max(bitmap.width, bitmap.height)))
+      : 1;
+    canvas.width = Math.ceil(bitmap.width * scale);
+    canvas.height = Math.ceil(bitmap.height * scale);
     const context = canvas.getContext("2d");
     if (!context) throw new Error("This browser cannot prepare the image for local OCR.");
-    context.drawImage(bitmap, 0, 0);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    if (options.extractAadhaar && canvas.width * canvas.height <= 12000000) {
+      const image = context.getImageData(0, 0, canvas.width, canvas.height);
+      for (let index = 0; index < image.data.length; index += 4) {
+        image.data[index] = Math.max(0, Math.min(255, (image.data[index] - 128) * 1.15 + 128));
+        image.data[index + 1] = Math.max(0, Math.min(255, (image.data[index + 1] - 128) * 1.15 + 128));
+        image.data[index + 2] = Math.max(0, Math.min(255, (image.data[index + 2] - 128) * 1.15 + 128));
+      }
+      context.putImageData(image, 0, 0);
+    }
     worker = await createOcrWorker();
     notifyProgress(options, { pageNumber: 1, pagesProcessed: 0, totalPages: 1, stage: "recognizing" });
     const result = await withTimeout(
@@ -244,7 +323,8 @@ export async function scanImage(file, options = {}) {
       pageNumber: 1,
       text: result.data.text.trim(),
       confidence: result.data.confidence,
-    }], []);
+      words: result.data.words,
+    }], [], options);
   } catch (error) {
     if (error instanceof Error && /exceeds the local scanning dimension limit|time limit/.test(error.message)) throw error;
     throw new Error("The image could not be read. It may be empty, corrupted, or unsupported.");
