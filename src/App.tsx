@@ -549,7 +549,7 @@ function ActivitiesPage({ sessions, completedItemIds, onSave, onToggleItem, onSe
       </div>
     </Card>
     <div className="toolbar filter-toolbar">
-      <div className="search-wrap"><Search size={15} /><Input aria-label="Search activity sessions and tasks" placeholder="Search sessions, activities, or links..." value={search} onChange={(event) => { setSearch(event.target.value); setListPage(0); }} /></div>
+      <div className="search-wrap"><Search size={15} /><Input aria-label="Search activity sessions and tasks" placeholder="Search sessions, activities, or links..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
       <div className="activity-filter-controls">
         <Field label="Category"><Select aria-label="Filter activities by category" value={sessionFilter} onChange={(event) => setSessionFilter(event.target.value)}>
           <option value="all">All categories</option>
