@@ -4,7 +4,7 @@ import {
   ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock3, Database, Download,
   Copy, Eye, EyeOff, ExternalLink, FileDown, FileJson2, FileText, Filter, GraduationCap, KeyRound, Landmark, LayoutDashboard, Leaf, ListChecks, LockKeyhole, Mail, MapPin, Maximize2, Menu, Minimize2, Palette, Pencil, PlayCircle,
   ImagePlus, LoaderCircle, Moon, Music2, Plus, Search, Settings2, ShoppingBag, ShoppingBasket, ShoppingCart, Sparkles, ListTree, GripVertical,
-  RefreshCw, Star, Sun, Trash2, TrendingUp, Upload, Wallet, Wrench, X, Zap, Heart, CookingPot, Utensils, UsersRound, HardDrive,
+  RefreshCw, ScanText, Star, Sun, Trash2, TrendingUp, Upload, Wallet, Wrench, X, Zap, Heart, CookingPot, Utensils, UsersRound, HardDrive,
 } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
@@ -18,6 +18,7 @@ import { loadCookingInventory, saveCookingInventory } from "./lib/cookingInvento
 import { loadImportantDates, saveImportantDates } from "./lib/importantDatesApi";
 import { deleteDocumentFile, uploadDocumentFile, type DocumentStorageUsage } from "./lib/documentApi";
 import { canPreviewDocumentContentType, DOCUMENT_FILE_TYPES, getDocumentAttachments, getDocumentFileType, MAX_DOCUMENT_ATTACHMENTS, MAX_DOCUMENT_FILE_BYTES } from "./lib/documentFiles";
+import { DOCUMENT_SCANNER_LIMITS, parsePageSelection, scanDocument, type DocumentScanProgress, type DocumentScanResult } from "./lib/document-scanner.js";
 import { executeDatabaseSql, executeSavedProfileDatabaseSql, loadDatabaseCatalog, loadDatabaseRows, loadSavedProfileDatabaseCatalog, loadSavedProfileDatabaseRows, loadSavedProfilesHostingUsage, reviewDatabaseSql, reviewSavedProfileDatabaseSql, testSupabaseConnection, type DatabaseCatalog, type DatabaseRows, type DocumentModulesData, type SavedProfileHostingUsage, type SqlExecutionResult, type SqlReview } from "./lib/databaseApi";
 import { DatabaseConnectionsPage } from "./components/DatabaseConnectionsPage";
 import { ExternalAppsPage } from "./components/ExternalAppsPage";
@@ -16861,6 +16862,67 @@ function formatFileSize(sizeBytes: number): string {
   return `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+async function readDocumentResponse(response: Response, maxBytes: number): Promise<Blob> {
+  const advertisedSize = Number(response.headers.get("content-length"));
+  if (Number.isFinite(advertisedSize) && advertisedSize > maxBytes) {
+    throw new Error("This document exceeds the 13 MB local scanning limit.");
+  }
+  if (!response.body) {
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength > maxBytes) throw new Error("This document exceeds the 13 MB local scanning limit.");
+    return new Blob([buffer]);
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        throw new Error("This document exceeds the 13 MB local scanning limit.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return new Blob(chunks);
+}
+
+function maskSensitiveDocumentText(text: string): string {
+  return text
+    .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/gi, "••••••••••")
+    .replace(/\b(?:\d[ \t-]?){8,18}\b/g, (value) => `•••• ${value.replace(/\D/g, "").slice(-4)}`);
+}
+
+function compareDocumentScanWithSavedValues(document: DocumentAttachment, result: DocumentScanResult) {
+  const dateCandidates = [...new Set(result.text.match(/\b(?:\d{4}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b/g) ?? [])];
+  const normalizedText = result.text.toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
+  const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
+  const comparisons = [
+    { label: "Reference number", saved: document.referenceNumber, candidates: result.numericValues },
+    { label: "Issue date", saved: document.issueDate, candidates: dateCandidates },
+    { label: "Due date", saved: document.dueDate, candidates: dateCandidates },
+  ];
+  return comparisons.flatMap((comparison) => {
+    if (!comparison.saved) return [];
+    const matches = normalizedText.includes(normalize(comparison.saved));
+    return [{
+      ...comparison,
+      saved: comparison.saved,
+      review: matches
+        ? "The saved value appears in extracted text; verify it against the original."
+        : comparison.candidates.length
+          ? "Possible difference detected; review these candidates against the saved value."
+          : "No comparable value was detected in the scanned text.",
+    }];
+  });
+}
+
 function DocumentModal({ initial, categories, onClose, onSave, onRenameAttachment }: {
   initial: DocumentAttachment | null;
   categories: DocumentCategory[];
@@ -17040,7 +17102,24 @@ function DocumentViewer({ document, attachment, source, onClose, onBack, onOpenF
   onDownload: (attachment: DocumentFileAttachment) => void;
 }) {
   const [fullscreen, setFullscreen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanAllPages, setScanAllPages] = useState(true);
+  const [scanPageSelection, setScanPageSelection] = useState("");
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanProgress, setScanProgress] = useState<DocumentScanProgress | null>(null);
+  const [scanResult, setScanResult] = useState<DocumentScanResult | null>(null);
+  const [scanError, setScanError] = useState("");
   const attachments = getDocumentAttachments(document);
+  useEffect(() => {
+    setScanOpen(false);
+    setScanAllPages(true);
+    setScanPageSelection("");
+    setScanBusy(false);
+    setScanProgress(null);
+    setScanResult(null);
+    setScanError("");
+  }, [attachment?.id, source]);
+
   if (!attachment || !source) {
     return <Modal title={`${document.title} · Attachments`} onClose={onClose} wide fullscreen={fullscreen}>
       <div className="document-viewer-attachments">
@@ -17058,6 +17137,36 @@ function DocumentViewer({ document, attachment, source, onClose, onBack, onOpenF
   const isPdf = contentType === "application/pdf";
   const isDocx = contentType === DOCUMENT_FILE_TYPES[".docx"];
   const isXlsx = contentType === DOCUMENT_FILE_TYPES[".xlsx"];
+  const canScan = isPdf || [".jpg", ".jpeg", ".png", ".webp"].includes(getDocumentFileType(attachment.fileName)?.extension ?? "");
+
+  async function startScan() {
+    if (!canScan || !attachment || !source || scanBusy) return;
+    setScanBusy(true);
+    setScanError("");
+    setScanResult(null);
+    setScanProgress(null);
+    try {
+      const pages = isPdf && !scanAllPages ? parsePageSelection(scanPageSelection) : undefined;
+      if (attachment.sizeBytes > DOCUMENT_SCANNER_LIMITS.maxFileBytes) {
+        throw new Error("This document exceeds the 13 MB local scanning limit.");
+      }
+      const response = await fetch(source, { cache: "no-store" });
+      if (!response.ok) throw new Error("The selected private document could not be downloaded for local scanning.");
+      const blob = await readDocumentResponse(response, DOCUMENT_SCANNER_LIMITS.maxFileBytes);
+      const file = new File([blob], attachment.fileName, { type: contentType });
+      const result = await scanDocument(file, {
+        pages,
+        onProgress: (progress) => setScanProgress(progress),
+      });
+      setScanResult(result);
+    } catch (caught) {
+      setScanError(caught instanceof Error ? caught.message : "The selected document could not be scanned.");
+    } finally {
+      setScanBusy(false);
+      setScanProgress(null);
+    }
+  }
+
   return <Modal title={`${document.title} · ${attachment.fileName}`} onClose={onClose} wide fullscreen={fullscreen}>
     <div className="document-preview-actions">
       {attachments.length > 1
@@ -17067,7 +17176,53 @@ function DocumentViewer({ document, attachment, source, onClose, onBack, onOpenF
       <Button type="button" size="sm" variant="outline" aria-pressed={fullscreen} onClick={() => setFullscreen((current) => !current)}>
         {fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}{fullscreen ? "Restore preview" : "Enlarge preview"}
       </Button>
+      {canScan && <Button type="button" size="sm" variant="outline" onClick={() => {
+        setScanOpen(true);
+        setScanError("");
+        setScanResult(null);
+      }}><ScanText size={14} />Scan Document</Button>}
     </div>
+    {scanOpen && canScan && <section className="document-scan-panel" aria-label="Local document scan">
+      <div className="document-scan-heading"><ScanText size={17} /><div>
+        <h3>{scanResult ? "Scan results" : "Scan selected attachment"}</h3>
+        <p>Selected file: <strong>{attachment.fileName}</strong></p>
+        <p>PDF.js and Tesseract.js run in this browser. Extracted text stays here and is not saved.</p>
+      </div></div>
+      {!scanResult && <>
+        {isPdf && <div className="document-scan-page-options">
+          <label><input type="radio" name="document-scan-pages" checked={scanAllPages} onChange={() => setScanAllPages(true)} /> Scan all pages (maximum {DOCUMENT_SCANNER_LIMITS.maxPagesPerScan})</label>
+          <label><input type="radio" name="document-scan-pages" checked={!scanAllPages} onChange={() => setScanAllPages(false)} /> Choose pages</label>
+          {!scanAllPages && <label className="document-scan-page-input">Pages to scan <Input aria-label="PDF pages to scan" placeholder="e.g. 1,3-5" value={scanPageSelection} onChange={(event) => setScanPageSelection(event.target.value)} /></label>}
+        </div>}
+        {scanBusy && scanProgress && <p className="document-scan-status" role="status">
+          {scanProgress.stage === "recognizing" ? "Recognizing" : scanProgress.stage === "reading" ? "Reading" : "Completed"} page {scanProgress.pageNumber} of {scanProgress.totalPages} · {scanProgress.pagesProcessed} processed
+        </p>}
+        {scanError && <p className="document-scan-error" role="alert">{scanError}</p>}
+        <div className="document-scan-actions">
+          <Button type="button" size="sm" variant="outline" disabled={scanBusy} onClick={() => { setScanOpen(false); setScanError(""); }}>Cancel</Button>
+          <Button type="button" size="sm" disabled={scanBusy || (isPdf && !scanAllPages && !scanPageSelection.trim())} onClick={() => void startScan()}>
+            {scanBusy ? <><LoaderCircle size={14} className="spin" />Scanning…</> : <><ScanText size={14} />{scanError ? "Retry Scan" : "Start Scan"}</>}
+          </Button>
+        </div>
+      </>}
+      {scanResult && <div className="document-scan-results">
+        <dl><div><dt>File type</dt><dd>{scanResult.fileType}</dd></div><div><dt>Total pages</dt><dd>{scanResult.totalPages}</dd></div>
+          <div><dt>Pages processed</dt><dd>{scanResult.pagesProcessed}</dd></div><div><dt>Scan status</dt><dd>{scanResult.textDetected ? "Complete" : "Complete — no text detected"}</dd></div>
+          <div><dt>Text detected</dt><dd>{scanResult.textDetected ? "Yes" : "No"}</dd></div><div><dt>Readability</dt><dd>{scanResult.readability}{scanResult.confidence !== null ? ` · ${scanResult.confidence}% OCR confidence` : ""}</dd></div></dl>
+        {compareDocumentScanWithSavedValues(document, scanResult).map((comparison) => <div className="document-scan-comparison" key={comparison.label}>
+          <strong>{comparison.label} · saved: {maskSensitiveDocumentText(comparison.saved)}</strong>
+          <span>{comparison.candidates.length ? `Scanned candidates: ${maskSensitiveDocumentText(comparison.candidates.join(", "))}` : "No corresponding candidate values found."}</span>
+          <small>{comparison.review}</small>
+        </div>)}
+        {scanResult.warnings.map((warning) => <p className="document-scan-warning" key={warning}>{warning}</p>)}
+        {scanResult.text && <details className="document-scan-text"><summary>Review extracted text (personal identifiers masked)</summary><pre>{maskSensitiveDocumentText(scanResult.text)}</pre></details>}
+        {scanError && <p className="document-scan-error" role="alert">{scanError}</p>}
+        <div className="document-scan-actions">
+          <Button type="button" size="sm" variant="outline" disabled={scanBusy} onClick={() => { setScanOpen(false); setScanResult(null); setScanError(""); }}>Close</Button>
+          <Button type="button" size="sm" variant="outline" disabled={scanBusy} onClick={() => void startScan()}><ScanText size={14} />Scan Again</Button>
+        </div>
+      </div>}
+    </section>}
     <div className={`document-viewer${isPdf ? " document-viewer-pdf" : ""}${isDocx || isXlsx ? " document-viewer-office" : ""}`}>
       {isPdf ? <PdfDocumentViewer source={source} />
         : isDocx || isXlsx ? <OfficeDocumentViewer source={source} format={isDocx ? "docx" : "xlsx"} />
