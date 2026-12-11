@@ -8,6 +8,10 @@ import {
 } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
+import { ExternalMasterData } from "./components/ExternalMasterData";
+import { PaginationControls } from "./components/PaginationControls";
+import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPage";
+import { ExternalPaymentHistoryPage } from "./components/ExternalPaymentHistoryPage";
 import { ExerciseBarChart, ExerciseConsistencyCalendar } from "./components/MorningExerciseAnalytics";
 import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
 import { PdfDocumentViewer } from "./components/PdfDocumentViewer";
@@ -545,7 +549,7 @@ function ActivitiesPage({ sessions, completedItemIds, onSave, onToggleItem, onSe
       </div>
     </Card>
     <div className="toolbar filter-toolbar">
-      <div className="search-wrap"><Search size={15} /><Input aria-label="Search activity sessions and tasks" placeholder="Search sessions, activities, or links..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+      <div className="search-wrap"><Search size={15} /><Input aria-label="Search activity sessions and tasks" placeholder="Search sessions, activities, or links..." value={search} onChange={(event) => { setSearch(event.target.value); setListPage(0); }} /></div>
       <div className="activity-filter-controls">
         <Field label="Category"><Select aria-label="Filter activities by category" value={sessionFilter} onChange={(event) => setSessionFilter(event.target.value)}>
           <option value="all">All categories</option>
@@ -722,54 +726,6 @@ function ActivitiesPage({ sessions, completedItemIds, onSave, onToggleItem, onSe
   </>;
 }
 
-function SpendingChart({ purchases, period, onPeriodChange }: {
-  purchases: Purchase[];
-  period: "week" | "month";
-  onPeriodChange: (period: "week" | "month") => void;
-}) {
-  const formatCurrency = useCurrencyFormatter();
-  const dayCount = period === "week" ? 7 : 30;
-  const end = new Date();
-  end.setHours(0, 0, 0, 0);
-  const start = new Date(end);
-  start.setDate(start.getDate() - dayCount + 1);
-  const totalsByDate = new Map<string, number>();
-  for (const purchase of purchases) {
-    totalsByDate.set(purchase.date, (totalsByDate.get(purchase.date) ?? 0) + purchase.price);
-  }
-  const days = Array.from({ length: dayCount }, (_, index) => {
-    const date = new Date(start);
-    date.setDate(start.getDate() + index);
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    return {
-      key,
-      label: period === "week" ? date.toLocaleDateString(undefined, { weekday: "short" }) : index === 0 || (index + 1) % 5 === 0 ? String(date.getDate()) : "",
-      total: totalsByDate.get(key) ?? 0,
-    };
-  });
-  const max = Math.max(1, ...days.map((day) => day.total));
-  const periodTotal = days.reduce((sum, day) => sum + day.total, 0);
-  return <>
-    <div className="dashboard-spending-tools">
-      <div className="spend-summary"><strong>{formatCurrency(periodTotal)}</strong><span>recorded over the last {dayCount} days</span></div>
-      <div className="dashboard-range-switch" role="group" aria-label="Spending chart date range">
-        <button type="button" aria-pressed={period === "week"} className={period === "week" ? "is-active" : ""} onClick={() => onPeriodChange("week")}>7 days</button>
-        <button type="button" aria-pressed={period === "month"} className={period === "month" ? "is-active" : ""} onClick={() => onPeriodChange("month")}>30 days</button>
-      </div>
-    </div>
-    {periodTotal > 0
-      ? <div className={`bar-chart dashboard-spending-chart${period === "month" ? " is-month" : ""}`} role="list" aria-label={`Tracked purchases by day for the last ${dayCount} days`}>
-        {days.map((day, index) =>
-          <div className="bar-group" key={day.key} role="listitem" title={`${dateLabel(day.key)}: ${formatCurrency(day.total)}`} aria-label={`${dateLabel(day.key)}: ${formatCurrency(day.total)}`}>
-            <div className="bar-column"><div className={`bar ${index === days.length - 1 ? "current" : ""}`} style={{ height: `${Math.max(4, (day.total / max) * 100)}%` }} /></div>
-            <span className="bar-label">{day.label || "\u00a0"}</span>
-          </div>)}
-      </div>
-      : <EmptyState icon={<BarChart3 size={18} />} title="No purchases in this period" description="Recorded spending will appear here when you add a purchase." />}
-    <p className="dashboard-data-note">Shopping purchases only; imported bank activity is shown separately in Finance &amp; cashflow reports.</p>
-  </>;
-}
-
 function CategoryBreakdown({ purchases, currency }: {
   purchases: readonly { category: string; price: number }[];
   currency?: string;
@@ -795,14 +751,6 @@ function CategoryBreakdown({ purchases, currency }: {
       </div>
       <span className="category-amount"><strong>{currency ? reportCurrencyAmount(total, currency) : formatCurrency(total)}</strong><small>{Math.round((total / totalSpend) * 100)}%</small></span>
     </div>)}</div>;
-}
-
-function RecentPurchases({ purchases, onViewAll }: { purchases: Purchase[]; onViewAll: () => void }) {
-  const formatCurrency = useCurrencyFormatter();
-  return <Card><div className="card-head"><div><h2 className="section-title">Recent tracked purchases</h2><p className="section-description">Shopping purchases recorded in Daybook</p></div><button className="text-link" onClick={onViewAll}>View all <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div>
-    {purchases.length ? <div className="recent-list">{purchases.slice(0, 5).map((purchase) =>
-      <div className="recent-row" key={purchase.id}><div className="item-dot"><ShoppingBasket size={15} /></div><div className="recent-info"><div className="recent-name">{purchase.itemName}</div><div className="recent-meta">{purchase.store} · {purchase.category} · {dateLabel(purchase.date)}</div></div><div className="recent-price">{formatCurrency(purchase.price)}</div></div>)}</div>
-      : <EmptyState icon={<ShoppingBasket size={18} />} title="No purchases yet" description="Once you pick up an item, it will appear here." />}</Card>;
 }
 
 function getUpcomingBills(accounts: SubscriptionAccount[]) {
@@ -852,38 +800,73 @@ function DashboardModuleCard({ title, page, entries, emptyMessage, onPage }: {
 }
 
 function Dashboard({ data, documentModulesData, widgets, onPage }: { data: TrackerData; documentModulesData: DocumentModulesData | null; widgets: DashboardWidget[]; onPage: (page: Page) => void }) {
-  const [spendingPeriod, setSpendingPeriod] = useState<"week" | "month">("week");
   const formatCurrency = useCurrencyFormatter();
   const currentMonth = monthKey(today());
-  const daily = data.purchases.filter((purchase) => purchase.date === today()).reduce((sum, purchase) => sum + purchase.price, 0);
-  const monthlyPurchases = data.purchases.filter((purchase) => monthKey(purchase.date) === currentMonth);
-  const monthly = monthlyPurchases.reduce((sum, purchase) => sum + purchase.price, 0);
-  const currentDate = new Date();
-  const previousMonthStart = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
-  const previousMonthKey = `${previousMonthStart.getFullYear()}-${String(previousMonthStart.getMonth() + 1).padStart(2, "0")}`;
-  const previousMonthDay = Math.min(currentDate.getDate(), new Date(previousMonthStart.getFullYear(), previousMonthStart.getMonth() + 1, 0).getDate());
-  const previousPeriodEnd = `${previousMonthKey}-${String(previousMonthDay).padStart(2, "0")}`;
-  const previousPeriodSpend = data.purchases
-    .filter((purchase) => purchase.date >= `${previousMonthKey}-01` && purchase.date <= previousPeriodEnd)
-    .reduce((sum, purchase) => sum + purchase.price, 0);
-  const spendingChange = previousPeriodSpend
-    ? `${monthly >= previousPeriodSpend ? "+" : ""}${Math.round(((monthly - previousPeriodSpend) / previousPeriodSpend) * 100)}% vs same period last month`
-    : monthly ? "No spending recorded in this period last month" : "No recorded purchases yet";
-  const pending = data.items.filter((item) => !item.purchased);
-  const pendingValue = pending.reduce((sum, item) => sum + item.estimatedPrice * item.quantity, 0);
-  const tripCount = data.trips.filter((trip) => monthKey(trip.date) === currentMonth).length;
+  const [shoppingCurrency, setShoppingCurrency] = useState<Currency>((data.preferences?.currency ?? "INR") as Currency);
+  const [externalShopping, setExternalShopping] = useState<{ payments: ExternalShoppingPayment[]; lists: FinanceSourceRecord[]; items: FinanceSourceRecord[] }>({ payments: [], lists: [], items: [] });
+  const [externalShoppingLoading, setExternalShoppingLoading] = useState(true);
+  const [externalShoppingError, setExternalShoppingError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    const now = new Date();
+    const fromDate = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+    const from = `${fromDate.getFullYear()}-${String(fromDate.getMonth() + 1).padStart(2, "0")}-01`;
+    setExternalShoppingLoading(true);
+    setExternalShoppingError("");
+    Promise.all([
+      loadExternalShoppingPayments(from, today(), controller.signal),
+      loadFinanceSourceDataset("shopping_lists", "", "", controller.signal),
+      loadFinanceSourceDataset("shopping_items", "", "", controller.signal),
+    ]).then(([payments, lists, items]) => {
+      if (!controller.signal.aborted) setExternalShopping({ payments, lists, items });
+    }).catch((caught: unknown) => {
+      if (!controller.signal.aborted) setExternalShoppingError(caught instanceof Error ? caught.message : "Could not load the external shopping data.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setExternalShoppingLoading(false);
+    });
+    return () => controller.abort();
+  }, []);
+  const shoppingCategories = new Set(["coffees & teas", "coffee mixures", "food & tiffins", "vegetables", "groceries", "water & softdrinks", "bakery products", "fruits", "shopping-clothes", "pickles", "curries", "ice creams"]);
+  const paidShoppingPayments = externalShopping.payments.filter((payment) => payment.status.toLocaleLowerCase() === "paid" && shoppingCategories.has(payment.category.trim().toLocaleLowerCase()));
+  const currencyOptions = [...new Set(paidShoppingPayments.map((payment) => payment.currency))].filter((value): value is Currency => CURRENCIES.includes(value as Currency)).sort();
+  const selectedShoppingCurrency: Currency = currencyOptions.includes(shoppingCurrency) ? shoppingCurrency : currencyOptions[0] ?? ((data.preferences?.currency ?? "INR") as Currency);
+  const currencyShoppingPayments = paidShoppingPayments.filter((payment) => payment.currency === selectedShoppingCurrency);
+  const monthlyShoppingPayments = currencyShoppingPayments.filter((payment) => monthKey(payment.date) === currentMonth);
+  const monthly = monthlyShoppingPayments.reduce((sum, payment) => sum + payment.amount, 0);
+  const daily = currencyShoppingPayments.filter((payment) => payment.date === today()).reduce((sum, payment) => sum + payment.amount, 0);
+  const pendingExternalItems = externalShopping.items.filter((item) => item.isPurchased !== true);
+  // External shopping item.price is already the saved total estimate for that item.
+  // Do not multiply it by quantity again; that would inflate gram/ml-based items.
+  const pendingValue = pendingExternalItems.reduce((sum, item) => {
+    const price = Number(item.price);
+    return sum + (Number.isFinite(price) && price >= 0 ? price : 0);
+  }, 0);
+  const openListIds = new Set(pendingExternalItems.map((item) => String(item.listId ?? "")).filter(Boolean));
+  const shoppingTrend = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date();
+    date.setDate(1);
+    date.setMonth(date.getMonth() - (5 - index));
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    return { key, label: date.toLocaleDateString(undefined, { month: "short" }), total: paidShoppingPayments.filter((payment) => payment.currency === selectedShoppingCurrency && monthKey(payment.date) === key).reduce((sum, payment) => sum + payment.amount, 0) };
+  });
+  const maxShoppingTrend = Math.max(1, ...shoppingTrend.map((month) => month.total));
+  const shoppingCategoryTotals = [...new Set(currencyShoppingPayments.map((payment) => payment.category))].map((category) => ({
+    category,
+    total: currencyShoppingPayments.filter((payment) => payment.category === category).reduce((sum, payment) => sum + payment.amount, 0),
+  })).sort((a, b) => b.total - a.total).slice(0, 5);
+  const recentShoppingPayments = [...currencyShoppingPayments].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
   const upcomingBills = getUpcomingBills(data.subscriptions ?? []);
   const reminders = (data.reminders ?? []).filter((reminder) => !reminder.completed && reminder.date <= dateAfterDays(7)).sort((a, b) => a.date.localeCompare(b.date));
   const documentDue = (documentModulesData?.personalDocuments ?? []).filter((record) => record.isArchived !== true && record.dueDate &&
     (daysUntil(record.dueDate) < 0 || daysUntil(record.dueDate) <= record.reminderDays))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const stats = [
-    { label: "Tracked spend this month", value: formatCurrency(monthly), note: `${monthlyPurchases.length} purchases · ${spendingChange}`, icon: TrendingUp, tone: "green" },
-    { label: "Spent today", value: formatCurrency(daily), note: "Recorded purchases today", icon: Wallet, tone: "peach" },
-    { label: "Planned shopping", value: formatCurrency(pendingValue), note: `${pending.length} items · not yet spent`, icon: ShoppingCart, tone: "blue" },
+    { label: "Shopping spend this month", value: externalShoppingError ? "Unavailable" : formatMoney(monthly, selectedShoppingCurrency), note: `${monthlyShoppingPayments.length} paid transactions · external source`, icon: TrendingUp, tone: "green" },
+    { label: "Shopping spent today", value: externalShoppingError ? "Unavailable" : formatMoney(daily, selectedShoppingCurrency), note: "Paid shopping-category transactions", icon: Wallet, tone: "peach" },
+    { label: "Planned shopping", value: externalShoppingError ? "Unavailable" : formatMoney(pendingValue, selectedShoppingCurrency), note: `${pendingExternalItems.length} pending items · estimate only`, icon: ShoppingCart, tone: "blue" },
     widgets.includes("subscriptions")
       ? { label: "Bills due soon", value: String(upcomingBills.length), note: upcomingBills.some(({ transaction }) => transaction.dueDate < today()) ? "Includes overdue bills" : "Unpaid, due within 30 days", icon: CalendarDays, tone: "purple" }
-      : { label: "Shopping trips", value: String(tripCount), note: "This month so far", icon: ShoppingBag, tone: "purple" },
+      : { label: "Open shopping lists", value: String(openListIds.size), note: "External lists with pending items", icon: ShoppingBag, tone: "purple" },
   ];
   const moduleCards: Record<Exclude<DashboardWidget, "shopping" | "reminders" | "personalDocuments">, { title: string; page: Page; emptyMessage: string; entries: DashboardEntry[] }> = {
     stocks: {
@@ -985,18 +968,30 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
       entries: [...(data.electricityReadings ?? [])].sort((a, b) => b.readingDate.localeCompare(a.readingDate)).slice(0, 4).map((entry) => ({ title: `${entry.meterName} · ${entry.meterReading.toLocaleString()} kWh`, detail: [entry.location, dateLabel(entry.readingDate), entry.paid ? "Paid" : entry.billAmount !== null ? `Unpaid · ${formatCurrency(entry.billAmount)}` : "Bill not recorded"].filter(Boolean).join(" · ") })),
     },
   };
-  return <><PageHeading eyebrow="Personal finance" title="Finance overview" subtitle="Tracked spending, upcoming bills, and the rest of your day." action={widgets.includes("shopping") ? <Button onClick={() => onPage("Shopping list")}><Plus size={15} /> Add to shopping list</Button> : undefined} />
+  return <><PageHeading eyebrow="Personal finance" title="Finance overviews" subtitle="Tracked spending, upcoming bills, and the rest of your day." action={widgets.includes("shopping") ? <Button onClick={() => onPage("Shopping list")}><Plus size={15} /> Add to shopping list</Button> : undefined} />
     {widgets.includes("shopping") && <>
-      <div className="stat-grid">{stats.map(({ label, value, note, icon: Icon, tone }) => <Card className="stat-card" key={label}><div className="stat-top"><span>{label}</span><span className={`stat-icon icon-${tone}`}><Icon size={16} /></span></div><p className="stat-value">{value}</p><div className="stat-foot">{note}</div></Card>)}</div>
+      {externalShoppingLoading && <p className="section-description" role="status">Loading shopping data from the shared MyFinanceTracker database…</p>}
+      {externalShoppingError && <p className="alert alert-error" role="alert">External shopping data is unavailable: {externalShoppingError}. Shopping figures below are not current.</p>}
+      {!externalShoppingLoading && !externalShoppingError && <div className="dashboard-source-note">Shopping source: shared MyFinanceTracker database · Existing local shopping records are preserved and are not mixed into these figures.
+        {currencyOptions.length > 1 && <label className="dashboard-currency-filter">Currency <select value={selectedShoppingCurrency} onChange={(event) => { const value = event.target.value; if (CURRENCIES.includes(value as Currency)) setShoppingCurrency(value as Currency); }}>{currencyOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>}
+      </div>}
+      <div className="stat-grid">{stats.map(({ label, value, note, icon: Icon, tone }) => <Card className="stat-card" key={label}><div className="stat-top"><span>{label}</span><span className={`stat-icon icon-${tone}`}><Icon size={16} /></span></div><p className="stat-value">{externalShoppingLoading ? "—" : value}</p><div className="stat-foot">{note}</div></Card>)}</div>
       {widgets.includes("subscriptions") && <UpcomingBillsCard bills={upcomingBills} onViewAll={() => onPage("Subscriptions & bills")} />}
       <div className="section-grid dashboard-primary-grid">
-        <Card className="dashboard-spending-card"><div className="card-head"><div><h2 className="section-title">Tracked spending</h2><p className="section-description">Daily purchases across the selected period</p></div></div><SpendingChart purchases={data.purchases} period={spendingPeriod} onPeriodChange={setSpendingPeriod} /></Card>
-        <Card><div className="card-head"><div><h2 className="section-title">Spending by category</h2><p className="section-description">This month · share of tracked purchases</p></div><button className="text-link" onClick={() => onPage("Reports & Analytics")}>Full report <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div><CategoryBreakdown purchases={monthlyPurchases} /></Card>
+        <Card className="dashboard-spending-card"><div className="card-head"><div><h2 className="section-title">Shopping spend trend</h2><p className="section-description">Last six months · paid transactions · {selectedShoppingCurrency}</p></div></div>
+          {externalShoppingLoading ? <p className="dashboard-module-empty">Loading external payments…</p> : shoppingTrend.every((month) => month.total === 0) ? <p className="dashboard-module-empty">No paid shopping-category payments found for this currency and period.</p> : <div className="dashboard-shopping-trend">{shoppingTrend.map((month) => <div className="dashboard-shopping-trend-row" key={month.key}><span>{month.label}</span><div className="dashboard-shopping-trend-track"><div className="dashboard-shopping-trend-fill" style={{ width: `${Math.max(2, month.total / maxShoppingTrend * 100)}%` }} /></div><strong>{formatMoney(month.total, selectedShoppingCurrency)}</strong></div>)}</div>}
+        </Card>
+        <Card><div className="card-head"><div><h2 className="section-title">Shopping by category</h2><p className="section-description">Paid transactions only · {selectedShoppingCurrency}</p></div><button className="text-link" onClick={() => onPage("Reports & Analytics")}>Full report <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div>
+          {shoppingCategoryTotals.length ? <div className="recent-list">{shoppingCategoryTotals.map((entry) => <div className="recent-row" key={entry.category}><div className="recent-info"><div className="recent-name">{entry.category}</div></div><div className="recent-price">{formatMoney(entry.total, selectedShoppingCurrency)}</div></div>)}</div> : <p className="dashboard-module-empty">No shopping categories to show.</p>}
+        </Card>
       </div>
       <div className="section-grid dashboard-activity-grid">
-        <RecentPurchases purchases={[...data.purchases].sort((a, b) => b.date.localeCompare(a.date))} onViewAll={() => onPage("Purchase history")} />
-        <Card><div className="card-head"><div><h2 className="section-title">Shopping list estimate</h2><p className="section-description">Planned costs, not recorded spending</p></div><button className="text-link" onClick={() => onPage("Shopping list")}>Open list <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div>
-        {pending.slice(0, 4).length ? <div className="recent-list">{pending.slice(0, 4).map((item) => <div className="recent-row" key={item.id}><div className="item-dot"><Leaf size={15} /></div><div className="recent-info"><div className="recent-name">{item.name}</div><div className="recent-meta">{item.quantity} {item.unit} · {item.category}</div></div><div className="recent-price">{formatCurrency(item.estimatedPrice * item.quantity)}</div></div>)}</div> : <EmptyState icon={<CheckCircle2 size={18} />} title="All caught up!" description="Your shopping list is clear. Enjoy the moment." />}</Card>
+        <Card><div className="card-head"><div><h2 className="section-title">Recent shopping payments</h2><p className="section-description">Actual paid transactions from the shared database</p></div><button className="text-link" onClick={() => onPage("Reports & Analytics")}>Open reports <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div>
+          {recentShoppingPayments.length ? <div className="recent-list">{recentShoppingPayments.map((payment) => <div className="recent-row" key={payment.id}><div className="item-dot"><ShoppingBag size={15} /></div><div className="recent-info"><div className="recent-name">{payment.traderName || payment.payee || payment.category}</div><div className="recent-meta">{dateLabel(payment.date)} · {payment.category}</div></div><div className="recent-price">{formatMoney(payment.amount, selectedShoppingCurrency)}</div></div>)}</div> : <p className="dashboard-module-empty">No recent paid shopping payments.</p>}
+        </Card>
+        <Card><div className="card-head"><div><h2 className="section-title">Shopping list estimate</h2><p className="section-description">Pending external items · planned, not spent</p></div><button className="text-link" onClick={() => onPage("Shopping list")}>Open list <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div>
+          {pendingExternalItems.slice(0, 5).length ? <div className="recent-list">{pendingExternalItems.slice(0, 5).map((item) => { const price = Number(item.price); const quantity = Number(item.quantity); const total = (Number.isFinite(price) ? price : 0) * (Number.isFinite(quantity) && quantity > 0 ? quantity : 1); return <div className="recent-row" key={String(item.id)}><div className="item-dot"><Leaf size={15} /></div><div className="recent-info"><div className="recent-name">{String(item.name ?? "Unnamed item")}</div><div className="recent-meta">{String(item.quantity ?? 1)} {String(item.unit ?? "")}</div></div><div className="recent-price">{formatMoney(total, selectedShoppingCurrency)}</div></div>; })}</div> : <EmptyState icon={<CheckCircle2 size={18} />} title="No pending items" description="Your shared shopping lists have no unpurchased items." />}
+        </Card>
       </div>
     </>}
     {widgets.includes("reminders") && <Card className="dashboard-reminders"><div className="card-head"><div><h2 className="section-title">Notes & reminders</h2><p className="section-description">Due now or coming up in the next 7 days</p></div><button className="text-link" onClick={() => onPage("Notes & reminders")}>See all <ChevronRight size={12} /></button></div>{reminders.length ? <div className="reminder-list">{reminders.slice(0, 4).map((reminder) => <div className="reminder-row" key={reminder.id}><Bell size={15} /><div className="recent-info"><div className="recent-name">{reminder.title}</div><div className="recent-meta">{reminder.category || "General"} · <LinkifiedText>{reminder.details || "No extra details"}</LinkifiedText></div></div><Badge tone={reminder.date < today() ? "amber" : "green"}>{reminder.date < today() ? "Overdue" : reminder.date === today() ? "Today" : dateLabel(reminder.date)}</Badge></div>)}</div> : <p className="dashboard-module-empty">No upcoming reminders.</p>}</Card>}
@@ -1387,67 +1382,195 @@ function ItemModal({ initial, products, onClose, onSave }: { initial?: ShoppingI
   </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }}>{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : "Add item"}</Button></div></form></Modal>;
 }
 
-function ShoppingList({ data, onToggle, onAdd, onEdit, onCopy, onDelete }: { data: TrackerData; onToggle: (item: ShoppingItem) => void; onAdd: () => void; onEdit: (item: ShoppingItem) => void; onCopy: (item: ShoppingItem) => void; onDelete: (item: ShoppingItem) => void }) {
-  const savedView = useSavedScreenView("shopping-list");
-  const formatCurrency = useCurrencyFormatter();
-  const [filter, setFilter] = useState(() => savedView.statusFilter ?? "All items");
-  const [category, setCategory] = useState(() => savedView.categoryFilter ?? "All categories");
-  const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [sortBy, setSortBy] = useState(() => savedScreenSetting(savedView, "sortBy", "name", ["name", "category", "price-highest"]));
-  const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "category", ["category", "status", "none"]));
-  const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
-  const [pageSize, setPageSize] = useState(() => savedPageSize(savedView));
-  const [page, setPage] = useState(0);
-  const items = data.items.filter((item) =>
-    (filter === "All items" || (filter === "To buy" ? !item.purchased : item.purchased)) &&
-    (category === "All categories" || item.category === category) &&
-    item.name.toLowerCase().includes(search.toLowerCase()))
-    .sort((a, b) => sortBy === "category" ? a.category.localeCompare(b.category) || a.name.localeCompare(b.name)
-      : sortBy === "price-highest" ? b.estimatedPrice * b.quantity - a.estimatedPrice * a.quantity || a.name.localeCompare(b.name)
-        : a.name.localeCompare(b.name));
-  const currentPage = Math.min(page, Math.max(0, Math.ceil(items.length / pageSize) - 1));
-  const pageItems = pageRecords(items, currentPage, pageSize);
-  const itemGroups = groupBy === "none"
-    ? [{ key: "all", title: "", items: pageItems }]
-    : [...new Set(pageItems.map((item) => groupBy === "category"
-      ? item.category
-      : item.purchased ? "Picked up" : "To buy"))]
-      .sort((a, b) => groupBy === "category" ? a.localeCompare(b) : a === "To buy" ? -1 : 1)
-      .map((title) => ({
-        key: title,
-        title,
-        items: pageItems.filter((item) => (groupBy === "category"
-          ? item.category
-          : item.purchased ? "Picked up" : "To buy") === title),
-      }));
-  const renderItems = (records: ShoppingItem[]) => view === "table"
-    ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Item</th><th>Category</th><th>Quantity</th><th>Est. total</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{records.map((item) => <tr key={item.id}><td data-label="Item"><div style={{ display: "flex", alignItems: "center", gap: 10 }}><button className={`check-button ${item.purchased ? "checked" : ""}`} aria-label={item.purchased ? `Mark ${item.name} as not purchased` : `Mark ${item.name} as purchased`} onClick={() => onToggle(item)}>{item.purchased && <Check size={12} />}</button><div className="table-primary">{item.name}</div></div></td><td data-label="Category"><Badge>{item.category}</Badge></td><td data-label="Quantity">{item.quantity} {item.unit}</td><td data-label="Est. total" className="table-total">{formatCurrency(item.estimatedPrice * item.quantity)}<div className="table-secondary">{formatCurrency(item.estimatedPrice)} / {item.unit}</div></td><td data-label="Status"><Badge tone={item.purchased ? "green" : "amber"}>{item.purchased ? "Picked up" : "To buy"}</Badge></td><td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit ${item.name}`} onClick={() => onEdit(item)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy ${item.name}`} onClick={() => onCopy(item)}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${item.name}`} onClick={() => onDelete(item)}><Archive size={14} /></button></div></td></tr>)}</tbody></table></Card>
-    : <div className={`shopping-list-view ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{records.map((item) => <Card className="shopping-list-view-card" key={item.id}>
-      <div className="shopping-list-view-head"><button className={`check-button ${item.purchased ? "checked" : ""}`} aria-label={item.purchased ? `Mark ${item.name} as not purchased` : `Mark ${item.name} as purchased`} onClick={() => onToggle(item)}>{item.purchased && <Check size={12} />}</button><div><div className="table-primary">{item.name}</div><div className="table-secondary">{item.quantity} {item.unit} · {formatCurrency(item.estimatedPrice * item.quantity)}</div></div><Badge tone={item.purchased ? "green" : "amber"}>{item.purchased ? "Picked up" : "To buy"}</Badge></div>
-      <div className="shopping-list-view-meta"><Badge>{item.category}</Badge><span>{formatCurrency(item.estimatedPrice)} per {item.unit}</span></div>
-      <div className="table-actions"><button className="icon-button" aria-label={`Edit ${item.name}`} onClick={() => onEdit(item)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy ${item.name}`} onClick={() => onCopy(item)}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${item.name}`} onClick={() => onDelete(item)}><Archive size={14} /></button></div>
-    </Card>)}</div>;
-  return <><PageHeading eyebrow="Plan a little ahead" title="Shopping list" subtitle={`${data.items.filter((item) => !item.purchased).length} things waiting patiently for their turn.`} action={<Button onClick={onAdd}><Plus size={15} /> Add an item</Button>} />
-    <div className="toolbar filter-toolbar shopping-filter-toolbar">
-      <div className="search-wrap"><Search size={15} /><Input aria-label="Search items" placeholder="Find something..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} /></div>
-      <div className="shopping-quick-filters">
-        <Field label="Category"><Select aria-label="Filter shopping list by category" value={category} onChange={(event) => { setCategory(event.target.value); setPage(0); }}><option>All categories</option>{CATEGORIES.map((entry) => <option key={entry}>{entry}</option>)}</Select></Field>
-        <Field label="Status"><Select aria-label="Filter shopping list by status" value={filter} onChange={(event) => { setFilter(event.target.value); setPage(0); }}><option>All items</option><option>To buy</option><option>Picked up</option></Select></Field>
-        <Field className="shopping-group-control" label="Group by"><Select aria-label="Group shopping list" value={groupBy} onChange={(event) => { setGroupBy(event.target.value); setPage(0); }}><option value="category">Category</option><option value="status">Status</option><option value="none">No grouping</option></Select></Field>
-      </div>
-      <FilterDrawer label="Apply filters" activeCount={sortBy !== "name" ? 1 : 0}>
-        <Field label="Sort by"><Select aria-label="Sort shopping list" value={sortBy} onChange={(e) => setSortBy(e.target.value)}><option value="name">Name (A–Z)</option><option value="category">Category</option><option value="price-highest">Estimated total (highest)</option></Select></Field>
-      </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label="Shopping list" screen="shopping-list" settings={{ search, statusFilter: filter, categoryFilter: category, sortBy, groupBy, pageSize: String(pageSize) }} />
-      <Badge>{items.length} {items.length === 1 ? "item" : "items"}</Badge>
+
+function ExternalShoppingListPage() {
+  const formatCurrency = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value);
+  const [lists, setLists] = useState<FinanceSourceRecord[]>([]);
+  const [items, setItems] = useState<FinanceSourceRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [listPage, setListPage] = useState(0);
+  const [listPageSize, setListPageSize] = useState(10);
+  const [itemPages, setItemPages] = useState<Record<string, number>>({});
+  const [itemPageSize, setItemPageSize] = useState(10);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [purchasedOverrides, setPurchasedOverrides] = useState<Record<string, boolean>>({});
+  const [savingItems, setSavingItems] = useState<Record<string, boolean>>({});
+  const [saveErrors, setSaveErrors] = useState<Record<string, string>>({});
+
+  async function updatePurchased(item: FinanceSourceRecord, nextValue: boolean) {
+    const itemId = String(item.id);
+    if (savingItems[itemId]) return;
+    const previous = purchasedOverrides[itemId] ?? item.isPurchased === true;
+    setPurchasedOverrides((current) => ({ ...current, [itemId]: nextValue }));
+    setSavingItems((current) => ({ ...current, [itemId]: true }));
+    setSaveErrors((current) => ({ ...current, [itemId]: "" }));
+    try {
+      const response = await fetch("/api/finance-source", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemId, isPurchased: nextValue }) });
+      const payload = await response.json() as { item?: { isPurchased?: boolean }; error?: string };
+      if (!response.ok || payload.item?.isPurchased !== nextValue) throw new Error(payload.error || "Could not save the purchased status.");
+      setItems((current) => current.map((entry) => String(entry.id) === itemId ? { ...entry, isPurchased: nextValue } : entry));
+      setPurchasedOverrides((current) => { const updated = { ...current }; delete updated[itemId]; return updated; });
+    } catch (caught) {
+      setPurchasedOverrides((current) => ({ ...current, [itemId]: previous }));
+      setSaveErrors((current) => ({ ...current, [itemId]: caught instanceof Error ? caught.message : "Could not save the purchased status." }));
+    } finally { setSavingItems((current) => ({ ...current, [itemId]: false })); }
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    Promise.all([
+      loadFinanceSourceDataset("shopping_lists", "", "", controller.signal),
+      loadFinanceSourceDataset("shopping_items", "", "", controller.signal),
+    ]).then(([listRecords, itemRecords]) => {
+      if (controller.signal.aborted) return;
+      setLists(listRecords);
+      setItems(itemRecords);
+      setExpanded(Object.fromEntries(listRecords.map((record) => [String(record.id), false])));
+      setPurchasedOverrides({});
+    }).catch((caught: unknown) => {
+      if (!controller.signal.aborted) {
+        setError(caught instanceof Error ? caught.message : "Could not load the external shopping list.");
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, []);
+
+  const numberValue = (value: unknown) => {
+    const parsed = Number(value ?? 0);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  const labelValue = (value: unknown, fallback = "") => typeof value === "string" ? value : fallback;
+  const filteredLists = lists.filter((list) => {
+    const title = labelValue(list.title, "Untitled list");
+    return title.toLocaleLowerCase().includes(search.toLocaleLowerCase()) ||
+      items.some((item) => String(item.listId) === String(list.id) &&
+        labelValue(item.name).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+  });
+  const listPageCount = Math.max(1, Math.ceil(filteredLists.length / listPageSize));
+  const currentListPage = Math.min(listPage, listPageCount - 1);
+  const pageLists = filteredLists.slice(currentListPage * listPageSize, (currentListPage + 1) * listPageSize);
+  const allItemTotal = items.reduce((sum, item) => sum + numberValue(item.price), 0);
+  const selectedTotal = items.reduce((sum, item) => {
+    const selected = purchasedOverrides[String(item.id)] ?? item.isPurchased === true;
+    return sum + (selected ? numberValue(item.price) : 0);
+  }, 0);
+  const pendingTotal = allItemTotal - selectedTotal;
+  const completedCount = items.filter((item) => purchasedOverrides[String(item.id)] ?? item.isPurchased === true).length;
+
+  const panelStyle: CSSProperties = { background: "var(--surface, #fff)", border: "1px solid var(--border, #e5e7eb)", borderRadius: 12, padding: 12, minWidth: 0 };
+  const mutedStyle: CSSProperties = { color: "var(--muted, #6b7280)", fontSize: 12 };
+  const amountStyle: CSSProperties = { fontSize: 18, fontWeight: 700, letterSpacing: "-.03em", marginTop: 3 };
+  const dateLabel = (value: unknown) => {
+    const raw = labelValue(value);
+    if (!raw) return "Date not set";
+    const parsed = new Date(raw + (raw.length === 10 ? "T00:00:00" : ""));
+    return Number.isNaN(parsed.getTime()) ? raw : parsed.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  };
+
+  return <div className="external-shopping-page" style={{ display: "grid", gap: 10 }}>
+    <PageHeading eyebrow="External database · saved checklist · INR" title="Shopping list" subtitle="Your saved shopping lists and their item-level checklist, loaded from the connected MyFinanceTracker database." />
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "stretch" }}>
+      {[
+        { label: "Planned list budget", value: formatCurrency(lists.reduce((sum, list) => sum + numberValue(list.tentativeAmount), 0)), note: "Sum of parent-list planned amounts" },
+        { label: "Selected items", value: formatCurrency(selectedTotal), note: completedCount + " of " + items.length + " items checked" },
+        { label: "Pending items", value: formatCurrency(pendingTotal), note: (items.length - completedCount) + " items still unchecked" },
+        { label: "Combined item estimate", value: formatCurrency(allItemTotal), note: "Sum of saved item prices from the database" },
+      ].map((stat) => <div key={stat.label} style={{ ...panelStyle, flex: "1 1 160px" }}>
+        <div style={mutedStyle}>{stat.label}</div><div style={amountStyle}>{stat.value}</div><div style={{ ...mutedStyle, marginTop: 5 }}>{stat.note}</div>
+      </div>)}
     </div>
-    {items.length > 0 && <ReportPagination count={items.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} className="shopping-pagination" />}
-    {items.length ? itemGroups.map((group) => <section className="shopping-record-group" key={group.key}>
-      {group.title && <h2 className="shopping-record-group-title">{group.title}<span>{group.items.length}</span></h2>}
-      {renderItems(group.items)}
-    </section>) : <Card className="table-card"><EmptyState icon={<ClipboardList size={18} />} title={search || category !== "All categories" ? "No items found" : "A fresh start"} description={search || category !== "All categories" ? "Try adjusting or clearing your filters." : "Add a few things you need and they will be right here."} /></Card>}
-    {items.length > 0 && <ReportPagination count={items.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} className="shopping-pagination" />}
-  </>;
+    <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ flex: "1 1 260px", minWidth: 0 }}>
+        <Input aria-label="Search shopping lists and items" placeholder="Search lists or items..." value={search} onChange={(event) => setSearch(event.target.value)} />
+      </div>
+      <div style={{ ...mutedStyle, whiteSpace: "nowrap" }}>{filteredLists.length} lists · {items.length} items</div>
+      <div style={{ ...mutedStyle, marginLeft: "auto" }}>Green = selected · muted with strikethrough = picked up</div>
+    </div>
+    {loading ? <Card><div style={{ padding: 24, textAlign: "center" }}>Loading external shopping lists...</div></Card>
+      : error ? <Card><div className="alert alert-error" role="alert">{error}</div></Card>
+      : filteredLists.length === 0 ? <Card><EmptyState icon={<ClipboardList size={18} />} title="No shopping lists found" description={search ? "Try another search term." : "No records were returned by the connected external database."} /></Card>
+      : pageLists.map((list) => {
+        const listId = String(list.id);
+        const listItems = items.filter((item) => String(item.listId) === listId)
+          .sort((a, b) => numberValue(a.sortOrder) - numberValue(b.sortOrder));
+        const selected = listItems.filter((item) => purchasedOverrides[String(item.id)] ?? item.isPurchased === true);
+        const pending = listItems.filter((item) => !(purchasedOverrides[String(item.id)] ?? item.isPurchased === true));
+        const pickedTotal = selected.reduce((sum, item) => sum + numberValue(item.price), 0);
+        const remainingTotal = pending.reduce((sum, item) => sum + numberValue(item.price), 0);
+        const itemTotal = pickedTotal + remainingTotal;
+        const itemPageCount = Math.max(1, Math.ceil(listItems.length / itemPageSize));
+        const currentItemPage = Math.min(itemPages[listId] ?? 0, itemPageCount - 1);
+        const visibleListItems = listItems.slice(currentItemPage * itemPageSize, (currentItemPage + 1) * itemPageSize);
+        const planned = numberValue(list.tentativeAmount);
+        const isOpen = expanded[listId] ?? false;
+        return <section key={listId} className="external-shopping-panel" style={{ ...panelStyle, display: "grid", gap: 10 }}>
+          <div
+            className="external-shopping-header"
+            role="button"
+            tabIndex={0}
+            aria-expanded={isOpen}
+            aria-label={(isOpen ? "Collapse " : "Expand ") + labelValue(list.title, "shopping list")}
+            onClick={() => setExpanded((current) => ({ ...current, [listId]: !isOpen }))}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                setExpanded((current) => ({ ...current, [listId]: !isOpen }));
+              }
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 15, fontWeight: 700 }}>{labelValue(list.title, "Untitled shopping list")}</div>
+              <div style={{ ...mutedStyle, marginTop: 3 }}>Planned date: {dateLabel(list.date)} · {selected.length}/{listItems.length} picked up</div>
+            </div>
+            <ChevronDown size={17} className={"external-shopping-chevron" + (isOpen ? " is-expanded" : "")} />
+          </div>
+          {isOpen && <>
+          <div className="external-shopping-summary" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(125px,1fr))", gap: 8 }}>
+            <div className="external-shopping-summary-card" style={{ background: "var(--subtle-surface, #f8fafc)", borderRadius: 9, padding: 9 }}><div style={mutedStyle}>Planned budget</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(planned)}</div></div>
+            <div className="external-shopping-summary-card is-selected" style={{ background: "var(--shopping-selected-bg, rgba(22,163,74,.12))", color: "var(--text, #166534)", border: "1px solid var(--shopping-selected-border, rgba(22,163,74,.35))", borderRadius: 9, padding: 9 }}><div style={{ fontSize: 11, opacity: .8 }}>Selected / purchased</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(pickedTotal)}</div></div>
+            <div className="external-shopping-summary-card is-pending" style={{ background: "var(--shopping-pending-bg, rgba(217,119,6,.12))", color: "var(--text, #9a3412)", border: "1px solid var(--shopping-pending-border, rgba(217,119,6,.35))", borderRadius: 9, padding: 9 }}><div style={{ fontSize: 11, opacity: .8 }}>Remaining / pending</div><div style={{ fontWeight: 700, marginTop: 4 }}>{formatCurrency(remainingTotal)}</div></div>
+            <div className="external-shopping-summary-card" style={{ background: "var(--subtle-surface, #f8fafc)", color: "var(--text, #111827)", border: "1px solid var(--border, #e5e7eb)", borderRadius: 9, padding: 9 }}><div style={{ color: "var(--muted, #6b7280)", fontSize: 12 }}>All item totals</div><div style={{ color: "var(--text, #111827)", fontWeight: 700, marginTop: 4 }}>{formatCurrency(itemTotal)}</div></div>
+          </div>
+          <div style={{ height: 7, borderRadius: 99, overflow: "hidden", background: "var(--border, #e5e7eb)" }}><div style={{ height: "100%", width: (listItems.length ? selected.length / listItems.length * 100 : 0) + "%", background: "#16a34a", borderRadius: 99, transition: "width .2s ease" }} /></div>
+          </>}
+          {isOpen && <div style={{ display: "grid", gap: 8 }}>
+            {listItems.length === 0 ? <div style={{ ...mutedStyle, padding: 12 }}>No items are linked to this list.</div> : <>
+            <PaginationControls page={currentItemPage} pageSize={itemPageSize} total={listItems.length} onPageChange={(next) => setItemPages((current) => ({ ...current, [listId]: next }))} onPageSizeChange={(size) => { setItemPageSize(size); setItemPages((current) => ({ ...current, [listId]: 0 })); }} />
+            {visibleListItems.map((item) => {
+              const checked = purchasedOverrides[String(item.id)] ?? item.isPurchased === true;
+              const quantity = numberValue(item.quantity || 1);
+              const unitPrice = numberValue(item.price);
+              const total = unitPrice;
+              return <label key={String(item.id)} className={"external-shopping-item" + (checked ? " is-checked" : " is-pending")} style={{ display: "flex", gap: 8, alignItems: "center", padding: "8px 10px", borderRadius: 9, border: "1px solid " + (checked ? "var(--shopping-selected-border, rgba(22,163,74,.55))" : "var(--border, #e5e7eb)"), background: checked ? "var(--shopping-selected-bg, rgba(22,163,74,.12))" : "var(--surface, #fff)", cursor: "pointer", minWidth: 0 }}>
+                <input type="checkbox" checked={checked} disabled={Boolean(savingItems[String(item.id)])} onChange={() => void updatePurchased(item, !checked)} aria-label={"Mark " + labelValue(item.name, "item") + (checked ? " as pending" : " as purchased")} style={{ width: 18, height: 18, accentColor: "#16a34a", flex: "0 0 auto" }} />
+                <span style={{ flex: "1 1 auto", minWidth: 0 }}>
+                  <span style={{ display: "block", fontWeight: 650, color: checked ? "var(--muted, #64748b)" : "var(--text, #111827)", textDecoration: checked ? "line-through" : "none" }}>{labelValue(item.name, "Unnamed item")}</span>
+                  <span style={{ display: "block", ...mutedStyle, marginTop: 3 }}>{quantity} {labelValue(item.unit, "unit")} · saved price</span>{saveErrors[String(item.id)] && <span role="alert" style={{ display: "block", color: "#b91c1c", fontSize: 11, marginTop: 3 }}>{saveErrors[String(item.id)]}</span>}{savingItems[String(item.id)] && <span style={{ display: "block", color: "var(--muted, #64748b)", fontSize: 11, marginTop: 3 }}>Saving…</span>}
+                </span>
+                <span style={{ textAlign: "right", flex: "0 0 auto" }}>
+                  <span style={{ display: "block", fontWeight: 700, color: checked ? "#64748b" : "var(--text, #111827)", textDecoration: checked ? "line-through" : "none" }}>{formatCurrency(total)}</span>
+                  <span style={{ ...mutedStyle, display: "block", marginTop: 3 }}>{checked ? "Selected" : "Pending"}</span>
+                </span>
+              </label>;
+            })}
+            <PaginationControls page={currentItemPage} pageSize={itemPageSize} total={listItems.length} onPageChange={(next) => setItemPages((current) => ({ ...current, [listId]: next }))} onPageSizeChange={(size) => { setItemPageSize(size); setItemPages((current) => ({ ...current, [listId]: 0 })); }} />
+            </>}
+          </div>}
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", borderTop: "1px solid var(--border, #e5e7eb)", paddingTop: 12 }}>
+            <span style={mutedStyle}>List total from item prices: <strong style={{ color: "var(--text, #111827)" }}>{formatCurrency(itemTotal)}</strong></span>
+            <span style={mutedStyle}>Planned budget variance: <strong style={{ color: planned - itemTotal >= 0 ? "#15803d" : "#b91c1c" }}>{formatCurrency(planned - itemTotal)}</strong></span>
+          </div>
+        </section>;
+      })}
+    {!loading && !error && filteredLists.length > 0 && <PaginationControls page={currentListPage} pageSize={listPageSize} total={filteredLists.length} onPageChange={setListPage} onPageSizeChange={(size) => { setListPageSize(size); setListPage(0); }} pageSizes={[5, 10, 25, 50]} />}
+    <div style={mutedStyle}>Source: external finance database · purchased status saves immediately. Only the item purchased flag is updated; prices, quantities, and other records are unchanged.</div>
+  </div>;
 }
 
 function TripModal({ data, onClose, onSave }: { data: TrackerData; onClose: () => void; onSave: (trip: Omit<ShoppingTrip, "id" | "purchaseIds">, itemIds: string[]) => void }) {
@@ -1554,6 +1677,8 @@ function ShoppingTrips({ data, onAdd, onSave, onCopy, onDelete }: { data: Tracke
   </>;
 }
 
+void ShoppingTrips;
+
 function TripEditor({ initial, onClose, onSave }: { initial: ShoppingTrip; onClose: () => void; onSave: (trip: ShoppingTrip) => void }) {
   const [date, setDate] = useState(initial.date);
   const [store, setStore] = useState(initial.store);
@@ -1565,99 +1690,48 @@ function TripEditor({ initial, onClose, onSave }: { initial: ShoppingTrip; onClo
   </div><div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">Save changes</Button></div></form></Modal>;
 }
 
-function PurchaseEditor({ initial, onClose, onSave }: { initial: Purchase; onClose: () => void; onSave: (purchase: Omit<Purchase, "id">) => void }) {
-  const [form, setForm] = useState({
-    itemId: initial.itemId, itemName: initial.itemName, category: initial.category, quantity: initial.quantity,
-    unit: initial.unit, price: initial.price, date: initial.date, store: initial.store,
+type ExternalPriceRecord = Purchase & {
+  archivedAt: string | null;
+  brandName: string;
+  currency: string;
+  source: string;
+  notes: string;
+};
+type ExternalPriceDraft = {
+  id?: string;
+  date: string;
+  productName: string;
+  totalPrice: string;
+  currency: string;
+  category: string;
+  brandName: string;
+  store: string;
+  quantity: string;
+  unit: string;
+  unitPrice: string;
+  source: string;
+  notes: string;
+};
+const EMPTY_PRICE_DRAFT: ExternalPriceDraft = {
+  date: today(), productName: "", totalPrice: "", currency: "INR", category: "",
+  brandName: "", store: "", quantity: "1", unit: "unit", unitPrice: "", source: "manual", notes: "",
+};
+async function saveExternalPriceAction(action: string, payload: Record<string, unknown>) {
+  const response = await fetch("/api/finance-source", {
+    method: "POST", credentials: "same-origin", cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, ...payload }),
   });
-  const [error, setError] = useState("");
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!form.itemName.trim() || !form.unit.trim() || !form.store.trim() || !form.date ||
-      !Number.isFinite(form.quantity) || form.quantity <= 0 || !Number.isFinite(form.price) || form.price < 0) {
-      setError("Enter an item, store, date, positive quantity, and non-negative price.");
-      return;
-    }
-    onSave({ ...form, itemName: form.itemName.trim(), unit: form.unit.trim(), store: form.store.trim() });
+  let body: unknown;
+  try { body = await response.json(); } catch { throw new Error(`External database returned an invalid response (HTTP ${response.status}).`); }
+  if (!response.ok) {
+    const message = typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
+      ? body.error : `Could not save external price history (HTTP ${response.status}).`;
+    throw new Error(message);
   }
-  return <Modal title={`Edit purchase · ${initial.itemName}`} onClose={onClose}><form onSubmit={submit}><div className="form-grid">
-    <Field className="full" label="Item"><Input required maxLength={120} value={form.itemName} onChange={(event) => setForm({ ...form, itemName: event.target.value })} /></Field>
-    <Field label="Category"><Select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value as Category })}>{CATEGORIES.map((entry) => <option key={entry}>{entry}</option>)}</Select></Field>
-    <Field label="Quantity"><Input required type="number" min="0.01" step="any" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: Number(event.target.value) })} /></Field>
-    <Field label="Unit"><Input required maxLength={40} value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} /></Field>
-    <Field label="Paid"><Input required type="number" min="0" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: Number(event.target.value) })} /></Field>
-    <Field label="Date"><DateInput required value={form.date} onValueChange={(date) => setForm({ ...form, date })} /></Field>
-    <Field className="full" label="Store"><Input required maxLength={120} value={form.store} onChange={(event) => setForm({ ...form, store: event.target.value })} /></Field>
-  </div>{error && <div className="alert alert-error" role="alert">{error}</div>}<div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">Save changes</Button></div></form></Modal>;
+  return body;
 }
-
-function PurchaseHistory({ data, onSave, onCopy, onDelete }: { data: TrackerData; onSave: (purchase: Purchase) => void; onCopy: (purchase: Purchase) => void; onDelete: (purchase: Purchase) => void }) {
-  const savedView = useSavedScreenView("purchase-history");
-  const formatCurrency = useCurrencyFormatter();
-  const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [store, setStore] = useState(() => savedView.storeFilter ?? "All stores");
-  const [category, setCategory] = useState(() => savedView.categoryFilter ?? "All categories");
-  const [from, setFrom] = useState(() => savedView.from ?? "");
-  const [to, setTo] = useState(() => savedView.to ?? "");
-  const [sortBy, setSortBy] = useState(() => savedScreenSetting(savedView, "sortBy", "date-newest", ["date-newest", "date-oldest", "item", "price-highest"]));
-  const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "date", ["date", "month", "store", "category", "none"]));
-  const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
-  const [pageSize, setPageSize] = useState(() => savedPageSize(savedView));
-  const [page, setPage] = useState(0);
-  const [groupsExpanded, setGroupsExpanded] = useState(false);
-  const [groupExpansionRevision, setGroupExpansionRevision] = useState(0);
-  const [editing, setEditing] = useState<Purchase | null>(null);
-  const stores = [...new Set(data.purchases.map((purchase) => purchase.store))].sort();
-  const purchases = [...data.purchases].filter((purchase) => (!search || `${purchase.itemName} ${purchase.category} ${purchase.store}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) && (store === "All stores" || purchase.store === store) && (category === "All categories" || purchase.category === category) && (!from || purchase.date >= from) && (!to || purchase.date <= to)).sort((a, b) =>
-    sortBy === "date-oldest" ? a.date.localeCompare(b.date) :
-      sortBy === "item" ? a.itemName.localeCompare(b.itemName) || b.date.localeCompare(a.date) :
-        sortBy === "price-highest" ? b.price - a.price || b.date.localeCompare(a.date) : b.date.localeCompare(a.date));
-  const currentPage = Math.min(page, Math.max(0, Math.ceil(purchases.length / pageSize) - 1));
-  const pagePurchases = pageRecords(purchases, currentPage, pageSize);
-  const total = purchases.reduce((sum, purchase) => sum + purchase.price, 0);
-  const purchaseGroupKey = (purchase: Purchase) => groupBy === "store" ? purchase.store : groupBy === "category" ? purchase.category : groupBy === "month" ? monthKey(purchase.date) : purchase.date;
-  const purchaseGroups = groupBy === "none" ? [] : [...new Set(pagePurchases.map(purchaseGroupKey))].map((key) => ({
-    key,
-    title: groupBy === "month"
-      ? new Date(`${key}-01T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })
-      : groupBy === "date" ? `Purchases · ${dateLabel(key)}` : key,
-    records: pagePurchases.filter((purchase) => purchaseGroupKey(purchase) === key),
-  }));
-  function setPurchaseGroupsExpanded(expanded: boolean) {
-    setGroupsExpanded(expanded);
-    setGroupExpansionRevision((revision) => revision + 1);
-  }
-  const renderPurchases = (records: Purchase[]) => view === "table"
-    ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Date</th><th>Item</th><th>Store</th><th>Category</th><th>Quantity</th><th>Paid</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{records.map((purchase) => <tr key={purchase.id}><td data-label="Date">{dateLabel(purchase.date)}</td><td data-label="Item"><div className="table-primary">{purchase.itemName}</div></td><td data-label="Store">{purchase.store}</td><td data-label="Category"><Badge>{purchase.category}</Badge></td><td data-label="Quantity">{purchase.quantity} {purchase.unit}</td><td data-label="Paid" className="table-total">{formatCurrency(purchase.price)}</td><td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit purchase ${purchase.itemName}`} onClick={() => setEditing(purchase)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy purchase ${purchase.itemName}`} onClick={() => onCopy(purchase)}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive purchase ${purchase.itemName}`} onClick={() => onDelete(purchase)}><Archive size={14} /></button></div></td></tr>)}</tbody></table></Card>
-    : <div className={`purchase-history-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{records.map((purchase) => <Card className="purchase-history-card" key={purchase.id}><div className="purchase-history-card-head"><div><div className="table-primary">{purchase.itemName}</div><div className="table-secondary">{dateLabel(purchase.date)} · {purchase.store}</div></div><strong className="table-total">{formatCurrency(purchase.price)}</strong></div><div className="purchase-history-card-meta"><Badge>{purchase.category}</Badge><span>{purchase.quantity} {purchase.unit}</span></div><div className="table-actions"><button className="icon-button" aria-label={`Edit purchase ${purchase.itemName}`} onClick={() => setEditing(purchase)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy purchase ${purchase.itemName}`} onClick={() => onCopy(purchase)}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive purchase ${purchase.itemName}`} onClick={() => onDelete(purchase)}><Archive size={14} /></button></div></Card>)}</div>;
-  return <><PageHeading eyebrow="A record of the good stuff" title="Purchase history" subtitle="Everything you've brought home, in one place." />
-    <div className="toolbar filter-toolbar shopping-filter-toolbar">
-      <div className="search-wrap"><Search size={15} /><Input placeholder="Search items, stores, categories..." aria-label="Search purchases" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} /></div>
-      <div className="shopping-quick-filters">
-        <Field label="Store"><Select aria-label="Filter purchases by store" value={store} onChange={(event) => { setStore(event.target.value); setPage(0); }}><option>All stores</option>{stores.map((name) => <option key={name}>{name}</option>)}</Select></Field>
-        <Field label="Category"><Select aria-label="Filter purchases by category" value={category} onChange={(event) => { setCategory(event.target.value); setPage(0); }}><option>All categories</option>{CATEGORIES.map((entry) => <option key={entry}>{entry}</option>)}</Select></Field>
-        <Field className="shopping-group-control" label="Group by"><Select aria-label="Group purchases" value={groupBy} onChange={(event) => { setGroupBy(event.target.value); setPage(0); }}><option value="date">Date</option><option value="month">Month</option><option value="store">Store</option><option value="category">Category</option><option value="none">No grouping</option></Select></Field>
-      </div>
-      <FilterDrawer label="Apply filters" activeCount={[Boolean(from), Boolean(to), sortBy !== "date-newest"].filter(Boolean).length}>
-        <Field label="From date"><DateInput className="filter-date" aria-label="From date" value={from} onValueChange={setFrom} max={to || undefined} /></Field>
-        <Field label="To date"><DateInput className="filter-date" aria-label="To date" min={from || undefined} value={to} onValueChange={setTo} /></Field>
-        <Field label="Sort by"><Select aria-label="Sort purchases" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="date-newest">Date (newest)</option><option value="date-oldest">Date (oldest)</option><option value="item">Item (A–Z)</option><option value="price-highest">Paid (highest)</option></Select></Field>
-      </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label="Purchase history" screen="purchase-history" settings={{ search, storeFilter: store, categoryFilter: category, from, to, sortBy, groupBy, pageSize: String(pageSize) }} />
-      <Badge>{purchases.length} records</Badge>
-    </div>
-    <div className="history-summary"><span className="section-description" style={{ margin: 0 }}>{purchases.length} {purchases.length === 1 ? "purchase" : "purchases"} found</span><strong>Total · {formatCurrency(total)}</strong></div>
-    {purchases.length > 0 && <ReportPagination count={purchases.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} className="shopping-pagination" />}
-    {purchases.length ? <>
-      {groupBy !== "none" && <div className="record-group-actions"><Button type="button" size="sm" variant="outline" onClick={() => setPurchaseGroupsExpanded(true)}>Show all</Button><Button type="button" size="sm" variant="outline" onClick={() => setPurchaseGroupsExpanded(false)}>Hide all</Button></div>}
-      {groupBy === "none" ? renderPurchases(pagePurchases) : <div className="record-date-groups">{purchaseGroups.map((group) => <DevotionalRecordGroup key={`${groupBy}:${group.key}`} title={group.title} count={group.records.length} expandAll={groupsExpanded} expansionRevision={groupExpansionRevision}>{renderPurchases(group.records)}</DevotionalRecordGroup>)}</div>}
-    </> : <Card className="table-card"><EmptyState icon={<Search size={18} />} title="No purchases match" description="Try adjusting the dates, store, category or item search." /></Card>}
-    {purchases.length > 0 && <ReportPagination count={purchases.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} className="shopping-pagination" />}
-    {editing && <PurchaseEditor key={editing.id} initial={editing} onClose={() => setEditing(null)} onSave={(purchase) => { onSave({ ...purchase, id: editing.id, ...(editing.tripId ? { tripId: editing.tripId } : {}) }); setEditing(null); }} />}
-  </>;
-}
-
-function PriceHistory({ data }: { data: TrackerData }) {
+function PriceHistory() {
   const savedView = useSavedScreenView("item-price-history");
   const formatCurrency = useCurrencyFormatter();
   const [search, setSearch] = useState(() => savedView.search ?? "");
@@ -1673,10 +1747,65 @@ function PriceHistory({ data }: { data: TrackerData }) {
   const [page, setPage] = useState(0);
   const [groupsExpanded, setGroupsExpanded] = useState(false);
   const [groupExpansionRevision, setGroupExpansionRevision] = useState(0);
-  const names = [...new Set(data.purchases.map((purchase) => purchase.itemName))].sort();
-  const stores = [...new Set(data.purchases.map((purchase) => purchase.store))].sort((a, b) => a.localeCompare(b));
-  const categories = [...new Set(data.purchases.map((purchase) => purchase.category))].sort((a, b) => a.localeCompare(b));
-  const purchases = [...data.purchases].filter((purchase) =>
+  const [externalPurchases, setExternalPurchases] = useState<ExternalPriceRecord[]>([]);
+  const [loadingExternalPrices, setLoadingExternalPrices] = useState(true);
+  const [externalPriceError, setExternalPriceError] = useState("");
+  const [priceReloadRevision, setPriceReloadRevision] = useState(0);
+  const [showArchivedPrices, setShowArchivedPrices] = useState(false);
+  const [priceEditor, setPriceEditor] = useState<ExternalPriceDraft | null>(null);
+  const [priceSaving, setPriceSaving] = useState(false);
+  const [priceActionMessage, setPriceActionMessage] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoadingExternalPrices(true);
+    setExternalPriceError("");
+    loadFinanceSourceDataset("product_price_logs", from, to, controller.signal)
+      .then((rows) => {
+        const mapped = rows.map((row): ExternalPriceRecord => {
+          const quantity = row.quantity === null || row.quantity === undefined || row.quantity === "" ? 1 : Number(row.quantity);
+          const price = Number(row.totalPrice);
+          if (typeof row.id !== "string" || typeof row.date !== "string" ||
+            typeof row.productName !== "string" || !Number.isFinite(price) ||
+            !Number.isFinite(quantity) || quantity <= 0) {
+            throw new Error("The external product price history contains an invalid record.");
+          }
+          return {
+            id: row.id,
+            itemId: "",
+            itemName: row.productName,
+            category: (typeof row.category === "string" && row.category ? row.category : "Others") as Category,
+            quantity,
+            unit: typeof row.unit === "string" && row.unit ? row.unit : "unit",
+            price,
+            date: row.date,
+            store: typeof row.store === "string" && row.store ? row.store : "Not recorded",
+            archivedAt: typeof row.archivedAt === "string" ? row.archivedAt : null,
+            brandName: typeof row.brandName === "string" ? row.brandName : "",
+            currency: typeof row.currency === "string" ? row.currency : "INR",
+            source: typeof row.source === "string" ? row.source : "manual",
+            notes: typeof row.notes === "string" ? row.notes : "",
+          };
+        });
+        setExternalPurchases(mapped);
+      })
+      .catch((caught) => {
+        if (!controller.signal.aborted) {
+          setExternalPurchases([]);
+          setExternalPriceError(caught instanceof Error ? caught.message : "Could not load external product price history.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingExternalPrices(false);
+      });
+    return () => controller.abort();
+  }, [from, to, priceReloadRevision]);
+
+  const visibleExternalPurchases = externalPurchases.filter((purchase) => showArchivedPrices ? Boolean(purchase.archivedAt) : !purchase.archivedAt);
+  const names = [...new Set(visibleExternalPurchases.map((purchase) => purchase.itemName))].sort();
+  const stores = [...new Set(visibleExternalPurchases.map((purchase) => purchase.store))].sort((a, b) => a.localeCompare(b));
+  const categories = [...new Set(visibleExternalPurchases.map((purchase) => purchase.category))].sort((a, b) => a.localeCompare(b));
+  const purchases = [...visibleExternalPurchases].filter((purchase) =>
     (!search || [purchase.itemName, purchase.store, purchase.category, purchase.unit].join(" ").toLocaleLowerCase().includes(search.toLocaleLowerCase())) &&
     (item === "All items" || purchase.itemName === item) &&
     (store === "All stores" || purchase.store === store) &&
@@ -1701,14 +1830,35 @@ function PriceHistory({ data }: { data: TrackerData }) {
     title: groupBy === "date" ? `Price history · ${dateLabel(key)}` : key,
     records: pagePurchases.filter((purchase) => purchaseGroupKey(purchase) === key),
   }));
+  async function submitPriceEditor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!priceEditor) return;
+    setPriceSaving(true); setPriceActionMessage("");
+    try {
+      const action = priceEditor.id ? "price-update" : "price-create";
+      const payload = { ...priceEditor, totalPrice: Number(priceEditor.totalPrice), quantity: priceEditor.quantity ? Number(priceEditor.quantity) : null, unitPrice: priceEditor.unitPrice ? Number(priceEditor.unitPrice) : null };
+      await saveExternalPriceAction(action, payload);
+      setPriceEditor(null); setPriceReloadRevision((value) => value + 1);
+      setPriceActionMessage(priceEditor.id ? "Price record updated." : "Price record created.");
+    } catch (caught) { setPriceActionMessage(caught instanceof Error ? caught.message : "Could not save price record."); }
+    finally { setPriceSaving(false); }
+  }
+  async function runPriceAction(action: "price-archive" | "price-restore" | "price-delete", purchase: ExternalPriceRecord) {
+    if (action === "price-delete" && !window.confirm(`Permanently delete the price record for ${purchase.itemName} dated ${purchase.date}? This cannot be undone.`)) return;
+    if (action === "price-archive" && !window.confirm(`Archive the price record for ${purchase.itemName} dated ${purchase.date}? It will be hidden from the active list.`)) return;
+    setPriceActionMessage("");
+    try { await saveExternalPriceAction(action, { id: purchase.id }); setPriceReloadRevision((value) => value + 1); setPriceActionMessage(action === "price-delete" ? "Price record permanently deleted." : action === "price-archive" ? "Price record archived." : "Price record restored."); }
+    catch (caught) { setPriceActionMessage(caught instanceof Error ? caught.message : "Could not update price record."); }
+  }
   function setPriceGroupsExpanded(expanded: boolean) {
     setGroupsExpanded(expanded);
     setGroupExpansionRevision((revision) => revision + 1);
   }
-  const renderPriceHistory = (records: Purchase[]) => view === "table"
-    ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Item</th><th>Date</th><th>Store</th><th>Quantity</th><th>Price paid</th><th>Unit price</th></tr></thead><tbody>{records.map((purchase) => <tr key={purchase.id}><td data-label="Item"><div className="table-primary">{purchase.itemName}</div><div className="table-secondary">{purchase.category}</div></td><td data-label="Date">{dateLabel(purchase.date)}</td><td data-label="Store">{purchase.store}</td><td data-label="Quantity">{purchase.quantity} {purchase.unit}</td><td data-label="Price paid" className="table-total">{formatCurrency(purchase.price)}</td><td data-label="Unit price">{formatCurrency(purchase.price / purchase.quantity)} <span className="table-secondary">/ {purchase.unit}</span></td></tr>)}</tbody></table></Card>
-    : <div className={`price-history-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{records.map((purchase) => <Card className="price-history-card" key={purchase.id}><div className="purchase-history-card-head"><div><div className="table-primary">{purchase.itemName}</div><div className="table-secondary">{dateLabel(purchase.date)} · {purchase.store}</div></div><strong className="table-total">{formatCurrency(purchase.price)}</strong></div><div className="purchase-history-card-meta"><Badge>{purchase.category}</Badge><span>{purchase.quantity} {purchase.unit} · {formatCurrency(purchase.price / purchase.quantity)} / {purchase.unit}</span></div></Card>)}</div>;
-  return <><PageHeading eyebrow="A little perspective" title="Item price history" subtitle="See how the things you buy have changed over time." />
+  const renderPriceHistory = (records: ExternalPriceRecord[]) => view === "table"
+    ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Item</th><th>Date</th><th>Store</th><th>Quantity</th><th>Price paid</th><th>Unit price</th><th>Actions</th></tr></thead><tbody>{records.map((purchase) => <tr key={purchase.id}><td data-label="Item"><div className="table-primary">{purchase.itemName}</div><div className="table-secondary">{purchase.category}</div></td><td data-label="Date">{dateLabel(purchase.date)}</td><td data-label="Store">{purchase.store}</td><td data-label="Quantity">{purchase.quantity} {purchase.unit}</td><td data-label="Price paid" className="table-total">{formatCurrency(purchase.price)}</td><td data-label="Unit price">{formatCurrency(purchase.price / purchase.quantity)} <span className="table-secondary">/ {purchase.unit}</span></td><td data-label="Actions" className="table-actions"><Button type="button" size="sm" variant="outline" onClick={() => setPriceEditor({ id: purchase.id, date: purchase.date, productName: purchase.itemName, totalPrice: String(purchase.price), currency: purchase.currency, category: purchase.category === "Others" ? "" : purchase.category, brandName: purchase.brandName, store: purchase.store === "Not recorded" ? "" : purchase.store, quantity: String(purchase.quantity), unit: purchase.unit, unitPrice: "", source: purchase.source, notes: purchase.notes })}><Pencil size={13} /> Edit</Button>{showArchivedPrices ? <Button type="button" size="sm" variant="outline" onClick={() => void runPriceAction("price-restore", purchase)}>Restore</Button> : <Button type="button" size="sm" variant="outline" onClick={() => void runPriceAction("price-archive", purchase)}><Archive size={13} /> Archive</Button>}<Button type="button" size="sm" variant="outline" onClick={() => void runPriceAction("price-delete", purchase)}><Trash2 size={13} /> Delete</Button></td></tr>)}</tbody></table></Card>
+    : <div className={`price-history-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{records.map((purchase) => <Card className="price-history-card" key={purchase.id}><div className="purchase-history-card-head"><div><div className="table-primary">{purchase.itemName}</div><div className="table-secondary">{dateLabel(purchase.date)} · {purchase.store}</div></div><strong className="table-total">{formatCurrency(purchase.price)}</strong></div><div className="purchase-history-card-meta"><Badge>{purchase.category}</Badge><span>{purchase.quantity} {purchase.unit} · {formatCurrency(purchase.price / purchase.quantity)} / {purchase.unit}</span></div><div className="toolbar"><Button type="button" size="sm" variant="outline" onClick={() => setPriceEditor({ id: purchase.id, date: purchase.date, productName: purchase.itemName, totalPrice: String(purchase.price), currency: purchase.currency, category: purchase.category === "Others" ? "" : purchase.category, brandName: purchase.brandName, store: purchase.store === "Not recorded" ? "" : purchase.store, quantity: String(purchase.quantity), unit: purchase.unit, unitPrice: "", source: purchase.source, notes: purchase.notes })}><Pencil size={13} /> Edit</Button>{showArchivedPrices ? <Button type="button" size="sm" variant="outline" onClick={() => void runPriceAction("price-restore", purchase)}>Restore</Button> : <Button type="button" size="sm" variant="outline" onClick={() => void runPriceAction("price-archive", purchase)}><Archive size={13} /> Archive</Button>}<Button type="button" size="sm" variant="outline" onClick={() => void runPriceAction("price-delete", purchase)}><Trash2 size={13} /> Delete</Button></div></Card>)}</div>;
+  return <><PageHeading eyebrow="External shopping database" title="Price logs" subtitle="Live, editable records from MyFinanceTracker Supabase · product_price_logs." />
+    <div className="toolbar"><Button type="button" onClick={() => setPriceEditor({ ...EMPTY_PRICE_DRAFT })}><Plus size={14} /> Add price record</Button><Button type="button" variant="outline" onClick={() => setShowArchivedPrices((value) => !value)}><Archive size={14} /> {showArchivedPrices ? "Show active records" : "Show archived records"}</Button>{priceActionMessage && <span role="status" className="report-action-message">{priceActionMessage}</span>}</div>
     <div className="toolbar filter-toolbar shopping-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search price history" placeholder="Search items, stores, or categories..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></div>
       <div className="shopping-quick-filters">
@@ -1718,19 +1868,22 @@ function PriceHistory({ data }: { data: TrackerData }) {
         <Field className="shopping-group-control" label="Group by"><Select aria-label="Group price history" value={groupBy} onChange={(event) => { setGroupBy(event.target.value); setPage(0); }}><option value="item">Item</option><option value="category">Category</option><option value="store">Store</option><option value="date">Date</option><option value="none">No grouping</option></Select></Field>
       </div>
       <FilterDrawer label="Apply filters" activeCount={[Boolean(from), Boolean(to), sortBy !== "date-oldest"].filter(Boolean).length}>
-        <Field label="From date"><DateInput className="filter-date" aria-label="From date" value={from} onValueChange={setFrom} /></Field>
-        <Field label="To date"><DateInput className="filter-date" aria-label="To date" min={from || undefined} value={to} onValueChange={setTo} /></Field>
+        <Field label="From date"><DateInput className="filter-date" aria-label="From date" value={from} onValueChange={(value) => { setFrom(value); setPage(0); }} /></Field>
+        <Field label="To date"><DateInput className="filter-date" aria-label="To date" min={from || undefined} value={to} onValueChange={(value) => { setTo(value); setPage(0); }} /></Field>
         <Field label="Sort by"><Select aria-label="Sort price history" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="date-oldest">Date (oldest)</option><option value="date-newest">Date (newest)</option><option value="item">Item (A–Z)</option><option value="price-highest">Price paid (highest)</option><option value="unit-price-highest">Unit price (highest)</option></Select></Field>
       </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label="Item price history" screen="item-price-history" settings={{ search, itemFilter: item, storeFilter: store, categoryFilter: category, from, to, sortBy, groupBy, pageSize: String(pageSize) }} />
-      <Badge>{purchases.length} records</Badge>
+      <RecordViewToggle value={view} onChange={setView} label="Price logs" screen="item-price-history" settings={{ search, itemFilter: item, storeFilter: store, categoryFilter: category, from, to, sortBy, groupBy, pageSize: String(pageSize) }} />
+      <Badge>{loadingExternalPrices ? "Loading external records…" : `${purchases.length} external records`}</Badge>
     </div>
-    {purchases.length > 0 && <ReportPagination count={purchases.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} className="shopping-pagination" />}
-    {purchases.length ? groupBy === "none" ? renderPriceHistory(pagePurchases) : <>
+    {priceEditor && <Modal title={priceEditor.id ? "Edit price record" : "Create price record"} onClose={() => !priceSaving && setPriceEditor(null)} wide><form className="form-grid" onSubmit={(event) => void submitPriceEditor(event)}><Field label="Product name"><Input required maxLength={200} value={priceEditor.productName} onChange={(event) => setPriceEditor({ ...priceEditor, productName: event.target.value })} /></Field><Field label="Purchase date"><DateInput value={priceEditor.date} onValueChange={(value) => setPriceEditor({ ...priceEditor, date: value })} /></Field><Field label="Total price"><Input required type="number" min="0" step="0.01" value={priceEditor.totalPrice} onChange={(event) => setPriceEditor({ ...priceEditor, totalPrice: event.target.value })} /></Field><Field label="Currency"><Input required maxLength={3} value={priceEditor.currency} onChange={(event) => setPriceEditor({ ...priceEditor, currency: event.target.value.toUpperCase() })} /></Field><Field label="Category"><Input value={priceEditor.category} onChange={(event) => setPriceEditor({ ...priceEditor, category: event.target.value })} /></Field><Field label="Brand"><Input value={priceEditor.brandName} onChange={(event) => setPriceEditor({ ...priceEditor, brandName: event.target.value })} /></Field><Field label="Store"><Input value={priceEditor.store} onChange={(event) => setPriceEditor({ ...priceEditor, store: event.target.value })} /></Field><Field label="Quantity"><Input type="number" min="0.0001" step="any" value={priceEditor.quantity} onChange={(event) => setPriceEditor({ ...priceEditor, quantity: event.target.value })} /></Field><Field label="Unit"><Input value={priceEditor.unit} onChange={(event) => setPriceEditor({ ...priceEditor, unit: event.target.value })} /></Field><Field label="Unit price (optional)"><Input type="number" min="0" step="any" value={priceEditor.unitPrice} onChange={(event) => setPriceEditor({ ...priceEditor, unitPrice: event.target.value })} /></Field><Field label="Source"><Input value={priceEditor.source} onChange={(event) => setPriceEditor({ ...priceEditor, source: event.target.value })} /></Field><Field label="Notes"><Input value={priceEditor.notes} onChange={(event) => setPriceEditor({ ...priceEditor, notes: event.target.value })} /></Field><div className="modal-actions"><Button type="button" variant="outline" disabled={priceSaving} onClick={() => setPriceEditor(null)}>Cancel</Button><Button type="submit" disabled={priceSaving}>{priceSaving ? "Saving…" : priceEditor.id ? "Save changes" : "Create record"}</Button></div></form></Modal>}
+    {loadingExternalPrices ? <Card><EmptyState icon={<History size={18} />} title="Loading external price history" description="Reading product_price_logs from the connected Supabase database." /></Card>
+      : externalPriceError ? <Card><EmptyState icon={<Database size={18} />} title="Could not load external price history" description={externalPriceError} /></Card>
+      : purchases.length > 0 && <ReportPagination count={purchases.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} className="shopping-pagination" />}
+    {!loadingExternalPrices && !externalPriceError && (purchases.length ? groupBy === "none" ? renderPriceHistory(pagePurchases) : <>
       <div className="record-group-actions"><Button type="button" size="sm" variant="outline" onClick={() => setPriceGroupsExpanded(true)}>Show all</Button><Button type="button" size="sm" variant="outline" onClick={() => setPriceGroupsExpanded(false)}>Hide all</Button></div>
       <div className="record-date-groups">{purchaseGroups.map((group) => <DevotionalRecordGroup key={`${groupBy}:${group.key}`} title={group.title} count={group.records.length} expandAll={groupsExpanded} expansionRevision={groupExpansionRevision}>{renderPriceHistory(group.records)}</DevotionalRecordGroup>)}</div>
-    </> : <Card className="table-card"><EmptyState icon={<ArrowLeftRight size={18} />} title={data.purchases.length ? "No matching price history" : "No price history yet"} description={data.purchases.length ? "Try changing the item, store, category, or date filters." : "Record a few purchases to see their price history here."} /></Card>}
-    {purchases.length > 0 && <ReportPagination count={purchases.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} className="shopping-pagination" />}
+    </> : <Card className="table-card"><EmptyState icon={<ArrowLeftRight size={18} />} title={externalPurchases.length ? "No matching external price history" : "No external price history yet"} description={externalPurchases.length ? "Try changing the item, store, category, or date filters." : "No rows were returned from product_price_logs in the external database."} /></Card>)}
+    {purchases.length > 0 && !loadingExternalPrices && !externalPriceError && <ReportPagination count={purchases.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} className="shopping-pagination" />}
   </>;
 }
 
@@ -20299,31 +20452,6 @@ export default function App() {
     update((previous) => ({ ...previous, items: previous.items.map((entry) => entry.id === id ? { ...entry, ...item } : entry) }));
     setEditing(null);
   }
-  function copyItem(item: ShoppingItem) {
-    update((previous) => ({ ...previous, items: [{ ...item, id: createId(), name: `${item.name} (copy)`, purchased: false }, ...previous.items] }));
-  }
-  function togglePurchased(item: ShoppingItem) {
-    update((previous) => {
-      if (!item.purchased) {
-        const purchase: Purchase = { id: createId(), itemId: item.id, itemName: item.name, category: item.category, quantity: item.quantity, unit: item.unit, price: item.estimatedPrice * item.quantity, date: today(), store: "Quick purchase" };
-        return { ...previous, items: previous.items.map((entry) => entry.id === item.id ? { ...entry, purchased: true } : entry), purchases: [purchase, ...previous.purchases] };
-      }
-      const remove = previous.purchases.filter((purchase) => purchase.itemId === item.id && !purchase.tripId).sort((a, b) => b.date.localeCompare(a.date))[0];
-      return {
-        ...previous,
-        items: previous.items.map((entry) => entry.id === item.id ? { ...entry, purchased: false } : entry),
-        purchases: remove ? previous.purchases.filter((purchase) => purchase.id !== remove.id) : previous.purchases,
-        trips: remove ? previous.trips.map((trip) => ({ ...trip, purchaseIds: trip.purchaseIds.filter((id) => id !== remove.id) })) : previous.trips,
-      };
-    });
-  }
-  function deleteItem(item: ShoppingItem) {
-    if (!window.confirm(`Move "${item.name}" to the archive? Purchase history will be kept.`)) return;
-    update((previous) => ({
-      ...withArchivedRecord(previous, item.name, { items: [item] }),
-      items: previous.items.filter((entry) => entry.id !== item.id),
-    }));
-  }
   function saveTrip(trip: Omit<ShoppingTrip, "id" | "purchaseIds">, itemIds: string[]) {
     update((previous) => {
       const tripId = createId();
@@ -20363,36 +20491,6 @@ export default function App() {
         trips: previous.trips.filter((entry) => entry.id !== trip.id),
         purchases: previous.purchases.filter((purchase) => !trip.purchaseIds.includes(purchase.id)),
         items: previous.items.map((item) => selectedItemIds.has(item.id) ? { ...item, purchased: false } : item),
-      };
-    });
-  }
-  function savePurchase(purchase: Purchase) {
-    update((previous) => ({
-      ...previous,
-      purchases: (previous.purchases ?? []).map((entry) => entry.id === purchase.id ? purchase : entry),
-    }));
-  }
-  function copyPurchase(purchase: Purchase) {
-    const standalonePurchase = { ...purchase, id: createId(), itemName: copyLabel(purchase.itemName, 160) };
-    delete standalonePurchase.tripId;
-    update((previous) => ({ ...previous, purchases: [standalonePurchase, ...previous.purchases] }));
-  }
-  function archivePurchase(purchase: Purchase) {
-    if (!window.confirm(`Move the purchase of "${purchase.itemName}" to the archive?`)) return;
-    update((previous) => {
-      const linkedTrip = purchase.tripId ? previous.trips.find((trip) => trip.id === purchase.tripId) : undefined;
-      const snapshot: ArchiveSnapshot = {
-        purchases: [purchase],
-        ...(linkedTrip ? { trips: [{ ...linkedTrip, purchaseIds: [purchase.id] }] } : {}),
-      };
-      return {
-        ...withArchivedRecord(previous, `Purchase: ${purchase.itemName}`, snapshot),
-        purchases: previous.purchases.filter((entry) => entry.id !== purchase.id),
-        trips: linkedTrip
-          ? previous.trips.map((trip) => trip.id === linkedTrip.id
-            ? { ...trip, purchaseIds: trip.purchaseIds.filter((id) => id !== purchase.id) }
-            : trip)
-          : previous.trips,
       };
     });
   }
@@ -21196,28 +21294,32 @@ export default function App() {
       entries: orderedNavigation(navigation.filter((entry) => entry.group === group), menuSortOrder),
     }));
   })();
+  void copyTrip;
+  void saveTripEdits;
+  void archiveTrip;
+  // Keep the legacy local master-data editor implementation available for a later phase.
+  void MasterData;
+  void addStore;
+  void saveStore;
+  void addProduct;
+  void saveProduct;
+  void addReminderCategory;
+  void renameReminderCategory;
+  void deleteReminderCategory;
   const pageContent: Record<Page, ReactNode> = {
     Dashboard: <Dashboard data={data} documentModulesData={documentModulesData} widgets={dashboardWidgets} onPage={changePage} />,
     Favorites: <FavoritesPage pages={favoritePages} saving={favoriteSavePending} onNavigate={changePage} onRemove={toggleFavoritePage} />,
     "External apps": <ExternalAppsPage apps={preferences.externalApps ?? []} categories={preferences.externalAppCategories ?? []} saving={preferenceSavePending} onSave={saveExternalApp} onDelete={deleteExternalApp} onReorder={reorderExternalApps} onOpen={openExternalApp} onSaveCategories={saveExternalAppCategories} />,
     "Global search": <GlobalSearchPage data={data} documentModulesData={documentModulesData} query={globalSearchQuery} selectedKey={selectedSearchResultKey} onQueryChange={updateGlobalSearchQuery} onSelect={selectSearchResult} onGoToPage={changePage} />,
-    "Shopping list": <ShoppingList data={data} onToggle={togglePurchased} onAdd={() => setModal("add")} onEdit={setEditing} onCopy={copyItem} onDelete={deleteItem} />,
-    "Shopping trips": <ShoppingTrips data={data} onAdd={() => setModal("trip")} onSave={saveTripEdits} onCopy={copyTrip} onDelete={archiveTrip} />,
-    "Purchase history": <PurchaseHistory data={data} onSave={savePurchase} onCopy={copyPurchase} onDelete={archivePurchase} />,
-    "Price history": <PriceHistory data={data} />,
+    "Shopping list": <ExternalShoppingListPage />,
+    "Shopping trips": <ExternalShoppingTripsPage />,
+    "Purchase history": <ExternalPaymentHistoryPage />,
+    "Price history": <PriceHistory />,
     Reports: <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Reports & Analytics": <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} />,
     "Important dates": <ImportantDatesPage />,
-    "Master data": <MasterData stores={data.stores ?? []} products={data.products ?? []} reminders={data.reminders ?? []} reminderCategories={data.reminderCategories ?? []} onAddStore={addStore} onSaveStore={saveStore} onDeleteStore={(id) => update((previous) => {
-      const store = (previous.stores ?? []).find((entry) => entry.id === id);
-      if (!store) return previous;
-      return { ...withArchivedRecord(previous, `Store: ${store.name}`, { stores: [store] }), stores: (previous.stores ?? []).filter((entry) => entry.id !== id) };
-    })} onAddProduct={addProduct} onSaveProduct={saveProduct} onDeleteProduct={(id) => update((previous) => {
-      const product = (previous.products ?? []).find((entry) => entry.id === id);
-      if (!product) return previous;
-      return { ...withArchivedRecord(previous, `Product: ${product.name}`, { products: [product] }), products: (previous.products ?? []).filter((entry) => entry.id !== id) };
-    })} onAddReminderCategory={addReminderCategory} onRenameReminderCategory={renameReminderCategory} onDeleteReminderCategory={deleteReminderCategory} />,
+    "Master data": <ExternalMasterData />,
     Stocks: <StockWorkspace stocks={data.stocks ?? []} brokers={data.brokers ?? []} quotes={data.stockQuotes ?? []} onSaveStock={saveStock} onDeleteStock={deleteStock} onAddBroker={addBroker} onRenameBroker={renameBroker} onDeleteBroker={deleteBroker} onSaveQuote={saveStockQuote} />,
     "Asset manager": <AssetManager assets={data.assets ?? []} stocks={data.stocks ?? []} stockQuotes={data.stockQuotes ?? []} bankAccounts={data.bankAccounts ?? []} vehicles={data.vehicles ?? []} savedVisibleTypes={data.preferences?.assetManagerVisibleTypes ?? ASSET_MANAGER_VISIBLE_TYPES} savedHiddenItems={data.preferences?.assetManagerHiddenItems ?? {}} onSave={saveAsset} onDelete={deleteAsset} onOpenStocks={() => changePage("Stocks")} onOpenBankAccounts={() => changePage("Bank accounts")} onSaveVehicle={saveVehicle} onSaveVehicleValuation={saveVehicleValuation} onOpenVehicles={() => changePage("Vehicles")} onSaveStockQuote={saveStockQuote} onRefreshMutualFundNavs={(navUpdates) => {
       const updatesById = new Map(navUpdates.map((entry) => [entry.id, entry]));

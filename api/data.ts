@@ -438,6 +438,46 @@ async function saveDatabaseConnectionVault(vault: EncryptedVault): Promise<void>
   });
 }
 
+
+interface DatabaseConnectionRegistryRecord {
+  id: string; name: string; provider: string; project_name: string; project_id: string;
+  database_name: string; database_user: string; host: string; port: number; region: string;
+  environment: string; project_url: string; dashboard_url: string; sql_editor_url: string;
+  api_url: string; storage_url: string; storage_bucket: string; assigned_modules: string[];
+  status: "Active" | "Inactive" | "Archived"; notes: string;
+}
+function validRegistryRecords(value: unknown): value is DatabaseConnectionRegistryRecord[] {
+  return Array.isArray(value) && value.length <= 100 && value.every((item) => isRecord(item) &&
+    typeof item.id === "string" && item.id.length > 0 && item.id.length <= 100 &&
+    typeof item.name === "string" && item.name.trim().length > 0 && item.name.length <= 100 &&
+    typeof item.provider === "string" && typeof item.project_name === "string" &&
+    typeof item.project_id === "string" && typeof item.database_name === "string" &&
+    typeof item.database_user === "string" && typeof item.host === "string" &&
+    typeof item.port === "number" && Number.isInteger(item.port) && item.port > 0 && item.port <= 65535 &&
+    typeof item.region === "string" && typeof item.environment === "string" &&
+    typeof item.project_url === "string" && typeof item.dashboard_url === "string" &&
+    typeof item.sql_editor_url === "string" && typeof item.api_url === "string" &&
+    typeof item.storage_url === "string" && typeof item.storage_bucket === "string" &&
+    Array.isArray(item.assigned_modules) && item.assigned_modules.every((m) => typeof m === "string") &&
+    (item.status === "Active" || item.status === "Inactive" || item.status === "Archived") &&
+    typeof item.notes === "string");
+}
+async function loadDatabaseConnectionRegistry(): Promise<DatabaseConnectionRegistryRecord[]> {
+  const response = await supabaseRequest("database_connection_registry?select=*&order=updated_at.desc");
+  const rows: unknown = await response.json();
+  if (!Array.isArray(rows) || !validRegistryRecords(rows)) throw new Error("The database connection registry contains invalid records.");
+  return rows;
+}
+async function saveDatabaseConnectionRegistry(records: DatabaseConnectionRegistryRecord[]): Promise<void> {
+  if (!validRegistryRecords(records)) throw new Error("The database connection registry payload is invalid.");
+  if (!records.length) return;
+  await supabaseRequest("database_connection_registry?on_conflict=id", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(records.map((record) => ({ ...record, updated_at: new Date().toISOString() }))),
+  });
+}
+
 export default async function dataHandler(request: ApiRequest, response: ApiResponse) {
   const requestUrl = new URL(request.url ?? "/", `https://${request.headers.host ?? "localhost"}`);
   if (requestUrl.searchParams.get("resource") === "bank-balance-sync") {
@@ -452,6 +492,10 @@ export default async function dataHandler(request: ApiRequest, response: ApiResp
 
   try {
     if (request.method === "GET") {
+      if (requestUrl.searchParams.get("resource") === "database-connection-registry") {
+        respond(response, 200, { records: await loadDatabaseConnectionRegistry() });
+        return;
+      }
       if (requestUrl.searchParams.get("resource") === "database-connection-vault") {
         respond(response, 200, { vault: await loadDatabaseConnectionVault() });
         return;
