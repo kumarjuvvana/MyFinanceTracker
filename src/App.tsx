@@ -4558,7 +4558,7 @@ function ReminderModal({ initial, categories, onClose, onSave }: {
     }
     onSave({ title: title.trim(), date, category: category.trim(), details: details.trim(), completed: initial?.completed ?? false }, initial?.id);
   }
-  return <Modal title={initial ? "Edit note or reminder" : "Add a note or reminder"} onClose={requestClose} inline={Boolean(initial)}>
+  return <Modal title={initial ? "Edit note or reminder" : "Add a note or reminder"} onClose={requestClose} wide className="reminder-edit-modal">
     <form onSubmit={submit} onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") submit(); }}><div className="form-grid">
       <Field className="full" label={`Title (${title.length}/120)`}><Input autoFocus maxLength={120} required value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
       <Field label="Date"><DateInput required value={date} onValueChange={setDate} /></Field>
@@ -4707,8 +4707,8 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
       </FilterDrawer>
       <RecordViewToggle value={recordLayout} onChange={setRecordLayout} label="Reminders" screen="reminders" settings={{ search, categoryFilter, statusFilter, sortOrder, groupBy, dateFrom, dateTo, pageSize: String(pageSize) }} />
       <Badge>{visible.length} {visible.length === 1 ? "reminder" : "reminders"}</Badge>
+      {(search || activeFilterCount > 0) && <Button type="button" size="sm" variant="outline" className="reminder-clear-button" title="Clear search, filters & sorting" aria-label="Clear search, filters and sorting" onClick={clearListOptions}><X size={13} />Clear</Button>}
     </div>
-    {(search || activeFilterCount > 0) && <div className="important-date-clear-filters"><Button type="button" size="sm" variant="outline" onClick={clearListOptions}>Clear search, filters & sorting</Button></div>}
     {visible.length > 0 && <ReportPagination count={visible.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} className="shopping-pagination" />}
     {visible.length ? <>
       {groupBy !== "none" && <div className="record-group-actions"><Button type="button" size="sm" variant="outline" onClick={() => setAllGroupsExpanded(true)}>Show all</Button><Button type="button" size="sm" variant="outline" onClick={() => setAllGroupsExpanded(false)}>Hide all</Button></div>}
