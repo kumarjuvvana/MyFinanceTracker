@@ -15644,9 +15644,7 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, reco
       : closedStatuses.filter((option) => option !== status));
   }
 
-  return <details className="issue-options-settings">
-    <summary>Customize record types and statuses</summary>
-    <Card>
+  return <Card className="issue-options-settings">
       <p>Built-in options stay available. Custom options are shared with your cloud data.</p>
       <div className="document-view-switch" role="tablist" aria-label="Issue option categories">
         <Button type="button" role="tab" id="issue-types-tab" aria-controls="issue-types-panel" aria-selected={activeTab === "types"} variant={activeTab === "types" ? "primary" : "outline"} onClick={() => setActiveTab("types")}>Record types</Button>
@@ -15683,8 +15681,7 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, reco
           })}</div>
         </div>}
       {error && <div className="alert alert-error" role="alert">{error}</div>}
-    </Card>
-  </details>;
+    </Card>;
 }
 
 function IssuesMaintenancePage({ records, customTypes, customStatuses, closedStatuses, archivedRecords, onOptionsChange, onSave, onDelete }: {
@@ -15697,6 +15694,7 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
   onSave: (record: Omit<IssueRecord, "id">, id?: string) => void;
   onDelete: (record: IssueRecord) => void;
 }) {
+  const [activeSection, setActiveSection] = useState<"records" | "options">("records");
   const savedView = useSavedScreenView("issues-maintenance");
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [editor, setEditor] = useState<IssueRecord | null | undefined>(undefined);
@@ -15786,14 +15784,25 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
   }
 
   return <>
-    <PageHeading eyebrow="Life admin" title="Issues & maintenance" subtitle="Keep personal and work issues, household fixes, vehicle repairs, and other tasks in one place." action={<Button onClick={() => setEditor(null)}><Plus size={15} /> Add issue / repair</Button>} />
+    <PageHeading eyebrow="Life admin" title="Issues & maintenance" subtitle="Keep personal and work issues, household fixes, vehicle repairs, and other tasks in one place." action={activeSection === "records" ? <Button onClick={() => setEditor(null)}><Plus size={15} /> Add issue / repair</Button> : undefined} />
+    <div className="asset-type-tabs" role="tablist" aria-label="Issues and maintenance sections">
+      <button type="button" role="tab" aria-selected={activeSection === "records"} onClick={() => setActiveSection("records")}>Records</button>
+      <button type="button" role="tab" aria-selected={activeSection === "options"} onClick={() => setActiveSection("options")}>Types &amp; statuses</button>
+    </div>
+    {activeSection === "options" ? <IssueOptionsManager
+      customTypes={customTypes}
+      customStatuses={customStatuses}
+      closedStatuses={closedStatuses}
+      records={records}
+      archivedRecords={archivedRecords}
+      onChange={onOptionsChange}
+    /> : <>
     <div className="issues-summary">
       <Card><span>Total records</span><strong>{records.length}</strong></Card>
       <Card><span>Unresolved records</span><strong>{activeCount}</strong></Card>
       <Card><span>Urgent and unresolved</span><strong>{urgentCount}</strong></Card>
       <Card><span>Repairs / maintenance</span><strong>{maintenanceCount}</strong></Card>
     </div>
-    <IssueOptionsManager customTypes={customTypes} customStatuses={customStatuses} closedStatuses={closedStatuses} records={records} archivedRecords={archivedRecords} onChange={onOptionsChange} />
     <div className="toolbar filter-toolbar issues-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search issues and repairs" placeholder="Search title, asset, provider, or notes..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[areaFilter !== "All areas", statusFilter !== "All statuses", kindFilter !== "All types", priorityFilter !== "All priorities", dateFrom, dateTo].filter(Boolean).length}>
       <Field label="Area"><Select aria-label="Filter by area" value={areaFilter} onChange={(event) => setAreaFilter(event.target.value)}><option>All areas</option><option>Personal</option><option>Professional</option><option>Home</option><option>Vehicle</option><option>Other</option></Select></Field>
       <Field label="Status"><Select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All statuses</option>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></Field>
@@ -15802,12 +15811,13 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
       <Field label="Reported from"><DateInput aria-label="Filter issues reported from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field>
       <Field label="Reported to"><DateInput aria-label="Filter issues reported to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
       {[areaFilter !== "All areas", statusFilter !== "All statuses", kindFilter !== "All types", priorityFilter !== "All priorities", dateFrom, dateTo].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setAreaFilter("All areas"); setStatusFilter("All statuses"); setKindFilter("All types"); setPriorityFilter("All priorities"); setDateFrom(""); setDateTo(""); }}>Clear filters</Button>}
-    </FilterDrawer><div className="issues-group-control" style={{ display: "flex", alignItems: "center", gap: 8 }}><label htmlFor="issues-group-by">Group by</label><Select id="issues-group-by" aria-label="Group issues and maintenance records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Reported date</option><option value="status">Status</option><option value="area">Area</option><option value="type">Record type</option><option value="none">No grouping</option></Select></div><RecordViewToggle value={view} onChange={setView} label="Issues and maintenance" screen="issues-maintenance" settings={{ search, areaFilter, statusFilter, kindFilter, priorityFilter, dateFrom, dateTo, groupBy }} /><Badge>{visibleRecords.length} {visibleRecords.length === 1 ? "record" : "records"}</Badge></div>
+    </FilterDrawer><div className="issues-group-control"><Select aria-label="Group issues and maintenance records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Reported date</option><option value="status">Status</option><option value="area">Area</option><option value="type">Record type</option><option value="none">No grouping</option></Select></div><RecordViewToggle value={view} onChange={setView} label="Issues and maintenance" screen="issues-maintenance" settings={{ search, areaFilter, statusFilter, kindFilter, priorityFilter, dateFrom, dateTo, groupBy }} /><Badge>{visibleRecords.length} {visibleRecords.length === 1 ? "record" : "records"}</Badge></div>
     {visibleRecords.length ? groupBy === "none" ? renderIssueCards(visibleRecords) : groupBy === "date"
       ? <DateGroupedRecords items={visibleRecords} getDate={(record) => record.dateReported} title={(date) => `Reported · ${dateLabel(date)}`}>{renderIssueCards}</DateGroupedRecords>
       : <div className="issue-record-groups">{issueGroups.map((group) => <section key={group.title}><h2 className="shopping-record-group-title">{group.title}<span>{group.records.length}</span></h2>{renderIssueCards(group.records)}</section>)}</div>
       : <Card><EmptyState icon={<Wrench size={18} />} title={records.length ? "No matching records" : "Nothing to track yet"} description={records.length ? "Try changing the search or filters." : "Add a personal or work issue, household repair, vehicle service, or any task you want to follow."} /></Card>}
     {editor !== undefined && <IssueRecordModal key={editor?.id ?? "new-issue-record"} initial={editor} types={issueTypes} statuses={issueStatuses} onClose={() => setEditor(undefined)} onSave={(record) => { onSave(record, editor?.id); setEditor(undefined); }} />}
+    </>}
   </>;
 }
 
