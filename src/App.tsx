@@ -15598,6 +15598,7 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, reco
   archivedRecords: ArchivedRecord[];
   onChange: (types: string[], statuses: string[], closed: string[]) => void;
 }) {
+  const [activeTab, setActiveTab] = useState<"types" | "statuses">("types");
   const [newType, setNewType] = useState("");
   const [newStatus, setNewStatus] = useState("");
   const [newStatusClosed, setNewStatusClosed] = useState(false);
@@ -15647,8 +15648,11 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, reco
     <summary>Customize record types and statuses</summary>
     <Card>
       <p>Built-in options stay available. Custom options are shared with your cloud data.</p>
-      <div className="form-grid">
-        <div>
+      <div className="document-view-switch" role="tablist" aria-label="Issue option categories">
+        <Button type="button" role="tab" id="issue-types-tab" aria-controls="issue-types-panel" aria-selected={activeTab === "types"} variant={activeTab === "types" ? "primary" : "outline"} onClick={() => setActiveTab("types")}>Record types</Button>
+        <Button type="button" role="tab" id="issue-statuses-tab" aria-controls="issue-statuses-panel" aria-selected={activeTab === "statuses"} variant={activeTab === "statuses" ? "primary" : "outline"} onClick={() => setActiveTab("statuses")}>Statuses</Button>
+      </div>
+      {activeTab === "types" ? <div id="issue-types-panel" role="tabpanel" aria-labelledby="issue-types-tab">
           <form onSubmit={(event) => addOption("type", event)}>
             <Field label="Add a record type"><Input maxLength={60} value={newType} onChange={(event) => setNewType(event.target.value)} placeholder="e.g. Inspection" /></Field>
             <Button type="submit" size="sm"><Plus size={14} /> Add type</Button>
@@ -15659,8 +15663,7 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, reco
               archivedRecords.some((archived) => archived.snapshot.issueRecords?.some((record) => record.kind === type));
             return <div key={type} style={{ display: "flex", alignItems: "center", gap: 5 }}><Badge>{type}</Badge>{isCustom && <button className="icon-button" type="button" aria-label={`Remove type ${type}`} title={inUse ? "This type is used by a record" : "Remove type"} disabled={inUse} onClick={() => removeType(type)}><Trash2 size={13} /></button>}</div>;
           })}</div>
-        </div>
-        <div>
+        </div> : <div id="issue-statuses-panel" role="tabpanel" aria-labelledby="issue-statuses-tab">
           <form onSubmit={(event) => addOption("status", event)}>
             <Field label="Add a status"><Input maxLength={60} value={newStatus} onChange={(event) => setNewStatus(event.target.value)} placeholder="e.g. On hold" /></Field>
             <label><input type="checkbox" checked={newStatusClosed} onChange={(event) => setNewStatusClosed(event.target.checked)} /> Treat as completed</label>
@@ -15678,8 +15681,7 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, reco
               {isCustom && <button className="icon-button" type="button" aria-label={`Remove status ${status}`} title={inUse ? "This status is used by a record" : "Remove status"} disabled={inUse} onClick={() => removeStatus(status)}><Trash2 size={13} /></button>}
             </div>;
           })}</div>
-        </div>
-      </div>
+        </div>}
       {error && <div className="alert alert-error" role="alert">{error}</div>}
     </Card>
   </details>;
@@ -15800,7 +15802,7 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
       <Field label="Reported from"><DateInput aria-label="Filter issues reported from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field>
       <Field label="Reported to"><DateInput aria-label="Filter issues reported to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
       {[areaFilter !== "All areas", statusFilter !== "All statuses", kindFilter !== "All types", priorityFilter !== "All priorities", dateFrom, dateTo].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setAreaFilter("All areas"); setStatusFilter("All statuses"); setKindFilter("All types"); setPriorityFilter("All priorities"); setDateFrom(""); setDateTo(""); }}>Clear filters</Button>}
-    </FilterDrawer><Field className="issues-group-control" label="Group by"><Select aria-label="Group issues and maintenance records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Reported date</option><option value="status">Status</option><option value="area">Area</option><option value="type">Record type</option><option value="none">No grouping</option></Select></Field><RecordViewToggle value={view} onChange={setView} label="Issues and maintenance" screen="issues-maintenance" settings={{ search, areaFilter, statusFilter, kindFilter, priorityFilter, dateFrom, dateTo, groupBy }} /><Badge>{visibleRecords.length} {visibleRecords.length === 1 ? "record" : "records"}</Badge></div>
+    </FilterDrawer><div className="issues-group-control" style={{ display: "flex", alignItems: "center", gap: 8 }}><label htmlFor="issues-group-by">Group by</label><Select id="issues-group-by" aria-label="Group issues and maintenance records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Reported date</option><option value="status">Status</option><option value="area">Area</option><option value="type">Record type</option><option value="none">No grouping</option></Select></div><RecordViewToggle value={view} onChange={setView} label="Issues and maintenance" screen="issues-maintenance" settings={{ search, areaFilter, statusFilter, kindFilter, priorityFilter, dateFrom, dateTo, groupBy }} /><Badge>{visibleRecords.length} {visibleRecords.length === 1 ? "record" : "records"}</Badge></div>
     {visibleRecords.length ? groupBy === "none" ? renderIssueCards(visibleRecords) : groupBy === "date"
       ? <DateGroupedRecords items={visibleRecords} getDate={(record) => record.dateReported} title={(date) => `Reported · ${dateLabel(date)}`}>{renderIssueCards}</DateGroupedRecords>
       : <div className="issue-record-groups">{issueGroups.map((group) => <section key={group.title}><h2 className="shopping-record-group-title">{group.title}<span>{group.records.length}</span></h2>{renderIssueCards(group.records)}</section>)}</div>
