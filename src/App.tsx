@@ -969,14 +969,14 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
       entries: [...(data.electricityReadings ?? [])].sort((a, b) => b.readingDate.localeCompare(a.readingDate)).slice(0, 4).map((entry) => ({ title: `${entry.meterName} · ${entry.meterReading.toLocaleString()} kWh`, detail: [entry.location, dateLabel(entry.readingDate), entry.paid ? "Paid" : entry.billAmount !== null ? `Unpaid · ${formatCurrency(entry.billAmount)}` : "Bill not recorded"].filter(Boolean).join(" · ") })),
     },
   };
-  return <><PageHeading eyebrow="Personal finance" title="Finance overviews" subtitle="Tracked spending, upcoming bills, and the rest of your day." action={widgets.includes("shopping") ? <Button onClick={() => onPage("Shopping list")}><Plus size={15} /> Add to shopping list</Button> : undefined} />
+  return <div className="dashboard-page"><PageHeading eyebrow="Personal finance" title="Finance overviews" subtitle="Tracked spending, upcoming bills, and the rest of your day." action={widgets.includes("shopping") ? <Button onClick={() => onPage("Shopping list")}><Plus size={15} /> Add to shopping list</Button> : undefined} />
     {widgets.includes("shopping") && <>
       {externalShoppingLoading && <p className="section-description" role="status">Loading shopping data from the shared MyFinanceTracker database…</p>}
       {externalShoppingError && <p className="alert alert-error" role="alert">External shopping data is unavailable: {externalShoppingError}. Shopping figures below are not current.</p>}
       {!externalShoppingLoading && !externalShoppingError && <div className="dashboard-source-note">Shopping source: shared MyFinanceTracker database · Existing local shopping records are preserved and are not mixed into these figures.
         {currencyOptions.length > 1 && <label className="dashboard-currency-filter">Currency <select value={selectedShoppingCurrency} onChange={(event) => { const value = event.target.value; if (CURRENCIES.includes(value as Currency)) setShoppingCurrency(value as Currency); }}>{currencyOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>}
       </div>}
-      <div className="stat-grid">{stats.map(({ label, value, note, icon: Icon, tone }) => <Card className="stat-card" key={label}><div className="stat-top"><span>{label}</span><span className={`stat-icon icon-${tone}`}><Icon size={16} /></span></div><p className="stat-value">{externalShoppingLoading ? "—" : value}</p><div className="stat-foot">{note}</div></Card>)}</div>
+      <div className="stat-grid dashboard-stat-grid">{stats.map(({ label, value, note, icon: Icon, tone }) => <Card className={`stat-card dashboard-stat-card tone-${tone}`} key={label}><div className="stat-top"><span>{label}</span><span className={`stat-icon icon-${tone}`}><Icon size={16} /></span></div><p className="stat-value">{externalShoppingLoading ? "—" : value}</p><div className="stat-foot">{note}</div></Card>)}</div>
       {widgets.includes("subscriptions") && <UpcomingBillsCard bills={upcomingBills} onViewAll={() => onPage("Subscriptions & bills")} />}
       <div className="section-grid dashboard-primary-grid">
         <Card className="dashboard-spending-card"><div className="card-head"><div><h2 className="section-title">Shopping spend trend</h2><p className="section-description">Last six months · paid transactions · {selectedShoppingCurrency}</p></div></div>
@@ -1007,7 +1007,7 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
         const module = moduleCards[id];
         return <DashboardModuleCard key={id} title={module.title} page={module.page} entries={module.entries} emptyMessage={module.emptyMessage} onPage={onPage} />;
       })}</div>
-  </>;
+  </div>;
 }
 
 function ImportantDatesDashboardCard({ onPage }: { onPage: (page: Page) => void }) {
