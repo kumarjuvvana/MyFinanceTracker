@@ -4284,3 +4284,21 @@ button.fleet-bar-row:disabled{cursor:default}
 .key-data-open{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;color:var(--user-accent,#356a4a);text-decoration:none;margin-left:auto}
 .key-data-open:hover{background:var(--user-accent-soft,#edf4ee)}
 .key-data-row .key-data-text{flex:1 1 auto}
+
+/* ===== Copy icons inside view-details popups ===== */
+.field-copy-button{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;color:var(--user-accent,#356a4a);background:transparent;vertical-align:middle;margin-left:6px}
+.field-copy-button:hover{background:var(--user-accent-soft,#edf4ee)}
+.field-copy-button.is-copied{background:var(--user-accent,#356a4a);color:#fff}
+.important-date-detail-list>div{grid-template-columns:130px minmax(0,1fr) auto;align-items:center}
+.important-date-detail-list .field-copy-button{margin-left:0}
+@media(max-width:480px){.important-date-detail-list>div{grid-template-columns:minmax(0,1fr) auto}.important-date-detail-list dt{grid-column:1/-1}}
+.reminder-detail-titlebar{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.reminder-detail-titlebar .field-copy-button{margin-left:0}
+.reminder-detail-facts dd{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.reminder-detail-badges{align-items:center}
+.reminder-detail-bodywrap{position:relative}
+.reminder-detail-bodycopy{position:absolute;top:6px;right:8px;background:var(--surface,#fff);border-radius:8px}
+.reminder-detail-bodywrap .reminder-detail-body{padding-right:40px}
+.reminder-detail-linkrow{display:flex;align-items:center;gap:6px}
+.reminder-detail-linkrow>a{flex:1}
+.app-shell.dark .reminder-detail-bodycopy{background:#222a23}

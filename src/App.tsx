@@ -11,6 +11,7 @@ import { GlobalSearchPage } from "./components/GlobalSearchPage";
 import { ExternalMasterData } from "./components/ExternalMasterData";
 import { PaginationControls } from "./components/PaginationControls";
 import { KeyDataModal } from "./components/KeyDataModal";
+import { copyToClipboard } from "./lib/keyData";
 import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPage";
 import { ExternalPaymentHistoryPage } from "./components/ExternalPaymentHistoryPage";
 import { ExerciseBarChart, ExerciseConsistencyCalendar } from "./components/MorningExerciseAnalytics";
@@ -1127,7 +1128,7 @@ function ImportantDateDetailModal({ entry, categoryName, feelingName, sentiment,
       <button type="button" className={`icon-button important-date-copy-button${copied ? " is-copied" : ""}`} aria-label={copied ? "Copied to clipboard" : "Copy all details"} title={copied ? "Copied" : "Copy all details"} onClick={() => void copyAll()}>{copied ? <Check size={16} /> : <Copy size={16} />}</button>
     </div>
     <dl className="important-date-detail-list">
-      {rows.slice(1).filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{label === "Link" ? <a className="personal-document-link" href={activityLinkHref(value)} target="_blank" rel="noopener noreferrer"><ExternalLink size={12} />{value}</a> : label === "Note" ? <LinkifiedText>{value}</LinkifiedText> : value}</dd></div>)}
+      {rows.slice(1).filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{label === "Link" ? <a className="personal-document-link" href={activityLinkHref(value)} target="_blank" rel="noopener noreferrer"><ExternalLink size={12} />{value}</a> : label === "Note" ? <LinkifiedText>{value}</LinkifiedText> : value}</dd><CopyFieldButton label={label} value={value} /></div>)}
     </dl>
     <p className="important-date-copy-status" role="status" aria-live="polite">{copied ? "All details copied to clipboard." : "Use the copy icon to copy all of these details."}</p>
     <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Close</Button><Button type="button" onClick={onEdit}><Pencil size={14} />Edit</Button></div>
@@ -4480,6 +4481,11 @@ function ReportsAnalytics({ data, section, onSectionChange, onSaveShoppingBudget
   </>;
 }
 
+function CopyFieldButton({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  return <button type="button" className={`icon-button field-copy-button${copied ? " is-copied" : ""}`} aria-label={copied ? `${label} copied` : `Copy ${label}`} title={copied ? "Copied" : `Copy ${label}`} onClick={async (event) => { event.stopPropagation(); await copyToClipboard(value); setCopied(true); window.setTimeout(() => setCopied(false), 1600); }}>{copied ? <Check size={14} /> : <Copy size={14} />}</button>;
+}
+
 type ReminderStateKey = "done" | "overdue" | "today" | "upcoming";
 
 function reminderLinks(details: string): string[] {
@@ -4570,15 +4576,15 @@ function ReminderDetailModal({ reminder, onClose, onEdit, onSave, onDelete, onTo
   }
   return <Modal title="Note or reminder details" onClose={onClose}>
     <div className={`reminder-detail state-${state.key}`}>
-      <h3 className="reminder-detail-title">{reminder.title}</h3>
-      <div className="reminder-detail-badges"><Badge tone={state.tone}>{state.label}</Badge><Badge>{reminder.category || "General"}</Badge></div>
+      <div className="reminder-detail-titlebar"><h3 className="reminder-detail-title">{reminder.title}</h3><CopyFieldButton label="title" value={reminder.title} /></div>
+      <div className="reminder-detail-badges"><Badge tone={state.tone}>{state.label}</Badge><Badge>{reminder.category || "General"}</Badge><CopyFieldButton label="category" value={reminder.category || "General"} /></div>
       <dl className="reminder-detail-facts">
-        <div><dt>Date</dt><dd>{dateLabel(reminder.date)}</dd></div>
+        <div><dt>Date</dt><dd>{dateLabel(reminder.date)}<CopyFieldButton label="date" value={dateLabel(reminder.date)} /></dd></div>
         <div><dt>When</dt><dd>{reminder.completed ? "Completed" : reminderRelativeLabel(reminder.date)}</dd></div>
         <div><dt>Links</dt><dd>{links.length || "None"}</dd></div>
       </dl>
-      <div className="reminder-detail-body">{reminder.details ? <LinkifiedText>{reminder.details}</LinkifiedText> : <span className="reminder-detail-empty">No additional details.</span>}</div>
-      {links.length > 0 && <div className="reminder-detail-links"><strong>Links in this note</strong>{links.map((url) => <a key={url} href={activityLinkHref(url)} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} /><span>{url}</span></a>)}</div>}
+      <div className="reminder-detail-bodywrap"><div className="reminder-detail-body">{reminder.details ? <LinkifiedText>{reminder.details}</LinkifiedText> : <span className="reminder-detail-empty">No additional details.</span>}</div> {reminder.details && <span className="reminder-detail-bodycopy"><CopyFieldButton label="details" value={reminder.details} /></span>}</div>
+      {links.length > 0 && <div className="reminder-detail-links"><strong>Links in this note</strong>{links.map((url) => <div className="reminder-detail-linkrow" key={url}><a href={activityLinkHref(url)} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} /><span>{url}</span></a><CopyFieldButton label="link" value={url} /></div>)}</div>}
     </div>
     <div className="modal-actions reminder-detail-actions">
       <Button type="button" variant="outline" onClick={copyText}><Copy size={14} />{copied ? "Copied" : "Copy text"}</Button>
