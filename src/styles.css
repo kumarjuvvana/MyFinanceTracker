@@ -4239,3 +4239,18 @@ button.fleet-bar-row:disabled{cursor:default}
 .modal.reminder-edit-modal>form>.modal-actions{flex:none;margin:0;padding:12px 22px;border-top:1px solid var(--line,#e4e9e1);background:inherit}
 .modal.reminder-edit-modal textarea.field{min-height:150px;resize:vertical}
 .app-shell.dark .modal.reminder-edit-modal>.modal-head,.app-shell.dark .modal.reminder-edit-modal>form>.modal-actions{border-color:#37483c}
+
+/* ===== Important dates: details popup with copy ===== */
+.modal.important-date-detail-modal{width:min(100%,560px)}
+.important-date-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.important-date-detail-head h3{margin:0;font:700 18px Manrope,sans-serif;line-height:1.35;overflow-wrap:anywhere}
+.important-date-copy-button{flex:none;width:36px;height:36px;border-radius:10px;border:1px solid color-mix(in srgb,var(--user-accent,#356a4a) 30%,transparent);background:var(--user-accent-soft,#edf4ee);color:var(--user-accent,#356a4a);transition:background .15s ease,color .15s ease}
+.important-date-copy-button:hover{background:color-mix(in srgb,var(--user-accent,#356a4a) 20%,transparent)}
+.important-date-copy-button.is-copied{background:var(--user-accent,#356a4a);color:#fff}
+.important-date-detail-list{display:grid;gap:8px;margin:0}
+.important-date-detail-list>div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px;padding:9px 12px;border-radius:10px;background:var(--user-accent-soft,#f3f7f3)}
+.important-date-detail-list dt{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted,#7a867c);padding-top:2px}
+.important-date-detail-list dd{margin:0;font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.important-date-copy-status{margin:10px 2px 0;font-size:10px;color:var(--text-muted,#7a867c)}
+.app-shell.dark .important-date-detail-list>div{background:#ffffff0d}
+@media(max-width:480px){.important-date-detail-list>div{grid-template-columns:1fr;gap:2px}}

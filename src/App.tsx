@@ -1086,6 +1086,53 @@ function ImportantDateModal({ initial, categories, feelings, onClose, onSave }: 
   </Modal>;
 }
 
+function ImportantDateDetailModal({ entry, categoryName, feelingName, sentiment, elapsed, onClose, onEdit }: {
+  entry: ImportantDate;
+  categoryName: string;
+  feelingName?: string;
+  sentiment?: string;
+  elapsed: string;
+  onClose: () => void;
+  onEdit: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const rows: [string, string][] = [
+    ["Title", entry.title],
+    ["Date", dateLabel(entry.date)],
+    ["Time since / until", elapsed],
+    ["Category", categoryName],
+    ["Good / bad tag", [feelingName, sentiment && sentiment !== feelingName ? `(${sentiment})` : ""].filter(Boolean).join(" ")],
+    ["Person", entry.person],
+    ["Note", entry.note],
+    ["Link", entry.link],
+    ["Dashboard reminder", entry.reminder ? "On" : "Off"],
+  ];
+  const copyText = rows.filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join("\n");
+  async function copyAll() {
+    try {
+      await navigator.clipboard.writeText(copyText);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = copyText; area.style.position = "fixed"; area.style.opacity = "0";
+      document.body.appendChild(area); area.select();
+      try { document.execCommand("copy"); } finally { area.remove(); }
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  }
+  return <Modal title="Important date details" onClose={onClose} className="important-date-detail-modal">
+    <div className="important-date-detail-head">
+      <h3>{entry.title}</h3>
+      <button type="button" className={`icon-button important-date-copy-button${copied ? " is-copied" : ""}`} aria-label={copied ? "Copied to clipboard" : "Copy all details"} title={copied ? "Copied" : "Copy all details"} onClick={() => void copyAll()}>{copied ? <Check size={16} /> : <Copy size={16} />}</button>
+    </div>
+    <dl className="important-date-detail-list">
+      {rows.slice(1).filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{label === "Link" ? <a className="personal-document-link" href={activityLinkHref(value)} target="_blank" rel="noopener noreferrer"><ExternalLink size={12} />{value}</a> : label === "Note" ? <LinkifiedText>{value}</LinkifiedText> : value}</dd></div>)}
+    </dl>
+    <p className="important-date-copy-status" role="status" aria-live="polite">{copied ? "All details copied to clipboard." : "Use the copy icon to copy all of these details."}</p>
+    <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Close</Button><Button type="button" onClick={onEdit}><Pencil size={14} />Edit</Button></div>
+  </Modal>;
+}
+
 function ImportantDatesPage() {
   const savedView = useSavedScreenView("important-dates");
   const [records, setRecords] = useState<ImportantDate[]>([]);
@@ -1098,6 +1145,7 @@ function ImportantDatesPage() {
   const [notice, setNotice] = useState("");
   const [activeTab, setActiveTab] = useState<"dates" | "categories" | "feelings">("dates");
   const [editor, setEditor] = useState<ImportantDate | null | undefined>(undefined);
+  const [viewer, setViewer] = useState<ImportantDate | null>(null);
   const [categoryDraft, setCategoryDraft] = useState("");
   const [feelingDraft, setFeelingDraft] = useState("");
   const [feelingSentiment, setFeelingSentiment] = useState<ImportantDateFeeling["sentiment"]>("Good");
@@ -1305,13 +1353,13 @@ function ImportantDatesPage() {
           <td data-label="Category">{categoryNames.get(entry.categoryId) ?? "Uncategorized"}</td>
           <td data-label="Person">{entry.person || "—"}</td>
           <td data-label="Note">{entry.note || "—"}</td>
-          <td data-label="Actions"><div className="table-actions"><button className="icon-button" disabled={saving} aria-label={`Edit ${entry.title}`} onClick={() => setEditor(entry)}><Pencil size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Delete ${entry.title}`} onClick={() => void deleteRecord(entry)}><Archive size={14} /></button></div></td>
+          <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`View details for ${entry.title}`} title="View details & copy" onClick={() => setViewer(entry)}><Eye size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Edit ${entry.title}`} onClick={() => setEditor(entry)}><Pencil size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Delete ${entry.title}`} onClick={() => void deleteRecord(entry)}><Archive size={14} /></button></div></td>
         </tr>)}</tbody>
       </table></Card>;
     }
     return <div className={`important-date-list${recordLayout === "grid" ? " is-grid" : ""}`}>{entries.map((entry) => {
       const feeling = feelingById.get(entry.feelingId);
-      return <Card className="important-date-card" key={entry.id}><div className="important-date-card-main"><div className="important-date-card-title"><strong>{entry.title}</strong><span>{[categoryNames.get(entry.categoryId), feeling?.name, entry.person && `For ${entry.person}`].filter(Boolean).join(" · ")}</span><span className="important-date-elapsed">{importantDateElapsed(entry.date, elapsedAt)}</span>{entry.note && <span className="important-date-note"><LinkifiedText>{entry.note}</LinkifiedText></span>}</div><div className="important-date-card-meta"><Badge>{dateLabel(entry.date)}</Badge>{entry.reminder && <Badge tone="green">Dashboard reminder</Badge>}{feeling && <Badge tone={feeling.sentiment === "Good" ? "green" : feeling.sentiment === "Bad" ? "amber" : "neutral"}>{feeling.sentiment}</Badge>}{entry.link && <a className="personal-document-link" href={activityLinkHref(entry.link)} target="_blank" rel="noopener noreferrer"><ExternalLink size={12} />Open link</a>}</div><div className="table-actions"><button className="icon-button" disabled={saving} aria-label={`Edit ${entry.title}`} onClick={() => setEditor(entry)}><Pencil size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Delete ${entry.title}`} onClick={() => void deleteRecord(entry)}><Archive size={14} /></button></div></div></Card>;
+      return <Card className="important-date-card" key={entry.id}><div className="important-date-card-main"><div className="important-date-card-title"><strong>{entry.title}</strong><span>{[categoryNames.get(entry.categoryId), feeling?.name, entry.person && `For ${entry.person}`].filter(Boolean).join(" · ")}</span><span className="important-date-elapsed">{importantDateElapsed(entry.date, elapsedAt)}</span>{entry.note && <span className="important-date-note"><LinkifiedText>{entry.note}</LinkifiedText></span>}</div><div className="important-date-card-meta"><Badge>{dateLabel(entry.date)}</Badge>{entry.reminder && <Badge tone="green">Dashboard reminder</Badge>}{feeling && <Badge tone={feeling.sentiment === "Good" ? "green" : feeling.sentiment === "Bad" ? "amber" : "neutral"}>{feeling.sentiment}</Badge>}{entry.link && <a className="personal-document-link" href={activityLinkHref(entry.link)} target="_blank" rel="noopener noreferrer"><ExternalLink size={12} />Open link</a>}</div><div className="table-actions"><button className="icon-button" aria-label={`View details for ${entry.title}`} title="View details & copy" onClick={() => setViewer(entry)}><Eye size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Edit ${entry.title}`} onClick={() => setEditor(entry)}><Pencil size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Delete ${entry.title}`} onClick={() => void deleteRecord(entry)}><Archive size={14} /></button></div></div></Card>;
     })}</div>;
   }
 
@@ -1354,6 +1402,7 @@ function ImportantDatesPage() {
       {activeTab === "feelings" && <Card className="important-date-master"><div><h2 className="section-title">Good / bad life tags</h2><p className="section-description">Edit the labels and tone used to describe how an event felt.</p></div><form className="important-date-master-add important-date-feeling-add" onSubmit={(event) => void addFeeling(event)}><Input aria-label="New life tag" maxLength={60} placeholder="New life tag" value={feelingDraft} onChange={(event) => setFeelingDraft(event.target.value)} /><Select aria-label="New life tag sentiment" value={feelingSentiment} onChange={(event) => setFeelingSentiment(event.target.value as ImportantDateFeeling["sentiment"])}><option>Good</option><option>Bad</option><option>Mixed</option></Select><Button type="submit" disabled={saving || !feelingDraft.trim()}><Plus size={14} />Add tag</Button></form><div className="master-entry-list">{feelings.map((feeling) => <div className="important-date-feeling-row" key={feeling.id}><div className="recent-info"><div className="recent-name">{feeling.name}</div><div className="recent-meta">{records.filter((entry) => entry.feelingId === feeling.id).length} dates use this tag</div></div><Select aria-label={`Sentiment for ${feeling.name}`} disabled={saving} value={feeling.sentiment} onChange={(event) => void changeFeeling(feeling, event.target.value as ImportantDateFeeling["sentiment"])}><option>Good</option><option>Bad</option><option>Mixed</option></Select><button className="icon-button" disabled={saving} aria-label={`Rename ${feeling.name}`} onClick={() => void editFeeling(feeling)}><Pencil size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Remove ${feeling.name}`} onClick={() => void deleteFeeling(feeling)}><Archive size={14} /></button></div>)}</div></Card>}
       {saving && <p className="section-description" role="status">Saving to Supabase…</p>}
     </>}
+    {viewer && <ImportantDateDetailModal entry={viewer} categoryName={categoryNames.get(viewer.categoryId) ?? "Uncategorized"} feelingName={feelingById.get(viewer.feelingId)?.name} sentiment={feelingById.get(viewer.feelingId)?.sentiment} elapsed={importantDateElapsed(viewer.date, elapsedAt)} onClose={() => setViewer(null)} onEdit={() => { setEditor(viewer); setViewer(null); }} />}
     {editor !== undefined && <ImportantDateModal key={editor?.id ?? "new-important-date"} initial={editor} categories={categories} feelings={feelings} onClose={() => setEditor(undefined)} onSave={(entry) => void saveRecord(entry)} />}
   </>;
 }
