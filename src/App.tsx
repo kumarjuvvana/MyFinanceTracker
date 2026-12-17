@@ -44,6 +44,7 @@ import type { VehicleMaintenanceType } from "./types";
 import type { MorningExerciseTargets } from "./types";
 import { DEFAULT_MORNING_EXERCISE_TARGETS } from "./types";
 import { DEFAULT_MINDFUL_HABIT_CATEGORIES } from "./types";
+import { DEFAULT_ISSUE_CLOSED_STATUSES, DEFAULT_ISSUE_KINDS, DEFAULT_ISSUE_STATUSES } from "./types";
 import { buildMorningExerciseAnalytics } from "./lib/morningExerciseAnalytics";
 import { buildMindfulnessAnalytics } from "./lib/mindfulnessAnalytics";
 import type { CookingPlan } from "./types";
@@ -15496,8 +15497,10 @@ function CookingPage({ recipes, logs, plans, onSaveRecipe, onDeleteRecipe, onSav
   </>;
 }
 
-function IssueRecordModal({ initial, onClose, onSave }: {
+function IssueRecordModal({ initial, types, statuses, onClose, onSave }: {
   initial: IssueRecord | null;
+  types: string[];
+  statuses: string[];
   onClose: () => void;
   onSave: (record: Omit<IssueRecord, "id">) => void;
 }) {
@@ -15568,9 +15571,9 @@ function IssueRecordModal({ initial, onClose, onSave }: {
       <Field className="full" label="Title"><Input autoFocus required maxLength={160} placeholder="e.g. Leaking kitchen tap, laptop issue, or project follow-up" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
       <Field label="Area"><Select value={area} onChange={(event) => setArea(event.target.value as IssueArea)}><option>Personal</option><option>Professional</option><option>Home</option><option>Vehicle</option><option>Other</option></Select></Field>
       {area === "Other" && <Field label="Describe the area"><Input required maxLength={80} placeholder="e.g. Community, travel" value={customArea} onChange={(event) => setCustomArea(event.target.value)} /></Field>}
-      <Field label="Record type"><Select value={kind} onChange={(event) => setKind(event.target.value as IssueKind)}><option>Issue</option><option>Repair</option><option>Maintenance</option><option>Task</option></Select></Field>
+      <Field label="Record type"><Select value={kind} onChange={(event) => setKind(event.target.value as IssueKind)}>{types.map((type) => <option key={type}>{type}</option>)}</Select></Field>
       <Field label="Priority"><Select value={priority} onChange={(event) => setPriority(event.target.value as IssuePriority)}><option>Low</option><option>Medium</option><option>High</option><option>Urgent</option></Select></Field>
-      <Field label="Status"><Select value={status} onChange={(event) => setStatus(event.target.value as IssueStatus)}><option>Open</option><option>In progress</option><option>Waiting</option><option>Resolved</option><option>Closed</option></Select></Field>
+      <Field label="Status"><Select value={status} onChange={(event) => setStatus(event.target.value as IssueStatus)}>{statuses.map((statusOption) => <option key={statusOption}>{statusOption}</option>)}</Select></Field>
       <Field label="Date reported / identified"><DateInput required value={dateReported} onValueChange={setDateReported} /></Field>
       <Field label="Due date (optional)"><DateInput value={dueDate} onValueChange={setDueDate} /></Field>
       <Field label="Vehicle, appliance, room, or project"><Input maxLength={120} placeholder="e.g. Honda City, washing machine, kitchen" value={assetName} onChange={(event) => setAssetName(event.target.value)} /></Field>
@@ -15587,8 +15590,108 @@ function IssueRecordModal({ initial, onClose, onSave }: {
   </Modal>;
 }
 
-function IssuesMaintenancePage({ records, onSave, onDelete }: {
+function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, records, archivedRecords, onChange }: {
+  customTypes: string[];
+  customStatuses: string[];
+  closedStatuses: string[];
   records: IssueRecord[];
+  archivedRecords: ArchivedRecord[];
+  onChange: (types: string[], statuses: string[], closed: string[]) => void;
+}) {
+  const [newType, setNewType] = useState("");
+  const [newStatus, setNewStatus] = useState("");
+  const [newStatusClosed, setNewStatusClosed] = useState(false);
+  const [error, setError] = useState("");
+  const types = [...DEFAULT_ISSUE_KINDS, ...customTypes];
+  const statuses = [...DEFAULT_ISSUE_STATUSES, ...customStatuses];
+
+  function addOption(optionType: "type" | "status", event: FormEvent) {
+    event.preventDefault();
+    const rawValue = optionType === "type" ? newType : newStatus;
+    const value = rawValue.trim();
+    const existing = optionType === "type" ? types : statuses;
+    if (!value || value.length > 60) {
+      setError("Enter a value between 1 and 60 characters.");
+      return;
+    }
+    if (existing.some((option) => option.toLocaleLowerCase() === value.toLocaleLowerCase())) {
+      setError("That option already exists.");
+      return;
+    }
+    if (optionType === "type") {
+      onChange([...customTypes, value], customStatuses, closedStatuses);
+      setNewType("");
+    } else {
+      onChange(customTypes, [...customStatuses, value], newStatusClosed ? [...closedStatuses, value] : closedStatuses);
+      setNewStatus("");
+      setNewStatusClosed(false);
+    }
+    setError("");
+  }
+
+  function removeType(type: string) {
+    onChange(customTypes.filter((option) => option !== type), customStatuses, closedStatuses);
+  }
+
+  function removeStatus(status: string) {
+    onChange(customTypes, customStatuses.filter((option) => option !== status), closedStatuses.filter((option) => option !== status));
+  }
+
+  function toggleClosedStatus(status: string, closed: boolean) {
+    onChange(customTypes, customStatuses, closed
+      ? [...closedStatuses, status]
+      : closedStatuses.filter((option) => option !== status));
+  }
+
+  return <details className="issue-options-settings">
+    <summary>Customize record types and statuses</summary>
+    <Card>
+      <p>Built-in options stay available. Custom options are shared with your cloud data.</p>
+      <div className="form-grid">
+        <div>
+          <form onSubmit={(event) => addOption("type", event)}>
+            <Field label="Add a record type"><Input maxLength={60} value={newType} onChange={(event) => setNewType(event.target.value)} placeholder="e.g. Inspection" /></Field>
+            <Button type="submit" size="sm"><Plus size={14} /> Add type</Button>
+          </form>
+          <div className="issue-option-list" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 10 }}>{types.map((type) => {
+            const isCustom = customTypes.includes(type);
+            const inUse = records.some((record) => record.kind === type) ||
+              archivedRecords.some((archived) => archived.snapshot.issueRecords?.some((record) => record.kind === type));
+            return <div key={type} style={{ display: "flex", alignItems: "center", gap: 5 }}><Badge>{type}</Badge>{isCustom && <button className="icon-button" type="button" aria-label={`Remove type ${type}`} title={inUse ? "This type is used by a record" : "Remove type"} disabled={inUse} onClick={() => removeType(type)}><Trash2 size={13} /></button>}</div>;
+          })}</div>
+        </div>
+        <div>
+          <form onSubmit={(event) => addOption("status", event)}>
+            <Field label="Add a status"><Input maxLength={60} value={newStatus} onChange={(event) => setNewStatus(event.target.value)} placeholder="e.g. On hold" /></Field>
+            <label><input type="checkbox" checked={newStatusClosed} onChange={(event) => setNewStatusClosed(event.target.checked)} /> Treat as completed</label>
+            <Button type="submit" size="sm"><Plus size={14} /> Add status</Button>
+          </form>
+          <div className="issue-option-list" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 10 }}>{statuses.map((status) => {
+            const isCustom = customStatuses.includes(status);
+            const isDefaultClosed = DEFAULT_ISSUE_CLOSED_STATUSES.some((closedStatus) => closedStatus === status);
+            const isClosed = isDefaultClosed || closedStatuses.includes(status);
+            const inUse = records.some((record) => record.status === status) ||
+              archivedRecords.some((archived) => archived.snapshot.issueRecords?.some((record) => record.status === status));
+            return <div key={status} style={{ display: "flex", alignItems: "center", gap: 5 }}>
+              <Badge>{status}</Badge>
+              {isCustom && <label><input type="checkbox" checked={isClosed} onChange={(event) => toggleClosedStatus(status, event.target.checked)} /> Completed</label>}
+              {isCustom && <button className="icon-button" type="button" aria-label={`Remove status ${status}`} title={inUse ? "This status is used by a record" : "Remove status"} disabled={inUse} onClick={() => removeStatus(status)}><Trash2 size={13} /></button>}
+            </div>;
+          })}</div>
+        </div>
+      </div>
+      {error && <div className="alert alert-error" role="alert">{error}</div>}
+    </Card>
+  </details>;
+}
+
+function IssuesMaintenancePage({ records, customTypes, customStatuses, closedStatuses, archivedRecords, onOptionsChange, onSave, onDelete }: {
+  records: IssueRecord[];
+  customTypes: string[];
+  customStatuses: string[];
+  closedStatuses: string[];
+  archivedRecords: ArchivedRecord[];
+  onOptionsChange: (types: string[], statuses: string[], closed: string[]) => void;
   onSave: (record: Omit<IssueRecord, "id">, id?: string) => void;
   onDelete: (record: IssueRecord) => void;
 }) {
@@ -15605,8 +15708,11 @@ function IssuesMaintenancePage({ records, onSave, onDelete }: {
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "date", ["date", "status", "area", "type", "none"]));
   const formatCurrency = useCurrencyFormatter();
   const query = search.trim().toLocaleLowerCase();
-  const activeCount = records.filter((record) => record.status !== "Resolved" && record.status !== "Closed").length;
-  const urgentCount = records.filter((record) => record.priority === "Urgent" && record.status !== "Resolved" && record.status !== "Closed").length;
+  const issueTypes = [...DEFAULT_ISSUE_KINDS, ...customTypes];
+  const issueStatuses = [...DEFAULT_ISSUE_STATUSES, ...customStatuses];
+  const isClosedStatus = (status: string) => DEFAULT_ISSUE_CLOSED_STATUSES.some((closedStatus) => closedStatus === status) || closedStatuses.includes(status);
+  const activeCount = records.filter((record) => !isClosedStatus(record.status)).length;
+  const urgentCount = records.filter((record) => record.priority === "Urgent" && !isClosedStatus(record.status)).length;
   const maintenanceCount = records.filter((record) => record.kind === "Repair" || record.kind === "Maintenance").length;
   const visibleRecords = [...records].filter((record) =>
     (areaFilter === "All areas" || record.area === areaFilter) &&
@@ -15620,19 +15726,19 @@ function IssuesMaintenancePage({ records, onSave, onDelete }: {
       record.assignedTo, record.provider, record.description, record.updates,
     ].some((value) => value.toLocaleLowerCase().includes(query))))
     .sort((a, b) => {
-      const aOpen = a.status === "Resolved" || a.status === "Closed" ? 1 : 0;
-      const bOpen = b.status === "Resolved" || b.status === "Closed" ? 1 : 0;
+      const aOpen = isClosedStatus(a.status) ? 1 : 0;
+      const bOpen = isClosedStatus(b.status) ? 1 : 0;
       return aOpen - bOpen || (a.dueDate || "9999-12-31").localeCompare(b.dueDate || "9999-12-31") || b.dateReported.localeCompare(a.dateReported);
     });
   const issueGroups = groupBy === "status"
-    ? ["Open", "In progress", "Waiting", "Resolved", "Closed"].filter((status) => visibleRecords.some((record) => record.status === status))
+    ? issueStatuses.filter((status) => visibleRecords.some((record) => record.status === status))
       .map((title) => ({ title, records: visibleRecords.filter((record) => record.status === title) }))
     : groupBy === "area"
       ? [...new Set(visibleRecords.map((record) => record.area === "Other" ? record.customArea || "Other" : record.area))]
         .sort((a, b) => a.localeCompare(b))
         .map((title) => ({ title, records: visibleRecords.filter((record) => (record.area === "Other" ? record.customArea || "Other" : record.area) === title) }))
       : groupBy === "type"
-        ? ["Issue", "Repair", "Maintenance", "Task"].filter((kind) => visibleRecords.some((record) => record.kind === kind))
+        ? issueTypes.filter((kind) => visibleRecords.some((record) => record.kind === kind))
           .map((title) => ({ title, records: visibleRecords.filter((record) => record.kind === title) }))
         : [];
 
@@ -15647,14 +15753,14 @@ function IssuesMaintenancePage({ records, onSave, onDelete }: {
         <tbody>{entries.map((record) => <tr key={record.id}>
           <td data-label="Title"><strong>{record.title}</strong></td><td data-label="Area">{record.area === "Other" ? record.customArea : record.area}</td>
           <td data-label="Type">{record.kind}</td><td data-label="Priority">{record.priority}</td>
-          <td data-label="Status"><Select aria-label={`Status for ${record.title}`} value={record.status} onChange={(event) => onSave({ ...record, status: event.target.value as IssueStatus }, record.id)}><option>Open</option><option>In progress</option><option>Waiting</option><option>Resolved</option><option>Closed</option></Select></td>
+          <td data-label="Status"><Select aria-label={`Status for ${record.title}`} value={record.status} onChange={(event) => onSave({ ...record, status: event.target.value as IssueStatus }, record.id)}>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></td>
           <td data-label="Reported">{dateLabel(record.dateReported)}</td><td data-label="Due">{record.dueDate ? dateLabel(record.dueDate) : "—"}</td>
           <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit ${record.title}`} onClick={() => setEditor(record)}><Pencil size={13} /></button><button className="icon-button" aria-label={`Copy ${record.title}`} onClick={() => { const { id, ...copy } = record; void id; onSave(copy); }}><Copy size={13} /></button><button className="icon-button" aria-label={`Archive ${record.title}`} onClick={() => deleteRecord(record)}><Archive size={13} /></button></div></td>
         </tr>)}</tbody>
       </table></Card>;
     }
     return <div className={`issues-list${view === "grid" ? " record-grid-layout" : ""}`}>{entries.map((record) => {
-      const resolved = record.status === "Resolved" || record.status === "Closed";
+      const resolved = isClosedStatus(record.status);
       const overdue = Boolean(record.dueDate && record.dueDate < today() && !resolved);
       return <Card className="issue-card" key={record.id}>
         <div className="issue-card-head">
@@ -15667,7 +15773,7 @@ function IssuesMaintenancePage({ records, onSave, onDelete }: {
           {record.assetName && <span>{record.assetName}</span>}
           {record.location && <span>{record.location}</span>}
         </div>
-        <div className="issue-card-controls"><Select aria-label={`Status for ${record.title}`} value={record.status} onChange={(event) => onSave({ ...record, status: event.target.value as IssueStatus }, record.id)}><option>Open</option><option>In progress</option><option>Waiting</option><option>Resolved</option><option>Closed</option></Select>
+        <div className="issue-card-controls"><Select aria-label={`Status for ${record.title}`} value={record.status} onChange={(event) => onSave({ ...record, status: event.target.value as IssueStatus }, record.id)}>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select>
           {(record.assignedTo || record.provider) && <span>{[record.assignedTo ? `Assigned: ${record.assignedTo}` : "", record.provider ? `Provider: ${record.provider}` : ""].filter(Boolean).join(" · ")}</span>}
           {(record.estimatedCost !== null || record.actualCost !== null) && <span>{record.estimatedCost !== null ? `Estimate ${formatCurrency(record.estimatedCost)}` : ""}{record.estimatedCost !== null && record.actualCost !== null ? " · " : ""}{record.actualCost !== null ? `Actual ${formatCurrency(record.actualCost)}` : ""}</span>}
         </div>
@@ -15681,14 +15787,15 @@ function IssuesMaintenancePage({ records, onSave, onDelete }: {
     <PageHeading eyebrow="Life admin" title="Issues & maintenance" subtitle="Keep personal and work issues, household fixes, vehicle repairs, and other tasks in one place." action={<Button onClick={() => setEditor(null)}><Plus size={15} /> Add issue / repair</Button>} />
     <div className="issues-summary">
       <Card><span>Total records</span><strong>{records.length}</strong></Card>
-      <Card><span>Open / in progress</span><strong>{activeCount}</strong></Card>
+      <Card><span>Unresolved records</span><strong>{activeCount}</strong></Card>
       <Card><span>Urgent and unresolved</span><strong>{urgentCount}</strong></Card>
       <Card><span>Repairs / maintenance</span><strong>{maintenanceCount}</strong></Card>
     </div>
+    <IssueOptionsManager customTypes={customTypes} customStatuses={customStatuses} closedStatuses={closedStatuses} records={records} archivedRecords={archivedRecords} onChange={onOptionsChange} />
     <div className="toolbar filter-toolbar issues-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search issues and repairs" placeholder="Search title, asset, provider, or notes..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[areaFilter !== "All areas", statusFilter !== "All statuses", kindFilter !== "All types", priorityFilter !== "All priorities", dateFrom, dateTo].filter(Boolean).length}>
       <Field label="Area"><Select aria-label="Filter by area" value={areaFilter} onChange={(event) => setAreaFilter(event.target.value)}><option>All areas</option><option>Personal</option><option>Professional</option><option>Home</option><option>Vehicle</option><option>Other</option></Select></Field>
-      <Field label="Status"><Select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All statuses</option><option>Open</option><option>In progress</option><option>Waiting</option><option>Resolved</option><option>Closed</option></Select></Field>
-      <Field label="Record type"><Select aria-label="Filter by issue type" value={kindFilter} onChange={(event) => setKindFilter(event.target.value)}><option>All types</option><option>Issue</option><option>Repair</option><option>Maintenance</option><option>Task</option></Select></Field>
+      <Field label="Status"><Select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All statuses</option>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></Field>
+      <Field label="Record type"><Select aria-label="Filter by issue type" value={kindFilter} onChange={(event) => setKindFilter(event.target.value)}><option>All types</option>{issueTypes.map((type) => <option key={type}>{type}</option>)}</Select></Field>
       <Field label="Priority"><Select aria-label="Filter by priority" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}><option>All priorities</option><option>Urgent</option><option>High</option><option>Medium</option><option>Low</option></Select></Field>
       <Field label="Reported from"><DateInput aria-label="Filter issues reported from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field>
       <Field label="Reported to"><DateInput aria-label="Filter issues reported to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
@@ -15698,7 +15805,7 @@ function IssuesMaintenancePage({ records, onSave, onDelete }: {
       ? <DateGroupedRecords items={visibleRecords} getDate={(record) => record.dateReported} title={(date) => `Reported · ${dateLabel(date)}`}>{renderIssueCards}</DateGroupedRecords>
       : <div className="issue-record-groups">{issueGroups.map((group) => <section key={group.title}><h2 className="shopping-record-group-title">{group.title}<span>{group.records.length}</span></h2>{renderIssueCards(group.records)}</section>)}</div>
       : <Card><EmptyState icon={<Wrench size={18} />} title={records.length ? "No matching records" : "Nothing to track yet"} description={records.length ? "Try changing the search or filters." : "Add a personal or work issue, household repair, vehicle service, or any task you want to follow."} /></Card>}
-    {editor !== undefined && <IssueRecordModal key={editor?.id ?? "new-issue-record"} initial={editor} onClose={() => setEditor(undefined)} onSave={(record) => { onSave(record, editor?.id); setEditor(undefined); }} />}
+    {editor !== undefined && <IssueRecordModal key={editor?.id ?? "new-issue-record"} initial={editor} types={issueTypes} statuses={issueStatuses} onClose={() => setEditor(undefined)} onSave={(record) => { onSave(record, editor?.id); setEditor(undefined); }} />}
   </>;
 }
 
@@ -21510,7 +21617,21 @@ export default function App() {
     "Training & classes": <TrainingClassesPage sessions={data.trainingSessions ?? []} onSave={saveTrainingSession} onDelete={deleteTrainingSession} />,
     Devotional: <DevotionalPage entries={data.devotionalEntries ?? []} readings={data.dailyBibleReadings ?? []} dailyPrayerLogs={data.dailyPrayerLogs ?? []} resources={data.devotionalResources ?? []} songs={data.devotionalSongs ?? []} requests={data.prayerRequests ?? []} onSaveEntry={saveDevotionalEntry} onDeleteEntry={deleteDevotionalEntry} onSaveReading={saveDailyBibleReading} onDeleteReading={deleteDailyBibleReading} onSaveDailyPrayerLog={saveDailyPrayerLog} onDeleteDailyPrayerLog={deleteDailyPrayerLog} onSaveResource={saveDevotionalResource} onDeleteResource={deleteDevotionalResource} onSaveSong={saveDevotionalSong} onDeleteSong={deleteDevotionalSong} onSaveRequest={savePrayerRequest} onDeleteRequest={deletePrayerRequest} />,
     Cooking: <CookingPage recipes={data.cookingRecipes ?? []} logs={data.cookingLogs ?? []} plans={data.cookingPlans ?? []} onSaveRecipe={saveCookingRecipe} onDeleteRecipe={deleteCookingRecipe} onSaveLog={saveCookingLog} onDeleteLog={deleteCookingLog} onSavePlan={saveCookingPlan} onCopyPlan={copyCookingPlan} onDeletePlan={deleteCookingPlan} />,
-    "Issues & maintenance": <IssuesMaintenancePage records={data.issueRecords ?? []} onSave={saveIssueRecord} onDelete={deleteIssueRecord} />,
+    "Issues & maintenance": <IssuesMaintenancePage
+      records={data.issueRecords ?? []}
+      customTypes={data.issueRecordTypes ?? []}
+      customStatuses={data.issueRecordStatuses ?? []}
+      closedStatuses={data.issueClosedStatuses ?? []}
+      archivedRecords={data.archivedRecords ?? []}
+      onOptionsChange={(types, statuses, closed) => update((previous) => ({
+        ...previous,
+        issueRecordTypes: types,
+        issueRecordStatuses: statuses,
+        issueClosedStatuses: closed,
+      }))}
+      onSave={saveIssueRecord}
+      onDelete={deleteIssueRecord}
+    />,
     "Education & career": <EducationCareerPage education={data.personalEducation ?? []} qualifications={data.professionalQualifications ?? []} experience={data.workExperiences ?? []} skills={data.professionalSkills ?? []} onSaveEducation={savePersonalEducation} onDeleteEducation={deletePersonalEducation} onSaveQualification={saveProfessionalQualification} onDeleteQualification={deleteProfessionalQualification} onSaveExperience={saveWorkExperience} onDeleteExperience={deleteWorkExperience} onSaveSkill={saveProfessionalSkill} onDeleteSkill={deleteProfessionalSkill} />,
     Family: <FamilyDatabaseGate>{({ data: familyData, save }) => <FamilyPage
       members={familyData.members}

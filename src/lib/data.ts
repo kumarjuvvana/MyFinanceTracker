@@ -1,5 +1,6 @@
 import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DASHBOARD_WIDGETS, DARK_THEMES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE_TYPES, EDUCATION_LEVELS, EXERCISE_DAYPARTS, EXERCISE_INTENSITIES, FAMILY_RELATIONSHIP_CATEGORIES, FAVORITABLE_PAGES, FONT_FAMILIES, MAX_EXTERNAL_APP_FIELDS, MAX_EXTERNAL_APPS, MORNING_EXERCISE_OPTIONS, REMINDER_CATEGORIES, VISUAL_THEMES, DEFAULT_TRACKER_PREFERENCES, type AssetRecord, type BankAccount, type Category, type CookingLog, type CookingPlan, type CookingRecipe, type CredentialRecord, type Currency, type DailyBibleReading, type DailyPrayerLog, type DevotionalEntry, type DevotionalResource, type DevotionalSong, type DocumentAttachment, type EducationFeeType, type EducationRecord, type ElectricityReading, type ExerciseDaypart, type ExerciseIntensity, type FamilyMember, type FamilyRelationshipCategory, type FamilyRelationshipLink, type IssueRecord, type LearningRecord, type MindfulHabit, type MindfulnessLog, type MorningExerciseLog, type Page, type PersonalEducationRecord, type PersonalRecord, type PrayerRequest, type ProfessionalQualification, type ProfessionalSkill, type Product, type PromptRecord, type Purchase, type Reminder, type SavedReportSection, type StockQuoteSnapshot, type Store, type StudentEducationPlan, type StudentProfile, type SubscriptionAccount, type TrackerData, type TrackedStock, type TrainingSession, type Vehicle, type VehicleJourney, type VehicleMaintenance, type WorkExperience } from "../types.js";
 import { DESIGN_THEMES } from "../types.js";
+import { DEFAULT_ISSUE_KINDS, DEFAULT_ISSUE_STATUSES } from "../types.js";
 import { DOCUMENT_FILE_TYPES, isDocumentFileAttachment, isDocumentStoragePath, MAX_DOCUMENT_ATTACHMENTS, MAX_DOCUMENT_FILE_BYTES } from "./documentFiles.js";
 import { areReciprocalFamilyRelationships, backfillFamilyRelationships, isFamilyRelationshipCategory } from "./familyRelationships.js";
 
@@ -990,14 +991,33 @@ export function validateData(value: unknown): value is TrackerData {
         (ingredient.unitPrice === null || typeof ingredient.unitPrice === "number" && Number.isFinite(ingredient.unitPrice) && ingredient.unitPrice >= 0) &&
         (ingredient.measureNote === undefined || typeof ingredient.measureNote === "string" && ingredient.measureNote.length <= 1000)) &&
       typeof entry.notes === "string"));
+  const validCustomIssueOptions = (options: unknown, defaults: readonly string[]) =>
+    options === undefined || (Array.isArray(options) &&
+      options.every((option) => typeof option === "string" && option.trim().length > 0 &&
+        option.trim().length <= 60 && option === option.trim() &&
+        !defaults.some((defaultOption) => defaultOption.toLocaleLowerCase() === option.toLocaleLowerCase())) &&
+      new Set(options.map((option: string) => option.toLocaleLowerCase())).size === options.length);
+  const issueTypesOk = validCustomIssueOptions(value.issueRecordTypes, DEFAULT_ISSUE_KINDS);
+  const issueStatusesOk = validCustomIssueOptions(value.issueRecordStatuses, DEFAULT_ISSUE_STATUSES);
+  const customIssueTypes = Array.isArray(value.issueRecordTypes)
+    ? value.issueRecordTypes.filter((option): option is string => typeof option === "string")
+    : [];
+  const customIssueStatuses = Array.isArray(value.issueRecordStatuses)
+    ? value.issueRecordStatuses.filter((option): option is string => typeof option === "string")
+    : [];
+  const closedIssueStatusesOk = value.issueClosedStatuses === undefined ||
+    (Array.isArray(value.issueClosedStatuses) &&
+      value.issueClosedStatuses.every((status) => typeof status === "string" &&
+        customIssueStatuses.some((customStatus) => customStatus === status)) &&
+      new Set(value.issueClosedStatuses).size === value.issueClosedStatuses.length);
   const issueRecordsOk = value.issueRecords === undefined ||
     (Array.isArray(value.issueRecords) && value.issueRecords.every((entry) =>
       isRecord(entry) && typeof entry.id === "string" && entry.id.length > 0 &&
       typeof entry.title === "string" && entry.title.trim().length > 0 &&
       (entry.area === "Personal" || entry.area === "Professional" || entry.area === "Home" || entry.area === "Vehicle" || entry.area === "Other") &&
       typeof entry.customArea === "string" &&
-      (entry.kind === "Issue" || entry.kind === "Repair" || entry.kind === "Maintenance" || entry.kind === "Task") &&
-      (entry.status === "Open" || entry.status === "In progress" || entry.status === "Waiting" || entry.status === "Resolved" || entry.status === "Closed") &&
+      (DEFAULT_ISSUE_KINDS.some((kind) => kind === entry.kind) || customIssueTypes.some((kind) => kind === entry.kind)) &&
+      (DEFAULT_ISSUE_STATUSES.some((status) => status === entry.status) || customIssueStatuses.some((status) => status === entry.status)) &&
       (entry.priority === "Low" || entry.priority === "Medium" || entry.priority === "High" || entry.priority === "Urgent") &&
       typeof entry.dateReported === "string" && !Number.isNaN(Date.parse(entry.dateReported)) &&
       typeof entry.dueDate === "string" && (entry.dueDate === "" || !Number.isNaN(Date.parse(entry.dueDate))) &&
@@ -1249,7 +1269,7 @@ export function validateData(value: unknown): value is TrackerData {
     !brokersOk || !stocksOk || !stockQuotesOk || !stockSeedVersionOk ||
     !assetsOk || !educationRecordsOk || !educationRecordDetailsOk || !studentProfilesOk || !educationPlansOk || !learningRecordsOk || !trainingSessionsOk ||
     !vehiclesOk || !vehicleJourneysOk || !vehicleMaintenanceOk || !electricityReadingsOk || !subscriptionsOk ||
-    !devotionalEntriesOk || !dailyBibleReadingsOk || !dailyPrayerLogsOk || !devotionalResourcesOk || !devotionalSongsOk || !prayerRequestsOk || !cookingRecipesOk || !cookingLogsOk || !cookingPlansOk || !issueRecordsOk ||
+    !devotionalEntriesOk || !dailyBibleReadingsOk || !dailyPrayerLogsOk || !devotionalResourcesOk || !devotionalSongsOk || !prayerRequestsOk || !cookingRecipesOk || !cookingLogsOk || !cookingPlansOk || !issueTypesOk || !issueStatusesOk || !closedIssueStatusesOk || !issueRecordsOk ||
     !personalEducationOk || !professionalQualificationsOk || !workExperiencesOk || !professionalSkillsOk || !familyMembersOk || !personalRecordsOk || !documentsOk || !promptRecordsOk || !mindfulHabitsOk || !mindfulnessLogsOk || !morningExerciseLogsOk || !morningExerciseActivitiesOk ||
     !archivedRecordsOk || !bankAccountsOk || !credentialRecordsOk ||
     !familyRelationshipsOk ||
@@ -1447,6 +1467,9 @@ export function normalizeTrackerData(data: TrackerData): TrackerData {
     cookingLogs: data.cookingLogs ?? [],
     cookingPlans: data.cookingPlans ?? [],
     issueRecords: data.issueRecords ?? [],
+    issueRecordTypes: data.issueRecordTypes ?? [],
+    issueRecordStatuses: data.issueRecordStatuses ?? [],
+    issueClosedStatuses: data.issueClosedStatuses ?? [],
     personalEducation: data.personalEducation ?? [],
     professionalQualifications: data.professionalQualifications ?? [],
     workExperiences: data.workExperiences ?? [],

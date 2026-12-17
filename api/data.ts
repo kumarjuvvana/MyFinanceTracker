@@ -110,7 +110,7 @@ async function supabaseRequest(path: string, init?: RequestInit): Promise<Respon
 }
 
 export async function loadDaybookDataForServer(): Promise<StoredData | null> {
-  const response = await supabaseRequest("rpc/load_daybook_data_with_devotional_songs", {
+  const response = await supabaseRequest("rpc/load_daybook_data_with_issue_options", {
     method: "POST",
     body: JSON.stringify({}),
   });
@@ -200,7 +200,7 @@ async function saveData(data: TrackerData, expectedRevision: string | null): Pro
   const primaryData = { ...data };
   delete primaryData.familyMembers;
   delete primaryData.familyRelationships;
-  const response = await supabaseRequest("rpc/save_daybook_data_with_devotional_songs", {
+  const response = await supabaseRequest("rpc/save_daybook_data_with_issue_options", {
     method: "POST",
     body: JSON.stringify({ p_data: primaryData, p_expected_revision: expectedRevision }),
   });

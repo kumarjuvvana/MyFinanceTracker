@@ -960,8 +960,11 @@ export interface CookingPlan {
 }
 
 export type IssueArea = "Personal" | "Professional" | "Home" | "Vehicle" | "Other";
-export type IssueKind = "Issue" | "Repair" | "Maintenance" | "Task";
-export type IssueStatus = "Open" | "In progress" | "Waiting" | "Resolved" | "Closed";
+export const DEFAULT_ISSUE_KINDS = ["Issue", "Repair", "Maintenance", "Task"] as const;
+export const DEFAULT_ISSUE_STATUSES = ["Open", "In progress", "Waiting", "Resolved", "Closed"] as const;
+export const DEFAULT_ISSUE_CLOSED_STATUSES = ["Resolved", "Closed"] as const;
+export type IssueKind = string;
+export type IssueStatus = string;
 export type IssuePriority = "Low" | "Medium" | "High" | "Urgent";
 
 export interface IssueRecord {
@@ -1267,6 +1270,9 @@ export interface TrackerData {
   cookingLogs?: CookingLog[];
   cookingPlans?: CookingPlan[];
   issueRecords?: IssueRecord[];
+  issueRecordTypes?: string[];
+  issueRecordStatuses?: string[];
+  issueClosedStatuses?: string[];
   personalEducation?: PersonalEducationRecord[];
   professionalQualifications?: ProfessionalQualification[];
   workExperiences?: WorkExperience[];
