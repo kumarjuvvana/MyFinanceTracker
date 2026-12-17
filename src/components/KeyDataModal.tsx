@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, ExternalLink } from "lucide-react";
 import { Button, Modal } from "./ui";
+import { activityLinkHref, isSafeActivityLink } from "../lib/data";
 import { KEY_DATA_GROUP_ORDER, copyToClipboard, extractKeyData, type KeyDataField } from "../lib/keyData";
 
 interface KeyDataModalProps {
@@ -11,6 +12,8 @@ interface KeyDataModalProps {
   text: string;
   onClose: () => void;
 }
+
+const isLink = (value: string) => /^(?:https?|ftp):\/\//i.test(value) && isSafeActivityLink(value);
 
 export function KeyDataModal({ title, fields, text, onClose }: KeyDataModalProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -34,7 +37,8 @@ export function KeyDataModal({ title, fields, text, onClose }: KeyDataModalProps
         const key = `${group}:${index}`;
         const copied = copiedKey === key;
         return <div className="key-data-row" key={key}>
-          <div className="key-data-text"><span className="key-data-label">{field.label}</span><span className="key-data-value">{field.value}</span></div>
+          <div className="key-data-text"><span className="key-data-label">{field.label}</span>{isLink(field.value) ? <a className="key-data-value key-data-link" href={activityLinkHref(field.value)} target="_blank" rel="noopener noreferrer" title="Open link in a new tab">{field.value}</a> : <span className="key-data-value">{field.value}</span>}</div>
+          {isLink(field.value) && <a className="icon-button key-data-open" href={activityLinkHref(field.value)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${field.label} in a new tab`} title="Open link"><ExternalLink size={14} /></a>}
           <button type="button" className={`icon-button key-data-copy${copied ? " is-copied" : ""}`} aria-label={copied ? `${field.label} copied` : `Copy ${field.label}: ${field.value}`} title={copied ? "Copied" : "Copy"} onClick={() => void copy(key, field.value)}>{copied ? <Check size={14} /> : <Copy size={14} />}</button>
         </div>;
       })}

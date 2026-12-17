@@ -4280,3 +4280,7 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .key-data-group h3 span{background:#ffffff1f}
 .app-shell.dark .key-data-row:hover{background:#ffffff0a}
 @media(max-width:480px){.key-data-text{grid-template-columns:1fr;gap:0}}
+.key-data-link{color:var(--user-accent,#356a4a);text-decoration:underline;text-underline-offset:2px}
+.key-data-open{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;color:var(--user-accent,#356a4a);text-decoration:none;margin-left:auto}
+.key-data-open:hover{background:var(--user-accent-soft,#edf4ee)}
+.key-data-row .key-data-text{flex:1 1 auto}
