@@ -17137,11 +17137,11 @@ function formatFileSize(sizeBytes: number): string {
 async function readDocumentResponse(response: Response, maxBytes: number): Promise<Blob> {
   const advertisedSize = Number(response.headers.get("content-length"));
   if (Number.isFinite(advertisedSize) && advertisedSize > maxBytes) {
-    throw new Error("This document exceeds the 13 MB local scanning limit.");
+    throw new Error("This document exceeds the 13 MB file limit.");
   }
   if (!response.body) {
     const buffer = await response.arrayBuffer();
-    if (buffer.byteLength > maxBytes) throw new Error("This document exceeds the 13 MB local scanning limit.");
+    if (buffer.byteLength > maxBytes) throw new Error("This document exceeds the 13 MB file limit.");
     return new Blob([buffer]);
   }
 
@@ -17155,7 +17155,7 @@ async function readDocumentResponse(response: Response, maxBytes: number): Promi
       totalBytes += value.byteLength;
       if (totalBytes > maxBytes) {
         await reader.cancel();
-        throw new Error("This document exceeds the 13 MB local scanning limit.");
+        throw new Error("This document exceeds the 13 MB file limit.");
       }
       chunks.push(value);
     }
@@ -17666,23 +17666,17 @@ function DocumentManager({ documents, categories, totalStoredBytes, onSave, onSa
     }
   }
   async function openDocumentFile(document: DocumentAttachment, attachment: DocumentFileAttachment, download = false) {
-    let downloadWindow: Window | null = null;
-    if (download) {
-      downloadWindow = window.open("about:blank", "_blank");
-      if (!downloadWindow) {
-        setOperationError("Allow pop-ups to open this private document download.");
-        return;
-      }
-      downloadWindow.opener = null;
-    }
     await runAction(async () => {
-      try {
-        const source = await createFileUrl(attachment.storagePath, download ? attachment.fileName : undefined);
-        if (download && downloadWindow) downloadWindow.location.replace(source);
-        else setViewer({ document, attachment, source });
-      } catch (caught) {
-        downloadWindow?.close();
-        throw caught;
+      const source = await createFileUrl(attachment.storagePath);
+      if (download) {
+        const response = await fetch(source, { cache: "no-store" });
+        if (!response.ok) {
+          throw new Error(`The attached file could not be downloaded (HTTP ${response.status}).`);
+        }
+        const blob = await readDocumentResponse(response, MAX_DOCUMENT_FILE_BYTES);
+        downloadBlob(blob.slice(0, blob.size, attachment.contentType), attachment.fileName);
+      } else {
+        setViewer({ document, attachment, source });
       }
     });
   }
@@ -19782,8 +19776,11 @@ function downloadBlob(blob: Blob, filename: string) {
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
+  anchor.style.display = "none";
+  document.body.append(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function emptyTrackerData(): TrackerData {
