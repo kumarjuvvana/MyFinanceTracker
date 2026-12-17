@@ -10,6 +10,7 @@ import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, F
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
 import { ExternalMasterData } from "./components/ExternalMasterData";
 import { PaginationControls } from "./components/PaginationControls";
+import { KeyDataModal } from "./components/KeyDataModal";
 import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPage";
 import { ExternalPaymentHistoryPage } from "./components/ExternalPaymentHistoryPage";
 import { ExerciseBarChart, ExerciseConsistencyCalendar } from "./components/MorningExerciseAnalytics";
@@ -1146,6 +1147,7 @@ function ImportantDatesPage() {
   const [activeTab, setActiveTab] = useState<"dates" | "categories" | "feelings">("dates");
   const [editor, setEditor] = useState<ImportantDate | null | undefined>(undefined);
   const [viewer, setViewer] = useState<ImportantDate | null>(null);
+  const [keyDataEntry, setKeyDataEntry] = useState<ImportantDate | null>(null);
   const [categoryDraft, setCategoryDraft] = useState("");
   const [feelingDraft, setFeelingDraft] = useState("");
   const [feelingSentiment, setFeelingSentiment] = useState<ImportantDateFeeling["sentiment"]>("Good");
@@ -1353,13 +1355,13 @@ function ImportantDatesPage() {
           <td data-label="Category">{categoryNames.get(entry.categoryId) ?? "Uncategorized"}</td>
           <td data-label="Person">{entry.person || "—"}</td>
           <td data-label="Note">{entry.note || "—"}</td>
-          <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`View details for ${entry.title}`} title="View details & copy" onClick={() => setViewer(entry)}><Eye size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Edit ${entry.title}`} onClick={() => setEditor(entry)}><Pencil size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Delete ${entry.title}`} onClick={() => void deleteRecord(entry)}><Archive size={14} /></button></div></td>
+          <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`View details for ${entry.title}`} title="View details & copy" onClick={() => setViewer(entry)}><Eye size={14} /></button><button className="icon-button key-data-trigger" aria-label={`Key data for ${entry.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={() => setKeyDataEntry(entry)}><KeyRound size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Edit ${entry.title}`} onClick={() => setEditor(entry)}><Pencil size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Delete ${entry.title}`} onClick={() => void deleteRecord(entry)}><Archive size={14} /></button></div></td>
         </tr>)}</tbody>
       </table></Card>;
     }
     return <div className={`important-date-list${recordLayout === "grid" ? " is-grid" : ""}`}>{entries.map((entry) => {
       const feeling = feelingById.get(entry.feelingId);
-      return <Card className="important-date-card" key={entry.id}><div className="important-date-card-main"><div className="important-date-card-title"><strong>{entry.title}</strong><span>{[categoryNames.get(entry.categoryId), feeling?.name, entry.person && `For ${entry.person}`].filter(Boolean).join(" · ")}</span><span className="important-date-elapsed">{importantDateElapsed(entry.date, elapsedAt)}</span>{entry.note && <span className="important-date-note"><LinkifiedText>{entry.note}</LinkifiedText></span>}</div><div className="important-date-card-meta"><Badge>{dateLabel(entry.date)}</Badge>{entry.reminder && <Badge tone="green">Dashboard reminder</Badge>}{feeling && <Badge tone={feeling.sentiment === "Good" ? "green" : feeling.sentiment === "Bad" ? "amber" : "neutral"}>{feeling.sentiment}</Badge>}{entry.link && <a className="personal-document-link" href={activityLinkHref(entry.link)} target="_blank" rel="noopener noreferrer"><ExternalLink size={12} />Open link</a>}</div><div className="table-actions"><button className="icon-button" aria-label={`View details for ${entry.title}`} title="View details & copy" onClick={() => setViewer(entry)}><Eye size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Edit ${entry.title}`} onClick={() => setEditor(entry)}><Pencil size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Delete ${entry.title}`} onClick={() => void deleteRecord(entry)}><Archive size={14} /></button></div></div></Card>;
+      return <Card className="important-date-card" key={entry.id}><div className="important-date-card-main"><div className="important-date-card-title"><strong>{entry.title}</strong><span>{[categoryNames.get(entry.categoryId), feeling?.name, entry.person && `For ${entry.person}`].filter(Boolean).join(" · ")}</span><span className="important-date-elapsed">{importantDateElapsed(entry.date, elapsedAt)}</span>{entry.note && <span className="important-date-note"><LinkifiedText>{entry.note}</LinkifiedText></span>}</div><div className="important-date-card-meta"><Badge>{dateLabel(entry.date)}</Badge>{entry.reminder && <Badge tone="green">Dashboard reminder</Badge>}{feeling && <Badge tone={feeling.sentiment === "Good" ? "green" : feeling.sentiment === "Bad" ? "amber" : "neutral"}>{feeling.sentiment}</Badge>}{entry.link && <a className="personal-document-link" href={activityLinkHref(entry.link)} target="_blank" rel="noopener noreferrer"><ExternalLink size={12} />Open link</a>}</div><div className="table-actions"><button className="icon-button" aria-label={`View details for ${entry.title}`} title="View details & copy" onClick={() => setViewer(entry)}><Eye size={14} /></button><button className="icon-button key-data-trigger" aria-label={`Key data for ${entry.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={() => setKeyDataEntry(entry)}><KeyRound size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Edit ${entry.title}`} onClick={() => setEditor(entry)}><Pencil size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Delete ${entry.title}`} onClick={() => void deleteRecord(entry)}><Archive size={14} /></button></div></div></Card>;
     })}</div>;
   }
 
@@ -1402,6 +1404,11 @@ function ImportantDatesPage() {
       {activeTab === "feelings" && <Card className="important-date-master"><div><h2 className="section-title">Good / bad life tags</h2><p className="section-description">Edit the labels and tone used to describe how an event felt.</p></div><form className="important-date-master-add important-date-feeling-add" onSubmit={(event) => void addFeeling(event)}><Input aria-label="New life tag" maxLength={60} placeholder="New life tag" value={feelingDraft} onChange={(event) => setFeelingDraft(event.target.value)} /><Select aria-label="New life tag sentiment" value={feelingSentiment} onChange={(event) => setFeelingSentiment(event.target.value as ImportantDateFeeling["sentiment"])}><option>Good</option><option>Bad</option><option>Mixed</option></Select><Button type="submit" disabled={saving || !feelingDraft.trim()}><Plus size={14} />Add tag</Button></form><div className="master-entry-list">{feelings.map((feeling) => <div className="important-date-feeling-row" key={feeling.id}><div className="recent-info"><div className="recent-name">{feeling.name}</div><div className="recent-meta">{records.filter((entry) => entry.feelingId === feeling.id).length} dates use this tag</div></div><Select aria-label={`Sentiment for ${feeling.name}`} disabled={saving} value={feeling.sentiment} onChange={(event) => void changeFeeling(feeling, event.target.value as ImportantDateFeeling["sentiment"])}><option>Good</option><option>Bad</option><option>Mixed</option></Select><button className="icon-button" disabled={saving} aria-label={`Rename ${feeling.name}`} onClick={() => void editFeeling(feeling)}><Pencil size={14} /></button><button className="icon-button" disabled={saving} aria-label={`Remove ${feeling.name}`} onClick={() => void deleteFeeling(feeling)}><Archive size={14} /></button></div>)}</div></Card>}
       {saving && <p className="section-description" role="status">Saving to Supabase…</p>}
     </>}
+    {keyDataEntry && <KeyDataModal title={keyDataEntry.title} onClose={() => setKeyDataEntry(null)} fields={[
+      { label: "Title", value: keyDataEntry.title }, { label: "Date", value: dateLabel(keyDataEntry.date) },
+      { label: "Category", value: categoryNames.get(keyDataEntry.categoryId) ?? "" }, { label: "Person", value: keyDataEntry.person },
+      { label: "Good / bad tag", value: feelingById.get(keyDataEntry.feelingId)?.name ?? "" }, { label: "Link", value: keyDataEntry.link },
+    ]} text={keyDataEntry.note} />}
     {viewer && <ImportantDateDetailModal entry={viewer} categoryName={categoryNames.get(viewer.categoryId) ?? "Uncategorized"} feelingName={feelingById.get(viewer.feelingId)?.name} sentiment={feelingById.get(viewer.feelingId)?.sentiment} elapsed={importantDateElapsed(viewer.date, elapsedAt)} onClose={() => setViewer(null)} onEdit={() => { setEditor(viewer); setViewer(null); }} />}
     {editor !== undefined && <ImportantDateModal key={editor?.id ?? "new-important-date"} initial={editor} categories={categories} feelings={feelings} onClose={() => setEditor(undefined)} onSave={(entry) => void saveRecord(entry)} />}
   </>;
@@ -4520,10 +4527,11 @@ function ReminderLinkChips({ details, limit = 3 }: { details: string; limit?: nu
   })}{links.length > limit && <span className="reminder-link-more">+{links.length - limit} more</span>}</span>;
 }
 
-function ReminderCard({ reminder, onEdit, onView, onSave, onDelete, onToggle }: {
+function ReminderCard({ reminder, onEdit, onView, onKeyData, onSave, onDelete, onToggle }: {
   reminder: Reminder;
   onEdit: () => void;
   onView: () => void;
+  onKeyData: () => void;
   onSave: (reminder: Omit<Reminder, "id">, id?: string) => void;
   onDelete: (id: string) => void;
   onToggle: (reminder: Reminder) => void;
@@ -4541,7 +4549,7 @@ function ReminderCard({ reminder, onEdit, onView, onSave, onDelete, onToggle }: 
     </div>
     <Badge className="reminder-category-badge">{reminder.category || "General"}</Badge>
     <Badge className="reminder-status-badge" tone={state.tone}>{state.label}</Badge>
-    <div className="table-actions"><button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={onView}><Eye size={14} /></button><button className="icon-button" aria-label={`Edit ${reminder.title}`} title="Edit" onClick={onEdit}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy ${reminder.title}`} title="Duplicate" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, title: copyLabel(copy.title, 160) }); }}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${reminder.title}`} title="Archive" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) onDelete(reminder.id); }}><Archive size={14} /></button></div>
+    <div className="table-actions"><button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={onView}><Eye size={14} /></button><button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={onKeyData}><KeyRound size={14} /></button><button className="icon-button" aria-label={`Edit ${reminder.title}`} title="Edit" onClick={onEdit}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy ${reminder.title}`} title="Duplicate" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, title: copyLabel(copy.title, 160) }); }}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${reminder.title}`} title="Archive" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) onDelete(reminder.id); }}><Archive size={14} /></button></div>
   </Card>;
 }
 
@@ -4628,6 +4636,8 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
   const [activeTab, setActiveTab] = useState<"list" | "add">("list");
   const [editor, setEditor] = useState<Reminder | null | undefined>(undefined);
   const [viewerId, setViewerId] = useState<string | null>(null);
+  const [keyDataId, setKeyDataId] = useState<string | null>(null);
+  const keyDataReminder = keyDataId ? reminders.find((entry) => entry.id === keyDataId) : undefined;
   const viewing = viewerId ? reminders.find((entry) => entry.id === viewerId) : undefined;
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(today());
@@ -4718,7 +4728,7 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
           <td data-label="Details">{reminder.details ? <><div className="reminder-preview"><LinkifiedText>{reminder.details}</LinkifiedText></div><ReminderLinkChips details={reminder.details} /></> : "—"}</td>
           <td data-label="Actions"><div className="table-actions">
             <button className={`check-button ${reminder.completed ? "checked" : ""}`} aria-label={reminder.completed ? `Mark ${reminder.title} as incomplete` : `Mark ${reminder.title} as complete`} onClick={() => onToggle(reminder)}>{reminder.completed && <Check size={12} />}</button>
-            <button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={() => setViewerId(reminder.id)}><Eye size={14} /></button>
+            <button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={() => setViewerId(reminder.id)}><Eye size={14} /></button><button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={() => setKeyDataId(reminder.id)}><KeyRound size={14} /></button>
             <button className="icon-button" aria-label={`Edit ${reminder.title}`} title="Edit" onClick={() => setEditor(reminder)}><Pencil size={14} /></button>
             <button className="icon-button" aria-label={`Copy ${reminder.title}`} title="Duplicate" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, title: copyLabel(copy.title, 160) }); }}><Copy size={14} /></button>
             <button className="icon-button" aria-label={`Archive ${reminder.title}`} title="Archive" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) onDelete(reminder.id); }}><Archive size={14} /></button>
@@ -4726,7 +4736,7 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
         </tr>; })}</tbody>
       </table></Card>;
     }
-    return <div className={`reminder-page-list ${recordLayout === "grid" ? "reminder-grid-layout" : "reminder-list-layout"}`}>{entries.map((reminder) => <ReminderCard key={reminder.id} reminder={reminder} onEdit={() => setEditor(reminder)} onView={() => setViewerId(reminder.id)} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />)}</div>;
+    return <div className={`reminder-page-list ${recordLayout === "grid" ? "reminder-grid-layout" : "reminder-list-layout"}`}>{entries.map((reminder) => <ReminderCard key={reminder.id} reminder={reminder} onEdit={() => setEditor(reminder)} onView={() => setViewerId(reminder.id)} onKeyData={() => setKeyDataId(reminder.id)} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />)}</div>;
   }
   return <><PageHeading eyebrow="Keep a note of it" title="Notes & reminders" subtitle="Keep personal notes and dated reminders organized in one place." action={activeTab === "list" ? <Button onClick={() => setActiveTab("add")}><Plus size={15} />Add reminder</Button> : undefined} />
     <nav className="student-profile-tabs reminder-tabs" aria-label="Notes and reminders sections">
@@ -4765,6 +4775,10 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
     </> : <div className="reminder-page-list"><Card><EmptyState icon={<Bell size={18} />} title={reminders.length ? "No matching reminders" : "No notes or reminders yet"} description={reminders.length ? "Try another search or clear the current filters." : "Add a dated reminder and it will appear here and on your dashboard when due."} /></Card></div>}
     {visible.length > 0 && <ReportPagination count={visible.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} className="shopping-pagination" />}
     </>}
+    {keyDataReminder && <KeyDataModal title={keyDataReminder.title} onClose={() => setKeyDataId(null)} fields={[
+      { label: "Title", value: keyDataReminder.title }, { label: "Date", value: dateLabel(keyDataReminder.date) },
+      { label: "Category", value: keyDataReminder.category || "General" }, { label: "Status", value: reminderState(keyDataReminder).label },
+    ]} text={keyDataReminder.details} />}
     {viewing && editor === undefined && <ReminderDetailModal reminder={viewing} onClose={() => setViewerId(null)} onEdit={() => { setEditor(viewing); setViewerId(null); }} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />}
     {editor !== undefined && <ReminderModal key={editor?.id ?? "new-reminder"} initial={editor} categories={categories} onClose={() => setEditor(undefined)} onSave={(reminder, id) => { onSave(reminder, id); setEditor(undefined); }} />}
   </>;
