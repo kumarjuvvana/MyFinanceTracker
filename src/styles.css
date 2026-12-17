@@ -4161,7 +4161,7 @@ button.fleet-bar-row:disabled{cursor:default}
 
 .app-shell.dark .dashboard-stat-card{background:linear-gradient(180deg,color-mix(in srgb,var(--tone) 16%,var(--surface)) 0%,var(--surface) 70%);border-color:#37483c;border-top-color:var(--tone)}
 .app-shell.dark .dashboard-stat-card .stat-value{color:color-mix(in srgb,var(--tone) 55%,#fff)}
-.app-shell.dark .dashboard-source-note{color:#aab8ac}
+.app-shell.dark .dashboard-source-note{color:#334b39}
 .app-shell.dark .dashboard-page .recent-row{background:#ffffff08}
 .app-shell.dark .dashboard-page .recent-row:hover{background:#ffffff12}
 .app-shell.dark .dashboard-page .reminder-row{border-color:#37483c}
