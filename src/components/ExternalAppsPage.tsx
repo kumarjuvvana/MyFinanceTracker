@@ -175,10 +175,11 @@ function ExternalAppDetails({ app, onClose, onSave }: {
   </Modal>;
 }
 
-function ExternalAppEditor({ initial, apps, categories, onClose, onSave, onDelete }: {
+function ExternalAppEditor({ initial, apps, categories, copyingFromId, onClose, onSave, onDelete }: {
   initial?: ExternalAppLink;
   apps: ExternalAppLink[];
   categories: string[];
+  copyingFromId?: string;
   onClose: () => void;
   onSave: (app: ExternalAppLink) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -204,7 +205,7 @@ function ExternalAppEditor({ initial, apps, categories, onClose, onSave, onDelet
     const trimmedName = name.trim();
     const trimmedUrl = url.trim();
     const normalizedName = trimmedName.toLocaleLowerCase();
-    const duplicate = apps.find((app) => app.id !== initial?.id && (
+    const duplicate = apps.find((app) => app.id !== initial?.id && app.id !== copyingFromId && (
       app.name.trim().toLocaleLowerCase() === normalizedName ||
       Boolean(trimmedUrl) && normalizedUrl(app.url) === normalizedUrl(trimmedUrl)
     ));
@@ -238,7 +239,7 @@ function ExternalAppEditor({ initial, apps, categories, onClose, onSave, onDelet
     setError("");
     try {
       await onSave({
-        id: initial?.id ?? createId(),
+        id: initial && !copyingFromId ? initial.id : createId(),
         name: trimmedName,
         url: trimmedUrl,
         description: description.trim(),
@@ -252,7 +253,7 @@ function ExternalAppEditor({ initial, apps, categories, onClose, onSave, onDelet
         fields: normalizedFields,
         isFavorite,
         isArchived,
-        lastOpenedAt: initial?.lastOpenedAt,
+        lastOpenedAt: copyingFromId ? undefined : initial?.lastOpenedAt,
       });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not save this application.");
@@ -285,7 +286,8 @@ function ExternalAppEditor({ initial, apps, categories, onClose, onSave, onDelet
     setFields((current) => [...current, { id: createId(), label: "", value: "" }]);
     setError("");
   }
-  return <Modal title={initial ? "Edit application" : "Add application"} onClose={() => { if (!saving) onClose(); }} wide>
+  const isEditing = Boolean(initial && !copyingFromId);
+  return <Modal title={isEditing ? "Edit application" : "Add application"} onClose={() => { if (!saving) onClose(); }} wide>
     <form className="external-app-form" onSubmit={(event) => void submit(event)}>
       <div className="external-app-form-grid">
         <Field label="Application name">
@@ -340,14 +342,14 @@ function ExternalAppEditor({ initial, apps, categories, onClose, onSave, onDelet
           </div>)}
         </section>
         <label className="external-app-favorite-check"><input type="checkbox" checked={isFavorite} onChange={(event) => setIsFavorite(event.target.checked)} /><Star size={15} /> Favorite application</label>
-        {initial && <label className="external-app-favorite-check"><input type="checkbox" checked={isArchived} onChange={(event) => setIsArchived(event.target.checked)} />{isArchived ? <ArchiveRestore size={15} /> : <Archive size={15} />}{isArchived ? "Archived (restore on save)" : "Archive on save"}</label>}
+        {isEditing && <label className="external-app-favorite-check"><input type="checkbox" checked={isArchived} onChange={(event) => setIsArchived(event.target.checked)} />{isArchived ? <ArchiveRestore size={15} /> : <Archive size={15} />}{isArchived ? "Archived (restore on save)" : "Archive on save"}</label>}
       </div>
       <p className="section-description">Applications open in a new tab. Your existing URL is preserved when editing. Without a URL, the card displays the name only.</p>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <div className="modal-actions">
-        {initial && <button type="button" className="external-app-delete-button" disabled={saving} onClick={() => void deleteApplication()}><Trash2 size={14} />Delete application</button>}
+        {isEditing && <button type="button" className="external-app-delete-button" disabled={saving} onClick={() => void deleteApplication()}><Trash2 size={14} />Delete application</button>}
         <Button type="button" variant="outline" disabled={saving} onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save application"}</Button>
+        <Button type="submit" disabled={saving}>{saving ? "Saving…" : isEditing ? "Save application" : "Add application"}</Button>
       </div>
     </form>
   </Modal>;
@@ -440,6 +442,7 @@ export function ExternalAppsPage({ apps, categories: savedCategories, saving, on
   const [editorOpen, setEditorOpen] = useState(false);
   const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
   const [editing, setEditing] = useState<ExternalAppLink | undefined>();
+  const [copyingFromId, setCopyingFromId] = useState<string | undefined>();
   const [detailsApp, setDetailsApp] = useState<ExternalAppLink | undefined>();
   const [actionError, setActionError] = useState("");
   const [filter, setFilter] = useState<HubFilter>("all");
@@ -485,9 +488,17 @@ export function ExternalAppsPage({ apps, categories: savedCategories, saving, on
     }))
     : [{ category: "", apps: pageApps }];
 
-  function openEditor(app?: ExternalAppLink) {
+  function openEditor(app?: ExternalAppLink, copySource?: ExternalAppLink) {
     setActionError("");
-    setEditing(app);
+    setCopyingFromId(copySource?.id);
+    setEditing(copySource ? {
+      ...copySource,
+      name: `${copySource.name.slice(0, 73)} (copy)`,
+      fields: copySource.fields?.map((field) => ({ ...field, id: createId() })),
+      isFavorite: false,
+      isArchived: false,
+      lastOpenedAt: undefined,
+    } : app);
     setEditorOpen(true);
   }
 
@@ -495,6 +506,7 @@ export function ExternalAppsPage({ apps, categories: savedCategories, saving, on
     await onSave(app);
     setEditorOpen(false);
     setEditing(undefined);
+    setCopyingFromId(undefined);
   }
 
   async function saveDetails(app: ExternalAppLink) {
@@ -574,6 +586,7 @@ export function ExternalAppsPage({ apps, categories: savedCategories, saving, on
       <div className="external-app-card-actions">
         <button type="button" className="icon-button external-app-drag-handle" draggable={!saving} disabled={saving || filter === "recent"} aria-label={`Drag ${app.name} to reorder`} title="Drag to reorder" onDragStart={(event) => startDragging(event, app.id)} onDragEnd={() => setDraggedAppId(null)}><GripVertical size={13} /></button>
         {app.fields?.length ? <button type="button" className="icon-button" disabled={saving} aria-label={`View ${app.name} details`} title="View details" onClick={() => setDetailsApp(app)}><Eye size={14} /></button> : null}
+        <button type="button" className="icon-button" disabled={saving || apps.length >= MAX_EXTERNAL_APPS} aria-label={`Copy ${app.name}`} title={apps.length >= MAX_EXTERNAL_APPS ? "Maximum number of applications reached" : "Copy application"} onClick={() => openEditor(undefined, app)}><Copy size={13} /></button>
         <button type="button" className="icon-button" disabled={saving} aria-label={`Edit ${app.name}`} title="Edit application" onClick={() => openEditor(app)}><Pencil size={13} /></button>
       </div>
     </Card>;
@@ -616,7 +629,7 @@ export function ExternalAppsPage({ apps, categories: savedCategories, saving, on
       description={search ? "Try another name, description, category, or tag." : filter === "archived" ? "Archived applications will appear here and can be restored from Edit." : filter === "favorites" ? "Mark applications as favorites from Edit." : filter === "recent" ? "Open an application to see it here." : "Add your first application to create a shortcut."}
     /></Card>}
     {pageCount > 1 && <div className="external-app-pagination"><span>Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filteredApps.length)} of {filteredApps.length}</span><div><Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage((current) => current - 1)}>Previous</Button><span>Page {page + 1} of {pageCount}</span><Button size="sm" variant="outline" disabled={page >= pageCount - 1} onClick={() => setPage((current) => current + 1)}>Next</Button></div></div>}
-    {editorOpen && <ExternalAppEditor key={editing?.id ?? "new"} initial={editing} apps={apps} categories={categories} onClose={() => setEditorOpen(false)} onSave={saveApp} onDelete={onDelete} />}
+    {editorOpen && <ExternalAppEditor key={copyingFromId ? `copy-${copyingFromId}` : editing?.id ?? "new"} initial={editing} apps={apps} categories={categories} copyingFromId={copyingFromId} onClose={() => { setEditorOpen(false); setCopyingFromId(undefined); }} onSave={saveApp} onDelete={onDelete} />}
     {detailsApp && <ExternalAppDetails app={detailsApp} onClose={() => setDetailsApp(undefined)} onSave={saveDetails} />}
     {categoryManagerOpen && <CategoryManager categories={categories} apps={apps} onClose={() => setCategoryManagerOpen(false)} onSave={onSaveCategories} />}
   </>;
