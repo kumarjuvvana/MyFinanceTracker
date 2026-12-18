@@ -208,12 +208,12 @@ export function AiToolsDevelopmentPage() {
       ? data.aiTools.map((tool) => tool.id === savedRecord.id ? savedRecord : tool)
       : [...data.aiTools, savedRecord];
     let resetSchedules = data.resetSchedules.filter((entry) => entry.aiToolId !== savedRecord.id);
-    if (savedRecord.resetDate && savedRecord.resetType) {
+    if (savedRecord.resetDate) {
       const previous = data.resetSchedules.find((entry) => entry.aiToolId === savedRecord.id);
       resetSchedules = [...resetSchedules, {
         ...(previous ?? blankReset(savedRecord)),
         aiToolId: savedRecord.id,
-        resetType: savedRecord.resetType,
+        resetType: savedRecord.resetType || "Scheduled",
         resetDate: savedRecord.resetDate,
         resetTime: savedRecord.resetTime,
         timezone: savedRecord.timezone || "Asia/Kolkata",
