@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/ai-tools",
+      "destination": "/api/data?resource=ai-tools-development"
+    },
+    {
       "source": "/api/sync-bank-balances",
       "destination": "/api/data?resource=bank-balance-sync"
     },

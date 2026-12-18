@@ -3,6 +3,7 @@ import { isAuthenticated, isSameOrigin } from "../src/lib/dataAuth.js";
 import { planBankBalanceUpdates } from "../src/lib/bankBalanceSync.js";
 import { normalizeTrackerData, validateData } from "../src/lib/data.js";
 import type { EncryptedVault, TrackerData } from "../src/types.js";
+import aiToolsHandler from "../server/ai-tools.js";
 
 const MAX_DATA_BYTES = 2 * 1024 * 1024;
 const seedData = seedFile as TrackerData;
@@ -480,6 +481,10 @@ async function saveDatabaseConnectionRegistry(records: DatabaseConnectionRegistr
 
 export default async function dataHandler(request: ApiRequest, response: ApiResponse) {
   const requestUrl = new URL(request.url ?? "/", `https://${request.headers.host ?? "localhost"}`);
+  if (requestUrl.searchParams.get("resource") === "ai-tools-development") {
+    await aiToolsHandler(request, response);
+    return;
+  }
   if (requestUrl.searchParams.get("resource") === "bank-balance-sync") {
     await syncBankBalances(request, response);
     return;

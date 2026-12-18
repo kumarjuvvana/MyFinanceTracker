@@ -14,6 +14,7 @@ import financeSourceHandler from "./api/finance-source";
 import gmailOAuthHandler, { gmailOAuthCallbackHandler } from "./server/gmail-oauth";
 import gmailSchedulesHandler from "./server/gmail-schedules";
 import dataAuthHandler from "./src/lib/dataAuth";
+import aiToolsHandler from "./server/ai-tools";
 import type { ResolvedConfig } from "vite";
 
 type ApiRequest = {
@@ -81,6 +82,7 @@ export default defineConfig(({ command, mode }) => {
           ["/api/nps-nav", npsNavHandler],
           ["/api/data-auth", dataAuthHandler],
           ["/api/data", dataHandler],
+          ["/api/ai-tools", aiToolsHandler],
           ["/api/documents", documentsHandler],
           ["/api/database", databaseHandler],
           ["/api/usage", usageHandler],
