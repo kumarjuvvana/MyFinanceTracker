@@ -4302,3 +4302,50 @@ button.fleet-bar-row:disabled{cursor:default}
 .reminder-detail-linkrow{display:flex;align-items:center;gap:6px}
 .reminder-detail-linkrow>a{flex:1}
 .app-shell.dark .reminder-detail-bodycopy{background:#222a23}
+
+/* ===== Bank accounts: Analytics (styled after the Bank accounts dashboard) ===== */
+.bank-an{--an-credit:#257de0;--an-spend:#f47230;--an-grid:#e4e9e1;--an-ink2:#6b776e;display:grid;gap:16px}
+.app-shell.dark .bank-an{--an-credit:#338ced;--an-spend:#e76624;--an-grid:#303b32;--an-ink2:#9aa79c}
+.bank-an-card{border-radius:18px;padding:20px 22px;border-color:color-mix(in srgb,var(--user-accent,#356a4a) 22%,var(--line,#e4e9e1))}
+.app-shell.dark .bank-an-card{background:#1a2230;border-color:#2c3a52}
+.bank-an-title{margin:0 0 4px;font:700 18px Manrope,sans-serif}
+.bank-an-hint{margin:0 0 12px;font-size:12px;color:var(--an-ink2)}
+.bank-an-note{margin:10px 0 0;font-size:11px}
+.bank-an-chips,.bank-an-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bank-an-row{margin-top:12px}
+.bank-an-lab{min-width:84px;font-size:12px;font-weight:600;color:var(--an-ink2)}
+.bank-an-chip{font:inherit;font-size:13px;font-weight:600;padding:8px 14px;border-radius:10px;border:1px solid var(--an-grid);background:transparent;color:inherit;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.bank-an-chip.is-small{font-size:12px;padding:6px 11px}
+.bank-an-chip:hover:not(:disabled){border-color:var(--an-credit);background:color-mix(in srgb,var(--an-credit) 10%,transparent)}
+.bank-an-chip.is-active{background:var(--an-credit);border-color:var(--an-credit);color:#fff}
+.bank-an-chip:disabled{opacity:.45;cursor:not-allowed}
+.bank-an-chip:focus-visible{outline:2px solid var(--an-credit);outline-offset:2px}
+.bank-an-fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.bank-an-fgrid .bank-an-wide{grid-column:1/-1;max-width:50%}
+.bank-an-reset{margin-left:auto}
+.bank-an-active{margin:12px 0 0;font-size:11px;color:var(--an-ink2)}
+.bank-an-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.bank-an-tile{display:grid;gap:3px;padding:14px 16px;border-radius:14px}
+.bank-an-tile span{font-size:12px;color:var(--an-ink2)}
+.bank-an-tile strong{font:700 22px Manrope,sans-serif;font-variant-numeric:tabular-nums}
+.bank-an-credit-text{color:var(--an-credit)}.bank-an-spend-text{color:var(--an-spend)}.bank-an-negative{color:#dc3c3d}
+.bank-an-chart-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px}
+.bank-an-toggles{display:flex;gap:14px}
+.bank-an-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--an-ink2);cursor:pointer}
+.bank-an-legend{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:2px 0 8px;font-size:12px;color:var(--an-ink2)}
+.bank-an-legend span{display:inline-flex;align-items:center;gap:6px}
+.bank-an-dot{display:inline-block;width:10px;height:10px;border-radius:3px}
+.bank-an-dot.bank-an-credit,.bank-an-bar.bank-an-credit{fill:var(--an-credit);background:var(--an-credit)}
+.bank-an-dot.bank-an-spend,.bank-an-bar.bank-an-spend{fill:var(--an-spend);background:var(--an-spend)}
+.bank-an-chart{width:100%;height:auto;display:block}
+.bank-an-chart text{font-family:inherit}
+.bank-an-grid{stroke:var(--an-grid);stroke-width:1}
+.bank-an-axis{stroke:var(--an-ink2);stroke-opacity:.5;stroke-width:1}
+.bank-an-tick{fill:var(--an-ink2);font-size:11px}
+.bank-an-value{fill:currentColor;font-size:10px;font-weight:600}
+.bank-an-hit{fill:transparent}.bank-an-hit.is-active{fill:color-mix(in srgb,var(--an-credit) 8%,transparent)}
+.bank-an-chart g:focus{outline:none}.bank-an-chart g:focus-visible .bank-an-hit{stroke:var(--an-credit);stroke-width:1.5}
+.bank-an-table-wrap{margin-top:12px;overflow-x:auto}
+.bank-an-num{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.bank-an-fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.bank-an-fgrid .bank-an-wide{max-width:none}}
+@media(max-width:520px){.bank-an-card{padding:16px}.bank-an-lab{min-width:100%}.bank-an-reset{margin-left:0}}

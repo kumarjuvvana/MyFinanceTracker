@@ -11,6 +11,7 @@ import { GlobalSearchPage } from "./components/GlobalSearchPage";
 import { ExternalMasterData } from "./components/ExternalMasterData";
 import { PaginationControls } from "./components/PaginationControls";
 import { KeyDataModal } from "./components/KeyDataModal";
+import { BankAnalytics } from "./components/BankAnalytics";
 import { copyToClipboard } from "./lib/keyData";
 import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPage";
 import { ExternalPaymentHistoryPage } from "./components/ExternalPaymentHistoryPage";
@@ -18370,6 +18371,7 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "bank", ["bank", "accountType", "none"]));
   const [visibleAccountNumbers, setVisibleAccountNumbers] = useState<Set<string>>(new Set());
   const [editor, setEditor] = useState<BankAccount | null | undefined>(undefined);
+  const [section, setSection] = useState<"accounts" | "analytics">("accounts");
   const [error, setError] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [syncReport, setSyncReport] = useState("");
@@ -18462,9 +18464,12 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
       </Badge>
     </div>
     <nav className="student-profile-tabs" aria-label="Finance account sections">
-      <Button variant="primary" aria-pressed="true"><Landmark size={14} />Bank accounts</Button>
+      <Button variant={section === "accounts" ? "primary" : "outline"} aria-pressed={section === "accounts"} onClick={() => setSection("accounts")}><Landmark size={14} />Bank accounts</Button>
+      <Button variant={section === "analytics" ? "primary" : "outline"} aria-pressed={section === "analytics"} onClick={() => setSection("analytics")}><BarChart3 size={14} />Analytics</Button>
       <Button variant="outline" onClick={() => onNavigate("Account credentials")}><KeyRound size={14} />Account credentials</Button>
     </nav>
+    {section === "analytics" && <BankAnalytics accounts={accounts} />}
+    {section === "accounts" && <>
     <div className="alert"><Landmark size={15} style={{ flex: "none", marginTop: 1 }} /><span>These details, dated balance snapshots, and imported transaction details are stored in a readable Supabase table and included in JSON backups. Anyone with database/service-role access can read them. Account numbers are masked on screen by default. Never store PINs, passwords, one-time codes, or recovery codes.</span></div>
     {error && <div className="alert alert-error" role="alert">{error}</div>}
     {syncReport && <div className="alert" role="status">{syncReport}</div>}
@@ -18552,6 +18557,7 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
       </div>
     </details>)}</div>}
     </section>)}</div> : <Card><EmptyState icon={<Landmark size={18} />} title={accounts.length ? "No matching bank accounts" : "No bank accounts saved"} description={accounts.length ? "Try adjusting the bank, account type, balance, or search filters." : "Add a bank account for quick reference."} /></Card>}
+    </>}
     {editor !== undefined && <DirectBankAccountModal key={editor?.id ?? "new-direct-bank-account"} initial={editor} onClose={() => setEditor(undefined)} onSave={onSave} />}
   </>;
 }
