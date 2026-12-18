@@ -1,12 +1,14 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { BarChart3, Database, LoaderCircle, RotateCcw } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, Field, Input } from "./ui";
 import { reportDateKey } from "../lib/reportAnalytics";
 import { loadSavedProfileBankAnalytics, type BankScannerAnalytics } from "../lib/databaseApi";
+import { ColumnChart, Heatmap, HBarChart, LineChart, PALETTE, StackedAreaChart, inr, shortAmount } from "./bankAnalyticsCharts";
 import type { BankAccount } from "../types";
 
 interface AnalyticsRow {
   accountId: string;
+  account: string;
   bank: string;
   date: string;
   direction: "debit" | "credit";
@@ -15,40 +17,53 @@ interface AnalyticsRow {
   count: number;
 }
 
-interface YearTotals {
-  year: string;
-  credits: number;
-  spending: number;
-  count: number;
-}
-
-const inr = (value: number) => `${value < 0 ? "-" : ""}₹${Math.round(Math.abs(value)).toLocaleString("en-IN")}`;
-
-function shortAmount(value: number): string {
-  const abs = Math.abs(value);
-  const sign = value < 0 ? "-" : "";
-  const trim = (n: number) => n.toFixed(n >= 10 ? 0 : 1).replace(/\.0$/, "");
-  if (abs >= 1e7) return `${sign}₹${trim(abs / 1e7)}Cr`;
-  if (abs >= 1e5) return `${sign}₹${trim(abs / 1e5)}L`;
-  if (abs >= 1e3) return `${sign}₹${trim(abs / 1e3)}K`;
-  return `${sign}₹${Math.round(abs)}`;
-}
-
-function niceScale(max: number, ticks = 5) {
-  if (max <= 0) return { max: 1, ticks: [0, 1] };
-  const raw = max / ticks;
-  const magnitude = 10 ** Math.floor(Math.log10(raw));
-  const ratio = raw / magnitude;
-  const step = (ratio <= 1 ? 1 : ratio <= 2 ? 2 : ratio <= 2.5 ? 2.5 : ratio <= 5 ? 5 : 10) * magnitude;
-  const top = Math.ceil(max / step) * step;
-  const values: number[] = [];
-  for (let value = 0; value <= top + step / 2; value += step) values.push(value);
-  return { max: top, ticks: values };
-}
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const CREDIT = "#257de0";
+const SPEND = "#f47230";
 
 function isoDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
+
+function uniqueLabels(entries: { id: string; label: string }[]): Map<string, string> {
+  const counts = new Map<string, number>();
+  entries.forEach((entry) => counts.set(entry.label, (counts.get(entry.label) ?? 0) + 1));
+  const seen = new Map<string, number>();
+  return new Map(entries.map((entry) => {
+    if ((counts.get(entry.label) ?? 0) < 2) return [entry.id, entry.label] as [string, string];
+    const index = (seen.get(entry.label) ?? 0) + 1;
+    seen.set(entry.label, index);
+    return [entry.id, `${entry.label} #${index}`] as [string, string];
+  }));
+}
+
+function channelOf(description: string): string {
+  const text = description.toUpperCase();
+  if (/^SELF|BIL\/INFT/.test(text)) return "Self / net-banking transfer";
+  if (/CARD TRANSACTION ALERT/.test(text)) return "Card alert";
+  if (/ALERT/.test(text)) return "Bank alert";
+  if (/UPI/.test(text)) return "UPI";
+  if (/ACH|NACH|ECS/.test(text)) return "ACH / NACH / ECS";
+  if (/VISA|VPS|VSI/.test(text)) return "Debit card";
+  if (/ATM|NFS/.test(text)) return "ATM / cash";
+  if (/INT\.PD|INTEREST/.test(text)) return "Interest";
+  if (/NEFT|IMPS|IFT|MBB|MOB|IBB|MMT|CLG/.test(text)) return "NEFT / IMPS / transfer";
+  return description.trim() ? "Other" : "Unknown";
+}
+
+function payeeOf(description: string): string {
+  const parts = description.split(/\s*[/|]\s*/);
+  const first = parts[0] ?? "";
+  if ((first === "UPI" || /TFR UPI$/.test(first)) && parts[3] && parts[3] !== "###") return parts[3].replace(/\s+/g, " ").trim().slice(0, 28);
+  return (first || "Unknown").trim().slice(0, 30) || "Unknown";
+}
+
+function weekdayIndex(date: string): number {
+  return (new Date(`${date}T00:00:00`).getDay() + 6) % 7;
+}
+
+const monthLabel = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(2, 4)}`;
 
 const QUICK_RANGES: { id: string; label: string; range: () => [string, string] }[] = [
   { id: "mtd", label: "This month", range: () => { const now = new Date(); return [isoDate(new Date(now.getFullYear(), now.getMonth(), 1)), isoDate(now)]; } },
@@ -60,70 +75,24 @@ const QUICK_RANGES: { id: string; label: string; range: () => [string, string] }
   { id: "all", label: "All time", range: () => ["", ""] },
 ];
 
-/** Quick reports, in the same order as the Bank accounts dashboard. The first two are built so far. */
-const PRESETS: { id: string; label: string; ready: boolean }[] = [
+/** Quick reports, in the same order as the Bank accounts dashboard. `tx` reports need individual transactions. */
+const PRESETS: { id: string; label: string; ready: boolean; tx?: boolean }[] = [
   { id: "credits-vs-spending-year", label: "Credits vs spending by year", ready: true },
-  { id: "monthly-trend", label: "Monthly trend, last 24 months", ready: false },
+  { id: "monthly-trend", label: "Monthly trend, last 24 months", ready: true },
   { id: "spending-share-bank", label: "Spending share by bank", ready: true },
-  { id: "net-savings-year", label: "Net savings by year", ready: false },
-  { id: "spending-by-account", label: "Spending by account", ready: false },
-  { id: "spending-bank-time", label: "Spending by bank over time", ready: false },
-  { id: "seasonality", label: "Spending seasonality", ready: false },
-  { id: "top-payees", label: "Top 10 payees", ready: false },
-  { id: "weekday", label: "Spending by weekday", ready: false },
-  { id: "channel-mix", label: "Payment channel mix", ready: false },
-  { id: "weekday-bank-heatmap", label: "Weekday by bank heatmap", ready: false },
+  { id: "net-savings-year", label: "Net savings by year", ready: true },
+  { id: "spending-by-account", label: "Spending by account", ready: true },
+  { id: "spending-bank-time", label: "Spending by bank over time", ready: true },
+  { id: "seasonality", label: "Spending seasonality", ready: true },
+  { id: "top-payees", label: "Top 10 payees", ready: true, tx: true },
+  { id: "weekday", label: "Spending by weekday", ready: true, tx: true },
+  { id: "channel-mix", label: "Payment channel mix", ready: true, tx: true },
+  { id: "weekday-bank-heatmap", label: "Weekday by bank heatmap", ready: true, tx: true },
 ];
-
-function CreditsVsSpendingChart({ data, showValues }: { data: YearTotals[]; showValues: boolean }) {
-  const [hover, setHover] = useState<string | null>(null);
-  const width = 760;
-  const height = 340;
-  const margin = { top: 18, right: 16, bottom: 34, left: 64 };
-  const plotW = width - margin.left - margin.right;
-  const plotH = height - margin.top - margin.bottom;
-  const scale = niceScale(Math.max(...data.flatMap((entry) => [entry.credits, entry.spending]), 0));
-  const y = (value: number) => margin.top + plotH - (value / scale.max) * plotH;
-  const band = plotW / data.length;
-  const groupWidth = Math.min(band * 0.7, 96);
-  const barWidth = Math.max(4, groupWidth / 2 - 2);
-  const radius = Math.min(6, barWidth / 2);
-  const bar = (x: number, value: number) => {
-    const top = y(value);
-    const h = Math.max(value > 0 ? 1 : 0, margin.top + plotH - top);
-    const r = Math.min(radius, h);
-    return `M${x} ${top + h}V${top + r}Q${x} ${top} ${x + r} ${top}H${x + barWidth - r}Q${x + barWidth} ${top} ${x + barWidth} ${top + r}V${top + h}Z`;
-  };
-  return <svg className="bank-an-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Credits versus spending by year, grouped columns">
-    {scale.ticks.map((tick) => <g key={tick}>
-      <line className="bank-an-grid" x1={margin.left} x2={width - margin.right} y1={y(tick)} y2={y(tick)} />
-      <text className="bank-an-tick" x={margin.left - 8} y={y(tick) + 4} textAnchor="end">{shortAmount(tick)}</text>
-    </g>)}
-    {data.map((entry, index) => {
-      const center = margin.left + band * index + band / 2;
-      const start = center - groupWidth / 2;
-      const active = hover === entry.year;
-      return <g key={entry.year} onMouseEnter={() => setHover(entry.year)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(entry.year)} onBlur={() => setHover(null)} tabIndex={0} role="group" aria-label={`${entry.year}: credits ${inr(entry.credits)}, spending ${inr(entry.spending)}, ${entry.count} transactions`}>
-        <title>{`${entry.year}\nCredits ${inr(entry.credits)}\nSpending ${inr(entry.spending)}\nNet ${inr(entry.credits - entry.spending)}\n${entry.count} transactions`}</title>
-        <rect x={margin.left + band * index} y={margin.top} width={band} height={plotH} className={`bank-an-hit${active ? " is-active" : ""}`} />
-        <path className="bank-an-bar bank-an-credit" d={bar(start, entry.credits)} />
-        <path className="bank-an-bar bank-an-spend" d={bar(start + barWidth + 4, entry.spending)} />
-        {showValues && <>
-          <text className="bank-an-value" x={start + barWidth / 2} y={y(entry.credits) - 5} textAnchor="middle">{shortAmount(entry.credits)}</text>
-          <text className="bank-an-value" x={start + barWidth + 4 + barWidth / 2} y={y(entry.spending) - 5} textAnchor="middle">{shortAmount(entry.spending)}</text>
-        </>}
-        <text className="bank-an-tick" x={center} y={height - 12} textAnchor="middle">{entry.year}</text>
-      </g>;
-    })}
-    <line className="bank-an-axis" x1={margin.left} x2={width - margin.right} y1={y(0)} y2={y(0)} />
-  </svg>;
-}
-
-const SHARE_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#9aa0a6"];
 
 interface ShareSlice { name: string; value: number; color: string }
 
-function SpendingShareChart({ slices, total }: { slices: ShareSlice[]; total: number }) {
+function ShareDonut({ slices, total, label }: { slices: ShareSlice[]; total: number; label: string }) {
   const [hover, setHover] = useState<string | null>(null);
   const size = 260;
   const center = size / 2;
@@ -141,7 +110,7 @@ function SpendingShareChart({ slices, total }: { slices: ShareSlice[]; total: nu
   });
   const active = slices.find((slice) => slice.name === hover);
   return <div className="bank-an-share">
-    <svg className="bank-an-donut" viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Spending share by bank, donut chart">
+    <svg className="bank-an-donut" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}>
       {paths.map(({ slice, d }) => <path key={slice.name} d={d} fill={slice.color} className={`bank-an-slice${hover && hover !== slice.name ? " is-dim" : ""}`} onMouseEnter={() => setHover(slice.name)} onMouseLeave={() => setHover(null)}><title>{`${slice.name}: ${inr(slice.value)} (${((slice.value / total) * 100).toFixed(1)}%)`}</title></path>)}
       <text className="bank-an-donut-label" x={center} y={center - 4} textAnchor="middle">{active ? active.name : "Total spending"}</text>
       <text className="bank-an-donut-value" x={center} y={center + 18} textAnchor="middle">{shortAmount(active ? active.value : total)}</text>
@@ -150,6 +119,169 @@ function SpendingShareChart({ slices, total }: { slices: ShareSlice[]; total: nu
       <i className="bank-an-dot" style={{ background: slice.color }} /><span className="bank-an-share-name">{slice.name}</span><span className="bank-an-share-pct">{((slice.value / total) * 100).toFixed(1)}%</span><strong>{inr(slice.value)}</strong>
     </li>)}</ul>
   </div>;
+}
+
+interface ReportView {
+  title: string;
+  hint: string;
+  legend: { name: string; color: string }[];
+  chart: ReactNode | null;
+  empty?: string;
+  table: { headers: string[]; rows: string[][] };
+}
+
+function sumBy(rows: AnalyticsRow[], key: (row: AnalyticsRow) => string): Map<string, number> {
+  const map = new Map<string, number>();
+  rows.forEach((row) => map.set(key(row), (map.get(key(row)) ?? 0) + row.amount));
+  return map;
+}
+
+function topSlices(map: Map<string, number>, limit: number): ShareSlice[] {
+  const sorted = [...map.entries()].filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
+  const rest = sorted.slice(limit).reduce((sum, [, value]) => sum + value, 0);
+  return [...sorted.slice(0, limit), ...(rest > 0 ? [["Other", rest] as [string, number]] : [])]
+    .map(([name, value], index) => ({ name, value, color: name === "Other" ? "#9aa0a6" : PALETTE[index % 7] }));
+}
+
+function buildReport(id: string, rows: AnalyticsRow[], showValues: boolean): ReportView {
+  const debits = rows.filter((row) => row.direction === "debit");
+  const two = [{ name: "Credits", color: CREDIT }, { name: "Spending", color: SPEND }];
+  const spendOnly = [{ name: "Spending", color: SPEND }];
+  const none: ReportView["table"] = { headers: [], rows: [] };
+  const byPeriod = (key: (row: AnalyticsRow) => string) => {
+    const credits = sumBy(rows.filter((row) => row.direction === "credit"), key);
+    const spending = sumBy(debits, key);
+    const keys = [...new Set([...credits.keys(), ...spending.keys()])].sort();
+    return { keys, credits, spending };
+  };
+  switch (id) {
+    case "credits-vs-spending-year": {
+      const { keys, credits, spending } = byPeriod((row) => row.date.slice(0, 4));
+      const cr = keys.map((k) => credits.get(k) ?? 0);
+      const sp = keys.map((k) => spending.get(k) ?? 0);
+      return {
+        title: "Credits vs spending by year", hint: "Money in against money out for each calendar year. Hover or focus a year for the exact figures.", legend: two,
+        chart: keys.length ? <ColumnChart categories={keys} series={[{ ...two[0], values: cr }, { ...two[1], values: sp }]} showValues={showValues} label="Credits versus spending by year" tooltip={(i) => `${keys[i]}\nCredits ${inr(cr[i])}\nSpending ${inr(sp[i])}\nNet ${inr(cr[i] - sp[i])}`} /> : null,
+        table: { headers: ["Year", "Credits", "Spending", "Net"], rows: keys.map((k, i) => [k, inr(cr[i]), inr(sp[i]), inr(cr[i] - sp[i])]) },
+      };
+    }
+    case "monthly-trend": {
+      const { keys, credits, spending } = byPeriod((row) => row.date.slice(0, 7));
+      const last = keys[keys.length - 1];
+      const months: string[] = [];
+      if (last) {
+        let year = Number(last.slice(0, 4));
+        let month = Number(last.slice(5, 7));
+        for (let i = 0; i < 24; i += 1) {
+          months.unshift(`${year}-${String(month).padStart(2, "0")}`);
+          month -= 1;
+          if (month === 0) { month = 12; year -= 1; }
+        }
+      }
+      const cr = months.map((k) => credits.get(k) ?? 0);
+      const sp = months.map((k) => spending.get(k) ?? 0);
+      return {
+        title: "Monthly trend, last 24 months", hint: "Credits and spending for the 24 months ending with the latest month in your data.", legend: two,
+        chart: months.length ? <LineChart categories={months.map(monthLabel)} series={[{ ...two[0], values: cr }, { ...two[1], values: sp }]} label="Monthly credits and spending, last 24 months" tooltip={(i) => `${monthLabel(months[i])}\nCredits ${inr(cr[i])}\nSpending ${inr(sp[i])}`} /> : null,
+        table: { headers: ["Month", "Credits", "Spending"], rows: months.map((k, i) => [monthLabel(k), inr(cr[i]), inr(sp[i])]) },
+      };
+    }
+    case "spending-share-bank": {
+      const slices = topSlices(sumBy(debits, (row) => row.bank), 7);
+      const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+      return {
+        title: "Spending share by bank", hint: "How your total spending (debits) is split across banks. Hover a slice or a row to highlight it.", legend: [],
+        chart: slices.length ? <ShareDonut slices={slices} total={total} label="Spending share by bank, donut chart" /> : null,
+        empty: "No spending matches these filters",
+        table: { headers: ["Bank", "Spending", "Share"], rows: slices.map((slice) => [slice.name, inr(slice.value), `${((slice.value / total) * 100).toFixed(1)}%`]) },
+      };
+    }
+    case "net-savings-year": {
+      const { keys, credits, spending } = byPeriod((row) => row.date.slice(0, 4));
+      const net = keys.map((k) => (credits.get(k) ?? 0) - (spending.get(k) ?? 0));
+      return {
+        title: "Net savings by year", hint: "Credits minus spending for each calendar year. Bars below the line mean you spent more than came in.", legend: [{ name: "Net (credits minus spending)", color: CREDIT }],
+        chart: keys.length ? <ColumnChart categories={keys} series={[{ name: "Net", color: CREDIT, values: net }]} showValues={showValues} label="Net savings by year" tooltip={(i) => `${keys[i]}\nNet ${inr(net[i])}\nCredits ${inr(credits.get(keys[i]) ?? 0)}\nSpending ${inr(spending.get(keys[i]) ?? 0)}`} /> : null,
+        table: { headers: ["Year", "Credits", "Spending", "Net"], rows: keys.map((k, i) => [k, inr(credits.get(k) ?? 0), inr(spending.get(k) ?? 0), inr(net[i])]) },
+      };
+    }
+    case "spending-by-account": {
+      const totals = [...sumBy(debits, (row) => row.account).entries()].filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]).slice(0, 15);
+      const total = totals.reduce((sum, [, value]) => sum + value, 0);
+      return {
+        title: "Spending by account", hint: "Total spending for each account, highest first (top 15).", legend: [],
+        chart: totals.length ? <HBarChart items={totals.map(([label, value]) => ({ label, value }))} color={SPEND} total={total} label="Spending by account" /> : null,
+        empty: "No spending matches these filters",
+        table: { headers: ["Account", "Spending"], rows: totals.map(([label, value]) => [label, inr(value)]) },
+      };
+    }
+    case "spending-bank-time": {
+      const years = [...new Set(debits.map((row) => row.date.slice(0, 4)))].sort();
+      const slices = topSlices(sumBy(debits, (row) => row.bank), 7);
+      const names = new Set(slices.map((slice) => slice.name));
+      const series = slices.map((slice) => ({
+        name: slice.name, color: slice.color,
+        values: years.map((year) => debits.filter((row) => row.date.startsWith(year) && (slice.name === "Other" ? !names.has(row.bank) : row.bank === slice.name)).reduce((sum, row) => sum + row.amount, 0)),
+      }));
+      return {
+        title: "Spending by bank over time", hint: "Yearly spending stacked by bank (top 7 banks, the rest grouped as Other).", legend: slices.map((slice) => ({ name: slice.name, color: slice.color })),
+        chart: years.length >= 2 ? <StackedAreaChart categories={years} series={series} label="Spending by bank over time, stacked area" tooltip={(i) => `${years[i]}\n${series.map((entry) => `${entry.name} ${inr(entry.values[i])}`).join("\n")}`} /> : null,
+        empty: "This report needs spending in at least two different years",
+        table: { headers: ["Year", ...series.map((entry) => entry.name)], rows: years.map((year, i) => [year, ...series.map((entry) => inr(entry.values[i]))]) },
+      };
+    }
+    case "seasonality": {
+      const years = [...new Set(debits.map((row) => row.date.slice(0, 4)))].sort();
+      const grid = years.map((year) => MONTHS.map((_, month) => debits.filter((row) => row.date.startsWith(`${year}-${String(month + 1).padStart(2, "0")}`)).reduce((sum, row) => sum + row.amount, 0)));
+      return {
+        title: "Spending seasonality", hint: "Spending for each month of each year. Darker cells mean more spending.", legend: [],
+        chart: years.length ? <Heatmap rowLabels={years} colLabels={MONTHS} values={grid} label="Spending seasonality heatmap, years by month" /> : null,
+        empty: "No spending matches these filters",
+        table: { headers: ["Year", ...MONTHS], rows: years.map((year, i) => [year, ...grid[i].map((value) => (value ? shortAmount(value) : "–"))]) },
+      };
+    }
+    case "top-payees": {
+      const totals = [...sumBy(debits, (row) => payeeOf(row.description)).entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+      const total = totals.reduce((sum, [, value]) => sum + value, 0);
+      return {
+        title: "Top 10 payees", hint: "Where the most money went, by payee read from each transaction description.", legend: [],
+        chart: totals.length ? <HBarChart items={totals.map(([label, value]) => ({ label, value }))} color={SPEND} total={total} label="Top 10 payees by spending" /> : null,
+        empty: "No spending matches these filters",
+        table: { headers: ["Payee", "Spending"], rows: totals.map(([label, value]) => [label, inr(value)]) },
+      };
+    }
+    case "weekday": {
+      const totals = WEEKDAYS.map((_, index) => debits.filter((row) => weekdayIndex(row.date) === index).reduce((sum, row) => sum + row.amount, 0));
+      return {
+        title: "Spending by weekday", hint: "Total spending on each day of the week.", legend: spendOnly,
+        chart: debits.length ? <ColumnChart categories={WEEKDAYS} series={[{ ...spendOnly[0], values: totals }]} showValues={showValues} label="Spending by weekday" tooltip={(i) => `${WEEKDAYS[i]}\nSpending ${inr(totals[i])}`} /> : null,
+        empty: "No spending matches these filters",
+        table: { headers: ["Weekday", "Spending"], rows: WEEKDAYS.map((day, i) => [day, inr(totals[i])]) },
+      };
+    }
+    case "channel-mix": {
+      const slices = topSlices(sumBy(debits, (row) => channelOf(row.description)), 7);
+      const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+      return {
+        title: "Payment channel mix", hint: "How spending splits across UPI, cards, transfers and other channels, guessed from each transaction description.", legend: [],
+        chart: slices.length ? <ShareDonut slices={slices} total={total} label="Payment channel mix, donut chart" /> : null,
+        empty: "No spending matches these filters",
+        table: { headers: ["Channel", "Spending", "Share"], rows: slices.map((slice) => [slice.name, inr(slice.value), `${((slice.value / total) * 100).toFixed(1)}%`]) },
+      };
+    }
+    case "weekday-bank-heatmap": {
+      const bankNames = [...new Set(debits.map((row) => row.bank))].sort();
+      const grid = bankNames.map((bank) => WEEKDAYS.map((_, index) => debits.filter((row) => row.bank === bank && weekdayIndex(row.date) === index).reduce((sum, row) => sum + row.amount, 0)));
+      return {
+        title: "Weekday by bank heatmap", hint: "Spending for each bank on each day of the week. Darker cells mean more spending.", legend: [],
+        chart: bankNames.length ? <Heatmap rowLabels={bankNames} colLabels={WEEKDAYS} values={grid} label="Weekday by bank spending heatmap" /> : null,
+        empty: "No spending matches these filters",
+        table: { headers: ["Bank", ...WEEKDAYS], rows: bankNames.map((bank, i) => [bank, ...grid[i].map((value) => (value ? shortAmount(value) : "–"))]) },
+      };
+    }
+    default:
+      return { title: "Report", hint: "", legend: [], chart: null, table: none };
+  }
 }
 
 export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
@@ -169,17 +301,23 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
   const [scannerBusy, setScannerBusy] = useState(false);
   const [scannerError, setScannerError] = useState("");
 
-  const appRows = useMemo<AnalyticsRow[]>(() => accounts.flatMap((account) => (account.importedTransactions ?? []).flatMap((transaction) => {
-    const date = reportDateKey(transaction.transactionDate);
-    if (!date || !Number.isFinite(transaction.amount)) return [];
-    return [{ accountId: account.id, bank: account.bankName, date, direction: transaction.direction, amount: Math.abs(transaction.amount), description: transaction.description ?? "", count: 1 }];
-  })), [accounts]);
+  const appRows = useMemo<AnalyticsRow[]>(() => {
+    const labels = uniqueLabels(accounts.map((account) => ({ id: account.id, label: [account.bankName, account.accountType].filter(Boolean).join(" · ") })));
+    return accounts.flatMap((account) => (account.importedTransactions ?? []).flatMap((transaction) => {
+      const date = reportDateKey(transaction.transactionDate);
+      if (!date || !Number.isFinite(transaction.amount)) return [];
+      return [{ accountId: account.id, account: labels.get(account.id) ?? account.bankName, bank: account.bankName, date, direction: transaction.direction, amount: Math.abs(transaction.amount), description: transaction.description ?? "", count: 1 }];
+    }));
+  }, [accounts]);
   /** Scanner data arrives as monthly totals: INR only; card bill payments are left out so card spend is not counted twice. */
-  const scannerRows = useMemo<AnalyticsRow[]>(() => (scanner?.cube ?? []).flatMap((entry) => {
-    const amount = Number(entry.total);
-    if (entry.currency !== "INR" || entry.kind === "card_payment" || !Number.isFinite(amount) || !/^\d{4}-\d{2}$/.test(entry.month)) return [];
-    return [{ accountId: entry.accountId, bank: entry.bank, date: `${entry.month}-01`, direction: entry.kind === "credit" ? "credit" as const : "debit" as const, amount: Math.abs(amount), description: "", count: entry.count }];
-  }), [scanner]);
+  const scannerRows = useMemo<AnalyticsRow[]>(() => {
+    const labels = uniqueLabels((scanner?.accounts ?? []).map((account) => ({ id: account.id, label: [account.bank, account.kind].filter(Boolean).join(" · ") })));
+    return (scanner?.cube ?? []).flatMap((entry) => {
+      const amount = Number(entry.total);
+      if (entry.currency !== "INR" || entry.kind === "card_payment" || !Number.isFinite(amount) || !/^\d{4}-\d{2}$/.test(entry.month)) return [];
+      return [{ accountId: entry.accountId, account: labels.get(entry.accountId) ?? entry.bank, bank: entry.bank, date: `${entry.month}-01`, direction: entry.kind === "credit" ? "credit" as const : "debit" as const, amount: Math.abs(amount), description: "", count: entry.count }];
+    });
+  }, [scanner]);
   const monthlyOnly = source === "scanner";
   const rows = monthlyOnly ? scannerRows : appRows;
   async function loadScanner() {
@@ -209,27 +347,14 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
     (monthlyOnly || ((min === null || row.amount >= min) && (max === null || row.amount <= max) &&
     (!needle || `${row.description} ${row.bank}`.toLowerCase().includes(needle)))));
 
-  const years = useMemo<YearTotals[]>(() => {
-    const map = new Map<string, YearTotals>();
-    filtered.forEach((row) => {
-      const year = row.date.slice(0, 4);
-      const entry = map.get(year) ?? { year, credits: 0, spending: 0, count: 0 };
-      if (row.direction === "credit") entry.credits += row.amount; else entry.spending += row.amount;
-      entry.count += row.count;
-      map.set(year, entry);
-    });
-    return [...map.values()].sort((a, b) => a.year.localeCompare(b.year));
-  }, [filtered]);
-  const shareSlices = useMemo<ShareSlice[]>(() => {
-    const map = new Map<string, number>();
-    filtered.forEach((row) => { if (row.direction === "debit") map.set(row.bank, (map.get(row.bank) ?? 0) + row.amount); });
-    const sorted = [...map.entries()].filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
-    const head = sorted.slice(0, 7);
-    const rest = sorted.slice(7).reduce((sum, [, value]) => sum + value, 0);
-    return [...head, ...(rest > 0 ? [["Other", rest] as [string, number]] : [])].map(([name, value], index) => ({ name, value, color: name === "Other" ? "#9aa0a6" : SHARE_COLORS[index % SHARE_COLORS.length] }));
-  }, [filtered]);
-  const shareTotal = shareSlices.reduce((sum, slice) => sum + slice.value, 0);
-  const totals = years.reduce((sum, entry) => ({ credits: sum.credits + entry.credits, spending: sum.spending + entry.spending, count: sum.count + entry.count }), { credits: 0, spending: 0, count: 0 });
+  const totals = filtered.reduce((sum, row) => ({
+    credits: sum.credits + (row.direction === "credit" ? row.amount : 0),
+    spending: sum.spending + (row.direction === "debit" ? row.amount : 0),
+    count: sum.count + row.count,
+  }), { credits: 0, spending: 0, count: 0 });
+  const activePreset = PRESETS.find((entry) => entry.id === preset) ?? PRESETS[0];
+  const report = useMemo(() => buildReport(preset, filtered, showValues), [preset, filtered, showValues]);
+  const blocked = activePreset.tx && monthlyOnly;
 
   const activeFilters = [from && `from ${from}`, to && `to ${to}`, !monthlyOnly && min !== null && `min ${inr(min)}`, !monthlyOnly && max !== null && `max ${inr(max)}`, !monthlyOnly && needle && `search “${search.trim()}”`, banks.size && `${banks.size} ${banks.size === 1 ? "bank" : "banks"}`, kinds.size && [...kinds].map((kind) => kind === "credit" ? "credits" : "debits").join(" + ")].filter(Boolean) as string[];
   const toggle = <T,>(set: Set<T>, value: T, apply: (next: Set<T>) => void) => { const next = new Set(set); if (next.has(value)) next.delete(value); else next.add(value); apply(next); };
@@ -239,8 +364,8 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
     <Card className="bank-an-card">
       <h2 className="bank-an-title">Analytics</h2>
       <p className="bank-an-hint">Build any chart from your imported bank transactions. Start from a quick report, then change the filters.</p>
-      <div className="bank-an-chips" role="group" aria-label="Quick reports">{PRESETS.map((entry) => <button key={entry.id} type="button" className={`bank-an-chip${preset === entry.id ? " is-active" : ""}`} aria-pressed={preset === entry.id} disabled={!entry.ready} title={entry.ready ? entry.label : "Coming next"} onClick={() => setPreset(entry.id)}>{entry.label}</button>)}</div>
-      <p className="bank-an-hint bank-an-note">Greyed-out reports are coming next. “Credits vs spending by year” is the first one built.</p>
+      <div className="bank-an-chips" role="group" aria-label="Quick reports">{PRESETS.map((entry) => <button key={entry.id} type="button" className={`bank-an-chip${preset === entry.id ? " is-active" : ""}`} aria-pressed={preset === entry.id} title={entry.tx ? `${entry.label} (needs individual transactions)` : entry.label} onClick={() => setPreset(entry.id)}>{entry.label}</button>)}</div>
+      <p className="bank-an-hint bank-an-note">Payee, channel and weekday reports need individual transactions, so they use “This app: imported transactions”.</p>
     </Card>
 
     <Card className="bank-an-card">
@@ -279,26 +404,22 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
       <Card className="bank-an-tile"><span>Transactions</span><strong>{totals.count.toLocaleString("en-IN")}</strong></Card>
     </div>
 
-    {preset === "spending-share-bank" ? <Card className="bank-an-card">
-      <h2 className="bank-an-title">Spending share by bank</h2>
-      <p className="bank-an-hint">How your total spending (debits) is split across banks. Hover a slice or a row to highlight it.</p>
-      {shareSlices.length ? <SpendingShareChart slices={shareSlices} total={shareTotal} /> : <EmptyState icon={<BarChart3 size={18} />} title={rows.length ? "No spending matches these filters" : "No imported transactions yet"} description={rows.length ? "Widen the date range, or clear the Credits filter." : "Sync Gmail bank transactions into a bank account and they will show up here."} />}
-      <p className="bank-an-hint bank-an-note">{monthlyOnly ? "Source: Gmail-BanksAccounts-Scanner (INR, monthly totals). " : ""}Amounts are shown in ₹ as imported. Imports may be partial, so spending is not a verified expense total.</p>
-    </Card> : <Card className="bank-an-card">
+    <Card className="bank-an-card">
       <div className="bank-an-chart-head">
-        <div><h2 className="bank-an-title">Credits vs spending by year</h2><p className="bank-an-hint">Money in against money out for each calendar year. Hover or focus a year for the exact figures.</p></div>
+        <div><h2 className="bank-an-title">{report.title}</h2><p className="bank-an-hint">{report.hint}</p></div>
         <div className="bank-an-toggles">
           <label className="bank-an-check"><input type="checkbox" checked={showValues} onChange={(event) => setShowValues(event.target.checked)} />Show values</label>
           <label className="bank-an-check"><input type="checkbox" checked={showTable} onChange={(event) => setShowTable(event.target.checked)} />Data table</label>
         </div>
       </div>
-      <div className="bank-an-legend"><span><i className="bank-an-dot bank-an-credit" />Credits</span><span><i className="bank-an-dot bank-an-spend" />Spending</span><Badge>{years.length} {years.length === 1 ? "year" : "years"}</Badge></div>
-      {years.length ? <>
-        <CreditsVsSpendingChart data={years} showValues={showValues} />
-        {showTable && <div className="bank-an-table-wrap"><table className="data-table"><thead><tr><th>Year</th><th className="bank-an-num">Credits</th><th className="bank-an-num">Spending</th><th className="bank-an-num">Net</th><th className="bank-an-num">Transactions</th></tr></thead>
-          <tbody>{years.map((entry) => <tr key={entry.year}><td>{entry.year}</td><td className="bank-an-num">{inr(entry.credits)}</td><td className="bank-an-num">{inr(entry.spending)}</td><td className={`bank-an-num${entry.credits - entry.spending < 0 ? " bank-an-negative" : ""}`}>{inr(entry.credits - entry.spending)}</td><td className="bank-an-num">{entry.count.toLocaleString("en-IN")}</td></tr>)}</tbody></table></div>}
-      </> : <EmptyState icon={<BarChart3 size={18} />} title={rows.length ? "No transactions match these filters" : "No imported transactions yet"} description={rows.length ? "Widen the date range or clear a filter." : "Sync Gmail bank transactions into a bank account and they will show up here."} />}
+      {report.legend.length > 0 && !blocked && <div className="bank-an-legend">{report.legend.map((entry) => <span key={entry.name}><i className="bank-an-dot" style={{ background: entry.color }} />{entry.name}</span>)}</div>}
+      {blocked ? <EmptyState icon={<BarChart3 size={18} />} title="This report needs individual transactions" description="The Gmail-BanksAccounts-Scanner source only has monthly totals. Switch the source to “This app: imported transactions”." />
+        : report.chart ? <>
+          {report.chart}
+          {showTable && <div className="bank-an-table-wrap"><table className="data-table"><thead><tr>{report.table.headers.map((header, index) => <th key={header} className={index ? "bank-an-num" : ""}>{header}</th>)}</tr></thead>
+            <tbody>{report.table.rows.map((row, ri) => <tr key={ri}>{row.map((cell, ci) => <td key={ci} className={ci ? "bank-an-num" : ""}>{cell}</td>)}</tr>)}</tbody></table></div>}
+        </> : <EmptyState icon={<BarChart3 size={18} />} title={rows.length ? (report.empty || "No transactions match these filters") : "No imported transactions yet"} description={rows.length ? "Widen the date range or clear a filter." : "Sync Gmail bank transactions into a bank account and they will show up here."} />}
       <p className="bank-an-hint bank-an-note">{monthlyOnly ? "Source: Gmail-BanksAccounts-Scanner (INR, monthly totals). " : ""}Amounts are shown in ₹ as imported. Imports may be partial, so credits and spending are not verified income and expenses.</p>
-    </Card>}
+    </Card>
   </div>;
 }
