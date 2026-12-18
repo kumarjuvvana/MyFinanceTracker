@@ -4167,6 +4167,21 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .dashboard-page .reminder-row{border-color:#37483c}
 .app-shell.dark .dashboard-page .card-head{border-bottom-color:#37483c}
 .app-shell.dark .dashboard-page>.page-head .button{background:#ffffffeb;color:#1d3a2b}
+/* Dashboard typography & polish (Inter body, Manrope display; fonts loaded in index.html) */
+.dashboard-page{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+.dashboard-page>.page-head .page-title{font-weight:800;letter-spacing:-.6px;line-height:1.15}
+.dashboard-page>.page-head .page-subtitle{font-size:13.5px;line-height:1.55}
+.dashboard-stat-card{transition:transform .18s ease,box-shadow .18s ease}
+.dashboard-stat-card:hover{transform:translateY(-2px);box-shadow:0 14px 28px #1f382014}
+.dashboard-stat-card .stat-top{letter-spacing:.7px}
+.dashboard-stat-card .stat-value{font-weight:800;letter-spacing:-.7px;line-height:1.1;font-variant-numeric:tabular-nums lining-nums}
+.dashboard-stat-card .stat-foot{font-size:12px;line-height:1.5}
+.dashboard-page .section-title{font-size:16px;font-weight:800;letter-spacing:-.2px}
+.dashboard-page .section-description{font-size:12px;line-height:1.5}
+.dashboard-page .recent-name{font-size:13px;font-weight:600;line-height:1.35}
+.dashboard-page .recent-meta{font-size:11.5px;line-height:1.4}
+.dashboard-page .dashboard-bill-amount,.dashboard-page .dashboard-shopping-trend strong{font-variant-numeric:tabular-nums lining-nums;font-weight:800}
+@media(prefers-reduced-motion:reduce){.dashboard-stat-card{transition:none}.dashboard-stat-card:hover{transform:none}}
 
 @media(max-width:600px){.dashboard-page>.page-head{padding:20px 18px;border-radius:18px}.dashboard-stat-card .stat-value{font-size:23px}}
 @media(prefers-reduced-motion:reduce){.dashboard-page .recent-row,.dashboard-page .reminder-row,.dashboard-page .text-link,.dashboard-shopping-trend-fill{transition:none}.dashboard-page .recent-row:hover,.dashboard-page .reminder-row:hover,.dashboard-page .text-link:hover{transform:none}}
