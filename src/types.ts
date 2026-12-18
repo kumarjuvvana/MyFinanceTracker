@@ -47,6 +47,7 @@ export type Page =
   | "AI Prompts"
   | "Database manager"
   | "Database connections"
+  | "AI Tools & Development"
   | "Hosting & storage"
   | "Archive"
   | "Account credentials"
@@ -58,7 +59,7 @@ export const FAVORITABLE_PAGES: Page[] = [
   "Learning", "Mind & habits", "Activities", "Morning exercise", "Training & classes", "Devotional", "Cooking",
   "Issues & maintenance", "Education & career", "Family", "Schools & Colleges", "Vehicles",
   "Electricity", "Subscriptions & bills", "Personal documents", "Documents", "AI Prompts",
-  "Database manager", "Database connections", "Hosting & storage", "Archive", "Account credentials",
+  "Database manager", "Database connections", "AI Tools & Development", "Hosting & storage", "Archive", "Account credentials",
   "Data management", "R&D / Test Connectors",
 ];
 

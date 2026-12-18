@@ -27,6 +27,7 @@ import { canPreviewDocumentContentType, DOCUMENT_FILE_TYPES, getDocumentAttachme
 import { DOCUMENT_SCANNER_LIMITS, parsePageSelection, scanDocument, type DocumentScanProgress, type DocumentScanResult } from "./lib/document-scanner.js";
 import { executeDatabaseSql, executeSavedProfileDatabaseSql, loadDatabaseCatalog, loadDatabaseRows, loadSavedProfileDatabaseCatalog, loadSavedProfileDatabaseRows, loadSavedProfilesHostingUsage, reviewDatabaseSql, reviewSavedProfileDatabaseSql, testSupabaseConnection, type DatabaseCatalog, type DatabaseRows, type DocumentModulesData, type SavedProfileHostingUsage, type SqlExecutionResult, type SqlReview } from "./lib/databaseApi";
 import { DatabaseConnectionsPage } from "./components/DatabaseConnectionsPage";
+import { AiToolsDevelopmentPage } from "./components/AiToolsDevelopmentPage";
 import { ExternalAppsPage } from "./components/ExternalAppsPage";
 import { clearVehiclesProfileSessionPassphrase, VehiclesProfilePage } from "./components/VehiclesProfilePage";
 import { clearDocumentModulesSessionPassphrase, DocumentModulesDatabaseGate } from "./components/DocumentModulesDatabaseGate";
@@ -202,6 +203,7 @@ const navigation: NavigationItem[] = [
   { name: "Documents", icon: FileDown, group: "Data & tools" },
   { name: "Database manager", icon: Database, group: "Data & tools" },
   { name: "Database connections", icon: Database, group: "Data & tools" },
+  { name: "AI Tools & Development", icon: Sparkles, group: "Data & tools" },
   { name: "Hosting & storage", icon: HardDrive, group: "Data & tools" },
   { name: "Archive", icon: Archive, group: "Data & tools" },
   { name: "Account credentials", icon: KeyRound, group: "Data & tools" },
@@ -22049,6 +22051,7 @@ export default function App() {
     }}</DocumentModulesDatabaseGate>,
     "Database manager": <DatabaseManagerPage />,
     "Database connections": <DatabaseConnectionsPage />,
+    "AI Tools & Development": <AiToolsDevelopmentPage />,
     "Hosting & storage": <HostingStoragePage />,
     Archive: <ArchivePage records={data.archivedRecords ?? []} onRestore={restoreArchivedRecord} onCopy={copyArchivedRecord} onDelete={permanentlyDeleteArchivedRecord} />,
     "Account credentials": <DocumentModulesDatabaseGate onDataChange={setDocumentModulesData}>{({ data: moduleData, mutate }) => <AccountCredentialsPage

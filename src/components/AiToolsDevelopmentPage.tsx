@@ -1,0 +1,712 @@
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { Activity, Bell, Boxes, ChevronDown, ChevronRight, CircleHelp, Cloud, Code2, Database, ExternalLink, GitBranch, Layers3, Pencil, Plus, Search, Trash2, WandSparkles } from "lucide-react";
+import { Badge, Button, Card, EmptyState, Field, Input, Modal, Select } from "./ui";
+import {
+  emptyAiToolsRegistry,
+  type AiResetSchedule,
+  type AiToolRecord,
+  type AiToolsRegistryData,
+  type AiUsageRecord,
+  type DevProject,
+  type DevResource,
+  type RegistryResourceType,
+} from "../lib/aiToolsRegistry";
+import { loadAiToolsRegistry, saveAiToolsRegistry } from "../lib/aiToolsRegistryApi";
+import "./AiToolsDevelopmentPage.css";
+
+type RegistryTab = "Overview" | "AI Tools & Usage" | "Projects" | "Resources";
+type RecordRef = { kind: "tool" | "project" | "resource"; id: string };
+type EditorState =
+  | { kind: "tool"; record: AiToolRecord | null }
+  | { kind: "project"; record: DevProject | null; aiToolIds: string[]; resourceIds: string[] }
+  | { kind: "resource"; record: DevResource | null; projectIds: string[] }
+  | { kind: "usage"; tool: AiToolRecord };
+
+const TABS: RegistryTab[] = ["Overview", "AI Tools & Usage", "Projects", "Resources"];
+const RESOURCE_TYPES: RegistryResourceType[] = ["Git repository", "Database", "Hosting", "Other"];
+const blankTool = (): AiToolRecord => ({
+  id: crypto.randomUUID(), provider: "", plan: "", accountIdentifier: "", billingAmount: null,
+  billingCycle: "", usageLimit: null, consumedAmount: null, remainingAmount: null,
+  resetType: "", resetDate: null, resetTime: "", timezone: "Asia/Kolkata",
+  renewalDate: null, notes: "", customFields: {}, createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+});
+const blankProject = (): DevProject => ({
+  id: crypto.randomUUID(), name: "", description: "", status: "Active", projectUrl: "",
+  notes: "", customFields: {}, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+});
+const blankResource = (): DevResource => ({
+  id: crypto.randomUUID(), resourceType: "Git repository", provider: "", projectName: "",
+  account: "", projectId: "", repositoryOwner: "", branch: "", repositoryUrl: "",
+  databaseName: "", region: "", deploymentUrl: "", environment: "", connectionStatus: "",
+  notes: "", customFields: {}, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+});
+const blankUsage = (tool: AiToolRecord): AiUsageRecord => ({
+  id: crypto.randomUUID(), aiToolId: tool.id, measuredAt: new Date().toISOString(),
+  consumedAmount: 0, limitAmount: tool.usageLimit, remainingAmount: null,
+  source: "manual", notes: "", createdAt: new Date().toISOString(),
+});
+const blankReset = (tool: AiToolRecord): AiResetSchedule => ({
+  id: crypto.randomUUID(), aiToolId: tool.id, resetType: tool.resetType,
+  resetDate: tool.resetDate ?? "", resetTime: tool.resetTime, timezone: tool.timezone,
+  enabled: true, notes: "", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+});
+
+function customFieldsText(fields: Record<string, string>) {
+  return Object.entries(fields).map(([key, value]) => `${key}=${value}`).join("\n");
+}
+
+function parseCustomFields(value: string): Record<string, string> {
+  return Object.fromEntries(value.split(/\r?\n/).map((line) => {
+    const splitAt = line.indexOf("=");
+    return splitAt > 0 ? [line.slice(0, splitAt).trim(), line.slice(splitAt + 1).trim()] : ["", ""];
+  }).filter(([key]) => key.length > 0));
+}
+
+function recordLabel(resource: DevResource) {
+  return resource.resourceType === "Git repository"
+    ? resource.repositoryUrl || resource.provider
+    : resource.projectName || resource.provider;
+}
+
+function resourceIcon(type: RegistryResourceType): ReactNode {
+  if (type === "Git repository") return <GitBranch size={14} />;
+  if (type === "Database") return <Database size={14} />;
+  if (type === "Hosting") return <Cloud size={14} />;
+  return <Boxes size={14} />;
+}
+
+function openExternal(url: string) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      window.open(parsed.href, "_blank", "noopener,noreferrer");
+    }
+  } catch {
+    // An invalid optional URL is shown as text and is never opened.
+  }
+}
+
+export function AiToolsDevelopmentPage() {
+  const [data, setData] = useState<AiToolsRegistryData>(() => emptyAiToolsRegistry());
+  const [revision, setRevision] = useState("");
+  const [tab, setTab] = useState<RegistryTab>("Overview");
+  const [search, setSearch] = useState("");
+  const [expandedTools, setExpandedTools] = useState<Set<string>>(new Set());
+  const [editor, setEditor] = useState<EditorState | null>(null);
+  const [details, setDetails] = useState<RecordRef | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function reload() {
+    setLoading(true);
+    setError("");
+    try {
+      const saved = await loadAiToolsRegistry();
+      const { revision: nextRevision, ...registry } = saved;
+      setRevision(nextRevision);
+      setData(registry);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not load the AI Tools & Development registry.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { void reload(); }, []);
+
+  async function persist(next: AiToolsRegistryData) {
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const nextRevision = await saveAiToolsRegistry(next, revision);
+      setData(next);
+      setRevision(nextRevision);
+      setEditor(null);
+      setNotice("Registry changes saved to Supabase.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not save the registry.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const matches = (values: Array<string | null | undefined>) =>
+    !normalizedSearch || values.some((value) => value?.toLocaleLowerCase().includes(normalizedSearch));
+  const visibleTools = useMemo(() => data.aiTools.filter((tool) =>
+    matches([tool.provider, tool.plan, tool.accountIdentifier, tool.notes]) ||
+    data.projectAiToolLinks.filter((link) => link.aiToolId === tool.id).some((link) => {
+      const project = data.projects.find((item) => item.id === link.projectId);
+      if (!project) return false;
+      const projectMatches = matches([project.name, project.description, project.status, project.projectUrl]);
+      return projectMatches || data.projectResourceLinks.filter((item) => item.projectId === project.id).some((resourceLink) => {
+        const resource = data.resources.find((item) => item.id === resourceLink.resourceId);
+        return resource ? matches([resource.resourceType, resource.provider, resource.projectName,
+          resource.account, resource.repositoryUrl, resource.deploymentUrl, resource.environment]) : false;
+      });
+    })), [data.aiTools, data.projects, data.resources, data.projectAiToolLinks, data.projectResourceLinks, normalizedSearch]);
+  const visibleProjects = useMemo(() => data.projects.filter((project) =>
+    matches([project.name, project.description, project.status, project.projectUrl, project.notes])), [data.projects, normalizedSearch]);
+  const visibleResources = useMemo(() => data.resources.filter((resource) =>
+    matches([resource.resourceType, resource.provider, resource.projectName, resource.account,
+      resource.repositoryOwner, resource.repositoryUrl, resource.databaseName, resource.deploymentUrl,
+      resource.environment, resource.notes])), [data.resources, normalizedSearch]);
+
+  function projectsForTool(toolId: string) {
+    const projectIds = new Set(data.projectAiToolLinks.filter((link) => link.aiToolId === toolId).map((link) => link.projectId));
+    return data.projects.filter((project) => projectIds.has(project.id));
+  }
+
+  function resourcesForProject(projectId: string) {
+    const resourceIds = new Set(data.projectResourceLinks.filter((link) => link.projectId === projectId).map((link) => link.resourceId));
+    return data.resources.filter((resource) => resourceIds.has(resource.id));
+  }
+
+  function usageForTool(toolId: string) {
+    return data.usage.filter((entry) => entry.aiToolId === toolId).sort((a, b) => b.measuredAt.localeCompare(a.measuredAt));
+  }
+
+  function openEditor(ref: RecordRef) {
+    if (ref.kind === "tool") {
+      setEditor({ kind: "tool", record: data.aiTools.find((item) => item.id === ref.id) ?? null });
+    } else if (ref.kind === "project") {
+      setEditor({
+        kind: "project",
+        record: data.projects.find((item) => item.id === ref.id) ?? null,
+        aiToolIds: data.projectAiToolLinks.filter((link) => link.projectId === ref.id).map((link) => link.aiToolId),
+        resourceIds: data.projectResourceLinks.filter((link) => link.projectId === ref.id).map((link) => link.resourceId),
+      });
+    } else {
+      setEditor({
+        kind: "resource",
+        record: data.resources.find((item) => item.id === ref.id) ?? null,
+        projectIds: data.projectResourceLinks.filter((link) => link.resourceId === ref.id).map((link) => link.projectId),
+      });
+    }
+  }
+
+  function openNew(kind: "tool" | "project" | "resource") {
+    if (kind === "tool") setEditor({ kind, record: null });
+    else if (kind === "project") setEditor({ kind, record: null, aiToolIds: [], resourceIds: [] });
+    else setEditor({ kind, record: null, projectIds: [] });
+  }
+
+  function saveTool(record: AiToolRecord) {
+    const savedRecord = { ...record, updatedAt: new Date().toISOString() };
+    const tools = data.aiTools.some((tool) => tool.id === savedRecord.id)
+      ? data.aiTools.map((tool) => tool.id === savedRecord.id ? savedRecord : tool)
+      : [...data.aiTools, savedRecord];
+    let resetSchedules = data.resetSchedules.filter((entry) => entry.aiToolId !== savedRecord.id);
+    if (savedRecord.resetDate && savedRecord.resetType) {
+      const previous = data.resetSchedules.find((entry) => entry.aiToolId === savedRecord.id);
+      resetSchedules = [...resetSchedules, {
+        ...(previous ?? blankReset(savedRecord)),
+        aiToolId: savedRecord.id,
+        resetType: savedRecord.resetType,
+        resetDate: savedRecord.resetDate,
+        resetTime: savedRecord.resetTime,
+        timezone: savedRecord.timezone || "Asia/Kolkata",
+        updatedAt: new Date().toISOString(),
+      }];
+    }
+    void persist({ ...data, aiTools: tools, resetSchedules });
+  }
+
+  function saveProject(record: DevProject, aiToolIds: string[], resourceIds: string[]) {
+    const savedRecord = { ...record, updatedAt: new Date().toISOString() };
+    const projects = data.projects.some((item) => item.id === savedRecord.id)
+      ? data.projects.map((item) => item.id === savedRecord.id ? savedRecord : item)
+      : [...data.projects, savedRecord];
+    const projectAiToolLinks = [
+      ...data.projectAiToolLinks.filter((link) => link.projectId !== savedRecord.id),
+      ...aiToolIds.map((aiToolId) => ({ projectId: savedRecord.id, aiToolId })),
+    ];
+    const projectResourceLinks = [
+      ...data.projectResourceLinks.filter((link) => link.projectId !== savedRecord.id),
+      ...resourceIds.map((resourceId) => ({ projectId: savedRecord.id, resourceId, relationship: "" })),
+    ];
+    void persist({ ...data, projects, projectAiToolLinks, projectResourceLinks });
+  }
+
+  function saveResource(record: DevResource, projectIds: string[]) {
+    const savedRecord = { ...record, updatedAt: new Date().toISOString() };
+    const resources = data.resources.some((item) => item.id === savedRecord.id)
+      ? data.resources.map((item) => item.id === savedRecord.id ? savedRecord : item)
+      : [...data.resources, savedRecord];
+    const projectResourceLinks = [
+      ...data.projectResourceLinks.filter((link) => link.resourceId !== savedRecord.id),
+      ...projectIds.map((projectId) => ({ projectId, resourceId: savedRecord.id, relationship: "" })),
+    ];
+    void persist({ ...data, resources, projectResourceLinks });
+  }
+
+  function saveUsage(record: AiUsageRecord) {
+    const tool = data.aiTools.find((item) => item.id === record.aiToolId);
+    if (!tool) return;
+    const updatedTool = {
+      ...tool,
+      consumedAmount: record.consumedAmount,
+      usageLimit: record.limitAmount ?? tool.usageLimit,
+      remainingAmount: record.remainingAmount,
+      updatedAt: new Date().toISOString(),
+    };
+    void persist({
+      ...data,
+      usage: [record, ...data.usage],
+      aiTools: data.aiTools.map((item) => item.id === tool.id ? updatedTool : item),
+    });
+  }
+
+  function deleteRecord(ref: RecordRef) {
+    const label = ref.kind === "tool" ? data.aiTools.find((item) => item.id === ref.id)?.provider
+      : ref.kind === "project" ? data.projects.find((item) => item.id === ref.id)?.name
+        : data.resources.find((item) => item.id === ref.id)?.provider;
+    if (!window.confirm(`Delete "${label ?? "this record"}" and its linked records?`)) return;
+    if (ref.kind === "tool") {
+      void persist({
+        ...data,
+        aiTools: data.aiTools.filter((item) => item.id !== ref.id),
+        usage: data.usage.filter((item) => item.aiToolId !== ref.id),
+        resetSchedules: data.resetSchedules.filter((item) => item.aiToolId !== ref.id),
+        projectAiToolLinks: data.projectAiToolLinks.filter((item) => item.aiToolId !== ref.id),
+      });
+    } else if (ref.kind === "project") {
+      void persist({
+        ...data,
+        projects: data.projects.filter((item) => item.id !== ref.id),
+        projectAiToolLinks: data.projectAiToolLinks.filter((item) => item.projectId !== ref.id),
+        projectResourceLinks: data.projectResourceLinks.filter((item) => item.projectId !== ref.id),
+      });
+    } else {
+      void persist({
+        ...data,
+        resources: data.resources.filter((item) => item.id !== ref.id),
+        projectResourceLinks: data.projectResourceLinks.filter((item) => item.resourceId !== ref.id),
+      });
+    }
+    setDetails(null);
+  }
+
+  const selectedDetails = details?.kind === "tool" ? data.aiTools.find((item) => item.id === details.id)
+    : details?.kind === "project" ? data.projects.find((item) => item.id === details.id)
+      : details?.kind === "resource" ? data.resources.find((item) => item.id === details.id) : undefined;
+
+  return <div className="ai-registry-page">
+    <header className="ai-registry-heading">
+      <div>
+        <p className="ai-registry-eyebrow">Data &amp; Tools</p>
+        <h1 className="page-title">AI Tools &amp; Development</h1>
+        <p className="page-subtitle">A compact map of providers, projects, repositories, databases, and deployments.</p>
+      </div>
+      <div className="ai-registry-heading-actions">
+        <Button type="button" variant="outline" onClick={() => void reload()} disabled={loading || saving}>Refresh</Button>
+        <Button type="button" onClick={() => openNew(tab === "Projects" ? "project" : tab === "Resources" ? "resource" : "tool")} disabled={loading || saving}>
+          <Plus size={15} />Add {tab === "Projects" ? "project" : tab === "Resources" ? "resource" : "AI tool"}
+        </Button>
+      </div>
+    </header>
+
+    {error && <div className="alert alert-error" role="alert">{error}</div>}
+    {notice && <div className="alert alert-success" role="status">{notice}</div>}
+
+    <nav className="ai-registry-tabs" aria-label="AI Tools & Development sections">
+      {TABS.map((item) => <button key={item} type="button" className={tab === item ? "active" : ""}
+        aria-current={tab === item ? "page" : undefined} onClick={() => setTab(item)}>{item}</button>)}
+    </nav>
+
+    <div className="ai-registry-toolbar">
+      <div className="search-wrap"><Search size={15} /><Input aria-label="Search AI tools and development records" placeholder="Search providers, projects, accounts, resources..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+      <span>{data.aiTools.length} providers · {data.projects.length} projects · {data.resources.length} resources</span>
+    </div>
+
+    {loading ? <Card><p className="section-description">Loading saved registry records…</p></Card> : <>
+      {tab === "Overview" && <div className="ai-registry-overview">
+        <div className="ai-registry-summary">
+          <Card><span>AI providers</span><strong>{data.aiTools.length}</strong></Card>
+          <Card><span>Projects</span><strong>{data.projects.length}</strong></Card>
+          <Card><span>Linked resources</span><strong>{data.resources.length}</strong></Card>
+          <Card><span>Upcoming resets</span><strong>{data.resetSchedules.filter((entry) => entry.enabled && entry.resetDate >= new Date().toISOString().slice(0, 10)).length}</strong></Card>
+        </div>
+        <section>
+          <div className="ai-registry-section-title"><div><h2>Provider → project → environment</h2><p>Open any row for details and edit its saved information.</p></div></div>
+          {visibleTools.length ? <div className="ai-registry-tree">{visibleTools.map((tool) => {
+            const toolMatches = matches([tool.provider, tool.plan, tool.accountIdentifier, tool.notes]);
+            const toolProjects = projectsForTool(tool.id).filter((project) =>
+              toolMatches || matches([project.name, project.description, project.status]) ||
+              resourcesForProject(project.id).some((resource) => matches([
+                resource.resourceType, resource.provider, resource.projectName,
+                resource.account, resource.repositoryUrl, resource.deploymentUrl, resource.environment,
+              ])));
+            const expanded = expandedTools.has(tool.id);
+            return <Card className="ai-registry-tree-card" key={tool.id}>
+              <div className="ai-registry-tree-row ai-registry-tool-row">
+                <button className="ai-registry-expand" type="button" aria-label={`${expanded ? "Collapse" : "Expand"} ${tool.provider}`} aria-expanded={expanded}
+                  onClick={() => setExpandedTools((current) => { const next = new Set(current); expanded ? next.delete(tool.id) : next.add(tool.id); return next; })}>
+                  {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                </button>
+                <WandSparkles size={16} className="ai-registry-tree-icon" />
+                <button className="ai-registry-record-name" type="button" onClick={() => setDetails({ kind: "tool", id: tool.id })}>
+                  <strong>{tool.provider}</strong><span>{[tool.plan, tool.accountIdentifier].filter(Boolean).join(" · ") || "Account and plan not added"}</span>
+                </button>
+                <Badge>{toolProjects.length} {toolProjects.length === 1 ? "project" : "projects"}</Badge>
+                <button className="icon-button" aria-label={`Edit ${tool.provider}`} onClick={() => openEditor({ kind: "tool", id: tool.id })}><Pencil size={14} /></button>
+              </div>
+              {expanded && <div className="ai-registry-tree-children">{toolProjects.map((project) => {
+                const projectMatches = matches([project.name, project.description, project.status]);
+                const linkedResources = resourcesForProject(project.id).filter((resource) =>
+                  toolMatches || projectMatches || matches([
+                    resource.provider, resource.projectName, resource.repositoryUrl, resource.environment,
+                  ]));
+                return <div className="ai-registry-tree-project" key={project.id}>
+                  <div className="ai-registry-tree-row">
+                    <Layers3 size={15} className="ai-registry-tree-icon" />
+                    <button className="ai-registry-record-name" type="button" onClick={() => setDetails({ kind: "project", id: project.id })}>
+                      <strong>{project.name}</strong><span>{project.status}{project.description ? ` · ${project.description}` : ""}</span>
+                    </button>
+                    <span className="ai-registry-tree-count">{linkedResources.length} linked</span>
+                    <button className="icon-button" aria-label={`Edit ${project.name}`} onClick={() => openEditor({ kind: "project", id: project.id })}><Pencil size={14} /></button>
+                  </div>
+                  {linkedResources.length > 0 && <div className="ai-registry-resource-chips">{linkedResources.map((resource) =>
+                    <button type="button" className="ai-registry-resource-chip" key={resource.id} onClick={() => setDetails({ kind: "resource", id: resource.id })}>
+                      {resourceIcon(resource.resourceType)}<span>{resource.provider}</span><small>{resource.projectName || resource.environment || resource.repositoryOwner || "Resource"}</small>
+                    </button>)}</div>}
+                </div>;
+              })}{toolProjects.length === 0 && <p className="ai-registry-tree-empty">No linked projects. Add a project and connect this provider.</p>}</div>}
+            </Card>;
+          })}</div> : <Card><EmptyState icon={<WandSparkles size={18} />} title={data.aiTools.length ? "No matching providers" : "Start with an AI provider"} description={data.aiTools.length ? "Try another search." : "Add a provider, then connect it to projects, Git repositories, databases, or hosting environments."} /></Card>}
+        </section>
+        <section className="ai-registry-upcoming">
+          <div className="ai-registry-section-title"><div><h2>Upcoming reset dates</h2><p>Dates are shown as entered; no provider usage is fetched automatically.</p></div></div>
+          {data.resetSchedules.filter((entry) => entry.enabled && entry.resetDate >= new Date().toISOString().slice(0, 10))
+            .sort((a, b) => a.resetDate.localeCompare(b.resetDate)).slice(0, 6).map((entry) => {
+              const provider = data.aiTools.find((tool) => tool.id === entry.aiToolId);
+              return <button type="button" className="ai-registry-reset-row" key={entry.id} onClick={() => provider && setDetails({ kind: "tool", id: provider.id })}>
+                <Bell size={14} /><strong>{provider?.provider ?? "Provider"}</strong><span>{entry.resetType}</span><time>{entry.resetDate}{entry.resetTime ? ` · ${entry.resetTime}` : ""}</time>
+              </button>;
+            })}
+          {data.resetSchedules.filter((entry) => entry.enabled && entry.resetDate >= new Date().toISOString().slice(0, 10)).length === 0 &&
+            <Card><p className="section-description">No upcoming resets are recorded.</p></Card>}
+        </section>
+      </div>}
+
+      {tab === "AI Tools & Usage" && <section className="ai-registry-section">
+        <div className="ai-registry-section-title"><div><h2>Providers and usage</h2><p>Manual entries are always available. Provider API synchronization is not enabled.</p></div></div>
+        {visibleTools.length ? <Card className="ai-registry-table-card"><table className="data-table mobile-card-table">
+          <thead><tr><th>Provider / account</th><th>Plan</th><th>Consumed</th><th>Limit / remaining</th><th>Next reset</th><th>Renewal</th><th>Actions</th></tr></thead>
+          <tbody>{visibleTools.map((tool) => {
+            const latest = usageForTool(tool.id)[0];
+            const reset = data.resetSchedules.find((entry) => entry.aiToolId === tool.id && entry.enabled);
+            return <tr key={tool.id}>
+              <td data-label="Provider / account"><button type="button" className="ai-registry-table-link" onClick={() => setDetails({ kind: "tool", id: tool.id })}>{tool.provider}</button><small>{tool.accountIdentifier || "Account not set"}</small></td>
+              <td data-label="Plan">{tool.plan || "—"}</td>
+              <td data-label="Consumed">{latest?.consumedAmount ?? tool.consumedAmount ?? "—"} <small>{latest?.source === "api-verified" ? "API verified" : latest ? "Manual" : ""}</small></td>
+              <td data-label="Limit / remaining">{latest?.limitAmount ?? tool.usageLimit ?? "—"} / {latest?.remainingAmount ?? tool.remainingAmount ?? "—"}</td>
+              <td data-label="Next reset">{reset ? `${reset.resetDate}${reset.resetTime ? ` · ${reset.resetTime}` : ""}` : "Not recorded"}</td>
+              <td data-label="Renewal">{tool.renewalDate || "—"}</td>
+              <td data-label="Actions"><div className="table-actions">
+                <button className="icon-button" aria-label={`Add manual usage for ${tool.provider}`} title="Add manual usage" onClick={() => setEditor({ kind: "usage", tool })}><Activity size={14} /></button>
+                <button className="icon-button" aria-label={`Edit ${tool.provider}`} onClick={() => openEditor({ kind: "tool", id: tool.id })}><Pencil size={14} /></button>
+              </div></td>
+            </tr>;
+          })}</tbody>
+        </table></Card> : <Card><EmptyState icon={<Activity size={18} />} title="No AI providers saved" description="Add an AI tool to keep account, plan, usage, and reset details together." /></Card>}
+        {data.usage.length > 0 && <div className="ai-registry-section-title"><div><h2>Recent usage entries</h2><p>Usage data is labeled manual or API-verified.</p></div></div>}
+        {data.usage.length > 0 && <Card className="ai-registry-table-card"><table className="data-table mobile-card-table">
+          <thead><tr><th>Provider</th><th>Recorded</th><th>Consumed</th><th>Limit</th><th>Remaining</th><th>Source</th></tr></thead>
+          <tbody>{data.usage.filter((entry) => {
+            const tool = data.aiTools.find((item) => item.id === entry.aiToolId);
+            return matches([tool?.provider, entry.notes]);
+          }).slice(0, 30).map((entry) => <tr key={entry.id}>
+            <td data-label="Provider">{data.aiTools.find((item) => item.id === entry.aiToolId)?.provider ?? "Provider"}</td>
+            <td data-label="Recorded">{new Date(entry.measuredAt).toLocaleString()}</td>
+            <td data-label="Consumed">{entry.consumedAmount}</td><td data-label="Limit">{entry.limitAmount ?? "—"}</td>
+            <td data-label="Remaining">{entry.remainingAmount ?? "—"}</td><td data-label="Source"><Badge tone={entry.source === "api-verified" ? "green" : "neutral"}>{entry.source === "manual" ? "Manual" : "API verified"}</Badge></td>
+          </tr>)}</tbody>
+        </table></Card>}
+      </section>}
+
+      {tab === "Projects" && <section className="ai-registry-section">
+        <div className="ai-registry-section-title"><div><h2>Development projects</h2><p>Each project can link to multiple AI providers and infrastructure resources.</p></div></div>
+        {visibleProjects.length ? <Card className="ai-registry-table-card"><table className="data-table mobile-card-table">
+          <thead><tr><th>Project</th><th>Status</th><th>AI tools</th><th>Resources</th><th>Project URL</th><th>Actions</th></tr></thead>
+          <tbody>{visibleProjects.map((project) => {
+            const tools = data.projectAiToolLinks.filter((link) => link.projectId === project.id).map((link) => data.aiTools.find((tool) => tool.id === link.aiToolId)?.provider).filter(Boolean);
+            const resources = resourcesForProject(project.id);
+            return <tr key={project.id}>
+              <td data-label="Project"><button type="button" className="ai-registry-table-link" onClick={() => setDetails({ kind: "project", id: project.id })}>{project.name}</button><small>{project.description || "No description"}</small></td>
+              <td data-label="Status"><Badge>{project.status}</Badge></td><td data-label="AI tools">{tools.join(", ") || "—"}</td>
+              <td data-label="Resources">{resources.length ? resources.map((item) => item.provider).join(", ") : "—"}</td>
+              <td data-label="Project URL">{project.projectUrl ? <button className="ai-registry-open-link" onClick={() => openExternal(project.projectUrl)}><ExternalLink size={13} />Open</button> : "—"}</td>
+              <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit ${project.name}`} onClick={() => openEditor({ kind: "project", id: project.id })}><Pencil size={14} /></button></div></td>
+            </tr>;
+          })}</tbody>
+        </table></Card> : <Card><EmptyState icon={<Code2 size={18} />} title="No projects saved" description="Add a project and link it to AI providers, repositories, databases, and hosting." /></Card>}
+      </section>}
+
+      {tab === "Resources" && <section className="ai-registry-section">
+        <div className="ai-registry-section-title"><div><h2>Repositories and environments</h2><p>Store links and non-secret configuration references. Do not enter credentials or API keys.</p></div></div>
+        {visibleResources.length ? <Card className="ai-registry-table-card"><table className="data-table mobile-card-table">
+          <thead><tr><th>Type</th><th>Provider / account</th><th>Project</th><th>Environment</th><th>URL</th><th>Actions</th></tr></thead>
+          <tbody>{visibleResources.map((resource) => {
+            const linkedProjects = data.projectResourceLinks.filter((link) => link.resourceId === resource.id).map((link) => data.projects.find((project) => project.id === link.projectId)?.name).filter(Boolean);
+            const href = resource.resourceType === "Git repository" ? resource.repositoryUrl : resource.deploymentUrl;
+            return <tr key={resource.id}>
+              <td data-label="Type"><span className="ai-registry-resource-type">{resourceIcon(resource.resourceType)}{resource.resourceType}</span></td>
+              <td data-label="Provider / account"><button type="button" className="ai-registry-table-link" onClick={() => setDetails({ kind: "resource", id: resource.id })}>{resource.provider}</button><small>{resource.account || resource.repositoryOwner || "Account not set"}</small></td>
+              <td data-label="Project">{resource.projectName || linkedProjects.join(", ") || "—"}</td>
+              <td data-label="Environment">{resource.environment || resource.connectionStatus || "—"}</td>
+              <td data-label="URL">{href ? <button className="ai-registry-open-link" onClick={() => openExternal(href)}><ExternalLink size={13} />Open</button> : "—"}</td>
+              <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit ${resource.provider}`} onClick={() => openEditor({ kind: "resource", id: resource.id })}><Pencil size={14} /></button></div></td>
+            </tr>;
+          })}</tbody>
+        </table></Card> : <Card><EmptyState icon={<Boxes size={18} />} title="No resources saved" description="Add a Git repository, database, hosting environment, or another project resource." /></Card>}
+      </section>}
+    </>}
+
+    {editor?.kind === "tool" && <ToolEditor key={editor.record?.id ?? "new-tool"} initial={editor.record}
+      saving={saving} onClose={() => setEditor(null)} onSave={saveTool} />}
+    {editor?.kind === "project" && <ProjectEditor key={editor.record?.id ?? "new-project"} initial={editor.record}
+      tools={data.aiTools} resources={data.resources} aiToolIds={editor.aiToolIds} resourceIds={editor.resourceIds}
+      saving={saving} onClose={() => setEditor(null)} onSave={saveProject} />}
+    {editor?.kind === "resource" && <ResourceEditor key={editor.record?.id ?? "new-resource"} initial={editor.record}
+      projects={data.projects} projectIds={editor.projectIds} saving={saving} onClose={() => setEditor(null)} onSave={saveResource} />}
+    {editor?.kind === "usage" && <UsageEditor key={editor.tool.id} tool={editor.tool} saving={saving}
+      onClose={() => setEditor(null)} onSave={saveUsage} />}
+    {details && selectedDetails && <Modal title="Registry record" wide onClose={() => setDetails(null)}>
+      <RecordDetails reference={details} data={data} onEdit={() => { const target = details; setDetails(null); openEditor(target); }}
+        onOpenRecord={setDetails} onDelete={() => deleteRecord(details)} />
+    </Modal>}
+  </div>;
+}
+
+function CustomFields({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return <Field className="full" label="Additional custom fields (one key=value per line)">
+    <textarea className="field textarea" rows={3} value={value} onChange={(event) => onChange(event.target.value)} placeholder={"deployment=production\nowner=team"} />
+  </Field>;
+}
+
+function SecretNotice() {
+  return <p className="ai-registry-secret-notice"><CircleHelp size={13} />Do not save API keys, passwords, access tokens, or database credentials in notes or custom fields.</p>;
+}
+
+function ToolEditor({ initial, saving, onClose, onSave }: {
+  initial: AiToolRecord | null; saving: boolean; onClose: () => void; onSave: (record: AiToolRecord) => void;
+}) {
+  const [record, setRecord] = useState<AiToolRecord>(() => initial ? { ...initial } : blankTool());
+  const [customText, setCustomText] = useState(() => customFieldsText(initial?.customFields ?? {}));
+  function field<K extends keyof AiToolRecord>(key: K, value: AiToolRecord[K]) {
+    setRecord((current) => ({ ...current, [key]: value }));
+  }
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    onSave({ ...record, customFields: parseCustomFields(customText) });
+  }
+  return <Modal title={initial ? "Edit AI tool" : "Add AI tool"} wide onClose={onClose}>
+    <form className="form-grid ai-registry-form" onSubmit={submit}>
+      <Field label="Provider name"><Input required maxLength={100} autoFocus value={record.provider} onChange={(event) => field("provider", event.target.value)} placeholder="Claude, ChatGPT, Gemini, Copilot…" /></Field>
+      <Field label="Plan"><Input maxLength={100} value={record.plan} onChange={(event) => field("plan", event.target.value)} /></Field>
+      <details className="ai-registry-advanced full"><summary>Advanced details</summary><div className="form-grid">
+        <Field label="Account identifier"><Input maxLength={200} value={record.accountIdentifier} onChange={(event) => field("accountIdentifier", event.target.value)} /></Field>
+        <Field label="Billing amount"><Input type="number" min="0" step="0.01" value={record.billingAmount ?? ""} onChange={(event) => field("billingAmount", event.target.value === "" ? null : Number(event.target.value))} /></Field>
+        <Field label="Billing cycle"><Input maxLength={50} value={record.billingCycle} onChange={(event) => field("billingCycle", event.target.value)} placeholder="Monthly, annual…" /></Field>
+        <Field label="Usage limit"><Input type="number" min="0" step="0.01" value={record.usageLimit ?? ""} onChange={(event) => field("usageLimit", event.target.value === "" ? null : Number(event.target.value))} /></Field>
+        <Field label="Consumed amount"><Input type="number" min="0" step="0.01" value={record.consumedAmount ?? ""} onChange={(event) => field("consumedAmount", event.target.value === "" ? null : Number(event.target.value))} /></Field>
+        <Field label="Remaining amount"><Input type="number" min="0" step="0.01" value={record.remainingAmount ?? ""} onChange={(event) => field("remainingAmount", event.target.value === "" ? null : Number(event.target.value))} /></Field>
+        <Field label="Reset type"><Input maxLength={50} value={record.resetType} onChange={(event) => field("resetType", event.target.value)} placeholder="Daily, weekly, monthly…" /></Field>
+        <Field label="Reset date"><Input type="date" value={record.resetDate ?? ""} onChange={(event) => field("resetDate", event.target.value || null)} /></Field>
+        <Field label="Reset time"><Input type="time" value={record.resetTime} onChange={(event) => field("resetTime", event.target.value)} /></Field>
+        <Field label="Timezone"><Input maxLength={100} value={record.timezone} onChange={(event) => field("timezone", event.target.value)} /></Field>
+        <Field label="Subscription renewal"><Input type="date" value={record.renewalDate ?? ""} onChange={(event) => field("renewalDate", event.target.value || null)} /></Field>
+        <Field className="full" label="Notes"><textarea className="field textarea" rows={3} maxLength={5000} value={record.notes} onChange={(event) => field("notes", event.target.value)} /></Field>
+        <CustomFields value={customText} onChange={setCustomText} /><SecretNotice />
+      </div></details>
+      <div className="modal-actions full"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save AI tool"}</Button></div>
+    </form>
+  </Modal>;
+}
+
+function ProjectEditor({ initial, tools, resources, aiToolIds, resourceIds, saving, onClose, onSave }: {
+  initial: DevProject | null; tools: AiToolRecord[]; resources: DevResource[];
+  aiToolIds: string[]; resourceIds: string[]; saving: boolean; onClose: () => void;
+  onSave: (record: DevProject, aiToolIds: string[], resourceIds: string[]) => void;
+}) {
+  const [record, setRecord] = useState<DevProject>(() => initial ? { ...initial } : blankProject());
+  const [toolIds, setToolIds] = useState(aiToolIds);
+  const [resourceIdsSelected, setResourceIdsSelected] = useState(resourceIds);
+  const [customText, setCustomText] = useState(() => customFieldsText(initial?.customFields ?? {}));
+  function toggle(values: string[], setValues: (value: string[]) => void, id: string) {
+    setValues(values.includes(id) ? values.filter((item) => item !== id) : [...values, id]);
+  }
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    onSave({ ...record, customFields: parseCustomFields(customText) }, toolIds, resourceIdsSelected);
+  }
+  return <Modal title={initial ? "Edit project" : "Add project"} wide onClose={onClose}>
+    <form className="form-grid ai-registry-form" onSubmit={submit}>
+      <Field label="Project name"><Input required maxLength={160} autoFocus value={record.name} onChange={(event) => setRecord((current) => ({ ...current, name: event.target.value }))} /></Field>
+      <Field label="Status"><Select value={record.status} onChange={(event) => setRecord((current) => ({ ...current, status: event.target.value }))}><option>Active</option><option>Planning</option><option>Paused</option><option>Completed</option><option>Archived</option></Select></Field>
+      <Field className="full" label="Description"><textarea className="field textarea" rows={2} maxLength={2000} value={record.description} onChange={(event) => setRecord((current) => ({ ...current, description: event.target.value }))} /></Field>
+      <Field className="full" label="Project URL"><Input type="url" maxLength={2048} value={record.projectUrl} onChange={(event) => setRecord((current) => ({ ...current, projectUrl: event.target.value }))} placeholder="https://" /></Field>
+      <details className="ai-registry-advanced full" open><summary>Linked AI tools and infrastructure</summary><div className="ai-registry-link-selectors">
+        <SelectionList title="AI providers" empty="Add an AI provider first." items={tools.map((tool) => [tool.id, tool.provider, tool.accountIdentifier])} selected={toolIds} onToggle={(id) => toggle(toolIds, setToolIds, id)} />
+        <SelectionList title="Resources / environments" empty="Add a repository, database, or hosting resource first." items={resources.map((resource) => [resource.id, resource.provider, recordLabel(resource)])} selected={resourceIdsSelected} onToggle={(id) => toggle(resourceIdsSelected, setResourceIdsSelected, id)} />
+      </div></details>
+      <details className="ai-registry-advanced full"><summary>Advanced details</summary><div className="form-grid">
+        <Field className="full" label="Notes"><textarea className="field textarea" rows={3} maxLength={5000} value={record.notes} onChange={(event) => setRecord((current) => ({ ...current, notes: event.target.value }))} /></Field>
+        <CustomFields value={customText} onChange={setCustomText} /><SecretNotice />
+      </div></details>
+      <div className="modal-actions full"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save project"}</Button></div>
+    </form>
+  </Modal>;
+}
+
+function SelectionList({ title, empty, items, selected, onToggle }: {
+  title: string; empty: string; items: string[][]; selected: string[]; onToggle: (id: string) => void;
+}) {
+  return <fieldset className="ai-registry-selection">
+    <legend>{title}</legend>
+    {items.length ? items.map(([id, name, detail]) => <label key={id}><input type="checkbox" checked={selected.includes(id)} onChange={() => onToggle(id)} /><span><strong>{name}</strong><small>{detail}</small></span></label>)
+      : <p>{empty}</p>}
+  </fieldset>;
+}
+
+function ResourceEditor({ initial, projects, projectIds, saving, onClose, onSave }: {
+  initial: DevResource | null; projects: DevProject[]; projectIds: string[]; saving: boolean; onClose: () => void;
+  onSave: (record: DevResource, projectIds: string[]) => void;
+}) {
+  const [record, setRecord] = useState<DevResource>(() => initial ? { ...initial } : blankResource());
+  const [linkedProjectIds, setLinkedProjectIds] = useState(projectIds);
+  const [customText, setCustomText] = useState(() => customFieldsText(initial?.customFields ?? {}));
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    onSave({ ...record, customFields: parseCustomFields(customText) }, linkedProjectIds);
+  }
+  const update = (patch: Partial<DevResource>) => setRecord((current) => ({ ...current, ...patch }));
+  return <Modal title={initial ? "Edit resource" : "Add resource"} wide onClose={onClose}>
+    <form className="form-grid ai-registry-form" onSubmit={submit}>
+      <Field label="Resource type"><Select value={record.resourceType} onChange={(event) => update({ resourceType: event.target.value as RegistryResourceType })}>{RESOURCE_TYPES.map((type) => <option key={type}>{type}</option>)}</Select></Field>
+      <Field label="Provider"><Input required maxLength={120} autoFocus value={record.provider} onChange={(event) => update({ provider: event.target.value })} placeholder="GitHub, Supabase, Cloudflare, Vercel…" /></Field>
+      {record.resourceType === "Git repository" && <>
+        <Field className="full" label="Repository URL"><Input type="url" required maxLength={2048} value={record.repositoryUrl} onChange={(event) => update({ repositoryUrl: event.target.value })} placeholder="https://github.com/owner/repository" /></Field>
+        <Field label="Repository owner"><Input maxLength={160} value={record.repositoryOwner} onChange={(event) => update({ repositoryOwner: event.target.value })} /></Field>
+        <Field label="Branch"><Input maxLength={160} value={record.branch} onChange={(event) => update({ branch: event.target.value })} /></Field>
+      </>}
+      {(record.resourceType === "Database" || record.resourceType === "Hosting") && <>
+        <Field label="Provider project name"><Input required maxLength={160} value={record.projectName} onChange={(event) => update({ projectName: event.target.value })} /></Field>
+        <Field label="Account"><Input maxLength={200} value={record.account} onChange={(event) => update({ account: event.target.value })} /></Field>
+      </>}
+      <details className="ai-registry-advanced full" open><summary>Linked projects</summary>
+        <SelectionList title="Development projects" empty="Add a project first." items={projects.map((project) => [project.id, project.name, project.status])} selected={linkedProjectIds}
+          onToggle={(id) => setLinkedProjectIds((current) => current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id])} />
+      </details>
+      <details className="ai-registry-advanced full"><summary>Advanced details</summary><div className="form-grid">
+        <Field label="Project ID"><Input maxLength={200} value={record.projectId} onChange={(event) => update({ projectId: event.target.value })} /></Field>
+        <Field label="Database name"><Input maxLength={160} value={record.databaseName} onChange={(event) => update({ databaseName: event.target.value })} /></Field>
+        <Field label="Region"><Input maxLength={120} value={record.region} onChange={(event) => update({ region: event.target.value })} /></Field>
+        <Field label="Deployment URL"><Input type="url" maxLength={2048} value={record.deploymentUrl} onChange={(event) => update({ deploymentUrl: event.target.value })} placeholder="https://" /></Field>
+        <Field label="Environment"><Input maxLength={80} value={record.environment} onChange={(event) => update({ environment: event.target.value })} placeholder="Production, staging…" /></Field>
+        <Field label="Connection status"><Input maxLength={60} value={record.connectionStatus} onChange={(event) => update({ connectionStatus: event.target.value })} /></Field>
+        <Field label="Account"><Input maxLength={200} value={record.account} onChange={(event) => update({ account: event.target.value })} /></Field>
+        <Field className="full" label="Notes"><textarea className="field textarea" rows={3} maxLength={5000} value={record.notes} onChange={(event) => update({ notes: event.target.value })} /></Field>
+        <CustomFields value={customText} onChange={setCustomText} /><SecretNotice />
+      </div></details>
+      <div className="modal-actions full"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save resource"}</Button></div>
+    </form>
+  </Modal>;
+}
+
+function UsageEditor({ tool, saving, onClose, onSave }: {
+  tool: AiToolRecord; saving: boolean; onClose: () => void; onSave: (record: AiUsageRecord) => void;
+}) {
+  const [record, setRecord] = useState<AiUsageRecord>(() => blankUsage(tool));
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    onSave(record);
+  }
+  return <Modal title={`Manual usage · ${tool.provider}`} onClose={onClose}>
+    <form className="form-grid ai-registry-form" onSubmit={submit}>
+      <Field label="Consumed amount"><Input type="number" min="0" step="0.01" required value={record.consumedAmount} onChange={(event) => setRecord((current) => ({ ...current, consumedAmount: Number(event.target.value) }))} /></Field>
+      <Field label="Usage limit"><Input type="number" min="0" step="0.01" value={record.limitAmount ?? ""} onChange={(event) => setRecord((current) => ({ ...current, limitAmount: event.target.value === "" ? null : Number(event.target.value) }))} /></Field>
+      <Field label="Remaining amount"><Input type="number" min="0" step="0.01" value={record.remainingAmount ?? ""} onChange={(event) => setRecord((current) => ({ ...current, remainingAmount: event.target.value === "" ? null : Number(event.target.value) }))} /></Field>
+      <Field className="full" label="Notes"><textarea className="field textarea" rows={3} maxLength={2000} value={record.notes} onChange={(event) => setRecord((current) => ({ ...current, notes: event.target.value }))} /></Field>
+      <div className="ai-registry-manual-note full"><Activity size={14} />This entry will be saved as manual. No provider API is contacted.</div>
+      <div className="modal-actions full"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save usage"}</Button></div>
+    </form>
+  </Modal>;
+}
+
+function RecordDetails({ reference, data, onEdit, onOpenRecord, onDelete }: {
+  reference: RecordRef; data: AiToolsRegistryData; onEdit: () => void;
+  onOpenRecord: (reference: RecordRef) => void; onDelete: () => void;
+}) {
+  let title = "";
+  let facts: Array<[string, string]> = [];
+  let links: Array<{ label: string; id: string; kind: RecordRef["kind"] }> = [];
+  if (reference.kind === "tool") {
+    const tool = data.aiTools.find((item) => item.id === reference.id);
+    if (tool) {
+      title = tool.provider;
+      facts = [["Plan", tool.plan], ["Account", tool.accountIdentifier], ["Billing", [tool.billingAmount, tool.billingCycle].filter((value) => value !== null && value !== "").join(" · ")],
+        ["Usage", [tool.consumedAmount, tool.usageLimit, tool.remainingAmount].filter((value) => value !== null).join(" / ")],
+        ["Reset", [tool.resetType, tool.resetDate, tool.resetTime, tool.timezone].filter(Boolean).join(" · ")],
+        ["Renewal", tool.renewalDate ?? ""], ["Notes", tool.notes],
+        ["Custom fields", Object.entries(tool.customFields).map(([key, value]) => `${key}: ${value}`).join("\n")]];
+      links = data.projectAiToolLinks.filter((link) => link.aiToolId === tool.id)
+        .map((link) => data.projects.find((project) => project.id === link.projectId))
+        .filter((project): project is DevProject => Boolean(project))
+        .map((project) => ({ label: project.name, id: project.id, kind: "project" }));
+    }
+  } else if (reference.kind === "project") {
+    const project = data.projects.find((item) => item.id === reference.id);
+    if (project) {
+      title = project.name;
+      facts = [["Status", project.status], ["Description", project.description], ["Project URL", project.projectUrl], ["Notes", project.notes],
+        ["Custom fields", Object.entries(project.customFields).map(([key, value]) => `${key}: ${value}`).join("\n")]];
+      links = [
+        ...data.projectAiToolLinks.filter((link) => link.projectId === project.id)
+          .map((link) => data.aiTools.find((tool) => tool.id === link.aiToolId))
+          .filter((tool): tool is AiToolRecord => Boolean(tool)).map((tool) => ({ label: tool.provider, id: tool.id, kind: "tool" as const })),
+        ...data.projectResourceLinks.filter((link) => link.projectId === project.id)
+          .map((link) => data.resources.find((resource) => resource.id === link.resourceId))
+          .filter((resource): resource is DevResource => Boolean(resource))
+          .map((resource) => ({ label: `${resource.provider} · ${recordLabel(resource)}`, id: resource.id, kind: "resource" as const })),
+      ];
+    }
+  } else {
+    const resource = data.resources.find((item) => item.id === reference.id);
+    if (resource) {
+      title = resource.provider;
+      facts = [["Type", resource.resourceType], ["Project", resource.projectName], ["Account", resource.account],
+        ["Project ID", resource.projectId], ["Repository URL", resource.repositoryUrl], ["Owner / branch", [resource.repositoryOwner, resource.branch].filter(Boolean).join(" · ")],
+        ["Database", [resource.databaseName, resource.region].filter(Boolean).join(" · ")],
+        ["Environment", resource.environment], ["Connection status", resource.connectionStatus],
+        ["Deployment URL", resource.deploymentUrl], ["Notes", resource.notes],
+        ["Custom fields", Object.entries(resource.customFields).map(([key, value]) => `${key}: ${value}`).join("\n")]];
+      links = data.projectResourceLinks.filter((link) => link.resourceId === resource.id)
+        .map((link) => data.projects.find((project) => project.id === link.projectId))
+        .filter((project): project is DevProject => Boolean(project))
+        .map((project) => ({ label: project.name, id: project.id, kind: "project" }));
+    }
+  }
+  const filteredFacts = facts.filter(([, value]) => value.trim());
+  return <div className="ai-registry-details">
+    <h3>{title}</h3>
+    <dl>{filteredFacts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{label.endsWith("URL") && value
+      ? <button type="button" className="ai-registry-detail-url" onClick={() => openExternal(value)}><ExternalLink size={12} />{value}</button>
+      : value}</dd></div>)}</dl>
+    {links.length > 0 && <div className="ai-registry-detail-links"><h4>Linked records</h4>{links.map((link) =>
+      <button type="button" key={`${link.kind}:${link.id}`} onClick={() => onOpenRecord({ kind: link.kind, id: link.id })}>
+        <Layers3 size={13} />{link.label}<ChevronRight size={13} />
+      </button>)}</div>}
+    <SecretNotice />
+    <div className="modal-actions">
+      <Button type="button" variant="danger" onClick={onDelete}><Trash2 size={14} />Delete</Button>
+      <Button type="button" variant="outline" onClick={onEdit}><Pencil size={14} />Edit</Button>
+    </div>
+  </div>;
+}
