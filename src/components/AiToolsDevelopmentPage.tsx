@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Activity, Bell, Boxes, ChevronDown, ChevronRight, CircleHelp, Cloud, Code2, Copy, Database, ExternalLink, GitBranch, Layers3, Pencil, Plus, Search, Trash2, WandSparkles } from "lucide-react";
-import { Badge, Button, Card, EmptyState, Field, Input, Modal, Select } from "./ui";
+import { useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { Activity, Bell, Boxes, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Cloud, Code2, Copy, Database, ExternalLink, GitBranch, Layers3, Pencil, PencilLine, Plus, Search, Trash2, WandSparkles, X } from "lucide-react";
+import { Badge, Button, Card, EmptyState, Field, Input, Modal, ScreenViewPreferencesContext, Select, useSavedScreenView } from "./ui";
 import {
   emptyAiToolsRegistry,
   type AiResetSchedule,
@@ -16,9 +16,20 @@ import "./AiToolsDevelopmentPage.css";
 
 type RegistryTab = "Overview" | "AI Tools & Usage" | "Projects" | "Resources";
 type RecordRef = { kind: "tool" | "project" | "resource"; id: string };
-type ToolSort = "next-reset-soonest" | "next-reset-latest" | "recently-updated" | "provider-az" | "provider-za";
+type ToolSort = "next-reset-soonest" | "next-reset-latest" | "recently-updated" |
+  "provider-az" | "provider-za" | "plan-az" | "plan-za" | "consumed-low" | "consumed-high" |
+  "limit-low" | "limit-high" | "remaining-low" | "remaining-high" | "renewal-soonest" | "renewal-latest";
 type ProjectSort = "recently-updated" | "project-az" | "project-za";
 type ResourceSort = "recently-updated" | "provider-az" | "provider-za" | "type";
+type ToolGroupBy = "none" | "provider" | "plan" | "account" | "reset-type";
+type ResetDraft = { resetType: string; resetDate: string; resetTime: string };
+type AiToolsViewSettings = {
+  toolSort: ToolSort;
+  projectSort: ProjectSort;
+  resourceSort: ResourceSort;
+  groupBy: ToolGroupBy;
+  hideLimitRemaining: string;
+};
 type EditorState =
   | { kind: "tool"; record: AiToolRecord | null; isCopy?: boolean }
   | { kind: "project"; record: DevProject | null; aiToolIds: string[]; resourceIds: string[]; isCopy?: boolean }
@@ -33,6 +44,16 @@ const TOOL_SORT_OPTIONS: Array<{ value: ToolSort; label: string }> = [
   { value: "recently-updated", label: "Recently updated" },
   { value: "provider-az", label: "Provider (A–Z)" },
   { value: "provider-za", label: "Provider (Z–A)" },
+  { value: "plan-az", label: "Plan (A–Z)" },
+  { value: "plan-za", label: "Plan (Z–A)" },
+  { value: "consumed-high", label: "Consumed (high to low)" },
+  { value: "consumed-low", label: "Consumed (low to high)" },
+  { value: "limit-high", label: "Limit (high to low)" },
+  { value: "limit-low", label: "Limit (low to high)" },
+  { value: "remaining-high", label: "Remaining (high to low)" },
+  { value: "remaining-low", label: "Remaining (low to high)" },
+  { value: "renewal-soonest", label: "Renewal (soonest)" },
+  { value: "renewal-latest", label: "Renewal (latest)" },
 ];
 const PROJECT_SORT_OPTIONS: Array<{ value: ProjectSort; label: string }> = [
   { value: "recently-updated", label: "Recently updated" },
@@ -44,6 +65,13 @@ const RESOURCE_SORT_OPTIONS: Array<{ value: ResourceSort; label: string }> = [
   { value: "provider-az", label: "Provider (A–Z)" },
   { value: "provider-za", label: "Provider (Z–A)" },
   { value: "type", label: "Resource type" },
+];
+const TOOL_GROUP_OPTIONS: Array<{ value: ToolGroupBy; label: string }> = [
+  { value: "none", label: "No grouping" },
+  { value: "provider", label: "Provider" },
+  { value: "plan", label: "Plan" },
+  { value: "account", label: "Account" },
+  { value: "reset-type", label: "Reset type" },
 ];
 const IST_TIME_ZONE = "Asia/Kolkata";
 const IST_TIME_ZONE_LABEL = "Indian Standard Time (IST)";
@@ -115,6 +143,48 @@ function resetSortKey(schedules: AiResetSchedule[], toolId: string) {
   return reset ? `${reset.resetDate}T${reset.resetTime || "23:59:59"}` : null;
 }
 
+function compareNullableNumbers(first: number | null, second: number | null, descending: boolean) {
+  if (first === null) return second === null ? 0 : 1;
+  if (second === null) return -1;
+  return descending ? second - first : first - second;
+}
+
+function compareNullableDates(first: string | null, second: string | null, descending: boolean) {
+  if (!first) return second ? 1 : 0;
+  if (!second) return -1;
+  const comparison = first.localeCompare(second);
+  return descending ? -comparison : comparison;
+}
+
+function resetPeriodMilliseconds(resetType: string) {
+  const normalized = resetType.trim().toLocaleLowerCase();
+  if (normalized.includes("daily") || normalized === "day") return 24 * 60 * 60 * 1000;
+  if (normalized.includes("weekly") || normalized === "week") return 7 * 24 * 60 * 60 * 1000;
+  if (normalized.includes("monthly") || normalized === "month") return 30 * 24 * 60 * 60 * 1000;
+  if (normalized.includes("quarterly") || normalized === "quarter") return 90 * 24 * 60 * 60 * 1000;
+  if (normalized.includes("annual") || normalized.includes("year")) return 365 * 24 * 60 * 60 * 1000;
+  return null;
+}
+
+function resetCountdown(reset: AiResetSchedule, now: number) {
+  const rawTime = reset.resetTime.slice(0, 8);
+  const time = /^\d{2}:\d{2}$/.test(rawTime) ? `${rawTime}:00`
+    : /^\d{2}:\d{2}:\d{2}$/.test(rawTime) ? rawTime : "23:59:59";
+  const target = Date.parse(`${reset.resetDate}T${time}+05:30`);
+  if (!Number.isFinite(target)) return { label: "Not available", progress: null };
+  const remaining = target - now;
+  if (remaining <= 0) return { label: "Reset time reached", progress: 100 };
+  const totalMinutes = Math.ceil(remaining / 60000);
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+  const label = days ? `${days}d ${hours}h remaining`
+    : hours ? `${hours}h ${minutes}m remaining` : `${minutes}m remaining`;
+  const period = resetPeriodMilliseconds(reset.resetType);
+  const progress = period ? Math.max(0, Math.min(100, ((period - remaining) / period) * 100)) : null;
+  return { label, progress };
+}
+
 function resourceIcon(type: RegistryResourceType): ReactNode {
   if (type === "Git repository") return <GitBranch size={14} />;
   if (type === "Database") return <Database size={14} />;
@@ -137,17 +207,61 @@ export function AiToolsDevelopmentPage() {
   const [data, setData] = useState<AiToolsRegistryData>(() => emptyAiToolsRegistry());
   const [revision, setRevision] = useState("");
   const [tab, setTab] = useState<RegistryTab>("AI Tools & Usage");
+  const savedView = useSavedScreenView("ai-tools-development");
+  const { save: saveScreenView } = useContext(ScreenViewPreferencesContext);
   const [search, setSearch] = useState("");
-  const [toolSort, setToolSort] = useState<ToolSort>("next-reset-soonest");
-  const [projectSort, setProjectSort] = useState<ProjectSort>("recently-updated");
-  const [resourceSort, setResourceSort] = useState<ResourceSort>("recently-updated");
+  const [toolSort, setToolSort] = useState<ToolSort>(() =>
+    TOOL_SORT_OPTIONS.find((option) => option.value === savedView.toolSort)?.value ?? "next-reset-soonest");
+  const [projectSort, setProjectSort] = useState<ProjectSort>(() =>
+    PROJECT_SORT_OPTIONS.find((option) => option.value === savedView.projectSort)?.value ?? "recently-updated");
+  const [resourceSort, setResourceSort] = useState<ResourceSort>(() =>
+    RESOURCE_SORT_OPTIONS.find((option) => option.value === savedView.resourceSort)?.value ?? "recently-updated");
+  const [groupBy, setGroupBy] = useState<ToolGroupBy>(() =>
+    TOOL_GROUP_OPTIONS.find((option) => option.value === savedView.groupBy)?.value ?? "none");
+  const [hideLimitRemaining, setHideLimitRemaining] = useState(savedView.hideLimitRemaining === "true");
   const [expandedTools, setExpandedTools] = useState<Set<string>>(new Set());
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [details, setDetails] = useState<RecordRef | null>(null);
+  const [inlineResetToolId, setInlineResetToolId] = useState<string | null>(null);
+  const [inlineResetDraft, setInlineResetDraft] = useState<ResetDraft | null>(null);
+  const [quickResetTool, setQuickResetTool] = useState<AiToolRecord | null>(null);
+  const [clockNow, setClockNow] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    const savedToolSort = TOOL_SORT_OPTIONS.find((option) => option.value === savedView.toolSort);
+    const savedProjectSort = PROJECT_SORT_OPTIONS.find((option) => option.value === savedView.projectSort);
+    const savedResourceSort = RESOURCE_SORT_OPTIONS.find((option) => option.value === savedView.resourceSort);
+    const savedGroupBy = TOOL_GROUP_OPTIONS.find((option) => option.value === savedView.groupBy);
+    if (savedToolSort) setToolSort(savedToolSort.value);
+    if (savedProjectSort) setProjectSort(savedProjectSort.value);
+    if (savedResourceSort) setResourceSort(savedResourceSort.value);
+    if (savedGroupBy) setGroupBy(savedGroupBy.value);
+    if (savedView.hideLimitRemaining !== undefined) setHideLimitRemaining(savedView.hideLimitRemaining === "true");
+  }, [savedView]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setClockNow(Date.now()), 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  function saveViewSettings(patch: Partial<AiToolsViewSettings>) {
+    const settings: AiToolsViewSettings = {
+      toolSort,
+      projectSort,
+      resourceSort,
+      groupBy,
+      hideLimitRemaining: hideLimitRemaining ? "true" : "false",
+      ...patch,
+    };
+    setError("");
+    void saveScreenView("ai-tools-development", settings).catch((caught: unknown) => {
+      setError(caught instanceof Error ? caught.message : "Could not save this screen's view preferences.");
+    });
+  }
 
   async function reload() {
     setLoading(true);
@@ -166,8 +280,8 @@ export function AiToolsDevelopmentPage() {
 
   useEffect(() => { void reload(); }, []);
 
-  async function persist(next: AiToolsRegistryData) {
-    if (saving) return;
+  async function persist(next: AiToolsRegistryData): Promise<boolean> {
+    if (saving) return false;
     setSaving(true);
     setError("");
     setNotice("");
@@ -177,8 +291,10 @@ export function AiToolsDevelopmentPage() {
       setRevision(nextRevision);
       setEditor(null);
       setNotice("Registry changes saved to Supabase.");
+      return true;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not save the registry.");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -199,16 +315,57 @@ export function AiToolsDevelopmentPage() {
           resource.account, resource.repositoryUrl, resource.deploymentUrl, resource.environment]) : false;
       });
     })), [data.aiTools, data.projects, data.resources, data.projectAiToolLinks, data.projectResourceLinks, normalizedSearch]);
+  const latestUsageByTool = useMemo(() => {
+    const latest = new Map<string, AiUsageRecord>();
+    for (const entry of data.usage) {
+      const current = latest.get(entry.aiToolId);
+      if (!current || entry.measuredAt > current.measuredAt) latest.set(entry.aiToolId, entry);
+    }
+    return latest;
+  }, [data.usage]);
   const sortedVisibleTools = useMemo(() => [...visibleTools].sort((a, b) => {
       if (toolSort === "recently-updated") return b.updatedAt.localeCompare(a.updatedAt);
       if (toolSort === "provider-az") return a.provider.localeCompare(b.provider);
       if (toolSort === "provider-za") return b.provider.localeCompare(a.provider);
+      if (toolSort === "plan-az") return a.plan.localeCompare(b.plan) || a.provider.localeCompare(b.provider);
+      if (toolSort === "plan-za") return b.plan.localeCompare(a.plan) || a.provider.localeCompare(b.provider);
+      const aUsage = latestUsageByTool.get(a.id);
+      const bUsage = latestUsageByTool.get(b.id);
+      if (toolSort === "consumed-low" || toolSort === "consumed-high") {
+        return compareNullableNumbers(aUsage?.consumedAmount ?? a.consumedAmount ?? null,
+          bUsage?.consumedAmount ?? b.consumedAmount ?? null, toolSort === "consumed-high") || a.provider.localeCompare(b.provider);
+      }
+      if (toolSort === "limit-low" || toolSort === "limit-high") {
+        return compareNullableNumbers(aUsage?.limitAmount ?? a.usageLimit ?? null,
+          bUsage?.limitAmount ?? b.usageLimit ?? null, toolSort === "limit-high") || a.provider.localeCompare(b.provider);
+      }
+      if (toolSort === "remaining-low" || toolSort === "remaining-high") {
+        return compareNullableNumbers(aUsage?.remainingAmount ?? a.remainingAmount ?? null,
+          bUsage?.remainingAmount ?? b.remainingAmount ?? null, toolSort === "remaining-high") || a.provider.localeCompare(b.provider);
+      }
+      if (toolSort === "renewal-soonest" || toolSort === "renewal-latest") {
+        return compareNullableDates(a.renewalDate, b.renewalDate, toolSort === "renewal-latest") || a.provider.localeCompare(b.provider);
+      }
       const aReset = resetSortKey(data.resetSchedules, a.id);
       const bReset = resetSortKey(data.resetSchedules, b.id);
       if (!aReset || !bReset) return aReset ? -1 : bReset ? 1 : a.provider.localeCompare(b.provider);
       const comparison = aReset.localeCompare(bReset);
       return toolSort === "next-reset-latest" ? -comparison : comparison;
-  }), [visibleTools, data.resetSchedules, toolSort]);
+  }), [visibleTools, data.resetSchedules, latestUsageByTool, toolSort]);
+  const groupedVisibleTools = useMemo(() => {
+    if (groupBy === "none") return [{ label: "", items: sortedVisibleTools }];
+    const groups = new Map<string, AiToolRecord[]>();
+    for (const tool of sortedVisibleTools) {
+      const reset = data.resetSchedules.find((entry) => entry.aiToolId === tool.id && entry.enabled);
+      const label = groupBy === "provider" ? tool.provider || "Unspecified provider"
+        : groupBy === "plan" ? tool.plan || "Unspecified plan"
+          : groupBy === "account" ? tool.accountIdentifier || "Unspecified account"
+            : reset?.resetType || tool.resetType || "No reset type";
+      groups.set(label, [...(groups.get(label) ?? []), tool]);
+    }
+    return [...groups.entries()].sort(([first], [second]) => first.localeCompare(second))
+      .map(([label, items]) => ({ label, items }));
+  }, [sortedVisibleTools, groupBy, data.resetSchedules]);
   const visibleProjects = useMemo(() => data.projects.filter((project) =>
       matches([project.name, project.description, project.status, project.projectUrl, project.notes])), [data.projects, normalizedSearch]);
   const sortedVisibleProjects = useMemo(() => [...visibleProjects].sort((a, b) =>
@@ -234,10 +391,6 @@ export function AiToolsDevelopmentPage() {
   function resourcesForProject(projectId: string) {
     const resourceIds = new Set(data.projectResourceLinks.filter((link) => link.projectId === projectId).map((link) => link.resourceId));
     return data.resources.filter((resource) => resourceIds.has(resource.id));
-  }
-
-  function usageForTool(toolId: string) {
-    return data.usage.filter((entry) => entry.aiToolId === toolId).sort((a, b) => b.measuredAt.localeCompare(a.measuredAt));
   }
 
   function openEditor(ref: RecordRef) {
@@ -302,7 +455,7 @@ export function AiToolsDevelopmentPage() {
     });
   }
 
-  function saveTool(record: AiToolRecord) {
+  function saveTool(record: AiToolRecord): Promise<boolean> {
     const savedRecord = { ...record, updatedAt: new Date().toISOString() };
     const tools = data.aiTools.some((tool) => tool.id === savedRecord.id)
       ? data.aiTools.map((tool) => tool.id === savedRecord.id ? savedRecord : tool)
@@ -320,7 +473,34 @@ export function AiToolsDevelopmentPage() {
         updatedAt: new Date().toISOString(),
       }];
     }
-    void persist({ ...data, aiTools: tools, resetSchedules });
+    return persist({ ...data, aiTools: tools, resetSchedules });
+  }
+
+  function resetDraftForTool(tool: AiToolRecord): ResetDraft {
+    const reset = data.resetSchedules.find((entry) => entry.aiToolId === tool.id && entry.enabled);
+    return {
+      resetType: reset?.resetType ?? tool.resetType,
+      resetDate: reset?.resetDate ?? tool.resetDate ?? "",
+      resetTime: reset?.resetTime ?? tool.resetTime,
+    };
+  }
+
+  function openInlineResetEditor(tool: AiToolRecord) {
+    setInlineResetToolId(tool.id);
+    setInlineResetDraft(resetDraftForTool(tool));
+  }
+
+  async function saveResetFields(tool: AiToolRecord, draft: ResetDraft) {
+    const saved = await saveTool({
+      ...tool,
+      resetType: draft.resetType,
+      resetDate: draft.resetDate || null,
+      resetTime: draft.resetTime,
+    });
+    if (!saved) return;
+    setInlineResetToolId(null);
+    setInlineResetDraft(null);
+    setQuickResetTool(null);
   }
 
   function saveProject(record: DevProject, aiToolIds: string[], resourceIds: string[]) {
@@ -407,14 +587,29 @@ export function AiToolsDevelopmentPage() {
   function changeSort(value: string) {
     if (tab === "Projects") {
       const option = PROJECT_SORT_OPTIONS.find((item) => item.value === value);
-      if (option) setProjectSort(option.value);
+      if (option) {
+        setProjectSort(option.value);
+        saveViewSettings({ projectSort: option.value });
+      }
     } else if (tab === "Resources") {
       const option = RESOURCE_SORT_OPTIONS.find((item) => item.value === value);
-      if (option) setResourceSort(option.value);
+      if (option) {
+        setResourceSort(option.value);
+        saveViewSettings({ resourceSort: option.value });
+      }
     } else {
       const option = TOOL_SORT_OPTIONS.find((item) => item.value === value);
-      if (option) setToolSort(option.value);
+      if (option) {
+        setToolSort(option.value);
+        saveViewSettings({ toolSort: option.value });
+      }
     }
+  }
+
+  function toggleToolSort(ascending: ToolSort, descending: ToolSort) {
+    const next = toolSort === ascending ? descending : ascending;
+    setToolSort(next);
+    saveViewSettings({ toolSort: next });
   }
 
   return <div className="ai-registry-page">
@@ -446,6 +641,21 @@ export function AiToolsDevelopmentPage() {
         <Field label="Sort by"><Select value={activeSortValue} onChange={(event) => changeSort(event.target.value)}>
           {activeSortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </Select></Field>
+        {tab === "AI Tools & Usage" && <>
+          <Field label="Group by"><Select value={groupBy} onChange={(event) => {
+            const option = TOOL_GROUP_OPTIONS.find((item) => item.value === event.target.value);
+            if (option) {
+              setGroupBy(option.value);
+              saveViewSettings({ groupBy: option.value });
+            }
+          }}>
+            {TOOL_GROUP_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </Select></Field>
+          <label className="ai-registry-hide-limit"><input type="checkbox" checked={hideLimitRemaining} onChange={(event) => {
+            setHideLimitRemaining(event.target.checked);
+            saveViewSettings({ hideLimitRemaining: event.target.checked ? "true" : "false" });
+          }} />Hide Limit / remaining</label>
+        </>}
         <span>{data.aiTools.length} providers · {data.projects.length} projects · {data.resources.length} resources</span>
       </div>
     </div>
@@ -528,24 +738,72 @@ export function AiToolsDevelopmentPage() {
       {tab === "AI Tools & Usage" && <section className="ai-registry-section">
         <div className="ai-registry-section-title"><div><h2>Providers and usage</h2><p>Manual entries are always available. Provider API synchronization is not enabled.</p></div></div>
         {sortedVisibleTools.length ? <Card className="ai-registry-table-card"><table className="data-table mobile-card-table">
-          <thead><tr><th>Provider / account</th><th>Plan</th><th>Consumed</th><th>Limit / remaining</th><th>Next reset</th><th>Renewal</th><th>Actions</th></tr></thead>
-          <tbody>{sortedVisibleTools.map((tool) => {
-            const latest = usageForTool(tool.id)[0];
-            const reset = data.resetSchedules.find((entry) => entry.aiToolId === tool.id && entry.enabled);
-            return <tr key={tool.id}>
-              <td data-label="Provider / account"><button type="button" className="ai-registry-table-link" onClick={() => setDetails({ kind: "tool", id: tool.id })}>{tool.provider}</button><small>{tool.accountIdentifier || "Account not set"}</small></td>
-              <td data-label="Plan">{tool.plan || "—"}</td>
-              <td data-label="Consumed">{latest?.consumedAmount ?? tool.consumedAmount ?? "—"} <small>{latest?.source === "api-verified" ? "API verified" : latest ? "Manual" : ""}</small></td>
-              <td data-label="Limit / remaining">{latest?.limitAmount ?? tool.usageLimit ?? "—"} / {latest?.remainingAmount ?? tool.remainingAmount ?? "—"}</td>
-              <td data-label="Next reset">{reset ? formatResetDateTime(reset.resetDate, reset.resetTime) : "Not recorded"}</td>
-              <td data-label="Renewal">{tool.renewalDate || "—"}</td>
-              <td data-label="Actions"><div className="table-actions">
-                <button className="icon-button" aria-label={`Add manual usage for ${tool.provider}`} title="Add manual usage" onClick={() => setEditor({ kind: "usage", tool })}><Activity size={14} /></button>
-                <button className="icon-button" aria-label={`Copy ${tool.provider} as new`} title="Copy as new" onClick={() => copyTool(tool)}><Copy size={14} /></button>
-                <button className="icon-button" aria-label={`Edit ${tool.provider}`} onClick={() => openEditor({ kind: "tool", id: tool.id })}><Pencil size={14} /></button>
-              </div></td>
-            </tr>;
-          })}</tbody>
+          <thead><tr>
+            <SortHeader label="Provider / account" sort={toolSort === "provider-az" ? "ascending" : toolSort === "provider-za" ? "descending" : "none"}
+              onClick={() => toggleToolSort("provider-az", "provider-za")} />
+            <SortHeader label="Plan" sort={toolSort === "plan-az" ? "ascending" : toolSort === "plan-za" ? "descending" : "none"}
+              onClick={() => toggleToolSort("plan-az", "plan-za")} />
+            <SortHeader label="Consumed" sort={toolSort === "consumed-low" ? "ascending" : toolSort === "consumed-high" ? "descending" : "none"}
+              onClick={() => toggleToolSort("consumed-low", "consumed-high")} />
+            {!hideLimitRemaining && <SortHeader label="Limit / remaining" sort={toolSort === "limit-low" ? "ascending" : toolSort === "limit-high" ? "descending" : "none"}
+              onClick={() => toggleToolSort("limit-low", "limit-high")} />}
+            <SortHeader label="Next reset" sort={toolSort === "next-reset-soonest" ? "ascending" : toolSort === "next-reset-latest" ? "descending" : "none"}
+              onClick={() => toggleToolSort("next-reset-soonest", "next-reset-latest")} />
+            <th>Time to reset</th>
+            <SortHeader label="Renewal" sort={toolSort === "renewal-soonest" ? "ascending" : toolSort === "renewal-latest" ? "descending" : "none"}
+              onClick={() => toggleToolSort("renewal-soonest", "renewal-latest")} />
+            <th>Actions</th>
+          </tr></thead>
+          {groupedVisibleTools.map((group) => <tbody key={group.label || "all-tools"}>
+            {groupBy !== "none" && <tr className="ai-registry-group-heading">
+              <th colSpan={hideLimitRemaining ? 7 : 8} scope="rowgroup">{group.label}<span>{group.items.length}</span></th>
+            </tr>}
+            {group.items.map((tool) => {
+              const latest = latestUsageByTool.get(tool.id);
+              const reset = data.resetSchedules.find((entry) => entry.aiToolId === tool.id && entry.enabled);
+              const countdown = reset ? resetCountdown(reset, clockNow) : null;
+              const editingReset = inlineResetToolId === tool.id && inlineResetDraft;
+              return <tr key={tool.id}>
+                <td data-label="Provider / account"><button type="button" className="ai-registry-table-link" onClick={() => setDetails({ kind: "tool", id: tool.id })}>{tool.provider}</button><small>{tool.accountIdentifier || "Account not set"}</small></td>
+                <td data-label="Plan">{tool.plan || "—"}</td>
+                <td data-label="Consumed">{latest?.consumedAmount ?? tool.consumedAmount ?? "—"} <small>{latest?.source === "api-verified" ? "API verified" : latest ? "Manual" : ""}</small></td>
+                {!hideLimitRemaining && <td data-label="Limit / remaining">{latest?.limitAmount ?? tool.usageLimit ?? "—"} / {latest?.remainingAmount ?? tool.remainingAmount ?? "—"}</td>}
+                <td data-label="Next reset">
+                  {editingReset ? <div className="ai-registry-inline-reset">
+                    <Input aria-label={`Reset type for ${tool.provider}`} maxLength={50} placeholder="Reset type" value={inlineResetDraft.resetType}
+                      onChange={(event) => setInlineResetDraft((current) => current ? { ...current, resetType: event.target.value } : current)} />
+                    <Input aria-label={`Reset date for ${tool.provider}`} type="date" value={inlineResetDraft.resetDate}
+                      onChange={(event) => setInlineResetDraft((current) => current ? { ...current, resetDate: event.target.value } : current)} />
+                    <Input aria-label={`Reset time for ${tool.provider}`} type="time" value={inlineResetDraft.resetTime}
+                      onChange={(event) => setInlineResetDraft((current) => current ? { ...current, resetTime: event.target.value } : current)} />
+                    <span className="ai-registry-inline-reset-actions">
+                      <button type="button" className="icon-button" aria-label={`Save reset for ${tool.provider}`} title="Save reset" disabled={saving}
+                        onClick={() => saveResetFields(tool, inlineResetDraft)}><Check size={14} /></button>
+                      <button type="button" className="icon-button" aria-label={`Cancel reset edit for ${tool.provider}`} title="Cancel" disabled={saving}
+                        onClick={() => { setInlineResetToolId(null); setInlineResetDraft(null); }}><X size={14} /></button>
+                    </span>
+                  </div> : reset ? formatResetDateTime(reset.resetDate, reset.resetTime) : "Not recorded"}
+                </td>
+                <td data-label="Time to reset">
+                  {countdown ? <div className="ai-registry-countdown">
+                    {countdown.progress !== null && <progress max={100} value={countdown.progress}
+                      aria-label={`${Math.round(countdown.progress)} percent of reset cycle elapsed`} />}
+                    <small>{countdown.label}</small>
+                  </div> : "—"}
+                </td>
+                <td data-label="Renewal">{tool.renewalDate || "—"}</td>
+                <td data-label="Actions"><div className="table-actions">
+                  <button className="icon-button" aria-label={`Add manual usage for ${tool.provider}`} title="Add manual usage" onClick={() => setEditor({ kind: "usage", tool })}><Activity size={14} /></button>
+                  <button className="icon-button" aria-label={`Inline edit reset for ${tool.provider}`} title="Inline edit reset" disabled={saving}
+                    onClick={() => openInlineResetEditor(tool)}><PencilLine size={14} /></button>
+                  <button className="icon-button" aria-label={`Quick edit reset for ${tool.provider}`} title="Quick edit reset" disabled={saving}
+                    onClick={() => setQuickResetTool(tool)}><CalendarClock size={14} /></button>
+                  <button className="icon-button" aria-label={`Copy ${tool.provider} as new`} title="Copy as new" onClick={() => copyTool(tool)}><Copy size={14} /></button>
+                  <button className="icon-button" aria-label={`Edit ${tool.provider}`} title="Edit AI tool" onClick={() => openEditor({ kind: "tool", id: tool.id })}><Pencil size={14} /></button>
+                </div></td>
+              </tr>;
+            })}
+          </tbody>)}
         </table></Card> : <Card><EmptyState icon={<Activity size={18} />} title="No AI providers saved" description="Add an AI tool to keep account, plan, usage, and reset details together." /></Card>}
         {data.usage.length > 0 && <div className="ai-registry-section-title"><div><h2>Recent usage entries</h2><p>Usage data is labeled manual or API-verified.</p></div></div>}
         {data.usage.length > 0 && <Card className="ai-registry-table-card"><table className="data-table mobile-card-table">
@@ -610,11 +868,53 @@ export function AiToolsDevelopmentPage() {
       projects={data.projects} projectIds={editor.projectIds} saving={saving} onClose={() => setEditor(null)} onSave={saveResource} />}
     {editor?.kind === "usage" && <UsageEditor key={editor.record?.id ?? editor.tool.id} tool={editor.tool} initial={editor.record} saving={saving}
       onClose={() => setEditor(null)} onSave={saveUsage} />}
+    {quickResetTool && <QuickResetEditor key={quickResetTool.id} tool={quickResetTool} initial={resetDraftForTool(quickResetTool)}
+      saving={saving} onClose={() => setQuickResetTool(null)} onSave={(draft) => saveResetFields(quickResetTool, draft)} />}
     {details && selectedDetails && <Modal title="Registry record" wide onClose={() => setDetails(null)}>
       <RecordDetails reference={details} data={data} onEdit={() => { const target = details; setDetails(null); openEditor(target); }}
         onOpenRecord={setDetails} onDelete={() => deleteRecord(details)} />
     </Modal>}
   </div>;
+}
+
+function SortHeader({ label, sort, onClick }: {
+  label: string;
+  sort: "ascending" | "descending" | "none";
+  onClick: () => void;
+}) {
+  return <th aria-sort={sort}>
+    <button type="button" className="ai-registry-sort-header" onClick={onClick}>
+      {label}{sort === "ascending" ? <ChevronUp size={13} /> : sort === "descending" ? <ChevronDown size={13} /> : null}
+    </button>
+  </th>;
+}
+
+function QuickResetEditor({ tool, initial, saving, onClose, onSave }: {
+  tool: AiToolRecord;
+  initial: ResetDraft;
+  saving: boolean;
+  onClose: () => void;
+  onSave: (draft: ResetDraft) => void;
+}) {
+  const [draft, setDraft] = useState(initial);
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    onSave(draft);
+  }
+  return <Modal title={`Quick reset · ${tool.provider}`} onClose={onClose}>
+    <form className="form-grid ai-registry-form" onSubmit={submit}>
+      <Field label="Reset type"><Input maxLength={50} value={draft.resetType} onChange={(event) =>
+        setDraft((current) => ({ ...current, resetType: event.target.value }))} placeholder="Daily, weekly, monthly…" /></Field>
+      <Field label="Reset date"><Input type="date" value={draft.resetDate} onChange={(event) =>
+        setDraft((current) => ({ ...current, resetDate: event.target.value }))} /></Field>
+      <Field label="Reset time (IST)"><Input type="time" value={draft.resetTime} onChange={(event) =>
+        setDraft((current) => ({ ...current, resetTime: event.target.value }))} /></Field>
+      <div className="modal-actions full">
+        <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+        <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save reset"}</Button>
+      </div>
+    </form>
+  </Modal>;
 }
 
 function CustomFields({ value, onChange }: { value: string; onChange: (value: string) => void }) {

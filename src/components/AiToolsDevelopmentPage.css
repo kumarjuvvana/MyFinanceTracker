@@ -89,3 +89,22 @@
 .ai-registry-resource-chip-row>.ai-registry-resource-chip{min-width:0}
 @media(max-width:760px){.ai-registry-toolbar-actions{width:100%;justify-content:space-between}.ai-registry-toolbar-actions>.field-wrap{flex:1;min-width:0}}
 @media(max-width:520px){.ai-registry-toolbar-actions{align-items:flex-end;gap:8px}.ai-registry-toolbar-actions>span{white-space:normal;text-align:right}}
+.ai-registry-toolbar-actions{flex-wrap:wrap}
+.ai-registry-toolbar-actions>.field-wrap{min-width:150px}
+.ai-registry-hide-limit{display:flex;align-items:center;gap:6px;min-height:36px;color:#687365;font-size:11px;white-space:nowrap;cursor:pointer}
+.ai-registry-hide-limit input{accent-color:#59835c}
+.ai-registry-table-card .data-table{min-width:1180px}
+.ai-registry-sort-header{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:inherit;padding:0;font:inherit;text-align:left;white-space:nowrap;cursor:pointer}
+.ai-registry-sort-header:hover{color:#3d6c42}
+.ai-registry-group-heading th{background:#f4f7f2;color:#53664f;padding:9px 12px;text-align:left;font-size:11px;letter-spacing:.02em}
+.ai-registry-group-heading th span{float:right;color:#7e887b;font-weight:500}
+.ai-registry-inline-reset{display:grid;grid-template-columns:minmax(105px,1fr) 142px 118px auto;align-items:center;gap:5px;min-width:470px}
+.ai-registry-inline-reset .field{min-width:0;padding:6px 7px;font-size:11px}
+.ai-registry-inline-reset-actions{display:flex;gap:2px}
+.ai-registry-countdown{display:grid;gap:4px;min-width:90px}
+.ai-registry-countdown progress{width:100%;height:6px;accent-color:#59835c}
+.ai-registry-countdown small{margin:0!important;white-space:nowrap}
+.app-shell.dark .ai-registry-group-heading th{background:#293329;color:#c0d0bb}
+.app-shell.dark .ai-registry-hide-limit{color:#c0cbbd}
+@media(max-width:760px){.ai-registry-toolbar-actions{align-items:flex-end;flex-wrap:wrap;justify-content:flex-start}.ai-registry-toolbar-actions>.field-wrap{flex:1;min-width:140px}.ai-registry-hide-limit{flex:1}.ai-registry-table-card .data-table{min-width:960px}.ai-registry-inline-reset{min-width:0;grid-template-columns:1fr 1fr}.ai-registry-inline-reset-actions{grid-column:1/-1;justify-content:flex-end}}
+@media(max-width:520px){.ai-registry-toolbar-actions>.field-wrap{min-width:calc(50% - 6px)}.ai-registry-group-heading th{padding:8px}}
