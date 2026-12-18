@@ -332,3 +332,26 @@ export async function loadSavedProfilesHostingUsage(passphrase: string): Promise
   }
   return payload.profiles as SavedProfileHostingUsage[];
 }
+
+export interface BankScannerCubeRow {
+  month: string;
+  bank: string;
+  accountId: string;
+  kind: string;
+  currency: string;
+  count: number;
+  total: string;
+}
+
+export interface BankScannerAnalytics {
+  profileId: string;
+  profileName: string;
+  loadedAt: string;
+  accounts: { id: string; bank: string; kind: string }[];
+  cube: BankScannerCubeRow[];
+}
+
+/** Monthly bank totals read (read-only) from the saved Gmail-BanksAccounts-Scanner profile. */
+export async function loadSavedProfileBankAnalytics(passphrase: string): Promise<BankScannerAnalytics> {
+  return await (await request("/api/database", { action: "profile-bank-analytics", passphrase })).json() as BankScannerAnalytics;
+}

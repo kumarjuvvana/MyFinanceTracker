@@ -960,6 +960,60 @@ async function loadSavedProfileHostingUsage(body: Record<string, unknown>, respo
   respond(response, 200, { measuredAt: new Date().toISOString(), profiles: usage });
 }
 
+const BANK_SCANNER_PROJECT_REF = "doxjweykvybmwlhitacz";
+
+function isBankScannerProfile(profile: { id: string; name: string; connectionString: string }, requestedId: unknown): boolean {
+  if (typeof requestedId === "string" && requestedId) return profile.id === requestedId;
+  const name = profile.name.toLocaleLowerCase();
+  return /gmail.?banks?.?accounts?.?scanner/.test(name) || profile.connectionString.includes(BANK_SCANNER_PROJECT_REF);
+}
+
+/** Read-only monthly totals from the Gmail-BanksAccounts-Scanner profile (no account numbers or raw transaction rows leave the server). */
+async function readSavedProfileBankAnalytics(body: Record<string, unknown>, response: ApiResponse) {
+  if (typeof body.passphrase !== "string" || body.passphrase.length < 16 || body.passphrase.length > 256) {
+    respond(response, 400, { error: "Unlock the saved database connection vault to load bank analytics." });
+    return;
+  }
+  const profiles = await loadUnlockedDatabaseConnectionProfiles(body.passphrase);
+  const profile = profiles.find((entry) => isBankScannerProfile(entry, body.profileId));
+  if (!profile) {
+    respond(response, 404, { error: "No saved database profile named Gmail-BanksAccounts-Scanner was found. Add it under Database connections first." });
+    return;
+  }
+  const client = await getSavedProfileClient(profile.id, body.passphrase);
+  try {
+    await client.query("begin read only");
+    const accounts = await client.query(
+      `select a.id::text as id, a.bank, a.kind from public.bank_accounts a order by a.bank, a.id`,
+    );
+    const cube = await client.query(
+      `select to_char(t.transaction_date at time zone 'Asia/Kolkata', 'YYYY-MM') as month,
+              t.bank, t.account_id::text as "accountId", t.kind, t.currency,
+              count(*)::int as count, sum(t.amount)::text as total
+         from public.bank_transactions t
+        group by 1, 2, 3, 4, 5
+        order by 1, 2, 3`,
+    );
+    await client.query("commit");
+    respond(response, 200, {
+      profileId: profile.id,
+      profileName: profile.name,
+      loadedAt: new Date().toISOString(),
+      accounts: accounts.rows,
+      cube: cube.rows,
+    });
+  } catch (caught) {
+    try { await client.query("rollback"); } catch { /* connection already closed */ }
+    throw caught;
+  } finally {
+    try {
+      await client.end();
+    } catch {
+      console.error("Saved-profile bank analytics connection cleanup failed.");
+    }
+  }
+}
+
 async function readSavedProfileDatabase(
   body: Record<string, unknown>,
   response: ApiResponse,
@@ -1176,7 +1230,7 @@ async function databaseHandler(request: ApiRequest, response: ApiResponse) {
           body.action !== "profile-vehicles-data" && body.action !== "profile-vehicles-mutate" &&
           body.action !== "profile-document-modules-data" && body.action !== "profile-document-modules-mutate" &&
           body.action !== "profile-family-data-load" && body.action !== "profile-family-data-save" &&
-          body.action !== "profile-hosting-usage")) {
+          body.action !== "profile-hosting-usage" && body.action !== "profile-bank-analytics")) {
         respond(response, 400, { error: "Choose a supported database action." });
         return;
       }
@@ -1210,6 +1264,10 @@ async function databaseHandler(request: ApiRequest, response: ApiResponse) {
       }
       if (body.action === "profile-family-data-save") {
         await mutateSavedProfileFamilyData(body, response);
+        return;
+      }
+      if (body.action === "profile-bank-analytics") {
+        await readSavedProfileBankAnalytics(body, response);
         return;
       }
       if (body.action === "profile-hosting-usage") {

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { BarChart3, RotateCcw } from "lucide-react";
+import { BarChart3, Database, LoaderCircle, RotateCcw } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, Field, Input } from "./ui";
 import { reportDateKey } from "../lib/reportAnalytics";
+import { loadSavedProfileBankAnalytics, type BankScannerAnalytics } from "../lib/databaseApi";
 import type { BankAccount } from "../types";
 
 interface AnalyticsRow {
@@ -11,6 +12,7 @@ interface AnalyticsRow {
   direction: "debit" | "credit";
   amount: number;
   description: string;
+  count: number;
 }
 
 interface YearTotals {
@@ -161,12 +163,37 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
   const [kinds, setKinds] = useState<Set<"credit" | "debit">>(new Set());
   const [showValues, setShowValues] = useState(true);
   const [showTable, setShowTable] = useState(false);
+  const [source, setSource] = useState<"app" | "scanner">("app");
+  const [passphrase, setPassphrase] = useState("");
+  const [scanner, setScanner] = useState<BankScannerAnalytics | null>(null);
+  const [scannerBusy, setScannerBusy] = useState(false);
+  const [scannerError, setScannerError] = useState("");
 
-  const rows = useMemo<AnalyticsRow[]>(() => accounts.flatMap((account) => (account.importedTransactions ?? []).flatMap((transaction) => {
+  const appRows = useMemo<AnalyticsRow[]>(() => accounts.flatMap((account) => (account.importedTransactions ?? []).flatMap((transaction) => {
     const date = reportDateKey(transaction.transactionDate);
     if (!date || !Number.isFinite(transaction.amount)) return [];
-    return [{ accountId: account.id, bank: account.bankName, date, direction: transaction.direction, amount: Math.abs(transaction.amount), description: transaction.description ?? "" }];
+    return [{ accountId: account.id, bank: account.bankName, date, direction: transaction.direction, amount: Math.abs(transaction.amount), description: transaction.description ?? "", count: 1 }];
   })), [accounts]);
+  /** Scanner data arrives as monthly totals: INR only; card bill payments are left out so card spend is not counted twice. */
+  const scannerRows = useMemo<AnalyticsRow[]>(() => (scanner?.cube ?? []).flatMap((entry) => {
+    const amount = Number(entry.total);
+    if (entry.currency !== "INR" || entry.kind === "card_payment" || !Number.isFinite(amount) || !/^\d{4}-\d{2}$/.test(entry.month)) return [];
+    return [{ accountId: entry.accountId, bank: entry.bank, date: `${entry.month}-01`, direction: entry.kind === "credit" ? "credit" as const : "debit" as const, amount: Math.abs(amount), description: "", count: entry.count }];
+  }), [scanner]);
+  const monthlyOnly = source === "scanner";
+  const rows = monthlyOnly ? scannerRows : appRows;
+  async function loadScanner() {
+    setScannerBusy(true);
+    setScannerError("");
+    try {
+      setScanner(await loadSavedProfileBankAnalytics(passphrase));
+      setPassphrase("");
+    } catch (caught) {
+      setScannerError(caught instanceof Error ? caught.message : "Could not load the Gmail-BanksAccounts-Scanner data.");
+    } finally {
+      setScannerBusy(false);
+    }
+  }
   const bankOptions = useMemo(() => {
     const byId = new Map<string, string>();
     rows.forEach((row) => byId.set(row.accountId, row.bank));
@@ -179,8 +206,8 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
   const filtered = rows.filter((row) =>
     (!from || row.date >= from) && (!to || row.date <= to) &&
     (!banks.size || banks.has(row.accountId)) && (!kinds.size || kinds.has(row.direction)) &&
-    (min === null || row.amount >= min) && (max === null || row.amount <= max) &&
-    (!needle || `${row.description} ${row.bank}`.toLowerCase().includes(needle)));
+    (monthlyOnly || ((min === null || row.amount >= min) && (max === null || row.amount <= max) &&
+    (!needle || `${row.description} ${row.bank}`.toLowerCase().includes(needle)))));
 
   const years = useMemo<YearTotals[]>(() => {
     const map = new Map<string, YearTotals>();
@@ -188,7 +215,7 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
       const year = row.date.slice(0, 4);
       const entry = map.get(year) ?? { year, credits: 0, spending: 0, count: 0 };
       if (row.direction === "credit") entry.credits += row.amount; else entry.spending += row.amount;
-      entry.count += 1;
+      entry.count += row.count;
       map.set(year, entry);
     });
     return [...map.values()].sort((a, b) => a.year.localeCompare(b.year));
@@ -204,7 +231,7 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
   const shareTotal = shareSlices.reduce((sum, slice) => sum + slice.value, 0);
   const totals = years.reduce((sum, entry) => ({ credits: sum.credits + entry.credits, spending: sum.spending + entry.spending, count: sum.count + entry.count }), { credits: 0, spending: 0, count: 0 });
 
-  const activeFilters = [from && `from ${from}`, to && `to ${to}`, min !== null && `min ${inr(min)}`, max !== null && `max ${inr(max)}`, needle && `search “${search.trim()}”`, banks.size && `${banks.size} ${banks.size === 1 ? "bank" : "banks"}`, kinds.size && [...kinds].map((kind) => kind === "credit" ? "credits" : "debits").join(" + ")].filter(Boolean) as string[];
+  const activeFilters = [from && `from ${from}`, to && `to ${to}`, !monthlyOnly && min !== null && `min ${inr(min)}`, !monthlyOnly && max !== null && `max ${inr(max)}`, !monthlyOnly && needle && `search “${search.trim()}”`, banks.size && `${banks.size} ${banks.size === 1 ? "bank" : "banks"}`, kinds.size && [...kinds].map((kind) => kind === "credit" ? "credits" : "debits").join(" + ")].filter(Boolean) as string[];
   const toggle = <T,>(set: Set<T>, value: T, apply: (next: Set<T>) => void) => { const next = new Set(set); if (next.has(value)) next.delete(value); else next.add(value); apply(next); };
   function reset() { setFrom(""); setTo(""); setMinAmount(""); setMaxAmount(""); setSearch(""); setBanks(new Set()); setKinds(new Set()); }
 
@@ -218,13 +245,25 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
 
     <Card className="bank-an-card">
       <h2 className="bank-an-title">Data and filters</h2>
-      <p className="bank-an-hint">Uses the transactions imported from Gmail on each bank account. Credits are money in; spending is debits.</p>
+      <div className="bank-an-seg" role="group" aria-label="Data source">
+        <button type="button" className={source === "app" ? "is-active" : ""} aria-pressed={source === "app"} onClick={() => setSource("app")}>This app: imported transactions</button>
+        <button type="button" className={source === "scanner" ? "is-active" : ""} aria-pressed={source === "scanner"} onClick={() => setSource("scanner")}><Database size={13} />Gmail-BanksAccounts-Scanner</button>
+      </div>
+      {source === "app" ? <p className="bank-an-hint">Uses the transactions imported from Gmail on each bank account. Credits are money in; spending is debits.</p> : <>
+        <p className="bank-an-hint">Read-only monthly totals from the saved <strong>Gmail-BanksAccounts-Scanner</strong> database profile (INR only; card bill payments are left out so card spend is not counted twice). Amount and search filters need individual transactions, so they are off here.</p>
+        {scanner ? <div className="bank-an-source-ok"><Badge tone="green">Connected</Badge><span>{scanner.profileName} · {scanner.cube.reduce((sum, entry) => sum + entry.count, 0).toLocaleString("en-IN")} transactions · loaded {new Date(scanner.loadedAt).toLocaleString()}</span><Button type="button" size="sm" variant="outline" onClick={() => setScanner(null)}>Reload</Button></div> :
+          <form className="bank-an-unlock" onSubmit={(event) => { event.preventDefault(); void loadScanner(); }}>
+            <Field label="Database vault passphrase"><Input type="password" autoComplete="current-password" minLength={16} maxLength={256} required placeholder="Same passphrase as Database connections" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
+            <Button type="submit" disabled={scannerBusy || passphrase.length < 16}>{scannerBusy ? <LoaderCircle size={14} className="spin" /> : <Database size={14} />}{scannerBusy ? "Loading…" : "Load from Scanner"}</Button>
+          </form>}
+        {scannerError && <div className="alert alert-error" role="alert">{scannerError}</div>}
+      </>}
       <div className="bank-an-fgrid">
         <Field label="From"><DateInput className="filter-date" aria-label="Analytics from date" value={from} onValueChange={setFrom} max={to || undefined} /></Field>
         <Field label="To"><DateInput className="filter-date" aria-label="Analytics to date" value={to} onValueChange={setTo} min={from || undefined} /></Field>
-        <Field label="Min amount"><Input type="number" min="0" step="any" inputMode="decimal" placeholder="0" aria-label="Minimum amount" value={minAmount} onChange={(event) => setMinAmount(event.target.value)} /></Field>
-        <Field label="Max amount"><Input type="number" min="0" step="any" inputMode="decimal" placeholder="no limit" aria-label="Maximum amount" value={maxAmount} onChange={(event) => setMaxAmount(event.target.value)} /></Field>
-        <Field className="bank-an-wide" label="Search"><Input type="search" placeholder="payee, UPI, Netflix, ICICI…" aria-label="Search transactions" value={search} onChange={(event) => setSearch(event.target.value)} /></Field>
+        <Field label="Min amount"><Input type="number" min="0" step="any" inputMode="decimal" placeholder="0" aria-label="Minimum amount" disabled={monthlyOnly} value={minAmount} onChange={(event) => setMinAmount(event.target.value)} /></Field>
+        <Field label="Max amount"><Input type="number" min="0" step="any" inputMode="decimal" placeholder="no limit" aria-label="Maximum amount" disabled={monthlyOnly} value={maxAmount} onChange={(event) => setMaxAmount(event.target.value)} /></Field>
+        <Field className="bank-an-wide" label="Search"><Input type="search" placeholder="payee, UPI, Netflix, ICICI…" aria-label="Search transactions" disabled={monthlyOnly} value={search} onChange={(event) => setSearch(event.target.value)} /></Field>
       </div>
       <div className="bank-an-row"><span className="bank-an-lab">Quick range</span>{QUICK_RANGES.map((entry) => <button key={entry.id} type="button" className="bank-an-chip is-small" onClick={() => { const [start, end] = entry.range(); setFrom(start); setTo(end); }}>{entry.label}</button>)}</div>
       {bankOptions.length > 0 && <div className="bank-an-row"><span className="bank-an-lab">Bank</span>{bankOptions.map((option) => <button key={option.id} type="button" className={`bank-an-chip is-small${banks.has(option.id) ? " is-active" : ""}`} aria-pressed={banks.has(option.id)} onClick={() => toggle(banks, option.id, setBanks)}>{option.name}</button>)}</div>}
@@ -244,7 +283,7 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
       <h2 className="bank-an-title">Spending share by bank</h2>
       <p className="bank-an-hint">How your total spending (debits) is split across banks. Hover a slice or a row to highlight it.</p>
       {shareSlices.length ? <SpendingShareChart slices={shareSlices} total={shareTotal} /> : <EmptyState icon={<BarChart3 size={18} />} title={rows.length ? "No spending matches these filters" : "No imported transactions yet"} description={rows.length ? "Widen the date range, or clear the Credits filter." : "Sync Gmail bank transactions into a bank account and they will show up here."} />}
-      <p className="bank-an-hint bank-an-note">Amounts are shown in ₹ as imported. Imports may be partial, so spending is not a verified expense total.</p>
+      <p className="bank-an-hint bank-an-note">{monthlyOnly ? "Source: Gmail-BanksAccounts-Scanner (INR, monthly totals). " : ""}Amounts are shown in ₹ as imported. Imports may be partial, so spending is not a verified expense total.</p>
     </Card> : <Card className="bank-an-card">
       <div className="bank-an-chart-head">
         <div><h2 className="bank-an-title">Credits vs spending by year</h2><p className="bank-an-hint">Money in against money out for each calendar year. Hover or focus a year for the exact figures.</p></div>
@@ -259,7 +298,7 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
         {showTable && <div className="bank-an-table-wrap"><table className="data-table"><thead><tr><th>Year</th><th className="bank-an-num">Credits</th><th className="bank-an-num">Spending</th><th className="bank-an-num">Net</th><th className="bank-an-num">Transactions</th></tr></thead>
           <tbody>{years.map((entry) => <tr key={entry.year}><td>{entry.year}</td><td className="bank-an-num">{inr(entry.credits)}</td><td className="bank-an-num">{inr(entry.spending)}</td><td className={`bank-an-num${entry.credits - entry.spending < 0 ? " bank-an-negative" : ""}`}>{inr(entry.credits - entry.spending)}</td><td className="bank-an-num">{entry.count.toLocaleString("en-IN")}</td></tr>)}</tbody></table></div>}
       </> : <EmptyState icon={<BarChart3 size={18} />} title={rows.length ? "No transactions match these filters" : "No imported transactions yet"} description={rows.length ? "Widen the date range or clear a filter." : "Sync Gmail bank transactions into a bank account and they will show up here."} />}
-      <p className="bank-an-hint bank-an-note">Amounts are shown in ₹ as imported. Imports may be partial, so credits and spending are not verified income and expenses.</p>
+      <p className="bank-an-hint bank-an-note">{monthlyOnly ? "Source: Gmail-BanksAccounts-Scanner (INR, monthly totals). " : ""}Amounts are shown in ₹ as imported. Imports may be partial, so credits and spending are not verified income and expenses.</p>
     </Card>}
   </div>;
 }

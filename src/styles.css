@@ -4363,3 +4363,9 @@ button.fleet-bar-row:disabled{cursor:default}
 .bank-an-share-pct{color:var(--an-ink2);font-variant-numeric:tabular-nums}
 .bank-an-share-list strong{font-variant-numeric:tabular-nums;min-width:84px;text-align:right}
 @media(max-width:700px){.bank-an-share{grid-template-columns:1fr}}
+.bank-an-seg{display:inline-flex;flex-wrap:wrap;gap:0;margin:0 0 12px;border:1px solid var(--an-grid);border-radius:999px;overflow:hidden}
+.bank-an-seg button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12px;font-weight:600;padding:7px 14px;border:0;background:transparent;color:inherit;cursor:pointer}
+.bank-an-seg button.is-active{background:var(--an-credit);color:#fff}
+.bank-an-unlock{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-bottom:12px}
+.bank-an-unlock .field-wrap,.bank-an-unlock>label{flex:1 1 260px;max-width:420px}
+.bank-an-source-ok{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px;font-size:12px;color:var(--an-ink2)}
