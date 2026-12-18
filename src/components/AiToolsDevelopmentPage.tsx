@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Activity, Bell, Boxes, ChevronDown, ChevronRight, CircleHelp, Cloud, Code2, Database, ExternalLink, GitBranch, Layers3, Pencil, Plus, Search, Trash2, WandSparkles } from "lucide-react";
+import { Activity, Bell, Boxes, ChevronDown, ChevronRight, CircleHelp, Cloud, Code2, Copy, Database, ExternalLink, GitBranch, Layers3, Pencil, Plus, Search, Trash2, WandSparkles } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Select } from "./ui";
 import {
   emptyAiToolsRegistry,
@@ -16,14 +16,35 @@ import "./AiToolsDevelopmentPage.css";
 
 type RegistryTab = "Overview" | "AI Tools & Usage" | "Projects" | "Resources";
 type RecordRef = { kind: "tool" | "project" | "resource"; id: string };
+type ToolSort = "next-reset-soonest" | "next-reset-latest" | "recently-updated" | "provider-az" | "provider-za";
+type ProjectSort = "recently-updated" | "project-az" | "project-za";
+type ResourceSort = "recently-updated" | "provider-az" | "provider-za" | "type";
 type EditorState =
-  | { kind: "tool"; record: AiToolRecord | null }
-  | { kind: "project"; record: DevProject | null; aiToolIds: string[]; resourceIds: string[] }
-  | { kind: "resource"; record: DevResource | null; projectIds: string[] }
-  | { kind: "usage"; tool: AiToolRecord };
+  | { kind: "tool"; record: AiToolRecord | null; isCopy?: boolean }
+  | { kind: "project"; record: DevProject | null; aiToolIds: string[]; resourceIds: string[]; isCopy?: boolean }
+  | { kind: "resource"; record: DevResource | null; projectIds: string[]; isCopy?: boolean }
+  | { kind: "usage"; tool: AiToolRecord; record?: AiUsageRecord };
 
 const TABS: RegistryTab[] = ["Overview", "AI Tools & Usage", "Projects", "Resources"];
 const RESOURCE_TYPES: RegistryResourceType[] = ["Git repository", "Database", "Hosting", "Other"];
+const TOOL_SORT_OPTIONS: Array<{ value: ToolSort; label: string }> = [
+  { value: "next-reset-soonest", label: "Next reset (soonest)" },
+  { value: "next-reset-latest", label: "Next reset (latest)" },
+  { value: "recently-updated", label: "Recently updated" },
+  { value: "provider-az", label: "Provider (A–Z)" },
+  { value: "provider-za", label: "Provider (Z–A)" },
+];
+const PROJECT_SORT_OPTIONS: Array<{ value: ProjectSort; label: string }> = [
+  { value: "recently-updated", label: "Recently updated" },
+  { value: "project-az", label: "Project (A–Z)" },
+  { value: "project-za", label: "Project (Z–A)" },
+];
+const RESOURCE_SORT_OPTIONS: Array<{ value: ResourceSort; label: string }> = [
+  { value: "recently-updated", label: "Recently updated" },
+  { value: "provider-az", label: "Provider (A–Z)" },
+  { value: "provider-za", label: "Provider (Z–A)" },
+  { value: "type", label: "Resource type" },
+];
 const IST_TIME_ZONE = "Asia/Kolkata";
 const IST_TIME_ZONE_LABEL = "Indian Standard Time (IST)";
 const displayTimeZone = (timeZone: string) =>
@@ -75,6 +96,25 @@ function recordLabel(resource: DevResource) {
     : resource.projectName || resource.provider;
 }
 
+function formatResetTime(time: string) {
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/.exec(time);
+  if (!match) return time;
+  const hour = Number(match[1]);
+  if (hour > 23) return time;
+  const hour12 = hour % 12 || 12;
+  const period = hour >= 12 ? "PM" : "AM";
+  return `${match[1].padStart(2, "0")}:${match[2]} (${hour12}:${match[2]} ${period})`;
+}
+
+function formatResetDateTime(date: string, time: string) {
+  return `${date}${time ? ` · ${formatResetTime(time)}` : ""}`;
+}
+
+function resetSortKey(schedules: AiResetSchedule[], toolId: string) {
+  const reset = schedules.find((entry) => entry.aiToolId === toolId && entry.enabled);
+  return reset ? `${reset.resetDate}T${reset.resetTime || "23:59:59"}` : null;
+}
+
 function resourceIcon(type: RegistryResourceType): ReactNode {
   if (type === "Git repository") return <GitBranch size={14} />;
   if (type === "Database") return <Database size={14} />;
@@ -96,8 +136,11 @@ function openExternal(url: string) {
 export function AiToolsDevelopmentPage() {
   const [data, setData] = useState<AiToolsRegistryData>(() => emptyAiToolsRegistry());
   const [revision, setRevision] = useState("");
-  const [tab, setTab] = useState<RegistryTab>("Overview");
+  const [tab, setTab] = useState<RegistryTab>("AI Tools & Usage");
   const [search, setSearch] = useState("");
+  const [toolSort, setToolSort] = useState<ToolSort>("next-reset-soonest");
+  const [projectSort, setProjectSort] = useState<ProjectSort>("recently-updated");
+  const [resourceSort, setResourceSort] = useState<ResourceSort>("recently-updated");
   const [expandedTools, setExpandedTools] = useState<Set<string>>(new Set());
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [details, setDetails] = useState<RecordRef | null>(null);
@@ -156,12 +199,32 @@ export function AiToolsDevelopmentPage() {
           resource.account, resource.repositoryUrl, resource.deploymentUrl, resource.environment]) : false;
       });
     })), [data.aiTools, data.projects, data.resources, data.projectAiToolLinks, data.projectResourceLinks, normalizedSearch]);
+  const sortedVisibleTools = useMemo(() => [...visibleTools].sort((a, b) => {
+      if (toolSort === "recently-updated") return b.updatedAt.localeCompare(a.updatedAt);
+      if (toolSort === "provider-az") return a.provider.localeCompare(b.provider);
+      if (toolSort === "provider-za") return b.provider.localeCompare(a.provider);
+      const aReset = resetSortKey(data.resetSchedules, a.id);
+      const bReset = resetSortKey(data.resetSchedules, b.id);
+      if (!aReset || !bReset) return aReset ? -1 : bReset ? 1 : a.provider.localeCompare(b.provider);
+      const comparison = aReset.localeCompare(bReset);
+      return toolSort === "next-reset-latest" ? -comparison : comparison;
+  }), [visibleTools, data.resetSchedules, toolSort]);
   const visibleProjects = useMemo(() => data.projects.filter((project) =>
-    matches([project.name, project.description, project.status, project.projectUrl, project.notes])), [data.projects, normalizedSearch]);
+      matches([project.name, project.description, project.status, project.projectUrl, project.notes])), [data.projects, normalizedSearch]);
+  const sortedVisibleProjects = useMemo(() => [...visibleProjects].sort((a, b) =>
+      projectSort === "recently-updated" ? b.updatedAt.localeCompare(a.updatedAt)
+        : projectSort === "project-za" ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name)),
+  [visibleProjects, projectSort]);
   const visibleResources = useMemo(() => data.resources.filter((resource) =>
     matches([resource.resourceType, resource.provider, resource.projectName, resource.account,
       resource.repositoryOwner, resource.repositoryUrl, resource.databaseName, resource.deploymentUrl,
       resource.environment, resource.notes])), [data.resources, normalizedSearch]);
+  const sortedVisibleResources = useMemo(() => [...visibleResources].sort((a, b) =>
+      resourceSort === "recently-updated" ? b.updatedAt.localeCompare(a.updatedAt)
+        : resourceSort === "provider-za" ? b.provider.localeCompare(a.provider)
+          : resourceSort === "type" ? a.resourceType.localeCompare(b.resourceType) || a.provider.localeCompare(b.provider)
+            : a.provider.localeCompare(b.provider)),
+  [visibleResources, resourceSort]);
 
   function projectsForTool(toolId: string) {
     const projectIds = new Set(data.projectAiToolLinks.filter((link) => link.aiToolId === toolId).map((link) => link.projectId));
@@ -200,6 +263,43 @@ export function AiToolsDevelopmentPage() {
     if (kind === "tool") setEditor({ kind, record: null });
     else if (kind === "project") setEditor({ kind, record: null, aiToolIds: [], resourceIds: [] });
     else setEditor({ kind, record: null, projectIds: [] });
+  }
+
+  function copyTool(tool: AiToolRecord) {
+    const now = new Date().toISOString();
+    setEditor({ kind: "tool", record: { ...tool, id: crypto.randomUUID(), createdAt: now, updatedAt: now }, isCopy: true });
+  }
+
+  function copyProject(project: DevProject) {
+    const now = new Date().toISOString();
+    setEditor({
+      kind: "project",
+      record: { ...project, id: crypto.randomUUID(), createdAt: now, updatedAt: now },
+      aiToolIds: data.projectAiToolLinks.filter((link) => link.projectId === project.id).map((link) => link.aiToolId),
+      resourceIds: data.projectResourceLinks.filter((link) => link.projectId === project.id).map((link) => link.resourceId),
+      isCopy: true,
+    });
+  }
+
+  function copyResource(resource: DevResource) {
+    const now = new Date().toISOString();
+    setEditor({
+      kind: "resource",
+      record: { ...resource, id: crypto.randomUUID(), createdAt: now, updatedAt: now },
+      projectIds: data.projectResourceLinks.filter((link) => link.resourceId === resource.id).map((link) => link.projectId),
+      isCopy: true,
+    });
+  }
+
+  function copyUsage(entry: AiUsageRecord) {
+    const tool = data.aiTools.find((item) => item.id === entry.aiToolId);
+    if (!tool) return;
+    const now = new Date().toISOString();
+    setEditor({
+      kind: "usage",
+      tool,
+      record: { ...entry, id: crypto.randomUUID(), measuredAt: now, createdAt: now, source: "manual" },
+    });
   }
 
   function saveTool(record: AiToolRecord) {
@@ -301,6 +401,21 @@ export function AiToolsDevelopmentPage() {
   const selectedDetails = details?.kind === "tool" ? data.aiTools.find((item) => item.id === details.id)
     : details?.kind === "project" ? data.projects.find((item) => item.id === details.id)
       : details?.kind === "resource" ? data.resources.find((item) => item.id === details.id) : undefined;
+  const activeSortOptions = tab === "Projects" ? PROJECT_SORT_OPTIONS
+    : tab === "Resources" ? RESOURCE_SORT_OPTIONS : TOOL_SORT_OPTIONS;
+  const activeSortValue = tab === "Projects" ? projectSort : tab === "Resources" ? resourceSort : toolSort;
+  function changeSort(value: string) {
+    if (tab === "Projects") {
+      const option = PROJECT_SORT_OPTIONS.find((item) => item.value === value);
+      if (option) setProjectSort(option.value);
+    } else if (tab === "Resources") {
+      const option = RESOURCE_SORT_OPTIONS.find((item) => item.value === value);
+      if (option) setResourceSort(option.value);
+    } else {
+      const option = TOOL_SORT_OPTIONS.find((item) => item.value === value);
+      if (option) setToolSort(option.value);
+    }
+  }
 
   return <div className="ai-registry-page">
     <header className="ai-registry-heading">
@@ -327,7 +442,12 @@ export function AiToolsDevelopmentPage() {
 
     <div className="ai-registry-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search AI tools and development records" placeholder="Search providers, projects, accounts, resources..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-      <span>{data.aiTools.length} providers · {data.projects.length} projects · {data.resources.length} resources</span>
+      <div className="ai-registry-toolbar-actions">
+        <Field label="Sort by"><Select value={activeSortValue} onChange={(event) => changeSort(event.target.value)}>
+          {activeSortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </Select></Field>
+        <span>{data.aiTools.length} providers · {data.projects.length} projects · {data.resources.length} resources</span>
+      </div>
     </div>
 
     {loading ? <Card><p className="section-description">Loading saved registry records…</p></Card> : <>
@@ -340,7 +460,7 @@ export function AiToolsDevelopmentPage() {
         </div>
         <section>
           <div className="ai-registry-section-title"><div><h2>Provider → project → environment</h2><p>Open any row for details and edit its saved information.</p></div></div>
-          {visibleTools.length ? <div className="ai-registry-tree">{visibleTools.map((tool) => {
+          {sortedVisibleTools.length ? <div className="ai-registry-tree">{sortedVisibleTools.map((tool) => {
             const toolMatches = matches([tool.provider, tool.plan, tool.accountIdentifier, tool.notes]);
             const toolProjects = projectsForTool(tool.id).filter((project) =>
               toolMatches || matches([project.name, project.description, project.status]) ||
@@ -360,6 +480,7 @@ export function AiToolsDevelopmentPage() {
                   <strong>{tool.provider}</strong><span>{[tool.plan, tool.accountIdentifier].filter(Boolean).join(" · ") || "Account and plan not added"}</span>
                 </button>
                 <Badge>{toolProjects.length} {toolProjects.length === 1 ? "project" : "projects"}</Badge>
+                <button className="icon-button" aria-label={`Copy ${tool.provider} as new`} title="Copy as new" onClick={() => copyTool(tool)}><Copy size={14} /></button>
                 <button className="icon-button" aria-label={`Edit ${tool.provider}`} onClick={() => openEditor({ kind: "tool", id: tool.id })}><Pencil size={14} /></button>
               </div>
               {expanded && <div className="ai-registry-tree-children">{toolProjects.map((project) => {
@@ -375,12 +496,16 @@ export function AiToolsDevelopmentPage() {
                       <strong>{project.name}</strong><span>{project.status}{project.description ? ` · ${project.description}` : ""}</span>
                     </button>
                     <span className="ai-registry-tree-count">{linkedResources.length} linked</span>
+                    <button className="icon-button" aria-label={`Copy ${project.name} as new`} title="Copy as new" onClick={() => copyProject(project)}><Copy size={14} /></button>
                     <button className="icon-button" aria-label={`Edit ${project.name}`} onClick={() => openEditor({ kind: "project", id: project.id })}><Pencil size={14} /></button>
                   </div>
                   {linkedResources.length > 0 && <div className="ai-registry-resource-chips">{linkedResources.map((resource) =>
-                    <button type="button" className="ai-registry-resource-chip" key={resource.id} onClick={() => setDetails({ kind: "resource", id: resource.id })}>
-                      {resourceIcon(resource.resourceType)}<span>{resource.provider}</span><small>{resource.projectName || resource.environment || resource.repositoryOwner || "Resource"}</small>
-                    </button>)}</div>}
+                    <div className="ai-registry-resource-chip-row" key={resource.id}>
+                      <button type="button" className="ai-registry-resource-chip" onClick={() => setDetails({ kind: "resource", id: resource.id })}>
+                        {resourceIcon(resource.resourceType)}<span>{resource.provider}</span><small>{resource.projectName || resource.environment || resource.repositoryOwner || "Resource"}</small>
+                      </button>
+                      <button className="icon-button" aria-label={`Copy ${resource.provider} as new`} title="Copy as new" onClick={() => copyResource(resource)}><Copy size={13} /></button>
+                    </div>)}</div>}
                 </div>;
               })}{toolProjects.length === 0 && <p className="ai-registry-tree-empty">No linked projects. Add a project and connect this provider.</p>}</div>}
             </Card>;
@@ -389,10 +514,10 @@ export function AiToolsDevelopmentPage() {
         <section className="ai-registry-upcoming">
           <div className="ai-registry-section-title"><div><h2>Upcoming reset dates</h2><p>Dates are shown as entered; no provider usage is fetched automatically.</p></div></div>
           {data.resetSchedules.filter((entry) => entry.enabled && entry.resetDate >= new Date().toISOString().slice(0, 10))
-            .sort((a, b) => a.resetDate.localeCompare(b.resetDate)).slice(0, 6).map((entry) => {
+            .sort((a, b) => `${a.resetDate}T${a.resetTime || "23:59:59"}`.localeCompare(`${b.resetDate}T${b.resetTime || "23:59:59"}`)).slice(0, 6).map((entry) => {
               const provider = data.aiTools.find((tool) => tool.id === entry.aiToolId);
               return <button type="button" className="ai-registry-reset-row" key={entry.id} onClick={() => provider && setDetails({ kind: "tool", id: provider.id })}>
-                <Bell size={14} /><strong>{provider?.provider ?? "Provider"}</strong><span>{entry.resetType}</span><time>{entry.resetDate}{entry.resetTime ? ` · ${entry.resetTime}` : ""}</time>
+                <Bell size={14} /><strong>{provider?.provider ?? "Provider"}</strong><span>{entry.resetType}</span><time>{formatResetDateTime(entry.resetDate, entry.resetTime)}</time>
               </button>;
             })}
           {data.resetSchedules.filter((entry) => entry.enabled && entry.resetDate >= new Date().toISOString().slice(0, 10)).length === 0 &&
@@ -402,9 +527,9 @@ export function AiToolsDevelopmentPage() {
 
       {tab === "AI Tools & Usage" && <section className="ai-registry-section">
         <div className="ai-registry-section-title"><div><h2>Providers and usage</h2><p>Manual entries are always available. Provider API synchronization is not enabled.</p></div></div>
-        {visibleTools.length ? <Card className="ai-registry-table-card"><table className="data-table mobile-card-table">
+        {sortedVisibleTools.length ? <Card className="ai-registry-table-card"><table className="data-table mobile-card-table">
           <thead><tr><th>Provider / account</th><th>Plan</th><th>Consumed</th><th>Limit / remaining</th><th>Next reset</th><th>Renewal</th><th>Actions</th></tr></thead>
-          <tbody>{visibleTools.map((tool) => {
+          <tbody>{sortedVisibleTools.map((tool) => {
             const latest = usageForTool(tool.id)[0];
             const reset = data.resetSchedules.find((entry) => entry.aiToolId === tool.id && entry.enabled);
             return <tr key={tool.id}>
@@ -412,10 +537,11 @@ export function AiToolsDevelopmentPage() {
               <td data-label="Plan">{tool.plan || "—"}</td>
               <td data-label="Consumed">{latest?.consumedAmount ?? tool.consumedAmount ?? "—"} <small>{latest?.source === "api-verified" ? "API verified" : latest ? "Manual" : ""}</small></td>
               <td data-label="Limit / remaining">{latest?.limitAmount ?? tool.usageLimit ?? "—"} / {latest?.remainingAmount ?? tool.remainingAmount ?? "—"}</td>
-              <td data-label="Next reset">{reset ? `${reset.resetDate}${reset.resetTime ? ` · ${reset.resetTime}` : ""}` : "Not recorded"}</td>
+              <td data-label="Next reset">{reset ? formatResetDateTime(reset.resetDate, reset.resetTime) : "Not recorded"}</td>
               <td data-label="Renewal">{tool.renewalDate || "—"}</td>
               <td data-label="Actions"><div className="table-actions">
                 <button className="icon-button" aria-label={`Add manual usage for ${tool.provider}`} title="Add manual usage" onClick={() => setEditor({ kind: "usage", tool })}><Activity size={14} /></button>
+                <button className="icon-button" aria-label={`Copy ${tool.provider} as new`} title="Copy as new" onClick={() => copyTool(tool)}><Copy size={14} /></button>
                 <button className="icon-button" aria-label={`Edit ${tool.provider}`} onClick={() => openEditor({ kind: "tool", id: tool.id })}><Pencil size={14} /></button>
               </div></td>
             </tr>;
@@ -423,7 +549,7 @@ export function AiToolsDevelopmentPage() {
         </table></Card> : <Card><EmptyState icon={<Activity size={18} />} title="No AI providers saved" description="Add an AI tool to keep account, plan, usage, and reset details together." /></Card>}
         {data.usage.length > 0 && <div className="ai-registry-section-title"><div><h2>Recent usage entries</h2><p>Usage data is labeled manual or API-verified.</p></div></div>}
         {data.usage.length > 0 && <Card className="ai-registry-table-card"><table className="data-table mobile-card-table">
-          <thead><tr><th>Provider</th><th>Recorded</th><th>Consumed</th><th>Limit</th><th>Remaining</th><th>Source</th></tr></thead>
+          <thead><tr><th>Provider</th><th>Recorded</th><th>Consumed</th><th>Limit</th><th>Remaining</th><th>Source</th><th>Actions</th></tr></thead>
           <tbody>{data.usage.filter((entry) => {
             const tool = data.aiTools.find((item) => item.id === entry.aiToolId);
             return matches([tool?.provider, entry.notes]);
@@ -432,15 +558,16 @@ export function AiToolsDevelopmentPage() {
             <td data-label="Recorded">{new Date(entry.measuredAt).toLocaleString()}</td>
             <td data-label="Consumed">{entry.consumedAmount}</td><td data-label="Limit">{entry.limitAmount ?? "—"}</td>
             <td data-label="Remaining">{entry.remainingAmount ?? "—"}</td><td data-label="Source"><Badge tone={entry.source === "api-verified" ? "green" : "neutral"}>{entry.source === "manual" ? "Manual" : "API verified"}</Badge></td>
+            <td data-label="Actions"><button className="icon-button" aria-label="Copy usage entry as new" title="Copy as new" onClick={() => copyUsage(entry)}><Copy size={14} /></button></td>
           </tr>)}</tbody>
         </table></Card>}
       </section>}
 
       {tab === "Projects" && <section className="ai-registry-section">
         <div className="ai-registry-section-title"><div><h2>Development projects</h2><p>Each project can link to multiple AI providers and infrastructure resources.</p></div></div>
-        {visibleProjects.length ? <Card className="ai-registry-table-card"><table className="data-table mobile-card-table">
+        {sortedVisibleProjects.length ? <Card className="ai-registry-table-card"><table className="data-table mobile-card-table">
           <thead><tr><th>Project</th><th>Status</th><th>AI tools</th><th>Resources</th><th>Project URL</th><th>Actions</th></tr></thead>
-          <tbody>{visibleProjects.map((project) => {
+          <tbody>{sortedVisibleProjects.map((project) => {
             const tools = data.projectAiToolLinks.filter((link) => link.projectId === project.id).map((link) => data.aiTools.find((tool) => tool.id === link.aiToolId)?.provider).filter(Boolean);
             const resources = resourcesForProject(project.id);
             return <tr key={project.id}>
@@ -448,7 +575,7 @@ export function AiToolsDevelopmentPage() {
               <td data-label="Status"><Badge>{project.status}</Badge></td><td data-label="AI tools">{tools.join(", ") || "—"}</td>
               <td data-label="Resources">{resources.length ? resources.map((item) => item.provider).join(", ") : "—"}</td>
               <td data-label="Project URL">{project.projectUrl ? <button className="ai-registry-open-link" onClick={() => openExternal(project.projectUrl)}><ExternalLink size={13} />Open</button> : "—"}</td>
-              <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit ${project.name}`} onClick={() => openEditor({ kind: "project", id: project.id })}><Pencil size={14} /></button></div></td>
+              <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Copy ${project.name} as new`} title="Copy as new" onClick={() => copyProject(project)}><Copy size={14} /></button><button className="icon-button" aria-label={`Edit ${project.name}`} onClick={() => openEditor({ kind: "project", id: project.id })}><Pencil size={14} /></button></div></td>
             </tr>;
           })}</tbody>
         </table></Card> : <Card><EmptyState icon={<Code2 size={18} />} title="No projects saved" description="Add a project and link it to AI providers, repositories, databases, and hosting." /></Card>}
@@ -456,9 +583,9 @@ export function AiToolsDevelopmentPage() {
 
       {tab === "Resources" && <section className="ai-registry-section">
         <div className="ai-registry-section-title"><div><h2>Repositories and environments</h2><p>Store links and non-secret configuration references. Do not enter credentials or API keys.</p></div></div>
-        {visibleResources.length ? <Card className="ai-registry-table-card"><table className="data-table mobile-card-table">
+        {sortedVisibleResources.length ? <Card className="ai-registry-table-card"><table className="data-table mobile-card-table">
           <thead><tr><th>Type</th><th>Provider / account</th><th>Project</th><th>Environment</th><th>URL</th><th>Actions</th></tr></thead>
-          <tbody>{visibleResources.map((resource) => {
+          <tbody>{sortedVisibleResources.map((resource) => {
             const linkedProjects = data.projectResourceLinks.filter((link) => link.resourceId === resource.id).map((link) => data.projects.find((project) => project.id === link.projectId)?.name).filter(Boolean);
             const href = resource.resourceType === "Git repository" ? resource.repositoryUrl : resource.deploymentUrl;
             return <tr key={resource.id}>
@@ -467,21 +594,21 @@ export function AiToolsDevelopmentPage() {
               <td data-label="Project">{resource.projectName || linkedProjects.join(", ") || "—"}</td>
               <td data-label="Environment">{resource.environment || resource.connectionStatus || "—"}</td>
               <td data-label="URL">{href ? <button className="ai-registry-open-link" onClick={() => openExternal(href)}><ExternalLink size={13} />Open</button> : "—"}</td>
-              <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit ${resource.provider}`} onClick={() => openEditor({ kind: "resource", id: resource.id })}><Pencil size={14} /></button></div></td>
+              <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Copy ${resource.provider} as new`} title="Copy as new" onClick={() => copyResource(resource)}><Copy size={14} /></button><button className="icon-button" aria-label={`Edit ${resource.provider}`} onClick={() => openEditor({ kind: "resource", id: resource.id })}><Pencil size={14} /></button></div></td>
             </tr>;
           })}</tbody>
         </table></Card> : <Card><EmptyState icon={<Boxes size={18} />} title="No resources saved" description="Add a Git repository, database, hosting environment, or another project resource." /></Card>}
       </section>}
     </>}
 
-    {editor?.kind === "tool" && <ToolEditor key={editor.record?.id ?? "new-tool"} initial={editor.record}
+    {editor?.kind === "tool" && <ToolEditor key={editor.record?.id ?? "new-tool"} initial={editor.record} isCopy={editor.isCopy}
       saving={saving} onClose={() => setEditor(null)} onSave={saveTool} />}
     {editor?.kind === "project" && <ProjectEditor key={editor.record?.id ?? "new-project"} initial={editor.record}
       tools={data.aiTools} resources={data.resources} aiToolIds={editor.aiToolIds} resourceIds={editor.resourceIds}
-      saving={saving} onClose={() => setEditor(null)} onSave={saveProject} />}
-    {editor?.kind === "resource" && <ResourceEditor key={editor.record?.id ?? "new-resource"} initial={editor.record}
+      isCopy={editor.isCopy} saving={saving} onClose={() => setEditor(null)} onSave={saveProject} />}
+    {editor?.kind === "resource" && <ResourceEditor key={editor.record?.id ?? "new-resource"} initial={editor.record} isCopy={editor.isCopy}
       projects={data.projects} projectIds={editor.projectIds} saving={saving} onClose={() => setEditor(null)} onSave={saveResource} />}
-    {editor?.kind === "usage" && <UsageEditor key={editor.tool.id} tool={editor.tool} saving={saving}
+    {editor?.kind === "usage" && <UsageEditor key={editor.record?.id ?? editor.tool.id} tool={editor.tool} initial={editor.record} saving={saving}
       onClose={() => setEditor(null)} onSave={saveUsage} />}
     {details && selectedDetails && <Modal title="Registry record" wide onClose={() => setDetails(null)}>
       <RecordDetails reference={details} data={data} onEdit={() => { const target = details; setDetails(null); openEditor(target); }}
@@ -500,8 +627,8 @@ function SecretNotice() {
   return <p className="ai-registry-secret-notice"><CircleHelp size={13} />Do not save API keys, passwords, access tokens, or database credentials in notes or custom fields.</p>;
 }
 
-function ToolEditor({ initial, saving, onClose, onSave }: {
-  initial: AiToolRecord | null; saving: boolean; onClose: () => void; onSave: (record: AiToolRecord) => void;
+function ToolEditor({ initial, isCopy = false, saving, onClose, onSave }: {
+  initial: AiToolRecord | null; isCopy?: boolean; saving: boolean; onClose: () => void; onSave: (record: AiToolRecord) => void;
 }) {
   const [record, setRecord] = useState<AiToolRecord>(() => initial ? { ...initial } : blankTool());
   const [customText, setCustomText] = useState(() => customFieldsText(initial?.customFields ?? {}));
@@ -512,7 +639,7 @@ function ToolEditor({ initial, saving, onClose, onSave }: {
     event.preventDefault();
     onSave({ ...record, customFields: parseCustomFields(customText) });
   }
-  return <Modal title={initial ? "Edit AI tool" : "Add AI tool"} wide onClose={onClose}>
+  return <Modal title={isCopy ? "Copy AI tool" : initial ? "Edit AI tool" : "Add AI tool"} wide onClose={onClose}>
     <form className="form-grid ai-registry-form" onSubmit={submit}>
       <Field label="Provider name"><Input required maxLength={100} autoFocus value={record.provider} onChange={(event) => field("provider", event.target.value)} placeholder="Claude, ChatGPT, Gemini, Copilot…" /></Field>
       <Field label="Plan"><Input maxLength={100} value={record.plan} onChange={(event) => field("plan", event.target.value)} /></Field>
@@ -536,9 +663,9 @@ function ToolEditor({ initial, saving, onClose, onSave }: {
   </Modal>;
 }
 
-function ProjectEditor({ initial, tools, resources, aiToolIds, resourceIds, saving, onClose, onSave }: {
+function ProjectEditor({ initial, tools, resources, aiToolIds, resourceIds, isCopy = false, saving, onClose, onSave }: {
   initial: DevProject | null; tools: AiToolRecord[]; resources: DevResource[];
-  aiToolIds: string[]; resourceIds: string[]; saving: boolean; onClose: () => void;
+  aiToolIds: string[]; resourceIds: string[]; isCopy?: boolean; saving: boolean; onClose: () => void;
   onSave: (record: DevProject, aiToolIds: string[], resourceIds: string[]) => void;
 }) {
   const [record, setRecord] = useState<DevProject>(() => initial ? { ...initial } : blankProject());
@@ -552,7 +679,7 @@ function ProjectEditor({ initial, tools, resources, aiToolIds, resourceIds, savi
     event.preventDefault();
     onSave({ ...record, customFields: parseCustomFields(customText) }, toolIds, resourceIdsSelected);
   }
-  return <Modal title={initial ? "Edit project" : "Add project"} wide onClose={onClose}>
+  return <Modal title={isCopy ? "Copy project" : initial ? "Edit project" : "Add project"} wide onClose={onClose}>
     <form className="form-grid ai-registry-form" onSubmit={submit}>
       <Field label="Project name"><Input required maxLength={160} autoFocus value={record.name} onChange={(event) => setRecord((current) => ({ ...current, name: event.target.value }))} /></Field>
       <Field label="Status"><Select value={record.status} onChange={(event) => setRecord((current) => ({ ...current, status: event.target.value }))}><option>Active</option><option>Planning</option><option>Paused</option><option>Completed</option><option>Archived</option></Select></Field>
@@ -581,8 +708,8 @@ function SelectionList({ title, empty, items, selected, onToggle }: {
   </fieldset>;
 }
 
-function ResourceEditor({ initial, projects, projectIds, saving, onClose, onSave }: {
-  initial: DevResource | null; projects: DevProject[]; projectIds: string[]; saving: boolean; onClose: () => void;
+function ResourceEditor({ initial, projects, projectIds, isCopy = false, saving, onClose, onSave }: {
+  initial: DevResource | null; projects: DevProject[]; projectIds: string[]; isCopy?: boolean; saving: boolean; onClose: () => void;
   onSave: (record: DevResource, projectIds: string[]) => void;
 }) {
   const [record, setRecord] = useState<DevResource>(() => initial ? { ...initial } : blankResource());
@@ -593,7 +720,7 @@ function ResourceEditor({ initial, projects, projectIds, saving, onClose, onSave
     onSave({ ...record, customFields: parseCustomFields(customText) }, linkedProjectIds);
   }
   const update = (patch: Partial<DevResource>) => setRecord((current) => ({ ...current, ...patch }));
-  return <Modal title={initial ? "Edit resource" : "Add resource"} wide onClose={onClose}>
+  return <Modal title={isCopy ? "Copy resource" : initial ? "Edit resource" : "Add resource"} wide onClose={onClose}>
     <form className="form-grid ai-registry-form" onSubmit={submit}>
       <Field label="Resource type"><Select value={record.resourceType} onChange={(event) => update({ resourceType: event.target.value as RegistryResourceType })}>{RESOURCE_TYPES.map((type) => <option key={type}>{type}</option>)}</Select></Field>
       <Field label="Provider"><Input required maxLength={120} autoFocus value={record.provider} onChange={(event) => update({ provider: event.target.value })} placeholder="GitHub, Supabase, Cloudflare, Vercel…" /></Field>
@@ -626,15 +753,15 @@ function ResourceEditor({ initial, projects, projectIds, saving, onClose, onSave
   </Modal>;
 }
 
-function UsageEditor({ tool, saving, onClose, onSave }: {
-  tool: AiToolRecord; saving: boolean; onClose: () => void; onSave: (record: AiUsageRecord) => void;
+function UsageEditor({ tool, initial, saving, onClose, onSave }: {
+  tool: AiToolRecord; initial?: AiUsageRecord; saving: boolean; onClose: () => void; onSave: (record: AiUsageRecord) => void;
 }) {
-  const [record, setRecord] = useState<AiUsageRecord>(() => blankUsage(tool));
+  const [record, setRecord] = useState<AiUsageRecord>(() => initial ? { ...initial } : blankUsage(tool));
   function submit(event: FormEvent) {
     event.preventDefault();
     onSave(record);
   }
-  return <Modal title={`Manual usage · ${tool.provider}`} onClose={onClose}>
+  return <Modal title={`${initial ? "Copy manual usage" : "Manual usage"} · ${tool.provider}`} onClose={onClose}>
     <form className="form-grid ai-registry-form" onSubmit={submit}>
       <Field label="Consumed amount"><Input type="number" min="0" step="0.01" required value={record.consumedAmount} onChange={(event) => setRecord((current) => ({ ...current, consumedAmount: Number(event.target.value) }))} /></Field>
       <Field label="Usage limit"><Input type="number" min="0" step="0.01" value={record.limitAmount ?? ""} onChange={(event) => setRecord((current) => ({ ...current, limitAmount: event.target.value === "" ? null : Number(event.target.value) }))} /></Field>
@@ -659,7 +786,9 @@ function RecordDetails({ reference, data, onEdit, onOpenRecord, onDelete }: {
       title = tool.provider;
       facts = [["Plan", tool.plan], ["Account", tool.accountIdentifier], ["Billing", [tool.billingAmount, tool.billingCycle].filter((value) => value !== null && value !== "").join(" · ")],
         ["Usage", [tool.consumedAmount, tool.usageLimit, tool.remainingAmount].filter((value) => value !== null).join(" / ")],
-        ["Reset", [tool.resetType, tool.resetDate, tool.resetTime, displayTimeZone(tool.timezone)].filter(Boolean).join(" · ")],
+        ["Reset", [tool.resetType, tool.resetDate
+          ? formatResetDateTime(tool.resetDate, tool.resetTime)
+          : tool.resetTime ? formatResetTime(tool.resetTime) : "", displayTimeZone(tool.timezone)].filter(Boolean).join(" · ")],
         ["Renewal", tool.renewalDate ?? ""], ["Notes", tool.notes],
         ["Custom fields", Object.entries(tool.customFields).map(([key, value]) => `${key}: ${value}`).join("\n")]];
       links = data.projectAiToolLinks.filter((link) => link.aiToolId === tool.id)

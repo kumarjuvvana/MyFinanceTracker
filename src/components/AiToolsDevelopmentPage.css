@@ -82,3 +82,10 @@
 .app-shell.dark .ai-registry-details dd{color:#e0e7dc}
 @media(max-width:760px){.ai-registry-heading{align-items:flex-start;flex-direction:column}.ai-registry-heading-actions{width:100%}.ai-registry-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.ai-registry-link-selectors{grid-template-columns:1fr}.ai-registry-toolbar{align-items:flex-start;flex-direction:column}.ai-registry-toolbar>.search-wrap{width:100%;max-width:none}.ai-registry-reset-row{grid-template-columns:18px minmax(0,1fr) auto}.ai-registry-reset-row>span{display:none}}
 @media(max-width:520px){.ai-registry-tree-row{gap:7px;padding-inline:8px}.ai-registry-tree-children{padding-left:26px}.ai-registry-tree-count{display:none}.ai-registry-resource-chips{padding-left:12px}.ai-registry-details dl{grid-template-columns:1fr}.ai-registry-tabs button{padding-inline:10px;font-size:11px}}
+.ai-registry-toolbar-actions{display:flex;align-items:flex-end;gap:12px}
+.ai-registry-toolbar-actions>.field-wrap{min-width:190px}
+.ai-registry-toolbar-actions>span{color:#7b847a;font-size:12px;white-space:nowrap}
+.ai-registry-resource-chip-row{display:flex;align-items:center;gap:2px;max-width:100%}
+.ai-registry-resource-chip-row>.ai-registry-resource-chip{min-width:0}
+@media(max-width:760px){.ai-registry-toolbar-actions{width:100%;justify-content:space-between}.ai-registry-toolbar-actions>.field-wrap{flex:1;min-width:0}}
+@media(max-width:520px){.ai-registry-toolbar-actions{align-items:flex-end;gap:8px}.ai-registry-toolbar-actions>span{white-space:normal;text-align:right}}
