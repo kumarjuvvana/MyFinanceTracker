@@ -24,6 +24,12 @@ type EditorState =
 
 const TABS: RegistryTab[] = ["Overview", "AI Tools & Usage", "Projects", "Resources"];
 const RESOURCE_TYPES: RegistryResourceType[] = ["Git repository", "Database", "Hosting", "Other"];
+const IST_TIME_ZONE = "Asia/Kolkata";
+const IST_TIME_ZONE_LABEL = "Indian Standard Time (IST)";
+const displayTimeZone = (timeZone: string) =>
+  timeZone === IST_TIME_ZONE ? IST_TIME_ZONE_LABEL : timeZone;
+const storedTimeZone = (timeZone: string) =>
+  timeZone === IST_TIME_ZONE_LABEL ? IST_TIME_ZONE : timeZone;
 const blankTool = (): AiToolRecord => ({
   id: crypto.randomUUID(), provider: "", plan: "", accountIdentifier: "", billingAmount: null,
   billingCycle: "", usageLimit: null, consumedAmount: null, remainingAmount: null,
@@ -520,7 +526,7 @@ function ToolEditor({ initial, saving, onClose, onSave }: {
         <Field label="Reset type"><Input maxLength={50} value={record.resetType} onChange={(event) => field("resetType", event.target.value)} placeholder="Daily, weekly, monthly…" /></Field>
         <Field label="Reset date"><Input type="date" value={record.resetDate ?? ""} onChange={(event) => field("resetDate", event.target.value || null)} /></Field>
         <Field label="Reset time"><Input type="time" value={record.resetTime} onChange={(event) => field("resetTime", event.target.value)} /></Field>
-        <Field label="Timezone"><Input maxLength={100} value={record.timezone} onChange={(event) => field("timezone", event.target.value)} /></Field>
+        <Field label="Timezone"><Input maxLength={100} value={displayTimeZone(record.timezone)} onChange={(event) => field("timezone", storedTimeZone(event.target.value))} /></Field>
         <Field label="Subscription renewal"><Input type="date" value={record.renewalDate ?? ""} onChange={(event) => field("renewalDate", event.target.value || null)} /></Field>
         <Field className="full" label="Notes"><textarea className="field textarea" rows={3} maxLength={5000} value={record.notes} onChange={(event) => field("notes", event.target.value)} /></Field>
         <CustomFields value={customText} onChange={setCustomText} /><SecretNotice />
@@ -653,7 +659,7 @@ function RecordDetails({ reference, data, onEdit, onOpenRecord, onDelete }: {
       title = tool.provider;
       facts = [["Plan", tool.plan], ["Account", tool.accountIdentifier], ["Billing", [tool.billingAmount, tool.billingCycle].filter((value) => value !== null && value !== "").join(" · ")],
         ["Usage", [tool.consumedAmount, tool.usageLimit, tool.remainingAmount].filter((value) => value !== null).join(" / ")],
-        ["Reset", [tool.resetType, tool.resetDate, tool.resetTime, tool.timezone].filter(Boolean).join(" · ")],
+        ["Reset", [tool.resetType, tool.resetDate, tool.resetTime, displayTimeZone(tool.timezone)].filter(Boolean).join(" · ")],
         ["Renewal", tool.renewalDate ?? ""], ["Notes", tool.notes],
         ["Custom fields", Object.entries(tool.customFields).map(([key, value]) => `${key}: ${value}`).join("\n")]];
       links = data.projectAiToolLinks.filter((link) => link.aiToolId === tool.id)
