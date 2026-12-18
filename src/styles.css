@@ -4349,3 +4349,17 @@ button.fleet-bar-row:disabled{cursor:default}
 .bank-an-num{text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:900px){.bank-an-fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.bank-an-fgrid .bank-an-wide{max-width:none}}
 @media(max-width:520px){.bank-an-card{padding:16px}.bank-an-lab{min-width:100%}.bank-an-reset{margin-left:0}}
+.bank-an-share{display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);gap:24px;align-items:center}
+.bank-an-donut{width:100%;max-width:280px;height:auto;margin:0 auto}
+.bank-an-slice{stroke:var(--surface,#fff);stroke-width:2;transition:opacity .15s ease,transform .15s ease;cursor:pointer}
+.app-shell.dark .bank-an-slice{stroke:#1a2230}
+.bank-an-slice.is-dim{opacity:.35}
+.bank-an-donut-label{fill:var(--an-ink2);font-size:12px}
+.bank-an-donut-value{fill:currentColor;font:700 22px Manrope,sans-serif}
+.bank-an-share-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.bank-an-share-list li{display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;font-size:13px;border:1px solid transparent}
+.bank-an-share-list li.is-active{background:color-mix(in srgb,var(--an-credit) 10%,transparent);border-color:color-mix(in srgb,var(--an-credit) 35%,transparent)}
+.bank-an-share-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bank-an-share-pct{color:var(--an-ink2);font-variant-numeric:tabular-nums}
+.bank-an-share-list strong{font-variant-numeric:tabular-nums;min-width:84px;text-align:right}
+@media(max-width:700px){.bank-an-share{grid-template-columns:1fr}}

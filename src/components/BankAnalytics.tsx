@@ -58,11 +58,11 @@ const QUICK_RANGES: { id: string; label: string; range: () => [string, string] }
   { id: "all", label: "All time", range: () => ["", ""] },
 ];
 
-/** Quick reports, in the same order as the Bank accounts dashboard. Only the first one is built so far. */
+/** Quick reports, in the same order as the Bank accounts dashboard. The first two are built so far. */
 const PRESETS: { id: string; label: string; ready: boolean }[] = [
   { id: "credits-vs-spending-year", label: "Credits vs spending by year", ready: true },
   { id: "monthly-trend", label: "Monthly trend, last 24 months", ready: false },
-  { id: "spending-share-bank", label: "Spending share by bank", ready: false },
+  { id: "spending-share-bank", label: "Spending share by bank", ready: true },
   { id: "net-savings-year", label: "Net savings by year", ready: false },
   { id: "spending-by-account", label: "Spending by account", ready: false },
   { id: "spending-bank-time", label: "Spending by bank over time", ready: false },
@@ -117,6 +117,39 @@ function CreditsVsSpendingChart({ data, showValues }: { data: YearTotals[]; show
   </svg>;
 }
 
+const SHARE_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#9aa0a6"];
+
+interface ShareSlice { name: string; value: number; color: string }
+
+function SpendingShareChart({ slices, total }: { slices: ShareSlice[]; total: number }) {
+  const [hover, setHover] = useState<string | null>(null);
+  const size = 260;
+  const center = size / 2;
+  const outer = 118;
+  const inner = 72;
+  let angle = -Math.PI / 2;
+  const point = (radius: number, theta: number) => `${center + radius * Math.cos(theta)} ${center + radius * Math.sin(theta)}`;
+  const paths = slices.map((slice) => {
+    const sweep = Math.min((slice.value / total) * Math.PI * 2, Math.PI * 2 - 0.0001);
+    const start = angle;
+    const end = angle + sweep;
+    angle = end;
+    const large = sweep > Math.PI ? 1 : 0;
+    return { slice, d: `M${point(outer, start)}A${outer} ${outer} 0 ${large} 1 ${point(outer, end)}L${point(inner, end)}A${inner} ${inner} 0 ${large} 0 ${point(inner, start)}Z` };
+  });
+  const active = slices.find((slice) => slice.name === hover);
+  return <div className="bank-an-share">
+    <svg className="bank-an-donut" viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Spending share by bank, donut chart">
+      {paths.map(({ slice, d }) => <path key={slice.name} d={d} fill={slice.color} className={`bank-an-slice${hover && hover !== slice.name ? " is-dim" : ""}`} onMouseEnter={() => setHover(slice.name)} onMouseLeave={() => setHover(null)}><title>{`${slice.name}: ${inr(slice.value)} (${((slice.value / total) * 100).toFixed(1)}%)`}</title></path>)}
+      <text className="bank-an-donut-label" x={center} y={center - 4} textAnchor="middle">{active ? active.name : "Total spending"}</text>
+      <text className="bank-an-donut-value" x={center} y={center + 18} textAnchor="middle">{shortAmount(active ? active.value : total)}</text>
+    </svg>
+    <ul className="bank-an-share-list">{slices.map((slice) => <li key={slice.name} className={hover === slice.name ? "is-active" : ""} onMouseEnter={() => setHover(slice.name)} onMouseLeave={() => setHover(null)}>
+      <i className="bank-an-dot" style={{ background: slice.color }} /><span className="bank-an-share-name">{slice.name}</span><span className="bank-an-share-pct">{((slice.value / total) * 100).toFixed(1)}%</span><strong>{inr(slice.value)}</strong>
+    </li>)}</ul>
+  </div>;
+}
+
 export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
   const [preset, setPreset] = useState("credits-vs-spending-year");
   const [from, setFrom] = useState("");
@@ -160,6 +193,15 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
     });
     return [...map.values()].sort((a, b) => a.year.localeCompare(b.year));
   }, [filtered]);
+  const shareSlices = useMemo<ShareSlice[]>(() => {
+    const map = new Map<string, number>();
+    filtered.forEach((row) => { if (row.direction === "debit") map.set(row.bank, (map.get(row.bank) ?? 0) + row.amount); });
+    const sorted = [...map.entries()].filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
+    const head = sorted.slice(0, 7);
+    const rest = sorted.slice(7).reduce((sum, [, value]) => sum + value, 0);
+    return [...head, ...(rest > 0 ? [["Other", rest] as [string, number]] : [])].map(([name, value], index) => ({ name, value, color: name === "Other" ? "#9aa0a6" : SHARE_COLORS[index % SHARE_COLORS.length] }));
+  }, [filtered]);
+  const shareTotal = shareSlices.reduce((sum, slice) => sum + slice.value, 0);
   const totals = years.reduce((sum, entry) => ({ credits: sum.credits + entry.credits, spending: sum.spending + entry.spending, count: sum.count + entry.count }), { credits: 0, spending: 0, count: 0 });
 
   const activeFilters = [from && `from ${from}`, to && `to ${to}`, min !== null && `min ${inr(min)}`, max !== null && `max ${inr(max)}`, needle && `search “${search.trim()}”`, banks.size && `${banks.size} ${banks.size === 1 ? "bank" : "banks"}`, kinds.size && [...kinds].map((kind) => kind === "credit" ? "credits" : "debits").join(" + ")].filter(Boolean) as string[];
@@ -198,7 +240,12 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
       <Card className="bank-an-tile"><span>Transactions</span><strong>{totals.count.toLocaleString("en-IN")}</strong></Card>
     </div>
 
-    <Card className="bank-an-card">
+    {preset === "spending-share-bank" ? <Card className="bank-an-card">
+      <h2 className="bank-an-title">Spending share by bank</h2>
+      <p className="bank-an-hint">How your total spending (debits) is split across banks. Hover a slice or a row to highlight it.</p>
+      {shareSlices.length ? <SpendingShareChart slices={shareSlices} total={shareTotal} /> : <EmptyState icon={<BarChart3 size={18} />} title={rows.length ? "No spending matches these filters" : "No imported transactions yet"} description={rows.length ? "Widen the date range, or clear the Credits filter." : "Sync Gmail bank transactions into a bank account and they will show up here."} />}
+      <p className="bank-an-hint bank-an-note">Amounts are shown in ₹ as imported. Imports may be partial, so spending is not a verified expense total.</p>
+    </Card> : <Card className="bank-an-card">
       <div className="bank-an-chart-head">
         <div><h2 className="bank-an-title">Credits vs spending by year</h2><p className="bank-an-hint">Money in against money out for each calendar year. Hover or focus a year for the exact figures.</p></div>
         <div className="bank-an-toggles">
@@ -213,6 +260,6 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
           <tbody>{years.map((entry) => <tr key={entry.year}><td>{entry.year}</td><td className="bank-an-num">{inr(entry.credits)}</td><td className="bank-an-num">{inr(entry.spending)}</td><td className={`bank-an-num${entry.credits - entry.spending < 0 ? " bank-an-negative" : ""}`}>{inr(entry.credits - entry.spending)}</td><td className="bank-an-num">{entry.count.toLocaleString("en-IN")}</td></tr>)}</tbody></table></div>}
       </> : <EmptyState icon={<BarChart3 size={18} />} title={rows.length ? "No transactions match these filters" : "No imported transactions yet"} description={rows.length ? "Widen the date range or clear a filter." : "Sync Gmail bank transactions into a bank account and they will show up here."} />}
       <p className="bank-an-hint bank-an-note">Amounts are shown in ₹ as imported. Imports may be partial, so credits and spending are not verified income and expenses.</p>
-    </Card>
+    </Card>}
   </div>;
 }
