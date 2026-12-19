@@ -4468,3 +4468,9 @@ button.fleet-bar-row:disabled{cursor:default}
 .reminder-filter-toolbar>.badge{font-size:10.5px;padding:4px 8px;white-space:nowrap}
 @media(min-width:1180px){.reminder-filter-toolbar{flex-wrap:nowrap}.reminder-filter-toolbar>.shopping-quick-filters{flex:0 0 auto;order:0}}
 @media(max-width:1179px){.reminder-filter-toolbar>.shopping-quick-filters{flex:1 1 100%;order:2}.reminder-filter-toolbar>.search-wrap{max-width:none}}
+
+/* Reminders toolbar: never overflow the page; wrap only when the row is too wide */
+.reminder-filter-toolbar{flex-wrap:wrap!important;max-width:100%;min-width:0}
+.reminder-filter-toolbar>.shopping-quick-filters{flex:0 1 auto!important;flex-wrap:wrap;order:0!important;min-width:0}
+.reminder-filter-toolbar>.search-wrap{flex:1 1 200px;min-width:160px;max-width:340px}
+.reminder-filter-toolbar>.document-view-switch{margin-left:auto}
