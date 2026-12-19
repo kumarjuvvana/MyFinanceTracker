@@ -11,9 +11,7 @@ function find(lines, label, re, max = 60, n = 400) {
   let c = 0;
   lines.forEach((l, i) => { if (c < max && re.test(l)) { console.log(`${i + 1}: ${clip(l, n)}`); c++; } });
 }
-range(app, 'APP ReminderCard', 4540, 4600, 1300);
-range(app, 'APP reminder list render', 4729, 4750, 700);
-range(app, 'APP credentials page start', 18778, 18800, 400);
-range(app, 'APP credentials render', 18855, 18935, 1300);
-find(css, 'CSS reminder', /reminder/i, 80, 500);
-find(css, 'CSS credential-record|credential-list|issues-list', /credential-record|\.credential-list|issues-list/, 40, 400);
+range(app, 'APP credentials render tail', 18934, 18975, 1500);
+range(app, 'APP reminder page header and toolbar', 4751, 4790, 1200);
+find(css, 'CSS table-card|mobile-card-table|document-subnav|document-table|compact-filter-toolbar', /table-card|mobile-card-table|document-subnav|document-table|compact-filter-toolbar|\.data-table\{/, 40, 350);
+find(css, 'CSS credential (rest)', /credential/, 40, 300);
