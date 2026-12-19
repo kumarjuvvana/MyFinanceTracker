@@ -4785,3 +4785,22 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .issue-detail-card .personal-record-details strong,.app-shell.dark .issue-detail-card .credential-card-title h2{color:#eef4ee}
 .app-shell.dark .issue-detail-card .credential-card-title p,.app-shell.dark .issue-detail-card .personal-record-notes{color:#c3cfc0}
 .app-shell.dark .issue-detail-card .personal-record-details>div{border-color:#3a443b;background:#1f2822}
+
+/* ===== Shared card-grid skin (matches Bank accounts): all record grids except logs/timelines ===== */
+.record-grid-layout:not(.exercise-day-list):not(.training-session-list):not(.electricity-list):not(.education-entry-list):not(.price-history-list):not(.trip-grid)>*{
+  border-left:4px solid var(--user-accent,#4a8b5a);border-radius:14px;transition:box-shadow .15s ease,transform .15s ease,border-color .15s ease}
+.record-grid-layout:not(.exercise-day-list):not(.training-session-list):not(.electricity-list):not(.education-entry-list):not(.price-history-list):not(.trip-grid)>*:hover{
+  box-shadow:0 8px 22px rgb(31 42 33 / 10%);transform:translateY(-1px)}
+.record-grid-layout>details[open]{box-shadow:0 10px 26px rgb(31 42 33 / 12%)}
+.record-grid-layout>.compact-details>summary,.record-grid-layout>details>summary{cursor:pointer}
+.record-grid-layout .personal-record-details>div{border-radius:10px}
+.record-grid-layout .personal-record-details>div>span:first-child{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#7a847b}
+.record-grid-layout .personal-record-details>div>strong{font-size:13px}
+.record-grid-layout .credential-card-title h2{font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.record-grid-layout .credential-card-title p{margin:2px 0 0;font-size:12px}
+.app-shell.dark .record-grid-layout>*:hover{box-shadow:0 8px 22px rgb(0 0 0 / 35%)}
+.app-shell.dark .record-grid-layout>details[open]{box-shadow:0 10px 26px rgb(0 0 0 / 40%)}
+.app-shell.dark .record-grid-layout .personal-record-details>div{border-color:#3a443b;background:#1f2822}
+.app-shell.dark .record-grid-layout .personal-record-details>div>span:first-child{color:#aebbab}
+.app-shell.dark .record-grid-layout .personal-record-details>div>strong,.app-shell.dark .record-grid-layout .credential-card-title h2{color:#eef4ee}
+.app-shell.dark .record-grid-layout .credential-card-title p{color:#c3cfc0}
