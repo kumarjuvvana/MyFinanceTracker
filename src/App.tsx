@@ -16821,10 +16821,10 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const [defaultCategory, setDefaultCategory] = useState<FamilyRelationshipCategory>("Spouse");
   const [relationshipManagerFor, setRelationshipManagerFor] = useState<string | null>(null);
   const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [relationshipFilter, setRelationshipFilter] = useState(() => savedView.relationshipFilter ?? "All relationships");
+  const [relationshipFilter, setRelationshipFilter] = useState<string[]>(() => parseMultiFilter(savedView.relationshipFilter, "All relationships"));
   const [groupBy, setGroupBy] = useState<FamilyGroupBy>(() => savedScreenSetting<FamilyGroupBy>(savedView, "groupBy", "relationship", FAMILY_GROUP_OPTIONS));
   const [sortBy, setSortBy] = useState<FamilySortBy>(() => savedScreenSetting<FamilySortBy>(savedView, "sortBy", "name-asc", FAMILY_SORT_OPTIONS));
-  const [density, setDensity] = useState<FamilyDensity>(() => savedScreenSetting<FamilyDensity>(savedView, "density", "comfortable", FAMILY_DENSITY_OPTIONS));
+  const [density, setDensity] = useState<FamilyDensity>(() => savedScreenSetting<FamilyDensity>(savedView, "density", "compact", FAMILY_DENSITY_OPTIONS));
   const [advanced, setAdvanced] = useState<FamilyAdvancedFilters>(() => ({
     sex: savedView.sexFilter ?? "All",
     ageMin: savedView.ageMin ?? "",
@@ -16840,7 +16840,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const previousViewRef = useRef<{
     view: RecordViewMode | "tree";
     search: string;
-    relationshipFilter: string;
+    relationshipFilter: string[];
     groupBy: typeof groupBy;
     advanced: FamilyAdvancedFilters;
   } | null>(null);
@@ -16881,7 +16881,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const advancedFilterCount = [
     advanced.sex !== "All", ageMinValue !== null || ageMaxValue !== null, placeQuery !== "", advanced.contact !== "any",
   ].filter(Boolean).length;
-  const filtersActive = query !== "" || relationshipFilter !== "All relationships" || advancedFilterCount > 0;
+  const filtersActive = query !== "" || relationshipFilter.length > 0 || advancedFilterCount > 0;
   const passesAdvancedFilters = (member: FamilyMember) => {
     if (advanced.sex !== "All" && familySexLabel(member) !== advanced.sex) return false;
     if (ageMinValue !== null || ageMaxValue !== null) {
@@ -16897,7 +16897,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     return true;
   };
   const filteredMembers = [...orderedMembers].filter((member) =>
-    (relationshipFilter === "All relationships" || relationshipFor(member) === relationshipFilter || relationshipLabelFor(member) === relationshipFilter) &&
+    (relationshipFilter.length === 0 || relationshipFilter.some((filter) => relationshipFor(member) === filter || relationshipLabelFor(member) === filter)) &&
     passesAdvancedFilters(member) &&
     (!query || [
       member.name, relationshipLabelFor(member), member.birthPlace, member.currentResidence,
@@ -16926,7 +16926,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const oldestAge = memberAges.length ? Math.max(...memberAges) : null;
   const filterChips: { key: string; label: string; clear: () => void }[] = [
     ...(query ? [{ key: "search", label: `Search: ${search.trim()}`, clear: () => setSearch("") }] : []),
-    ...(relationshipFilter !== "All relationships" ? [{ key: "relationship", label: `Relationship: ${relationshipFilter}`, clear: () => setRelationshipFilter("All relationships") }] : []),
+    ...relationshipFilter.map((filter) => ({ key: `relationship-${filter}`, label: `Relationship: ${filter}`, clear: () => setRelationshipFilter((current) => current.filter((entry) => entry !== filter)) })),
     ...(advanced.sex !== "All" ? [{ key: "sex", label: `Sex: ${advanced.sex}`, clear: () => setAdvanced((current) => ({ ...current, sex: "All" })) }] : []),
     ...(ageMinValue !== null || ageMaxValue !== null ? [{ key: "age", label: `Age: ${advanced.ageMin.trim() || "0"}–${advanced.ageMax.trim() || "any"}`, clear: () => setAdvanced((current) => ({ ...current, ageMin: "", ageMax: "" })) }] : []),
     ...(placeQuery ? [{ key: "place", label: `Place: ${advanced.place.trim()}`, clear: () => setAdvanced((current) => ({ ...current, place: "" })) }] : []),
@@ -16934,7 +16934,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   ];
   function clearAllFilters() {
     setSearch("");
-    setRelationshipFilter("All relationships");
+    setRelationshipFilter([]);
     setAdvanced(FAMILY_NO_ADVANCED_FILTERS);
   }
   function exportVisibleMembers() {
@@ -16976,7 +16976,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     ...FAMILY_RELATIONSHIP_CATEGORIES,
     ...members.map(relationshipFor),
     ...members.map((member) => member.rootRelationshipLabel?.trim() ?? ""),
-    ...(relationshipFilter === "All relationships" ? [] : [relationshipFilter]),
+    ...relationshipFilter,
   ])].sort((a, b) => a.localeCompare(b));
   const groupTitleFor = (member: FamilyMember): string => {
     if (groupBy === "residence") return member.currentResidence.trim() || "No residence recorded";
@@ -17024,7 +17024,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     setOrderDraft([...members]);
     setView("table");
     setSearch("");
-    setRelationshipFilter("All relationships");
+    setRelationshipFilter([]);
     setAdvanced(FAMILY_NO_ADVANCED_FILTERS);
     setGroupBy("none");
     setIsReordering(true);
@@ -17186,8 +17186,8 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     <div className="alert"><UsersRound size={15} style={{ flex: "none", marginTop: 1 }} /><span>Birth year, birthplace, residence, phone, and email are optional. Family information is shared Everyday Tracker data visible to people with access; get consent before adding another adult’s contact details and avoid sensitive information.</span></div>
     {!isReordering && <div className="toolbar compact-filter-toolbar family-filter-toolbar family-controls-primary">
         <div className="search-wrap"><Search size={15} /><Input aria-label="Search family members" placeholder="Search name, relationship, place, education, or work..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-        <FilterDrawer activeCount={(relationshipFilter === "All relationships" ? 0 : 1) + advancedFilterCount} closeOnChange={false} closeOnButtonClick={false}>
-          <Field label="Relationship"><Select aria-label="Filter family members by relationship" value={relationshipFilter} onChange={(event) => setRelationshipFilter(event.target.value)}><option>All relationships</option>{relationshipFilters.map((filter) => <option key={filter}>{filter}</option>)}</Select></Field>
+        <FilterDrawer activeCount={relationshipFilter.length + advancedFilterCount} closeOnChange={false} closeOnButtonClick={false}>
+          <Field label="Relationship"><MultiSelect ariaLabel="Filter family members by relationship" allLabel="All relationships" options={relationshipFilters} value={relationshipFilter} onChange={setRelationshipFilter} /></Field>
           <Field label="Sex"><Select aria-label="Filter family members by sex" value={advanced.sex} onChange={(event) => setAdvanced((current) => ({ ...current, sex: event.target.value }))}><option value="All">All</option><option>Male</option><option>Female</option><option>Other</option><option>Not specified</option></Select></Field>
           <Field label="Minimum age"><Input aria-label="Minimum age" type="number" min={0} max={130} inputMode="numeric" placeholder="Any" value={advanced.ageMin} onChange={(event) => setAdvanced((current) => ({ ...current, ageMin: event.target.value }))} /></Field>
           <Field label="Maximum age"><Input aria-label="Maximum age" type="number" min={0} max={130} inputMode="numeric" placeholder="Any" value={advanced.ageMax} onChange={(event) => setAdvanced((current) => ({ ...current, ageMax: event.target.value }))} /></Field>
@@ -17213,9 +17213,9 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
           </span>
           <span className="family-action-group" role="group" aria-label="Screen actions">
           <Button type="button" size="sm" variant="outline" disabled={members.length < 2} onClick={startReordering}>Reorder positions</Button>
-          <Button type="button" size="sm" variant="outline" aria-pressed={density === "compact"} title="Toggle compact rows" onClick={() => setDensity((current) => current === "compact" ? "comfortable" : "compact")}>{density === "compact" ? "Comfortable" : "Compact"}</Button>
+          <Button type="button" size="sm" variant={density === "compact" ? "primary" : "outline"} aria-pressed={density === "compact"} title="Toggle compact rows" onClick={() => setDensity((current) => current === "compact" ? "comfortable" : "compact")}>Compact rows</Button>
           <Button type="button" size="sm" variant="outline" disabled={visibleMembers.length === 0} title="Download the members currently shown as CSV" onClick={exportVisibleMembers}><Download size={13} />Export CSV</Button>
-          <SaveScreenViewButton screen="family" settings={{ search, relationshipFilter, groupBy, sortBy, density, sexFilter: advanced.sex, ageMin: advanced.ageMin, ageMax: advanced.ageMax, placeFilter: advanced.place, contactFilter: advanced.contact, rootPersonId: focusPersonId, view }} label="Family filters, root person, and display" />
+          <SaveScreenViewButton screen="family" settings={{ search, relationshipFilter: relationshipFilter.length ? relationshipFilter.join("||") : "All relationships", groupBy, sortBy, density, sexFilter: advanced.sex, ageMin: advanced.ageMin, ageMax: advanced.ageMax, placeFilter: advanced.place, contactFilter: advanced.contact, rootPersonId: focusPersonId, view }} label="Family filters, root person, and display" />
           </span>
         </>}
       </div>
@@ -17229,7 +17229,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     {view === "tree" && <div className="toolbar family-tree-controls">
       <Button type="button" size="sm" variant="outline" disabled={collapsedTreeNodes.size === 0} onClick={showAllTreeNodes}>Show all</Button>
       <Button type="button" size="sm" variant="outline" disabled={allTreeNodesCollapsed} onClick={hideAllTreeNodes}>Hide all</Button>
-      <Field className="family-tree-level-control" label="Levels shown"><Select aria-label="Tree levels shown" value="" onChange={(event) => { if (event.target.value) showTreeLevels(Number(event.target.value)); }}><option value="">Choose…</option><option value="1">1 level</option><option value="2">2 levels</option><option value="3">3 levels</option><option value="4">4 levels</option></Select></Field>
+      <Select className="family-tree-level-select" aria-label="Show tree levels" value="" onChange={(event) => { if (event.target.value) showTreeLevels(Number(event.target.value)); }}><option value="">Show levels…</option><option value="1">1 level</option><option value="2">2 levels</option><option value="3">3 levels</option><option value="4">4 levels</option></Select>
     </div>}
     {view === "tree" && <div className="family-tree-root-picker"><FamilyPersonPicker members={members} value={focusPersonId} onChange={setFocusPersonId} label="Root / Focus person" placeholder="Search for a root person..." /></div>}
     {visibleMembers.length ? view === "tree" ? focusPersonId

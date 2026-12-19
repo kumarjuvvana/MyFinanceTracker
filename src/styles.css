@@ -4612,7 +4612,7 @@ button.fleet-bar-row:disabled{cursor:default}
 
 /* Family screen: advanced options (sorting, chips, compact density, tree levels) */
 .family-filter-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px}
-.family-filter-chip{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:0 10px;border:1px solid var(--border-color,#dfe6dc);border-radius:999px;background:var(--hover-background,#edf4ee);color:var(--text-primary,#2f3a31);font:600 10px inherit;font-family:inherit;cursor:pointer;transition:border-color .15s,background-color .15s}
+.family-filter-chip{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:0 10px;border:1px solid var(--border-color,#dfe6dc);border-radius:999px;background:var(--hover-background,#edf4ee);color:var(--text-primary,#2f3a31);font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;transition:border-color .15s,background-color .15s}
 .family-filter-chip:hover{border-color:var(--primary-color,#356a4a)}
 .family-filter-chip:focus-visible{outline:2px solid var(--primary-color,#356a4a);outline-offset:2px}
 .family-filter-chip-clear{background:transparent;color:var(--text-secondary,#6e766d)}
@@ -4652,3 +4652,8 @@ button.fleet-bar-row:disabled{cursor:default}
   .family-action-group{padding-left:0;border-left:0;width:100%}
   .family-controls-secondary{align-items:flex-start;flex-direction:column}
 }
+
+/* Family tree controls: one aligned row */
+.family-tree-controls{align-items:center;gap:8px;margin-bottom:6px}
+.app-shell .toolbar.family-tree-controls>.field.family-tree-level-select{flex:0 0 150px;width:150px;min-width:0;height:32px;padding:0 28px 0 10px;font-size:12px;font-weight:600}
+.family-controls-primary .field-wrap>.field,.family-controls-primary .field-wrap>div>.field{height:42px}
