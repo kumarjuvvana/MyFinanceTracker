@@ -1,136 +1,292 @@
-App.tsx lines: 22391  styles.css lines: 4807
 
-=== APP credentials (/Account credentials|credential-card|credentialView|CredentialsPage/) ===
-211: { name: "Account credentials", icon: KeyRound, group: "Data & tools" },
-15960: return <details className={`credential-card compact-details issue-detail-card${overdue ? " is-overdue" : ""}${resolved ? " is-resolved" : ""}`} key={record.id}>
-15961: <summary className="credential-card-head compact-summary">
-15962: <div className="credential-card-title">
-18682: <Button variant="outline" onClick={() => onNavigate("Account credentials")}><KeyRound size={14} />Account credentials</Button>
-18731: </table></Card> : <div className={`credential-list${view === "grid" ? " record-grid-layout" : ""}`}>{group.accounts.map((account) => <details className="credential-…
-18732: <summary className="credential-card-head compact-summary"><div className="credential-card-title"><div className="credential-icon"><Landmark size={17} /></div><div><…
-18778: function AccountCredentialsPage({ records, archivedRecords, vault, onSave, onArchive, onRestore, onImportLegacy }: {
-18866: return <details className="credential-card credential-record compact-details" key={record.id}>
-18867: <summary className="credential-card-head compact-summary">
-18868: <div className="credential-card-title"><div className="credential-icon"><KeyRound size={17} /></div><div><h2>{record.provider}</h2><p><LinkifiedText>{`${record.ca…
-18927: <PageHeading eyebrow="Finance & account references" title="Account credentials" subtitle="Search and manage account sign-in details." action={!showArchived ? <Button …
-18932: <div className="toolbar filter-toolbar compact-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search account credentials" placeho…
-19058: <Button variant={section === "credentials" ? "primary" : "outline"} aria-pressed={section === "credentials"} onClick={() => navigateSection("Account credentials")}><K…
-19170: <PageHeading eyebrow="Private account vault" title={section === "banks" ? "Bank accounts" : "Account credentials"} subtitle={section === "banks" ? "Keep essential ban…
-19205: <PageHeading eyebrow="Private account vault" title={bankAccounts ? "Bank accounts" : "Account credentials"} subtitle={bankAccounts ? "Search and manage encrypted bank…
-19211: {bankAccounts ? <div className="credential-list">{records.map((record) => <Card className="credential-card" key={record.id}>
-19212: <div className="credential-card-head"><div className="credential-card-title"><div className="credential-icon"><Landmark size={17} /></div><div><h2>{record.provider}…
-19221: </Card>)}</div> : <div className="credential-list">{records.map((record) => <Card className="credential-card" key={record.id}>
-19222: <div className="credential-card-head"><div className="credential-card-title"><div className="credential-icon"><KeyRound size={17} /></div><div><h2>{record.provider}…
-19318: <div className="alert"><Sparkles size={15} style={{ flex: "none", marginTop: 1 }} /><span>Everyday Tracker records, favorites, and display preferences sync to Supabas…
-19358: <Card className="settings-card"><div className="settings-icon"><FileJson2 size={17} /></div><h3>Download an Everyday Tracker backup</h3><p>Save shared Everyday Trac…
-22290: "Account credentials": <DocumentModulesDatabaseGate onDataChange={setDocumentModulesData}>{({ data: moduleData, mutate }) => <AccountCredentialsPage
--- 23 shown
-
-=== APP record-grid-layout (/record-grid-layout/) ===
-1712: : <div className={`trip-grid ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{records.map((trip) => {
-1921: : <div className={`price-history-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{records.map((purchase) => <Card className="price-history-car…
-8125: <div className={`asset-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{group.records.map((vehicle) => {
-8182: <div className={`asset-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{group.records.map((stock) => {
-8222: <div className={`asset-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{group.records.map((account) => {
-8325: <div className={`asset-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{group.records.map((asset) => {
-11031: return <div className={`learning-list${view === "grid" ? " record-grid-layout" : ""}`}>{entries.map(renderLearningRecord)}</div>;
-11170: return <div className={`prompt-list${view === "grid" ? " record-grid-layout" : ""}`}>{entries.map(renderPrompt)}</div>;
-11712: return <div className={`education-entry-list${habitView === "grid" ? " record-grid-layout" : ""}`}>{entries.map(renderHabitRow)}</div>;
-12190: return <div className={`exercise-day-list${view === "grid" ? " record-grid-layout" : view === "list" ? " record-list-layout" : ""}`}>{dateGroups.map(({ date, logs: da…
-12864: return <div className={`training-session-list${view === "grid" ? " record-grid-layout" : " record-list-layout"}`}>{entries.map((session) => <Card className="training-…
-13270: {grouped.size ? <div className={`electricity-list${view === "grid" ? " record-grid-layout" : ""}`}>{[...grouped.entries()].sort((a, b) => sortBy === "meter-name"
-13532: </table></Card> : <div className={`subscription-list${view === "grid" ? " record-grid-layout" : " record-list-layout"}`}>{group.accounts.map((account) => {
-13992: `${className}${view === "grid" ? " record-grid-layout" : " record-list-layout"}`;
-14753: </tr>)}</tbody></table></Card> : <div className={`cooking-inventory-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{pageItems.map((item) =>…
-15568: return <div className={`cooking-list cooking-recipe-list ${recipeView === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{entries.map((recipe) => <details cl…
-15581: return <div className={`cooking-list ${logView === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{entries.map((log) => <details className="cooking-card comp…
-15643: })}</tbody></table></Card> : <DateGroupedRecords items={pageUsage} getDate={(entry) => entry.date} title={(date) => `Stock usage · ${dateLabel(date)}`}>{(dateUsag…
-15955: return <div className={`credential-list issues-list${view === "grid" ? " record-grid-layout" : ""}`}>{entries.map((record) => {
-16302: : <div className={`${listClassName}${view === "grid" ? " record-grid-layout" : " record-list-layout"}`}>{entries.map(renderEntry)}</div>;
-17298: </table></Card> : <div className={`family-list${view === "grid" ? " record-grid-layout" : ""}`}>{group.members.map((member) => <Card className="family-card" key={me…
-17467: return <div className={`personal-record-list${view === "grid" ? " record-grid-layout" : ""}`}>{entries.map((record) => {
-18731: </table></Card> : <div className={`credential-list${view === "grid" ? " record-grid-layout" : ""}`}>{group.accounts.map((account) => <details className="credential-…
--- 23 shown
-
-=== APP notes/reminders headings (/Notes and Reminders|Notes & Reminders|reminders-page|notes-page|ReminderCard|NoteCard/i) ===
-137: { id: "reminders", label: "Notes & reminders", description: "Upcoming and overdue reminders" },
-183: { name: "Notes & reminders", icon: Bell, group: "Shopping" },
-1004: {widgets.includes("reminders") && <Card className="dashboard-reminders"><div className="card-head"><div><h2 className="section-title">Notes & reminders</h2><p classNa…
+=== APP ReminderCard lines 4540-4600 ===
 4540: function ReminderCard({ reminder, onEdit, onView, onKeyData, onSave, onDelete, onToggle }: {
-4729: function renderReminderCards(entries: Reminder[]) {
-4749: return <div className={`reminder-page-list ${recordLayout === "grid" ? "reminder-grid-layout" : "reminder-list-layout"}`}>{entries.map((reminder) => <ReminderCard key…
-4751: return <><PageHeading eyebrow="Keep a note of it" title="Notes & reminders" subtitle="Keep personal notes and dated reminders organized in one place." action={activeTab…
-4752: <nav className="student-profile-tabs reminder-tabs" aria-label="Notes and reminders sections">
-4753: <Button variant={activeTab === "list" ? "primary" : "outline"} aria-pressed={activeTab === "list"} onClick={() => setActiveTab("list")}><Bell size={14} />Notes & re…
-4784: {groupBy === "none" ? renderReminderCards(pageVisible) : <div className="record-date-groups">{groupedReminders.map(([key, group]) => <DevotionalRecordGroup key={`${…
-4967: <div className="card-head"><div><h2 className="section-title">Reminder categories</h2><p className="section-description">Create reusable groups for Notes & reminder…
-19366: <SettingsDisclosure title="Data overview" description="Counts for data currently saved in Supabase" icon={<Database size={17} />}><Card style={{ marginTop: 16 }}><div…
-21878: "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggl…
--- 13 shown
+4541:   reminder: Reminder;
+4542:   onEdit: () => void;
+4543:   onView: () => void;
+4544:   onKeyData: () => void;
+4545:   onSave: (reminder: Omit<Reminder, "id">, id?: string) => void;
+4546:   onDelete: (id: string) => void;
+4547:   onToggle: (reminder: Reminder) => void;
+4548: }) {
+4549:   const [expanded, setExpanded] = useState(false);
+4550:   const state = reminderState(reminder);
+4551:   return <Card className={`reminder-card state-${state.key} ${reminder.completed ? "completed" : ""}`}>
+4552:     <button className={`check-button ${reminder.completed ? "checked" : ""}`} aria-label={reminder.completed ? `Mark ${reminder.title} as incomplete` : `Mark ${reminder.title} as complete`} onClick={() => onToggle(reminder)}>{reminder.completed && <Check size={12} />}</button>
+4553:     <div className="recent-info">
+4554:       <button type="button" className="recent-name reminder-title-button" title="View full details" onClick={onView}>{reminder.title}</button>
+4555:       <div className="recent-meta">{dateLabel(reminder.date)} · <span className={`reminder-relative state-${state.key}`}>{reminder.completed ? "Completed" : reminderRelativeLabel(reminder.date)}</span>{reminder.details && <> · <button type="button" className="reminder-details-toggle" aria-label={`${expanded ? "Hide" : "Show"} details for ${reminder.title}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}><ChevronRight size={13} />{expanded ? "Hide details" : "Show details"}</button></>}</div>
+4556:       {reminder.details && !expanded && <div className="reminder-preview"><LinkifiedText>{reminder.details}</LinkifiedText></div>}
+4557:       {expanded && reminder.details && <div className="reminder-details"><LinkifiedText>{reminder.details}</LinkifiedText></div>}
+4558:       {reminder.details && <ReminderLinkChips details={reminder.details} />}
+4559:     </div>
+4560:     <Badge className="reminder-category-badge">{reminder.category || "General"}</Badge>
+4561:     <Badge className="reminder-status-badge" tone={state.tone}>{state.label}</Badge>
+4562:     <div className="table-actions"><button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={onView}><Eye size={14} /></button><button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={onKeyData}><KeyRound size={14} /></button><button className="icon-button" aria-label={`Edit ${reminder.title}`} title="Edit" onClick={onEdit}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy ${reminder.title}`} title="Duplicate" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, title: copyLabel(copy.title, 160) }); }}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${reminder.title}`} title="Archive" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) onDelete(reminder.id); }}><Archive size={14} /></button></div>
+4563:   </Card>;
+4564: }
+4565: 
+4566: function ReminderDetailModal({ reminder, onClose, onEdit, onSave, onDelete, onToggle }: {
+4567:   reminder: Reminder;
+4568:   onClose: () => void;
+4569:   onEdit: () => void;
+4570:   onSave: (reminder: Omit<Reminder, "id">, id?: string) => void;
+4571:   onDelete: (id: string) => void;
+4572:   onToggle: (reminder: Reminder) => void;
+4573: }) {
+4574:   const state = reminderState(reminder);
+4575:   const links = reminderLinks(reminder.details);
+4576:   const [copied, setCopied] = useState(false);
+4577:   function copyText() {
+4578:     const text = [reminder.title, `${dateLabel(reminder.date)} · ${reminder.category || "General"}`, reminder.details].filter(Boolean).join("\n\n");
+4579:     void navigator.clipboard?.writeText(text).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1800); }).catch(() => undefined);
+4580:   }
+4581:   return <Modal title="Note or reminder details" wide className="reminder-detail-modal" onClose={onClose}>
+4582:     <div className={`reminder-detail state-${state.key}`}>
+4583:       <div className="reminder-detail-titlebar"><h3 className="reminder-detail-title">{reminder.title}</h3><CopyFieldButton label="title" value={reminder.title} /></div>
+4584:       <div className="reminder-detail-badges"><Badge tone={state.tone}>{state.label}</Badge><Badge>{reminder.category || "General"}</Badge><CopyFieldButton label="category" value={reminder.category || "General"} /></div>
+4585:       <dl className="reminder-detail-facts">
+4586:         <div><dt>Date</dt><dd>{dateLabel(reminder.date)}<CopyFieldButton label="date" value={dateLabel(reminder.date)} /></dd></div>
+4587:         <div><dt>When</dt><dd>{reminder.completed ? "Completed" : reminderRelativeLabel(reminder.date)}</dd></div>
+4588:         <div><dt>Links</dt><dd>{links.length || "None"}</dd></div>
+4589:       </dl>
+4590:       <div className="reminder-detail-bodywrap"><div className="reminder-detail-body">{reminder.details ? <LinkifiedText>{reminder.details}</LinkifiedText> : <span className="reminder-detail-empty">No additional details.</span>}</div> {reminder.details && <span className="reminder-detail-bodycopy"><CopyFieldButton label="details" value={reminder.details} /></span>}</div>
+4591:       {links.length > 0 && <div className="reminder-detail-links"><strong>Links in this note</strong>{links.map((url) => <div className="reminder-detail-linkrow" key={url}><a href={activityLinkHref(url)} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} /><span>{url}</span></a><CopyFieldButton label="link" value={url} /></div>)}</div>}
+4592:     </div>
+4593:     <div className="modal-actions reminder-detail-actions">
+4594:       <Button type="button" variant="outline" onClick={copyText}><Copy size={14} />{copied ? "Copied" : "Copy text"}</Button>
+4595:       <Button type="button" variant="outline" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, completed: false, title: copyLabel(copy.title, 160) }); onClose(); }}>Duplicate</Button>
+4596:       <Button type="button" variant="outline" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) { onDelete(reminder.id); onClose(); } }}><Archive size={14} />Archive</Button>
+4597:       <Button type="button" variant="outline" onClick={() => onToggle(reminder)}><Check size={14} />{reminder.completed ? "Mark pending" : "Mark done"}</Button>
+4598:       <Button type="button" onClick={onEdit}><Pencil size={14} />Edit</Button>
+4599:     </div>
+4600:   </Modal>;
 
-=== CSS credential (/credential/) ===
-2284: .credential-lock-card{max-width:560px;margin:18px auto;padding:26px}
-2285: .credential-lock-icon,.credential-icon{display:grid;place-items:center;flex:none;border-radius:11px;background:#edf4ee;color:#4e7e57}
-2286: .credential-lock-icon{width:44px;height:44px;margin-bottom:14px}
-2287: .credential-lock-card h2{font:700 17px Manrope,sans-serif;color:#303830;margin:0}
-2288: .credential-lock-card>p{font-size:12px;line-height:1.55;color:#858d83;margin:7px 0 18px}
-2289: .credential-lock-form{display:grid;gap:14px}
-2290: .credential-page-actions{display:flex;gap:8px;flex-wrap:wrap}
+=== APP reminder list render lines 4729-4750 ===
+4729:   function renderReminderCards(entries: Reminder[]) {
+4730:     if (recordLayout === "table") {
+4731:       return <Card className="table-card"><table className="data-table mobile-card-table">
+4732:         <thead><tr><th>Date</th><th>Title</th><th>Category</th><th>Status</th><th>Details & links</th><th><span className="sr-only">Actions</span></th></tr></thead>
+4733:         <tbody>{entries.map((reminder) => { const state = reminderState(reminder); return <tr key={reminder.id} className={`reminder-table-row state-${state.key}`}>
+4734:           <td data-label="Date">{dateLabel(reminder.date)}<small className={`reminder-relative state-${state.key}`}>{reminder.completed ? "Completed" : reminderRelativeLabel(reminder.date)}</small></td>
+4735:           <td data-label="Title"><button type="button" className="reminder-title-button" title="View full details" onClick={() => setViewerId(reminder.id)}><strong>{reminder.title}</strong></button></td>
+4736:           <td data-label="Category">{reminder.category || "General"}</td>
+4737:           <td data-label="Status"><Badge tone={state.tone}>{state.label}</Badge></td>
+4738:           <td data-label="Details">{reminder.details ? <><div className="reminder-preview"><LinkifiedText>{reminder.details}</LinkifiedText></div><ReminderLinkChips details={reminder.details} /></> : "—"}</td>
+4739:           <td data-label="Actions"><div className="table-actions">
+4740:             <button className={`check-button ${reminder.completed ? "checked" : ""}`} aria-label={reminder.completed ? `Mark ${reminder.title} as incomplete` : `Mark ${reminder.title} as complete`} onClick={() => onToggle(reminder)}>{reminder.completed && <Check size={12} />}</button>
+4741:             <button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={() => setViewerId(reminder.id)}><Eye size={14} /></button><button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={() => setKeyDataId(reminder.id)}><KeyRound size={14} /></button>
+4742:             <button className="icon-button" aria-label={`Edit ${reminder.title}`} title="Edit" onClick={() => setEditor(reminder)}><Pencil size={14} /></button>
+4743:             <button className="icon-button" aria-label={`Copy ${reminder.title}`} title="Duplicate" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, title: copyLabel(copy.title, 160) }); }}><Copy size={14} /></button>
+4744:             <button className="icon-button" aria-label={`Archive ${reminder.title}`} title="Archive" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) onDelete(reminder.id); }}><Archive size={14} /></button>
+4745:           </div></td>
+4746:         </tr>; })}</tbody>
+4747:       </table></Card>;
+4748:     }
+4749:     return <div className={`reminder-page-list ${recordLayout === "grid" ? "reminder-grid-layout" : "reminder-list-layout"}`}>{entries.map((reminder) => <ReminderCard key={reminder.id} reminder={reminder} onEdit={() => setEditor(reminder)} onView={() => setViewerId(reminder.id)} onKeyData={() => setKeyDataId(reminder.id)} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />)}</div>;
+4750:   }
+
+=== APP credentials page start lines 18778-18800 ===
+18778: function AccountCredentialsPage({ records, archivedRecords, vault, onSave, onArchive, onRestore, onImportLegacy }: {
+18779:   records: CredentialRecord[];
+18780:   archivedRecords: CredentialRecord[];
+18781:   vault?: EncryptedCredentialVault;
+18782:   onSave: (record: CredentialRecord) => Promise<void>;
+18783:   onArchive: (record: CredentialRecord) => Promise<void>;
+18784:   onRestore: (record: CredentialRecord) => Promise<void>;
+18785:   onImportLegacy: (credentials: CredentialRecord[], banks: BankAccount[]) => Promise<void>;
+18786: }) {
+18787:   const savedView = useSavedScreenView("account-credentials");
+18788:   const [search, setSearch] = useState(() => savedView.search ?? "");
+18789:   const [showArchived, setShowArchived] = useState(() => savedView.showArchived === "true");
+18790:   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
+18791:   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "category", ["category", "provider", "none"]));
+18792:   const [pageSize, setPageSize] = useState(() => savedPageSize(savedView));
+18793:   const [page, setPage] = useState(0);
+18794:   const [visiblePasswords, setVisiblePasswords] = useState<Set<string>>(new Set());
+18795:   const [editor, setEditor] = useState<CredentialRecord | null | undefined>(undefined);
+18796:   const [importOpen, setImportOpen] = useState(false);
+18797:   const [legacyPassphrase, setLegacyPassphrase] = useState("");
+18798:   const [busy, setBusy] = useState(false);
+18799:   const [error, setError] = useState("");
+18800:   const query = search.trim().toLocaleLowerCase();
+
+=== APP credentials render lines 18855-18935 ===
+18855:   function renderCredentialDetails(record: CredentialRecord) {
+18856:     return <div className="credential-secondary">
+18857:       {record.website && <a className="personal-document-link" href={activityLinkHref(record.website)} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />Open sign-in page</a>}
+18858:       {record.recoveryInfo && <p><strong>Recovery:</strong> <LinkifiedText>{record.recoveryInfo}</LinkifiedText></p>}
+18859:       {record.tags.length > 0 && <p><strong>Tags:</strong> <LinkifiedText>{record.tags.join(", ")}</LinkifiedText></p>}
+18860:       {record.additionalFields.map((field, index) => <p key={`${record.id}-${index}`}><strong><LinkifiedText>{`${field.label}:`}</LinkifiedText></strong> <LinkifiedText>{field.value}</LinkifiedText></p>)}
+18861:       {record.notes && <p><LinkifiedText>{record.notes}</LinkifiedText></p>}
+18862:     </div>;
+18863:   }
+18864: 
+18865:   function renderCredentialCard(record: CredentialRecord) {
+18866:     return <details className="credential-card credential-record compact-details" key={record.id}>
+18867:       <summary className="credential-card-head compact-summary">
+18868:         <div className="credential-card-title"><div className="credential-icon"><KeyRound size={17} /></div><div><h2>{record.provider}</h2><p><LinkifiedText>{`${record.category}${record.username ? ` · ${record.username}` : ""}`}</LinkifiedText></p></div></div>
+18869:         {renderCredentialActions(record)}
+18870:       </summary>
+18871:       <div className="compact-details-body">
+18872:         <div className="credential-password-row"><span>Password</span><code>{visiblePasswords.has(record.id) ? record.password || "Not saved" : record.password ? "••••••••••••" : "Not saved"}</code><button type="button" className="icon-button" aria-label={visiblePasswords.has(record.id) ? `Hide ${record.provider} password` : `Show ${record.provider} password`} onClick={() => togglePassword(record)}>{visiblePasswords.has(record.id) ? <EyeOff size={14} /> : <Eye size={14} />}</button></div>
+18873:         {renderCredentialDetails(record)}
+18874:       </div>
+18875:     </details>;
+18876:   }
+18877: 
+18878:   function renderCredentialTable(entries: CredentialRecord[]) {
+18879:     return <div className="credential-table-wrap"><table className="data-table document-table credential-table">
+18880:       <thead><tr><th>Provider</th><th>Category</th><th>Username</th><th>Password</th><th>Website</th><th>Actions</th></tr></thead>
+18881:       <tbody>{entries.map((record) => <tr key={record.id}>
+18882:         <td><details className="credential-table-disclosure"><summary><strong>{record.provider}</strong><span>Details</span></summary>{renderCredentialDetails(record)}</details></td>
+18883:         <td>{record.category || "—"}</td>
+18884:         <td>{record.username || "—"}</td>
+18885:         <td><div className="credential-table-password"><code>{visiblePasswords.has(record.id) ? record.password || "Not saved" : record.password ? "••••••••••••" : "Not saved"}</code><button type="button" className="icon-button" aria-label={visiblePasswords.has(record.id) ? `Hide ${record.provider} password` : `Show ${record.provider} password`} onClick={() => togglePassword(record)}>{visiblePasswords.has(record.id) ? <EyeOff size={14} /> : <Eye size={14} />}</button></div></td>
+18886:         <td>{record.website ? <a href={activityLinkHref(record.website)} target="_blank" rel="noopener noreferrer">Open sign-in</a> : "—"}</td>
+18887:         <td>{renderCredentialActions(record)}</td>
+18888:       </tr>)}</tbody>
+18889:     </table></div>;
+18890:   }
+18891: 
+18892:   async function importLegacyRecords(event: FormEvent<HTMLFormElement>) {
+18893:     event.preventDefault();
+18894:     if (!vault) return;
+18895:     setBusy(true);
+18896:     setError("");
+18897:     try {
+18898:       const unlocked = await unlockCredentialVault(vault, legacyPassphrase);
+18899:       const credentials = unlocked.records.filter((record) => record.kind !== "bank-account");
+18900:       const banks = unlocked.records.filter((record) => record.kind === "bank-account").map((record) => ({
+18901:         id: record.id,
+18902:         bankName: record.provider,
+18903:         accountHolder: record.accountHolder ?? "",
+18904:         accountType: record.accountType ?? "Other",
+18905:         accountNumber: record.accountNumber ?? "",
+18906:         routingCode: record.routingCode ?? "",
+18907:         branch: record.branch ?? "",
+18908:         website: record.website,
+18909:         customerService: record.customerService ?? "",
+18910:         notes: record.notes,
+18911:       }));
+18912:       if (!credentials.length && !banks.length) {
+18913:         setError("The legacy vault contains no account records to move.");
+18914:         return;
+18915:       }
+18916:       await onImportLegacy(credentials, banks);
+18917:       setLegacyPassphrase("");
+18918:       setImportOpen(false);
+18919:     } catch (caught) {
+18920:       setError(caught instanceof Error ? caught.message : "Could not import records from the encrypted vault.");
+18921:     } finally {
+18922:       setBusy(false);
+18923:     }
+18924:   }
+18925: 
+18926:   return <>
+18927:     <PageHeading eyebrow="Finance & account references" title="Account credentials" subtitle="Search and manage account sign-in details." action={!showArchived ? <Button onClick={() => setEditor(null)}><Plus size={15} />Add account</Button> : undefined} />
+18928:     <div className="alert"><KeyRound size={15} style={{ flex: "none", marginTop: 1 }} /><span>Credentials are stored as readable records in the assigned mydocumentsmanager database and are not included in Everyday Tracker JSON backups. Database administrators with service-role access can read passwords and account details. Do not store bank PINs, one-time codes, recovery codes, or other credentials that should not be exposed to database administrators.</span></div>
+18929:     {vault && <div className="alert"><LockKeyhole size={15} style={{ flex: "none", marginTop: 1 }} /><span>An older encrypted credential vault is available. Import it once to move its account records into the direct-access table. Its passphrase is needed only for that transfer. <Button size="sm" variant="outline" onClick={() => { setImportOpen(true); setError(""); }}>Import legacy vault</Button></span></div>}
+18930:     {error && <div className="alert alert-error" role="alert">{error}</div>}
+18931:     <nav className="document-subnav" aria-label="Account credential sections"><Button type="button" variant={!showArchived ? "primary" : "outline"} aria-pressed={!showArchived} onClick={() => { setShowArchived(false); setPage(0); }}>Active ({records.length})</Button><Button type="button" variant={showArchived ? "primary" : "outline"} aria-pressed={showArchived} onClick={() => { setShowArchived(true); setPage(0); }}>Archived ({archivedRecords.length})</Button></nav>
+18932:     <div className="toolbar filter-toolbar compact-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search account credentials" placeholder="Search provider, username, tags, notes..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></div><Field className="compact-group-control" label="Group by"><Select aria-label="Group account credentials" value={groupBy} onChange={(event) => { setGroupBy(event.target.value); setPage(0); }}><option value="category">Category</option><option value="provider">Provider</option><option value="none">No grouping</option></Select></Field><RecordViewToggle value={view} onChange={setView} label="Account credentials" screen="account-credentials" settings={{ search, showArchived: String(showArchived), groupBy, pageSize: String(pageSize) }} /><Badge>{filteredRecords.length} {filteredRecords.length === 1 ? "account" : "accounts"}</Badge></div>
+18933:     {filteredRecords.length > 0 && <ReportPagination count={filteredRecords.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} className="compact-report-pagination" />}
+18934:     {filteredRecords.length
+18935:       ? groupBy === "none"
+
+=== CSS reminder (/reminder/i) ===
+205: .dashboard-reminders{margin-top:18px}
+206: .dashboard-reminders .recent-name,.dashboard-reminders .recent-meta,.section-grid .recent-name,.section-grid .recent-meta{white-space:normal;overflow-wrap:anywhere}
+253: .reminder-list{display:grid}
+254: .reminder-row{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid #f0f1ee;color:#6b816d}
+255: .reminder-row:last-child{border-bottom:0}
+256: .reminder-form-card{margin-bottom:16px}
+257: .reminder-form-card>.section-title{margin-bottom:15px}
+258: .reminder-form-actions{display:flex;gap:8px;justify-content:flex-end}
+259: .reminder-page-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));align-items:start;gap:10px}
+260: .reminder-card{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto;align-items:center;gap:8px 10px;padding:14px 16px}
+261: .reminder-card.completed .recent-name{text-decoration:line-through;color:#939a92}
+262: .reminder-card .recent-meta{white-space:normal;overflow-wrap:anywhere}
+263: .reminder-details{white-space:pre-wrap;overflow-wrap:anywhere}
+264: .reminder-details-toggle{display:inline-flex;align-items:center;gap:3px;padding:0;border:0;background:transparent;color:var(--user-accent,#55785a);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
+265: .reminder-details-toggle svg{flex:none;transition:transform .15s}
+266: .reminder-details-toggle[aria-expanded=true] svg{transform:rotate(90deg)}
+267: .reminder-card>.recent-info{grid-column:2;min-width:0}
+268: .reminder-card>.table-actions{grid-column:2/-1;justify-self:end}
+299: .app-shell.dark.theme-slate .recent-row,.app-shell.dark.theme-slate .trip-items,.app-shell.dark.theme-slate .master-entry-list,.app-shell.dark.theme-slate .master-entry,.app-shell.dark.theme-slate .reminder-row{border-color:#3a4655}
+308: .app-shell.dark.theme-midnight .recent-row,.app-shell.dark.theme-midnight .trip-items,.app-shell.dark.theme-midnight .master-entry-list,.app-shell.dark.theme-midnight .master-entry,.app-shell.dark.theme-midnight .reminder-row{border-color:#3a394d}
+309: .app-shell.dark .reminder-row,.app-shell.dark .master-entry{border-color:#343d35}
+310: @media(max-width:760px){.master-grid{grid-template-columns:1fr}.reminder-page-list{grid-template-columns:minmax(0,1fr)}}
+311: @media(max-width:430px){.reminder-card{display:flex;flex-wrap:wrap;gap:8px}.reminder-card .recent-info{flex:1 1 calc(100% - 45px);min-width:0}.reminder-card>.badge{margin-left:38px}.reminder-card>.table-actions{margin-left:auto}}
+725: .reminder-category-grid,.reminder-group-picker{display:flex;flex-wrap:wrap;gap:8px}
+726: .reminder-group-picker{margin:-3px 0 14px;padding:2px 0}
+731: .reminder-page-list{grid-template-columns:minmax(0,1fr);gap:10px}
+732: .reminder-card{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto auto;align-items:center;gap:10px;padding:12px 16px}
+733: .reminder-card>.recent-info{grid-column:auto}
+734: .reminder-card>.badge{margin:0}
+735: .reminder-card>.table-actions{grid-column:auto;justify-self:end}
+736: .reminder-card .recent-meta{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+737: .reminder-category-master-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;margin-bottom:16px}
+738: .reminder-category-master-form>.button{margin-bottom:1px}
+742: .app-shell.dark .reminder-card .recent-name{color:#e3e8e2}
+743: .app-shell.dark .reminder-card.completed .recent-name{color:#a7b0a7}
+744: @media(max-width:760px){.reminder-card{grid-template-columns:32px minmax(0,1fr) auto auto}.reminder-card>.table-actions{grid-column:2/-1;justify-self:end}.reminder-card>.recent-info{grid-column:2}}
+745: @media(max-width:520px){.reminder-card{grid-template-columns:28px minmax(0,1fr) auto;gap:7px}.reminder-card>.recent-info{grid-column:2/-1}.reminder-card>.reminder-category-badge{grid-column:2;justify-self:start}.reminder-card>.reminder-status-badge{grid-column:3;grid-row:2}.reminder-card>.table-actions{grid-column:2/-1}.reminder-category-master-form{grid-template-columns:1fr}.reminder-category-master-form>.button{justify-self:start}}
+2098:   .main-content,.section-grid,.section-grid>.card,.stat-card,.dashboard-reminders{min-width:0}
+2115:   .dashboard-reminders .card-head{flex-wrap:wrap}
+2116:   .dashboard-reminders .reminder-row{width:100%;min-width:0;flex-wrap:wrap}
+2117:   .dashboard-reminders .recent-info{width:0}
+2118:   .dashboard-reminders .recent-name,.dashboard-reminders .recent-meta{white-space:normal;overflow-wrap:anywhere}
+2852: .important-date-reminder-toggle{display:flex;align-items:center;gap:8px;align-self:center;min-height:40px;color:var(--text-muted,#667066);font-size:11px}
+2853: .important-date-reminder-toggle input{width:16px;height:16px;accent-color:var(--user-accent,#56815d)}
+2855: .app-shell.dark .important-date-card-title>span,.app-shell.dark .important-date-card-meta,.app-shell.dark .important-date-reminder-toggle{color:#a7b0a7}
+2889:   .important-date-reminder-toggle{grid-column:1/-1}
+3066: .reminder-filter-toolbar{flex-wrap:wrap}
+3067: .reminder-filter-toolbar>.search-wrap{flex:1 1 260px}
+3068: .reminder-page-list.reminder-grid-layout{grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));align-items:start}
+3069: .reminder-page-list.reminder-grid-layout .reminder-card{grid-template-columns:32px minmax(0,1fr) auto;align-items:start}
+3070: .reminder-page-list.reminder-grid-layout .reminder-card>.recent-info{grid-column:2/-1}
+3071: .reminder-page-list.reminder-grid-layout .reminder-card>.reminder-category-badge{grid-column:2;grid-row:2;justify-self:start}
+3072: .reminder-page-list.reminder-grid-layout .reminder-card>.reminder-status-badge{grid-column:3;grid-row:2;justify-self:end}
+3073: .reminder-page-list.reminder-grid-layout .reminder-card>.table-actions{grid-column:2/-1;grid-row:3;justify-self:end}
+3074: .reminder-page-list.reminder-list-layout{grid-template-columns:minmax(0,1fr);gap:0}
+3105: .reminder-filter-toolbar>.shopping-quick-filters{flex:2 1 380px}
+3107:   .reminder-filter-toolbar>.shopping-quick-filters{flex:1 1 100%;width:100%}
+4152: .dashboard-page .reminder-row{padding:11px 12px;border-radius:12px;border:1px solid var(--line,#eef1ec);margin-bottom:8px;transition:box-shadow .15s ease,transform .15s ease}
+4153: .dashboard-page .reminder-row:last-child{margin-bottom:0}
+4154: .dashboard-page .reminder-row:hover{box-shadow:0 6px 16px #1f382012;transform:translateY(-1px)}
+4167: .app-shell.dark .dashboard-page .reminder-row{border-color:#37483c}
+4187: @media(prefers-reduced-motion:reduce){.dashboard-page .recent-row,.dashboard-page .reminder-row,.dashboard-page .text-link,.dashboard-shopping-trend-fill{transition:none}.dashboard-page .recent-row:hover,.dashboard-page .reminder-row:hover,.dashboard-page .text-link:hover{transform:none}}
+4189: /* ===== Notes & reminders: views, links, detail and edit ===== */
+4190: .reminder-card{position:relative;overflow:hidden;--state:#7a8a7d}
+4191: .reminder-card:before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--state)}
+4192: .reminder-card.state-overdue,.reminder-table-row.state-overdue,.reminder-detail.state-overdue{--state:#d9822b}
+4193: .reminder-card.state-today,.reminder-table-row.state-today,.reminder-detail.state-today{--state:#2f8f5b}
+4194: .reminder-card.state-upcoming,.reminder-table-row.state-upcoming,.reminder-detail.state-upcoming{--state:#3a77b0}
+4195: .reminder-card.state-done,.reminder-table-row.state-done,.reminder-detail.state-done{--state:#9aa39b}
+4196: .reminder-card.completed{opacity:.82}
+4197: .reminder-title-button{display:block;max-width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+4198: .reminder-title-button:hover{color:var(--user-accent,#356a4a);text-decoration:underline;text-underline-offset:3px}
+4199: .reminder-title-button:focus-visible{outline:2px solid var(--user-accent,#356a4a);outline-offset:2px;border-radius:4px}
+4200: .reminder-relative{font-weight:700;color:var(--state,#7a8a7d)}
+4201: .reminder-relative.state-overdue{color:#c0701c}.reminder-relative.state-today{color:#2f8f5b}.reminder-relative.state-upcoming{color:#3a77b0}.reminder-relative.state-done{color:#8a948b}
+4202: .reminder-preview{margin-top:5px;color:var(--text-muted,#6b776e);font-size:11px;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+4203: .reminder-preview a,.reminder-details a,.reminder-detail-body a{color:var(--user-accent,#356a4a);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+4204: .reminder-details{margin-top:7px;padding:10px 12px;border-radius:10px;background:var(--user-accent-soft,#edf4ee);font-size:12px;line-height:1.6}
+4205: .reminder-link-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px}
+4206: .reminder-link-chip{display:inline-flex;align-items:center;gap:4px;max-width:200px;padding:3px 9px;border-radius:999px;background:var(--user-accent-soft,#edf4ee);color:var(--user-accent,#356a4a);font-size:10px;font-weight:700;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid color-mix(in srgb,var(--user-accent,#356a4a) 22%,transparent);transition:background .15s ease}
+
+=== CSS credential-record|credential-list|issues-list (/credential-record|\.credential-list|issues-list/) ===
+1584: .issues-list{display:grid;gap:12px}
 2291: .credential-list{display:grid;gap:14px}
-2292: .credential-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-2293: .credential-grid>.credential-card{min-width:0;padding:16px}
-2294: .credential-grid .credential-card-head{align-items:flex-start}
 2295: .credential-grid .credential-card-title,.credential-list .credential-card-title{flex:1}
-2296: .credential-table-wrap{overflow-x:auto;border:1px solid var(--panel-line,#e8ece6);border-radius:12px}
-2297: .credential-table{min-width:900px}
-2298: .credential-table-password{display:flex;align-items:center;gap:6px;min-width:130px}
-2299: .credential-table-password code{min-width:0;overflow-wrap:anywhere;word-break:break-all}
-2300: .credential-table-disclosure>summary{cursor:pointer;list-style:none}
-2301: .credential-table-disclosure>summary::-webkit-details-marker{display:none}
-2302: .credential-table-disclosure>summary strong{display:block;color:var(--text,#303830)}
-2303: .credential-table-disclosure>summary span{display:block;margin-top:3px;color:var(--text-muted,#858d83);font-size:10px}
-2304: .credential-table-disclosure[open] .credential-secondary{max-width:320px}
-2305: .app-shell.dark .credential-table-disclosure>summary strong{color:#e3e8e2}
-2306: .credential-card{min-width:0;padding:18px}
-2307: .credential-card-head,.credential-card-title{display:flex;align-items:center;gap:10px}
-2308: .credential-card-head{justify-content:space-between}
-2309: .credential-card-title{min-width:0}
-2310: .credential-card-title>div:last-child{min-width:0}
-2311: .credential-card-title h2{font:700 14px Manrope,sans-serif;color:#303830;margin:0;overflow-wrap:anywhere}
-2312: .credential-card-title p{font-size:11px;color:#858d83;margin:4px 0 0;overflow-wrap:anywhere}
-2313: .credential-icon{width:36px;height:36px}
-2314: .credential-password-row{display:flex;align-items:center;gap:9px;min-width:0;margin-top:12px;padding:8px 10px;border:1px solid #eef0ec;border-radius:9px}
-2315: .credential-password-row>span{font-size:10px;color:#92998f}
-2316: .credential-password-row code{flex:1;min-width:0;color:#414a42;font-size:12px;overflow-wrap:anywhere;word-break:break-all}
-2317: .credential-password-row .icon-button{flex:none}
-2318: .credential-secondary{font-size:11px;line-height:1.5;color:#747d73;margin:10px 0 0;overflow-wrap:anywhere}
-2319: .credential-secondary strong{color:#59645a}
-2320: .credential-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
-2321: .credential-secret-field{display:flex;align-items:center;gap:4px}
-2322: .credential-secret-field .field{min-width:0;flex:1}
-2323: .credential-secret-field .icon-button{flex:none}
--- 40 shown
-
-=== CSS record-grid-layout (/record-grid-layout/) ===
-1190: .asset-list.record-grid-layout{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
-1232: .record-grid-layout{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start;gap:14px}
+2421:   .trip-grid,.asset-list,.electricity-list,.devotional-list,.cooking-list,.issues-list,.career-list,.family-list,.education-list,.learning-list,.training-session-list,.personal-record-list,.document-list{gap:0}
+2422:   .trip-card,.asset-list>.asset-card,.electricity-list>.electricity-card,.devotional-list>.devotional-card,.cooking-list>.cooking-card,.issues-list>.issue-card,.career-list>.career-card,.family-list>.family-card,.education-list>.education-card,.learning-list>.learning-card,.training-session-list>.training-session-card,.personal-record-list>.personal-record-card,.document-list>.document-card{
+2430:   .trip-card:hover,.asset-list>.asset-card:hover,.electricity-list>.electricity-card:hover,.devotional-list>.devotional-card:hover,.cooking-list>.cooking-card:hover,.issues-list>.issue-card:hover,.career-list>.career-card:hover,.family-list>.family-card:hover,.education-list>.education-card:hover,.learning-list>.learning-card:hover,.training-session-list>.training-session-card:hover,.personal-reco…
+2451:   .app-shell.dark .trip-card,.app-shell.dark .asset-list>.asset-card,.app-shell.dark .electricity-list>.electricity-card,.app-shell.dark .devotional-list>.devotional-card,.app-shell.dark .cooking-list>.cooking-card,.app-shell.dark .issues-list>.issue-card,.app-shell.dark .career-list>.career-card,.app-shell.dark .family-list>.family-card,.app-shell.dark .education-list>.education-card,.app-shell.d…
+2452:   .app-shell.dark .trip-card,.app-shell.dark .asset-list>.asset-card,.app-shell.dark .electricity-list>.electricity-card,.app-shell.dark .devotional-list>.devotional-card,.app-shell.dark .cooking-list>.cooking-card,.app-shell.dark .issues-list>.issue-card,.app-shell.dark .career-list>.career-card,.app-shell.dark .family-list>.family-card,.app-shell.dark .education-list>.education-card,.app-shell.d…
+3103: .bank-account-group>.credential-list,.subscription-group>.subscription-list{min-width:0}
 4503: .issues-list.record-grid-layout{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
-4790: .record-grid-layout:not(.exercise-day-list):not(.training-session-list):not(.electricity-list):not(.education-entry-list):not(.price-history-list):not(.trip-grid)>*{
-4792: .record-grid-layout:not(.exercise-day-list):not(.training-session-list):not(.electricity-list):not(.education-entry-list):not(.price-history-list):not(.trip-grid)>*:hover…
-4794: .record-grid-layout>details[open]{box-shadow:0 10px 26px rgb(31 42 33 / 12%)}
-4795: .record-grid-layout>.compact-details>summary,.record-grid-layout>details>summary{cursor:pointer}
-4796: .record-grid-layout .personal-record-details>div{border-radius:10px}
-4797: .record-grid-layout .personal-record-details>div>span:first-child{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#7a847b}
-4798: .record-grid-layout .personal-record-details>div>strong{font-size:13px}
-4799: .record-grid-layout .credential-card-title h2{font-size:15px;line-height:1.3;overflow-wrap:anywhere}
-4800: .record-grid-layout .credential-card-title p{margin:2px 0 0;font-size:12px}
-4801: .app-shell.dark .record-grid-layout>*:hover{box-shadow:0 8px 22px rgb(0 0 0 / 35%)}
-4802: .app-shell.dark .record-grid-layout>details[open]{box-shadow:0 10px 26px rgb(0 0 0 / 40%)}
-4803: .app-shell.dark .record-grid-layout .personal-record-details>div{border-color:#3a443b;background:#1f2822}
-4804: .app-shell.dark .record-grid-layout .personal-record-details>div>span:first-child{color:#aebbab}
-4805: .app-shell.dark .record-grid-layout .personal-record-details>div>strong,.app-shell.dark .record-grid-layout .credential-card-title h2{color:#eef4ee}
-4806: .app-shell.dark .record-grid-layout .credential-card-title p{color:#c3cfc0}
--- 18 shown
 
 > daily-shopping-tracker@1.0.0 build
 > tsc -b && vite build
@@ -156,5 +312,5 @@ computing gzip size...
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
-[32m✓ built in 6.63s[39m
+[32m✓ built in 10.26s[39m
 BUILD_OK
