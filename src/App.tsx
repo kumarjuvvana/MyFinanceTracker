@@ -16922,14 +16922,8 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     });
   const memberAges = members.map((member) => familyAgeNumber(member, currentDate)).filter((age): age is number => age !== null && age >= 0);
   const averageAge = memberAges.length ? Math.round(memberAges.reduce((total, age) => total + age, 0) / memberAges.length) : null;
-  const oldestMember = members.reduce<{ member: FamilyMember; age: number } | null>((best, member) => {
-    const age = familyAgeNumber(member, currentDate);
-    return age !== null && age >= 0 && (!best || age > best.age) ? { member, age } : best;
-  }, null);
-  const youngestMember = members.reduce<{ member: FamilyMember; age: number } | null>((best, member) => {
-    const age = familyAgeNumber(member, currentDate);
-    return age !== null && age >= 0 && (!best || age < best.age) ? { member, age } : best;
-  }, null);
+  const youngestAge = memberAges.length ? Math.min(...memberAges) : null;
+  const oldestAge = memberAges.length ? Math.max(...memberAges) : null;
   const filterChips: { key: string; label: string; clear: () => void }[] = [
     ...(query ? [{ key: "search", label: `Search: ${search.trim()}`, clear: () => setSearch("") }] : []),
     ...(relationshipFilter !== "All relationships" ? [{ key: "relationship", label: `Relationship: ${relationshipFilter}`, clear: () => setRelationshipFilter("All relationships") }] : []),
@@ -17187,12 +17181,10 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
       <Card><span>Children</span><strong>{childrenCount}</strong></Card>
       <Card><span>Other relatives</span><strong>{relativesCount}</strong></Card>
       <Card><span>Average age</span><strong>{averageAge ?? "—"}</strong></Card>
-      <Card><span>Oldest</span><strong>{oldestMember ? `${oldestMember.member.name} · ${oldestMember.age}` : "—"}</strong></Card>
-      <Card><span>Youngest</span><strong>{youngestMember ? `${youngestMember.member.name} · ${youngestMember.age}` : "—"}</strong></Card>
+      <Card><span>Age range</span><strong>{youngestAge !== null && oldestAge !== null ? `${youngestAge}–${oldestAge} yrs` : "—"}</strong></Card>
     </div>
     <div className="alert"><UsersRound size={15} style={{ flex: "none", marginTop: 1 }} /><span>Birth year, birthplace, residence, phone, and email are optional. Family information is shared Everyday Tracker data visible to people with access; get consent before adding another adult’s contact details and avoid sensitive information.</span></div>
-    <div className="toolbar filter-toolbar family-filter-toolbar">
-      {!isReordering && <>
+    {!isReordering && <div className="toolbar compact-filter-toolbar family-filter-toolbar family-controls-primary">
         <div className="search-wrap"><Search size={15} /><Input aria-label="Search family members" placeholder="Search name, relationship, place, education, or work..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
         <FilterDrawer activeCount={(relationshipFilter === "All relationships" ? 0 : 1) + advancedFilterCount} closeOnChange={false} closeOnButtonClick={false}>
           <Field label="Relationship"><Select aria-label="Filter family members by relationship" value={relationshipFilter} onChange={(event) => setRelationshipFilter(event.target.value)}><option>All relationships</option>{relationshipFilters.map((filter) => <option key={filter}>{filter}</option>)}</Select></Field>
@@ -17205,21 +17197,26 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
         </FilterDrawer>
         <Field className="family-group-control" label="Group by"><Select aria-label="Group family members" value={groupBy} onChange={(event) => setGroupBy(event.target.value as FamilyGroupBy)}><option value="relationship">Relationship</option><option value="residence">Residence</option><option value="sex">Sex</option><option value="ageGroup">Age group</option><option value="none">No grouping</option></Select></Field>
         <Field className="family-group-control" label="Sort by"><Select aria-label="Sort family members" value={sortBy} onChange={(event) => setSortBy(event.target.value as FamilySortBy)}><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="age-desc">Oldest first</option><option value="age-asc">Youngest first</option><option value="relationship">Relationship</option><option value="manual">Saved position</option></Select></Field>
-      </>}
+    </div>}
+    <div className="toolbar family-controls-secondary">
       <div className="document-view-switch" role="group" aria-label="Family members display mode">
         {isReordering ? <>
           <span className="section-description">Move rows to set their saved positions.</span>
           <Button type="button" size="sm" disabled={!orderChanged || savingOrder} onClick={() => void saveMemberOrder()}>{savingOrder ? "Saving order..." : "Save order"}</Button>
           <Button type="button" size="sm" variant="outline" disabled={savingOrder} onClick={finishReordering}>Cancel</Button>
         </> : <>
+          <span className="family-view-segment" role="group" aria-label="View">
           <Button type="button" size="sm" variant={view === "grid" ? "primary" : "outline"} aria-pressed={view === "grid"} onClick={() => setView("grid")}>Grid</Button>
           <Button type="button" size="sm" variant={view === "list" ? "primary" : "outline"} aria-pressed={view === "list"} onClick={() => setView("list")}>List</Button>
           <Button type="button" size="sm" variant={view === "table" ? "primary" : "outline"} aria-pressed={view === "table"} onClick={() => setView("table")}>Table</Button>
           <Button type="button" size="sm" variant={view === "tree" ? "primary" : "outline"} aria-pressed={view === "tree"} onClick={() => setView("tree")}><ListTree size={14} />Tree</Button>
+          </span>
+          <span className="family-action-group" role="group" aria-label="Screen actions">
           <Button type="button" size="sm" variant="outline" disabled={members.length < 2} onClick={startReordering}>Reorder positions</Button>
           <Button type="button" size="sm" variant="outline" aria-pressed={density === "compact"} title="Toggle compact rows" onClick={() => setDensity((current) => current === "compact" ? "comfortable" : "compact")}>{density === "compact" ? "Comfortable" : "Compact"}</Button>
           <Button type="button" size="sm" variant="outline" disabled={visibleMembers.length === 0} title="Download the members currently shown as CSV" onClick={exportVisibleMembers}><Download size={13} />Export CSV</Button>
           <SaveScreenViewButton screen="family" settings={{ search, relationshipFilter, groupBy, sortBy, density, sexFilter: advanced.sex, ageMin: advanced.ageMin, ageMax: advanced.ageMax, placeFilter: advanced.place, contactFilter: advanced.contact, rootPersonId: focusPersonId, view }} label="Family filters, root person, and display" />
+          </span>
         </>}
       </div>
       <Badge>{visibleMembers.length} {visibleMembers.length === 1 ? "member" : "members"}</Badge>
