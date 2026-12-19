@@ -5640,10 +5640,10 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
   const [importBrokerDraft, setImportBrokerDraft] = useState("");
   const [addingImportBroker, setAddingImportBroker] = useState(false);
   const [stockSearch, setStockSearch] = useState(() => savedStockView.search ?? "");
-  const [stockBrokerFilter, setStockBrokerFilter] = useState(() =>
-    savedScreenSetting(savedStockView, "brokerFilter", "all", ["all", "unassigned", ...brokers]));
-  const [stockExchangeFilter, setStockExchangeFilter] = useState(() =>
-    savedScreenSetting(savedStockView, "exchangeFilter", "all", ["all", "NSE", "BSE"]));
+  const [stockBrokerFilter, setStockBrokerFilter] = useState<string[]>(() =>
+    parseMultiFilter(savedStockView.brokerFilter, "all").map((entry) => entry === "unassigned" ? "No broker" : entry));
+  const [stockExchangeFilter, setStockExchangeFilter] = useState<string[]>(() =>
+    parseMultiFilter(savedStockView.exchangeFilter, "all").filter((entry) => entry === "NSE" || entry === "BSE"));
   const [stockHoldingFilter, setStockHoldingFilter] = useState(() =>
     savedScreenSetting(savedStockView, "holdingFilter", "all", ["all", "holdings", "watchlist"]));
   const [stockQuoteFilter, setStockQuoteFilter] = useState(() =>
@@ -6020,8 +6020,8 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
       ? (latest.price - stock.averageBuyPrice) * (stock.quantity ?? 0)
       : null;
     return (!search || [stock.symbol, stock.name, stock.exchange, stock.broker].some((value) => value.toLocaleLowerCase().includes(search))) &&
-      (stockBrokerFilter === "all" || (stockBrokerFilter === "unassigned" ? !stock.broker : stock.broker === stockBrokerFilter)) &&
-      (stockExchangeFilter === "all" || stock.exchange === stockExchangeFilter) &&
+      (stockBrokerFilter.length === 0 || stockBrokerFilter.includes(stock.broker || "No broker")) &&
+      (stockExchangeFilter.length === 0 || stockExchangeFilter.includes(stock.exchange)) &&
       (stockHoldingFilter === "all" || (stockHoldingFilter === "holdings" ? (stock.quantity ?? 0) > 0 : (stock.quantity ?? 0) === 0)) &&
       (stockQuoteFilter === "all" || (stockQuoteFilter === "priced" ? Boolean(latest) : !latest)) &&
       (stockPerformanceFilter === "all" || (stockPerformanceFilter === "unavailable" ? profitLoss === null : stockPerformanceFilter === "profit" ? profitLoss !== null && profitLoss > 0 : profitLoss !== null && profitLoss < 0));
@@ -6080,7 +6080,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
     }
     return stockGroupBy === "none" ? [...groups.values()] : [...groups.values()].sort((a, b) => a.label.localeCompare(b.label));
   })();
-  const activeStockFilters = stockSearch.trim() || stockBrokerFilter !== "all" || stockExchangeFilter !== "all" ||
+  const activeStockFilters = stockSearch.trim() || stockBrokerFilter.length > 0 || stockExchangeFilter.length > 0 ||
     stockHoldingFilter !== "all" || stockQuoteFilter !== "all" || stockPerformanceFilter !== "all";
   const stockColumnOptions: { key: keyof typeof stockColumns; label: string }[] = [
     { key: "exchange", label: "Exchange" },
@@ -6272,8 +6272,8 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
       <div className="toolbar filter-toolbar shopping-filter-toolbar">
         <div className="search-wrap"><Search size={15} /><Input aria-label="Search stocks" placeholder="Search code, name, or broker" value={stockSearch} onChange={(event) => setStockSearch(event.target.value)} /></div>
         <div className="shopping-quick-filters">
-          <Field label="Broker"><Select aria-label="Filter stocks by broker" value={stockBrokerFilter} onChange={(event) => setStockBrokerFilter(event.target.value)}><option value="all">All brokers</option><option value="unassigned">No broker</option>{brokers.map((entry) => <option key={entry} value={entry}>{entry}</option>)}</Select></Field>
-          <Field label="Exchange"><Select aria-label="Filter stocks by exchange" value={stockExchangeFilter} onChange={(event) => setStockExchangeFilter(event.target.value)}><option value="all">All exchanges</option><option value="NSE">NSE</option><option value="BSE">BSE</option></Select></Field>
+          <Field label="Broker"><MultiSelect ariaLabel="Filter stocks by broker" allLabel="All brokers" options={["No broker", ...brokers]} value={stockBrokerFilter} onChange={setStockBrokerFilter} /></Field>
+          <Field label="Exchange"><MultiSelect ariaLabel="Filter stocks by exchange" allLabel="All exchanges" options={["NSE", "BSE"]} value={stockExchangeFilter} onChange={setStockExchangeFilter} /></Field>
           <Field label="Group by"><Select aria-label="Group stocks" value={stockGroupBy} onChange={(event) => { setStockGroupBy(event.target.value as typeof stockGroupBy); setCollapsedStockGroups(new Set()); }}><option value="none">No grouping</option><option value="broker">Broker</option><option value="exchange">Exchange</option></Select></Field>
         </div>
         <FilterDrawer label="Apply filters" activeCount={[stockHoldingFilter !== "all", stockQuoteFilter !== "all", stockPerformanceFilter !== "all", stockSortBy !== "symbol", stockSortOrder !== "asc"].filter(Boolean).length}>
@@ -6282,15 +6282,15 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
           <Field label="Profit / loss"><Select value={stockPerformanceFilter} onChange={(event) => setStockPerformanceFilter(event.target.value as typeof stockPerformanceFilter)}><option value="all">All positions</option><option value="profit">Profitable</option><option value="loss">Loss-making</option><option value="unavailable">Unavailable data</option></Select></Field>
           <Field label="Sort by"><Select value={stockSortBy} onChange={(event) => setStockSortBy(event.target.value as typeof stockSortBy)}><option value="symbol">Stock code</option><option value="name">Name</option><option value="broker">Broker</option><option value="exchange">Exchange</option><option value="price">Latest price</option><option value="quantity">Shares owned</option><option value="averagePrice">Average buy price</option><option value="invested">Invested amount</option><option value="value">Current value</option><option value="dayChange">Day change</option><option value="dayReturn">Day change %</option><option value="profitLoss">Profit / loss</option><option value="return">Return %</option><option value="updated">Last updated</option></Select></Field>
           <Field label="Order"><Select value={stockSortOrder} onChange={(event) => setStockSortOrder(event.target.value as typeof stockSortOrder)}><option value="asc">Ascending</option><option value="desc">Descending</option></Select></Field>
-          {activeStockFilters && <Button className="stock-clear-filters" type="button" variant="outline" size="sm" onClick={() => { setStockSearch(""); setStockBrokerFilter("all"); setStockExchangeFilter("all"); setStockHoldingFilter("all"); setStockQuoteFilter("all"); setStockPerformanceFilter("all"); }}>Clear filters</Button>}
+          {activeStockFilters && <Button className="stock-clear-filters" type="button" variant="outline" size="sm" onClick={() => { setStockSearch(""); setStockBrokerFilter([]); setStockExchangeFilter([]); setStockHoldingFilter("all"); setStockQuoteFilter("all"); setStockPerformanceFilter("all"); }}>Clear filters</Button>}
         </FilterDrawer>
         <details className="stock-columns-menu"><summary>Columns</summary><div>{stockColumnOptions.map(({ key, label }) => <label key={key}><input type="checkbox" checked={stockColumns[key]} onChange={(event) => setStockColumns((columns) => ({ ...columns, [key]: event.target.checked }))} />{label}</label>)}</div></details>
         <Field label="Density"><Select aria-label="Holdings row density" value={stockDensity} onChange={(event) => setStockDensity(event.target.value as typeof stockDensity)}><option value="compact">Compact</option><option value="comfortable">Comfortable</option></Select></Field>
         <Field label="Rows"><Select aria-label="Rows per page" value={stockPageSize} onChange={(event) => { setStockPageSize(Number(event.target.value)); setStockPage(1); }}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></Select></Field>
         <SaveScreenViewButton screen="stocks" settings={{
           search: stockSearch,
-          brokerFilter: stockBrokerFilter,
-          exchangeFilter: stockExchangeFilter,
+          brokerFilter: stockBrokerFilter.length ? stockBrokerFilter.join("||") : "all",
+          exchangeFilter: stockExchangeFilter.length ? stockExchangeFilter.join("||") : "all",
           holdingFilter: stockHoldingFilter,
           quoteFilter: stockQuoteFilter,
           performanceFilter: stockPerformanceFilter,
@@ -10798,9 +10798,9 @@ function EducationRecordsPage({ records, profiles, educationPlans, archivedRecor
   } | null>(null);
   const [profileEditor, setProfileEditor] = useState<{ profile: StudentProfile | null; existingId?: string; previousName?: string } | null>(null);
   const [search, setSearch] = useState("");
-  const [levelFilter, setLevelFilter] = useState("All levels");
-  const [gradeFilter, setGradeFilter] = useState("All classes / grades");
-  const [statusFilter, setStatusFilter] = useState("All statuses");
+  const [levelFilter, setLevelFilter] = useState<string[]>([]);
+  const [gradeFilter, setGradeFilter] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [selectedStudent, setSelectedStudent] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<"overview" | "education" | "interests" | "notes" | "marks-attendance" | "reports" | "plans">("overview");
   const [planProfileId, setPlanProfileId] = useState("");
@@ -10886,9 +10886,9 @@ function EducationRecordsPage({ records, profiles, educationPlans, archivedRecor
   }
 
   const visible = (selectedEntry?.records ?? []).filter((record) =>
-    (levelFilter === "All levels" || record.level === levelFilter) &&
-    (gradeFilter === "All classes / grades" || record.gradeCourse.trim() === gradeFilter) &&
-    (statusFilter === "All statuses" || record.status === statusFilter) &&
+    (levelFilter.length === 0 || levelFilter.includes(record.level)) &&
+    (gradeFilter.length === 0 || gradeFilter.includes(record.gradeCourse.trim())) &&
+    (statusFilter.length === 0 || statusFilter.includes(record.status)) &&
     [record.studentName, record.institution, record.level, record.gradeCourse,
       record.academicYear, record.boardUniversity, record.contactName, record.contact, record.notes,
       ...(record.subjects ?? []).flatMap((subject) => [subject.name, subject.code, subject.notes]),
@@ -11051,7 +11051,7 @@ function EducationRecordsPage({ records, profiles, educationPlans, archivedRecor
       </Card>}
       {activeSection === "education" && <>
         <div className="education-section-head student-education-heading"><div><h2 className="section-title">Education timeline</h2><p className="section-description">Each entry represents one academic year or course; student ID-card images are optional.</p></div><Button onClick={() => setEditor({ record: null, mode: "new" })}><Plus size={14} />Add education record</Button></div>
-        <div className="toolbar filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search education records" placeholder="Search school, subject, exam, fees..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[levelFilter !== "All levels", gradeFilter !== "All classes / grades", statusFilter !== "All statuses", sortBy !== "student-year"].filter(Boolean).length}><Field label="Education level"><Select aria-label="Filter education level" value={levelFilter} onChange={(event) => setLevelFilter(event.target.value)}><option>All levels</option>{EDUCATION_LEVELS.map((level) => <option key={level}>{level}</option>)}</Select></Field><Field label="Class or grade"><Select aria-label="Filter class or grade" value={gradeFilter} onChange={(event) => setGradeFilter(event.target.value)}><option>All classes / grades</option>{grades.map((grade) => <option key={grade}>{grade}</option>)}</Select></Field><Field label="Status"><Select aria-label="Filter education status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All statuses</option><option>Current</option><option>Completed</option><option>On hold</option></Select></Field><Field label="Sort by"><Select aria-label="Sort education records" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="student-year">Newest year</option><option value="academic-newest">Academic year (newest)</option><option value="academic-oldest">Academic year (oldest)</option><option value="payment-recent">Recent payment</option><option value="paid-highest">Fees paid (highest)</option><option value="balance-highest">Fee balance (highest)</option><option value="institution">Institution (A–Z)</option></Select></Field></FilterDrawer><Badge>{visible.length} {visible.length === 1 ? "year" : "years"}</Badge></div>
+        <div className="toolbar filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search education records" placeholder="Search school, subject, exam, fees..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[levelFilter.length > 0, gradeFilter.length > 0, statusFilter.length > 0, sortBy !== "student-year"].filter(Boolean).length}><Field label="Education level"><MultiSelect ariaLabel="Filter education level" allLabel="All levels" options={[...EDUCATION_LEVELS]} value={levelFilter} onChange={setLevelFilter} /></Field><Field label="Class or grade"><MultiSelect ariaLabel="Filter class or grade" allLabel="All classes / grades" options={grades} value={gradeFilter} onChange={setGradeFilter} /></Field><Field label="Status"><MultiSelect ariaLabel="Filter education status" allLabel="All statuses" options={["Current", "Completed", "On hold"]} value={statusFilter} onChange={setStatusFilter} /></Field><Field label="Sort by"><Select aria-label="Sort education records" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="student-year">Newest year</option><option value="academic-newest">Academic year (newest)</option><option value="academic-oldest">Academic year (oldest)</option><option value="payment-recent">Recent payment</option><option value="paid-highest">Fees paid (highest)</option><option value="balance-highest">Fee balance (highest)</option><option value="institution">Institution (A–Z)</option></Select></Field></FilterDrawer><Badge>{visible.length} {visible.length === 1 ? "year" : "years"}</Badge></div>
         <div className="education-list">{visible.map((record, index) => <EducationRecordCard key={record.id} record={record} allRecords={records} defaultExpanded={index === 0} onEdit={() => setEditor({ record, mode: "edit" })} onCopy={() => copyRecord(record)} onDelete={() => deleteRecord(record)} onUpdate={updateRecord} />)}</div>
         {!visible.length && <Card><EmptyState icon={<GraduationCap size={18} />} title={profileRecords.length ? "No matching records" : "No education records yet"} description={profileRecords.length ? "Try another search or filter." : "Add an academic year or course to start this student's education timeline."} /></Card>}
       </>}
@@ -11161,16 +11161,16 @@ function LearningPage({ records, onSave, onDelete }: {
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [editor, setEditor] = useState<LearningRecord | null | undefined>(undefined);
   const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [levelFilter, setLevelFilter] = useState(() => savedView.levelFilter ?? "All levels");
-  const [statusFilter, setStatusFilter] = useState(() => savedView.statusFilter ?? "All statuses");
+  const [levelFilter, setLevelFilter] = useState<string[]>(() => parseMultiFilter(savedView.levelFilter, "All levels"));
+  const [statusFilter, setStatusFilter] = useState<string[]>(() => parseMultiFilter(savedView.statusFilter, "All statuses"));
   const [sortBy, setSortBy] = useState(() => savedScreenSetting(savedView, "sortBy", "status", ["status", "title", "started-newest"]));
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "topic", ["topic", "status", "none"]));
   const [groupsExpanded, setGroupsExpanded] = useState(false);
   const [groupExpansionRevision, setGroupExpansionRevision] = useState(0);
   const query = search.trim().toLocaleLowerCase();
   const visible = records
-    .filter((record) => (levelFilter === "All levels" || record.level === levelFilter) &&
-      (statusFilter === "All statuses" || record.status === statusFilter) &&
+    .filter((record) => (levelFilter.length === 0 || levelFilter.includes(record.level)) &&
+      (statusFilter.length === 0 || statusFilter.includes(record.status)) &&
       [record.title, record.topic, record.provider, record.notes].some((value) => value.toLocaleLowerCase().includes(query)))
     .sort((a, b) => sortBy === "title" ? a.title.localeCompare(b.title) :
       sortBy === "started-newest" ? (b.startedDate ?? "").localeCompare(a.startedDate ?? "") || a.title.localeCompare(b.title) :
@@ -11224,14 +11224,14 @@ function LearningPage({ records, onSave, onDelete }: {
     <div className="toolbar filter-toolbar shopping-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search learning records" placeholder="Search title, topic, source, notes..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
       <div className="shopping-quick-filters">
-        <Field label="Level"><Select aria-label="Filter learning level" value={levelFilter} onChange={(event) => setLevelFilter(event.target.value)}><option>All levels</option>{(["Beginner", "Basic", "Intermediate", "Advanced", "Expert"] as const).map((level) => <option key={level}>{level}</option>)}</Select></Field>
-        <Field label="Status"><Select aria-label="Filter learning status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All statuses</option><option>Not started</option><option>In progress</option><option>Completed</option></Select></Field>
+        <Field label="Level"><MultiSelect ariaLabel="Filter learning level" allLabel="All levels" options={["Beginner", "Basic", "Intermediate", "Advanced", "Expert"]} value={levelFilter} onChange={setLevelFilter} /></Field>
+        <Field label="Status"><MultiSelect ariaLabel="Filter learning status" allLabel="All statuses" options={["Not started", "In progress", "Completed"]} value={statusFilter} onChange={setStatusFilter} /></Field>
         <Field label="Group by"><Select aria-label="Group learning records" value={groupBy} onChange={(event) => { setGroupBy(event.target.value); setLearningGroupsExpanded(false); }}><option value="topic">Topic</option><option value="status">Status</option><option value="none">No grouping</option></Select></Field>
       </div>
       <FilterDrawer label="Apply filters" activeCount={sortBy !== "status" ? 1 : 0}>
         <Field label="Sort by"><Select aria-label="Sort learning records" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="status">Status</option><option value="title">Title</option><option value="started-newest">Start date (newest)</option></Select></Field>
       </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label="Learning records" screen="learning" settings={{ search, levelFilter, statusFilter, sortBy, groupBy }} />
+      <RecordViewToggle value={view} onChange={setView} label="Learning records" screen="learning" settings={{ search, levelFilter: levelFilter.length ? levelFilter.join("||") : "All levels", statusFilter: statusFilter.length ? statusFilter.join("||") : "All statuses", sortBy, groupBy }} />
       <Badge>{visible.length} {visible.length === 1 ? "topic" : "topics"}</Badge>
     </div>
     {groupBy !== "none" && visible.length > 0 && <div className="record-group-actions"><Button type="button" size="sm" variant="outline" onClick={() => setLearningGroupsExpanded(true)}>Show all</Button><Button type="button" size="sm" variant="outline" onClick={() => setLearningGroupsExpanded(false)}>Hide all</Button></div>}
@@ -11294,8 +11294,8 @@ function PromptManagerPage({ records, onSave, onDelete, onCopy }: {
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [editor, setEditor] = useState<PromptRecord | null | undefined>(undefined);
   const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [categoryFilter, setCategoryFilter] = useState(() => savedView.categoryFilter ?? "All categories");
-  const [typeFilter, setTypeFilter] = useState(() => savedView.typeFilter ?? "All types");
+  const [categoryFilter, setCategoryFilter] = useState<string[]>(() => parseMultiFilter(savedView.categoryFilter, "All categories"));
+  const [typeFilter, setTypeFilter] = useState<string[]>(() => parseMultiFilter(savedView.typeFilter, "All types"));
   const [sortBy, setSortBy] = useState(() => savedScreenSetting(savedView, "sortBy", "title", ["title", "category", "tool"]));
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "category", ["category", "type", "none"]));
   const [expandAllGroups, setExpandAllGroups] = useState(false);
@@ -11303,8 +11303,8 @@ function PromptManagerPage({ records, onSave, onDelete, onCopy }: {
   const categories = [...new Set(records.map((record) => record.category).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const query = search.trim().toLocaleLowerCase();
   const visible = records
-    .filter((record) => categoryFilter === "All categories" || record.category === categoryFilter)
-    .filter((record) => typeFilter === "All types" || record.type === typeFilter)
+    .filter((record) => categoryFilter.length === 0 || categoryFilter.includes(record.category))
+    .filter((record) => typeFilter.length === 0 || typeFilter.includes(record.type))
     .filter((record) => [record.title, record.description, record.prompt, record.tool, record.category, record.type]
       .some((value) => value.toLocaleLowerCase().includes(query)))
     .sort((a, b) => sortBy === "category" ? a.category.localeCompare(b.category) || a.title.localeCompare(b.title) :
@@ -11360,7 +11360,7 @@ function PromptManagerPage({ records, onSave, onDelete, onCopy }: {
   return <>
     <PageHeading eyebrow="Reusable AI instructions" title="AI Prompts" subtitle="Browse prompts by category or prompt type, then search, filter, and copy them into the AI tool you use." action={<Button onClick={() => setEditor(null)}><Plus size={15} /> Add prompt</Button>} />
     <div className="alert"><Sparkles size={15} style={{ flex: "none", marginTop: 1 }} /><span>Prompts are saved with your shared Everyday Tracker data. Copy places only the prompt text on your clipboard; customize placeholders before running it.</span></div>
-    <div className="toolbar filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search AI prompts" placeholder="Search title, prompt, description, tool..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer label="Prompt filters" activeCount={(categoryFilter !== "All categories" ? 1 : 0) + (typeFilter !== "All types" ? 1 : 0) + (sortBy !== "title" ? 1 : 0) + (groupBy !== "category" ? 1 : 0)}><Field label="Category"><Select aria-label="Filter prompt category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option>All categories</option>{categories.map((category) => <option key={category}>{category}</option>)}</Select></Field><Field label="Type"><Select aria-label="Filter prompt type" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option>All types</option><option>System</option><option>Developer</option><option>User</option><option>Task</option><option>Other</option></Select></Field><Field label="Sort by"><Select aria-label="Sort AI prompts" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="title">Title</option><option value="category">Category</option><option value="tool">Tool</option></Select></Field><Field label="Group by"><Select aria-label="Group AI prompts" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="category">Category</option><option value="type">Type</option><option value="none">No grouping</option></Select></Field></FilterDrawer>    <RecordViewToggle value={view} onChange={setView} label="AI prompts" screen="ai-prompts" settings={{ search, categoryFilter, typeFilter, sortBy, groupBy }} /><Badge>{visible.length} {visible.length === 1 ? "prompt" : "prompts"}</Badge></div>
+    <div className="toolbar filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search AI prompts" placeholder="Search title, prompt, description, tool..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer label="Prompt filters" activeCount={(categoryFilter.length > 0 ? 1 : 0) + (typeFilter.length > 0 ? 1 : 0) + (sortBy !== "title" ? 1 : 0) + (groupBy !== "category" ? 1 : 0)}><Field label="Category"><MultiSelect ariaLabel="Filter prompt category" allLabel="All categories" options={categories} value={categoryFilter} onChange={setCategoryFilter} /></Field><Field label="Type"><MultiSelect ariaLabel="Filter prompt type" allLabel="All types" options={["System", "Developer", "User", "Task", "Other"]} value={typeFilter} onChange={setTypeFilter} /></Field><Field label="Sort by"><Select aria-label="Sort AI prompts" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="title">Title</option><option value="category">Category</option><option value="tool">Tool</option></Select></Field><Field label="Group by"><Select aria-label="Group AI prompts" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="category">Category</option><option value="type">Type</option><option value="none">No grouping</option></Select></Field></FilterDrawer>    <RecordViewToggle value={view} onChange={setView} label="AI prompts" screen="ai-prompts" settings={{ search, categoryFilter: categoryFilter.length ? categoryFilter.join("||") : "All categories", typeFilter: typeFilter.length ? typeFilter.join("||") : "All types", sortBy, groupBy }} /><Badge>{visible.length} {visible.length === 1 ? "prompt" : "prompts"}</Badge></div>
     {groupBy !== "none" && promptGroups.length > 0 && <div className="prompt-group-actions record-group-actions"><Button type="button" size="sm" variant="outline" onClick={() => setPromptGroupsExpanded(true)}>Show all</Button><Button type="button" size="sm" variant="outline" onClick={() => setPromptGroupsExpanded(false)}>Hide all</Button></div>}
     {groupBy === "none" ? renderPrompts(visible) : <div className="record-date-groups prompt-category-groups">{promptGroups.map((group) => <DevotionalRecordGroup key={group.key} title={group.title} count={group.records.length} expandAll={expandAllGroups} expansionRevision={groupExpansionRevision}>{renderPrompts(group.records)}</DevotionalRecordGroup>)}</div>}
     {!visible.length && <Card><EmptyState icon={<Sparkles size={18} />} title={records.length ? "No matching prompts" : "No saved prompts yet"} description={records.length ? "Try another search or filter." : "Add a reusable prompt and copy it whenever you need it."} /></Card>}
