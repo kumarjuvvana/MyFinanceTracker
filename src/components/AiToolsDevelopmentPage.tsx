@@ -764,7 +764,7 @@ export function AiToolsDevelopmentPage() {
               const countdown = reset ? resetCountdown(reset, clockNow) : null;
               const editingReset = inlineResetToolId === tool.id && inlineResetDraft;
               return <tr key={tool.id}>
-                <td data-label="Provider / account"><button type="button" className="ai-registry-table-link" onClick={() => setDetails({ kind: "tool", id: tool.id })}>{tool.provider}</button><small>{tool.accountIdentifier || "Account not set"}</small></td>
+                <td data-label="Provider / account"><button type="button" className="ai-registry-table-link" onClick={() => setDetails({ kind: "tool", id: tool.id })}>{tool.provider}</button><small className="ai-registry-account-id">{tool.accountIdentifier || "Account not set"}</small></td>
                 <td data-label="Plan">{tool.plan || "—"}</td>
                 <td data-label="Consumed">{latest?.consumedAmount ?? tool.consumedAmount ?? "—"} <small>{latest?.source === "api-verified" ? "API verified" : latest ? "Manual" : ""}</small></td>
                 {!hideLimitRemaining && <td data-label="Limit / remaining">{latest?.limitAmount ?? tool.usageLimit ?? "—"} / {latest?.remainingAmount ?? tool.remainingAmount ?? "—"}</td>}
@@ -848,7 +848,7 @@ export function AiToolsDevelopmentPage() {
             const href = resource.resourceType === "Git repository" ? resource.repositoryUrl : resource.deploymentUrl;
             return <tr key={resource.id}>
               <td data-label="Type"><span className="ai-registry-resource-type">{resourceIcon(resource.resourceType)}{resource.resourceType}</span></td>
-              <td data-label="Provider / account"><button type="button" className="ai-registry-table-link" onClick={() => setDetails({ kind: "resource", id: resource.id })}>{resource.provider}</button><small>{resource.account || resource.repositoryOwner || "Account not set"}</small></td>
+              <td data-label="Provider / account"><button type="button" className="ai-registry-table-link" onClick={() => setDetails({ kind: "resource", id: resource.id })}>{resource.provider}</button><small className="ai-registry-account-id">{resource.account || resource.repositoryOwner || "Account not set"}</small></td>
               <td data-label="Project">{resource.projectName || linkedProjects.join(", ") || "—"}</td>
               <td data-label="Environment">{resource.environment || resource.connectionStatus || "—"}</td>
               <td data-label="URL">{href ? <button className="ai-registry-open-link" onClick={() => openExternal(href)}><ExternalLink size={13} />Open</button> : "—"}</td>
@@ -939,7 +939,7 @@ function ToolEditor({ initial, isCopy = false, saving, onClose, onSave }: {
     event.preventDefault();
     onSave({ ...record, customFields: parseCustomFields(customText) });
   }
-  return <Modal title={isCopy ? "Copy AI tool" : initial ? "Edit AI tool" : "Add AI tool"} wide onClose={onClose}>
+  return <Modal title={`${isCopy ? "Copy AI tool" : initial ? "Edit AI tool" : "Add AI tool"}${initial?.accountIdentifier ? ` · ${initial.accountIdentifier}` : ""}`} wide onClose={onClose}>
     <form className="form-grid ai-registry-form" onSubmit={submit}>
       <Field label="Provider name"><Input required maxLength={100} autoFocus value={record.provider} onChange={(event) => field("provider", event.target.value)} placeholder="Claude, ChatGPT, Gemini, Copilot…" /></Field>
       <Field label="Plan"><Input maxLength={100} value={record.plan} onChange={(event) => field("plan", event.target.value)} /></Field>

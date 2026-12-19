@@ -108,3 +108,28 @@
 .app-shell.dark .ai-registry-hide-limit{color:#c0cbbd}
 @media(max-width:760px){.ai-registry-toolbar-actions{align-items:flex-end;flex-wrap:wrap;justify-content:flex-start}.ai-registry-toolbar-actions>.field-wrap{flex:1;min-width:140px}.ai-registry-hide-limit{flex:1}.ai-registry-table-card .data-table{min-width:960px}.ai-registry-inline-reset{min-width:0;grid-template-columns:1fr 1fr}.ai-registry-inline-reset-actions{grid-column:1/-1;justify-content:flex-end}}
 @media(max-width:520px){.ai-registry-toolbar-actions>.field-wrap{min-width:calc(50% - 6px)}.ai-registry-group-heading th{padding:8px}}
+
+/* Compact layout: tabs and filters on one line, inline labels, no horizontal scroll */
+.ai-registry-page{gap:12px}
+.ai-registry-tabs{flex-wrap:nowrap;gap:2px}
+.ai-registry-tabs button{padding:8px 12px;font-size:12px}
+.ai-registry-toolbar{flex-wrap:wrap;gap:8px 12px}
+.ai-registry-toolbar>.search-wrap{flex:1 1 220px;min-width:180px;max-width:360px}
+.ai-registry-toolbar-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-left:auto}
+.ai-registry-toolbar-actions .field-wrap{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0}
+.ai-registry-toolbar-actions .field-label{margin:0;white-space:nowrap;font-size:11px}
+.ai-registry-toolbar-actions select{height:32px;min-width:0;padding-top:0;padding-bottom:0}
+.ai-registry-hide-limit{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px}
+.ai-registry-toolbar-actions>span{white-space:nowrap;color:#7b847a;font-size:11px}
+.ai-registry-table-card{overflow-x:visible}
+.ai-registry-table-card .data-table{min-width:0;table-layout:auto}
+.ai-registry-table-card .data-table th{height:34px;padding:0 8px;font-size:9px}
+.ai-registry-table-card .data-table td{padding:7px 8px;vertical-align:middle}
+.ai-registry-table-card .data-table td small.ai-registry-account-id{display:block;margin-top:2px;color:#2f3a2f;font-size:12px;font-weight:800;letter-spacing:.1px;word-break:break-all}
+.ai-registry-table-card .table-actions{flex-wrap:nowrap;gap:0}
+.ai-registry-table-card .table-actions .icon-button{width:26px;height:26px}
+.ai-registry-countdown{min-width:90px}
+.ai-registry-countdown progress{width:100%}
+.ai-registry-inline-reset{flex-wrap:wrap}
+.app-shell.dark .ai-registry-table-card .data-table td small.ai-registry-account-id{color:#f1f5ef}
+@media(max-width:900px){.ai-registry-table-card{overflow-x:auto}}
