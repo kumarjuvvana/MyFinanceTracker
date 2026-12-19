@@ -4937,3 +4937,25 @@ button.fleet-bar-row:disabled{cursor:default}
 .reports-hub-page .asset-intel-category-bars>div{font-size:13px;gap:14px}
 .reports-hub-page .asset-intel-category-bars i{background:linear-gradient(90deg,var(--an-credit),color-mix(in srgb,var(--an-credit) 55%,#8a5cf6))}
 .reports-hub-page .asset-intel-history-chart{margin:12px 0 18px}
+
+/* ===== Modern pager (all reports) ===== */
+.report-pagination.modern-pager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;margin-top:14px;padding:10px 4px 0;border-top:1px solid var(--an-grid,#e4e9e1);font-size:12.5px}
+.modern-pager-range{color:var(--an-ink2,#5f6b62)}.modern-pager-range strong{color:inherit;font-weight:700}
+.modern-pager-nav{display:inline-flex;align-items:center;gap:4px}
+.modern-pager-btn{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 8px;border:1px solid var(--an-grid,#e4e9e1);border-radius:10px;background:transparent;color:inherit;font:600 12.5px inherit;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.modern-pager-btn:hover:not(:disabled){border-color:var(--an-credit,#257de0);background:color-mix(in srgb,var(--an-credit,#257de0) 10%,transparent)}
+.modern-pager-btn:disabled{opacity:.4;cursor:not-allowed}
+.modern-pager-btn.is-active{background:var(--an-credit,#257de0);border-color:var(--an-credit,#257de0);color:#fff;box-shadow:0 4px 10px color-mix(in srgb,var(--an-credit,#257de0) 30%,transparent)}
+.modern-pager-btn:focus-visible{outline:2px solid var(--an-credit,#257de0);outline-offset:2px}
+.modern-pager-second{margin-left:-9px}
+.modern-pager-gap{padding:0 4px;color:var(--an-ink2,#5f6b62)}
+.modern-pager .report-page-size{display:inline-flex;align-items:center;gap:6px}
+.modern-pager-label{font-size:12px;color:var(--an-ink2,#5f6b62)}
+.modern-pager .report-page-size .field{height:32px;font-size:12.5px;border-radius:10px;width:auto;min-width:72px}
+@media(max-width:640px){.report-pagination.modern-pager{justify-content:center}.modern-pager-range{width:100%;text-align:center}}
+
+/* ===== Investment insight charts ===== */
+.investment-chart-grid{margin-top:16px;align-items:stretch}
+.investment-chart-grid>.card{min-width:0}
+.investment-chart-card .card-head{margin-bottom:6px}
+@media(max-width:900px){.investment-chart-grid{grid-template-columns:1fr}}

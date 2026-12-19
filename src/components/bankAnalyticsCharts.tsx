@@ -1,15 +1,15 @@
 import { useState } from "react";
 
-export const inr = (value: number) => `${value < 0 ? "-" : ""}₹${Math.round(Math.abs(value)).toLocaleString("en-IN")}`;
+export const inr = (value: number, symbol = "₹") => `${value < 0 ? "-" : ""}${symbol}${Math.round(Math.abs(value)).toLocaleString("en-IN")}`;
 
-export function shortAmount(value: number): string {
+export function shortAmount(value: number, symbol = "₹"): string {
   const abs = Math.abs(value);
   const sign = value < 0 ? "-" : "";
   const trim = (n: number) => n.toFixed(n >= 10 ? 0 : 1).replace(/\.0$/, "");
-  if (abs >= 1e7) return `${sign}₹${trim(abs / 1e7)}Cr`;
-  if (abs >= 1e5) return `${sign}₹${trim(abs / 1e5)}L`;
-  if (abs >= 1e3) return `${sign}₹${trim(abs / 1e3)}K`;
-  return `${sign}₹${Math.round(abs)}`;
+  if (abs >= 1e7) return `${sign}${symbol}${trim(abs / 1e7)}Cr`;
+  if (abs >= 1e5) return `${sign}${symbol}${trim(abs / 1e5)}L`;
+  if (abs >= 1e3) return `${sign}${symbol}${trim(abs / 1e3)}K`;
+  return `${sign}${symbol}${Math.round(abs)}`;
 }
 
 export const PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#9aa0a6"];
@@ -38,8 +38,8 @@ function labelEvery(count: number, plotWidth: number, longest: number): number {
   return Math.max(1, Math.ceil((longest * 6.4 + 10) / (plotWidth / Math.max(count, 1))));
 }
 
-export function ColumnChart({ categories, series, showValues, label, tooltip, height = 340 }: {
-  categories: string[]; series: ChartSeries[]; showValues: boolean; label: string; tooltip: (index: number) => string; height?: number;
+export function ColumnChart({ categories, series, showValues, label, tooltip, height = 340, symbol = "₹" }: {
+  categories: string[]; series: ChartSeries[]; showValues: boolean; label: string; tooltip: (index: number) => string; height?: number; symbol?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const all = series.flatMap((entry) => entry.values);
@@ -53,7 +53,7 @@ export function ColumnChart({ categories, series, showValues, label, tooltip, he
   const barWidth = Math.max(4, group / series.length - 3);
   const every = labelEvery(categories.length, pw, Math.max(...categories.map((c) => c.length), 1));
   return <svg className="bank-an-chart" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label}>
-    {scale.ticks.map((tick) => <g key={tick}><line className="bank-an-grid" x1={m.left} x2={W - m.right} y1={y(tick)} y2={y(tick)} /><text className="bank-an-tick" x={m.left - 8} y={y(tick) + 4} textAnchor="end">{shortAmount(tick)}</text></g>)}
+    {scale.ticks.map((tick) => <g key={tick}><line className="bank-an-grid" x1={m.left} x2={W - m.right} y1={y(tick)} y2={y(tick)} /><text className="bank-an-tick" x={m.left - 8} y={y(tick) + 4} textAnchor="end">{shortAmount(tick, symbol)}</text></g>)}
     {categories.map((category, index) => {
       const center = m.left + band * index + band / 2;
       const start = center - group / 2;
@@ -67,7 +67,7 @@ export function ColumnChart({ categories, series, showValues, label, tooltip, he
           const x = start + si * (barWidth + 3);
           return <g key={entry.name}>
             <rect x={x} y={top} width={barWidth} height={barHeight} rx={Math.min(5, barWidth / 2)} fill={entry.color} />
-            {showValues && barWidth >= 14 && <text className="bank-an-value" x={x + barWidth / 2} y={value >= 0 ? top - 5 : top + barHeight + 12} textAnchor="middle">{shortAmount(value)}</text>}
+            {showValues && barWidth >= 14 && <text className="bank-an-value" x={x + barWidth / 2} y={value >= 0 ? top - 5 : top + barHeight + 12} textAnchor="middle">{shortAmount(value, symbol)}</text>}
           </g>;
         })}
         {index % every === 0 && <text className="bank-an-tick" x={center} y={height - 12} textAnchor="middle">{trunc(category, 12)}</text>}
@@ -77,7 +77,7 @@ export function ColumnChart({ categories, series, showValues, label, tooltip, he
   </svg>;
 }
 
-export function LineChart({ categories, series, label, tooltip }: { categories: string[]; series: ChartSeries[]; label: string; tooltip: (index: number) => string }) {
+export function LineChart({ categories, series, label, tooltip, symbol = "₹" }: { categories: string[]; series: ChartSeries[]; label: string; tooltip: (index: number) => string; symbol?: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const height = 340;
   const all = series.flatMap((entry) => entry.values);
@@ -90,7 +90,7 @@ export function LineChart({ categories, series, label, tooltip }: { categories: 
   const every = labelEvery(categories.length, pw, Math.max(...categories.map((c) => c.length), 1));
   const step = pw / Math.max(categories.length - 1, 1);
   return <svg className="bank-an-chart" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label}>
-    {scale.ticks.map((tick) => <g key={tick}><line className="bank-an-grid" x1={m.left} x2={W - m.right} y1={y(tick)} y2={y(tick)} /><text className="bank-an-tick" x={m.left - 8} y={y(tick) + 4} textAnchor="end">{shortAmount(tick)}</text></g>)}
+    {scale.ticks.map((tick) => <g key={tick}><line className="bank-an-grid" x1={m.left} x2={W - m.right} y1={y(tick)} y2={y(tick)} /><text className="bank-an-tick" x={m.left - 8} y={y(tick) + 4} textAnchor="end">{shortAmount(tick, symbol)}</text></g>)}
     {series.map((entry) => <g key={entry.name}>
       <path d={entry.values.map((value, index) => `${index ? "L" : "M"}${x(index)} ${y(value)}`).join("")} fill="none" stroke={entry.color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
       {categories.length <= 36 && entry.values.map((value, index) => <circle key={index} cx={x(index)} cy={y(value)} r={hover === index ? 5 : 3} fill={entry.color} />)}
@@ -104,7 +104,7 @@ export function LineChart({ categories, series, label, tooltip }: { categories: 
   </svg>;
 }
 
-export function HBarChart({ items, color, label, total }: { items: { label: string; value: number }[]; color: string; label: string; total: number }) {
+export function HBarChart({ items, color, label, total, symbol = "₹" }: { items: { label: string; value: number }[]; color: string; label: string; total: number; symbol?: string }) {
   const rowHeight = 30;
   const left = 210;
   const right = 120;
@@ -115,10 +115,10 @@ export function HBarChart({ items, color, label, total }: { items: { label: stri
       const yPos = 8 + index * rowHeight;
       const width = Math.max(2, ((W - left - right) * item.value) / max);
       return <g key={`${item.label}-${index}`}>
-        <title>{`${item.label}: ${inr(item.value)} (${total > 0 ? ((item.value / total) * 100).toFixed(1) : "0"}%)`}</title>
+        <title>{`${item.label}: ${inr(item.value, symbol)} (${total > 0 ? ((item.value / total) * 100).toFixed(1) : "0"}%)`}</title>
         <text className="bank-an-tick" x={left - 10} y={yPos + 16} textAnchor="end">{trunc(item.label, 30)}</text>
         <rect x={left} y={yPos + 3} width={width} height={rowHeight - 10} rx={5} fill={color} />
-        <text className="bank-an-value" x={left + width + 6} y={yPos + 17}>{shortAmount(item.value)}</text>
+        <text className="bank-an-value" x={left + width + 6} y={yPos + 17}>{shortAmount(item.value, symbol)}</text>
       </g>;
     })}
   </svg>;

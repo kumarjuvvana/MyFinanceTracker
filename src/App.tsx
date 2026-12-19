@@ -12,6 +12,7 @@ import { ExternalMasterData } from "./components/ExternalMasterData";
 import { PaginationControls } from "./components/PaginationControls";
 import { KeyDataModal } from "./components/KeyDataModal";
 import { BankAnalytics } from "./components/BankAnalytics";
+import { ColumnChart, HBarChart, LineChart, PALETTE } from "./components/bankAnalyticsCharts";
 import { copyToClipboard } from "./lib/keyData";
 import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPage";
 import { ExternalPaymentHistoryPage } from "./components/ExternalPaymentHistoryPage";
@@ -2953,12 +2954,27 @@ function ReportPagination({ count, page, onPageChange, pageSize = REPORT_PAGE_SI
   const [customPageSizeText, setCustomPageSizeText] = useState(String(pageSize));
   const pages = Math.ceil(count / pageSize);
   if (pages <= 1 && !onPageSizeChange) return null;
-  return <div className={`report-pagination ${className}`}>
-    <Button type="button" size="sm" variant="outline" disabled={page === 0} onClick={() => onPageChange(page - 1)}><ChevronLeft size={13} /> Previous</Button>
-    <span>Page {page + 1} of {pages} · {count} records</span>
-    <Button type="button" size="sm" variant="outline" disabled={page + 1 >= pages} onClick={() => onPageChange(page + 1)}>Next <ChevronRight size={13} /></Button>
+  const first = count === 0 ? 0 : page * pageSize + 1;
+  const last = Math.min(count, (page + 1) * pageSize);
+  const numbers: (number | "gap-left" | "gap-right")[] = [];
+  for (let index = 0; index < pages; index += 1) {
+    if (index === 0 || index === pages - 1 || Math.abs(index - page) <= 1) numbers.push(index);
+    else if (index < page && numbers[numbers.length - 1] !== "gap-left") numbers.push("gap-left");
+    else if (index > page && numbers[numbers.length - 1] !== "gap-right") numbers.push("gap-right");
+  }
+  return <div className={`report-pagination modern-pager ${className}`}>
+    <span className="modern-pager-range">Showing <strong>{first}–{last}</strong> of <strong>{count.toLocaleString()}</strong></span>
+    <nav className="modern-pager-nav" aria-label="Pagination">
+      <button type="button" className="modern-pager-btn" aria-label="First page" title="First page" disabled={page === 0} onClick={() => onPageChange(0)}><ChevronLeft size={13} /><ChevronLeft size={13} className="modern-pager-second" /></button>
+      <button type="button" className="modern-pager-btn" aria-label="Previous page" title="Previous page" disabled={page === 0} onClick={() => onPageChange(page - 1)}><ChevronLeft size={14} /></button>
+      {numbers.map((entry) => typeof entry === "number"
+        ? <button type="button" key={entry} className={`modern-pager-btn modern-pager-num${entry === page ? " is-active" : ""}`} aria-label={`Page ${entry + 1}`} aria-current={entry === page ? "page" : undefined} onClick={() => onPageChange(entry)}>{entry + 1}</button>
+        : <span key={entry} className="modern-pager-gap" aria-hidden="true">…</span>)}
+      <button type="button" className="modern-pager-btn" aria-label="Next page" title="Next page" disabled={page + 1 >= pages} onClick={() => onPageChange(page + 1)}><ChevronRight size={14} /></button>
+      <button type="button" className="modern-pager-btn" aria-label="Last page" title="Last page" disabled={page + 1 >= pages} onClick={() => onPageChange(pages - 1)}><ChevronRight size={13} /><ChevronRight size={13} className="modern-pager-second" /></button>
+    </nav>
     {onPageSizeChange && <>
-      <div className="report-page-size"><Select aria-label="Rows per page" value={[10, 25, 50, 100, 200].includes(pageSize) ? String(pageSize) : "custom"} onChange={(event) => {
+      <div className="report-page-size"><label className="modern-pager-label">Rows</label><Select aria-label="Rows per page" value={[10, 25, 50, 100, 200].includes(pageSize) ? String(pageSize) : "custom"} onChange={(event) => {
         const nextSize = event.target.value === "custom" ? 15 : Number(event.target.value);
         setCustomPageSizeText(String(nextSize));
         onPageSizeChange(nextSize);
@@ -2980,6 +2996,13 @@ function pageRecords<T>(records: readonly T[], page: number, pageSize = REPORT_P
   return records.slice(page * pageSize, (page + 1) * pageSize);
 }
 
+function currencySymbolFor(currency: string): string {
+  if (!currency) return "";
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency, currencyDisplay: "narrowSymbol" }).formatToParts(0).find((part) => part.type === "currency")?.value ?? currency;
+  } catch { return currency; }
+}
+
 function InvestmentReports({ data, initialFilters, onSaveView, onOpenPage }: {
   data: TrackerData;
   initialFilters?: Record<string, string>;
@@ -2999,6 +3022,8 @@ function InvestmentReports({ data, initialFilters, onSaveView, onOpenPage }: {
   const [allocationCurrency, setAllocationCurrency] = useState(() => initialFilters?.allocationCurrency ?? "");
   const [positionPage, setPositionPage] = useState(0);
   const [historyPage, setHistoryPage] = useState(0);
+  const [positionPageSize, setPositionPageSize] = useState(10);
+  const [historyPageSize, setHistoryPageSize] = useState(10);
   const preferredCurrency = useContext(CurrencyContext);
   const typeOptions = [...new Set(positions.map((position) => position.assetType))].sort();
   const currencyOptions = [...new Set(positions.map((position) => position.currency))].sort();
@@ -3025,6 +3050,43 @@ function InvestmentReports({ data, initialFilters, onSaveView, onOpenPage }: {
   const allocationRows = groupedRows.filter((group) =>
     group.currency === selectedAllocationCurrency && group.current > 0);
   const allocationTotal = allocationRows.reduce((total, group) => total + group.current, 0);
+  const symbol = currencySymbolFor(selectedAllocationCurrency);
+  const chartPositions = filteredPositions.filter((position) => position.currency === selectedAllocationCurrency);
+  const shortLabel = (text: string, max = 16) => text.length > max ? `${text.slice(0, max - 1)}…` : text;
+  const compareRows = allocationRows.slice(0, 10);
+  const topHoldings = chartPositions.filter((position) => position.currentValue !== null && position.currentValue > 0)
+    .sort((left, right) => (right.currentValue ?? 0) - (left.currentValue ?? 0)).slice(0, 10);
+  const topHoldingsTotal = chartPositions.reduce((sum, position) => sum + Math.max(0, position.currentValue ?? 0), 0);
+  const movers = chartPositions.filter((position) => position.recordedDifference !== null && position.recordedDifference !== 0)
+    .sort((left, right) => Math.abs(right.recordedDifference ?? 0) - Math.abs(left.recordedDifference ?? 0)).slice(0, 10)
+    .sort((left, right) => (right.recordedDifference ?? 0) - (left.recordedDifference ?? 0));
+  const trend = (() => {
+    const bySeries = new Map<string, { name: string; points: Map<string, number> }>();
+    for (const point of filteredHistory) {
+      if (!Number.isFinite(point.value) || point.value <= 0) continue;
+      const entry = bySeries.get(point.seriesId) ?? { name: point.name, points: new Map<string, number>() };
+      entry.points.set(point.date, point.value);
+      bySeries.set(point.seriesId, entry);
+    }
+    const chosen = [...bySeries.values()].filter((entry) => entry.points.size >= 2).sort((left, right) => right.points.size - left.points.size).slice(0, 5);
+    if (!chosen.length) return null;
+    const startDate = chosen.map((entry) => [...entry.points.keys()].sort()[0]).sort().slice(-1)[0];
+    let dates = [...new Set(chosen.flatMap((entry) => [...entry.points.keys()]))].filter((date) => date >= startDate).sort();
+    if (dates.length < 2) return null;
+    if (dates.length > 80) dates = dates.filter((_, index) => index % Math.ceil(dates.length / 80) === 0 || index === dates.length - 1);
+    const series = chosen.map((entry, index) => {
+      const known = [...entry.points.entries()].sort((left, right) => left[0].localeCompare(right[0]));
+      const baseValue = [...known].reverse().find(([date]) => date <= dates[0])?.[1] ?? known[0][1];
+      let cursor = 0;
+      let last = baseValue;
+      const values = dates.map((date) => {
+        while (cursor < known.length && known[cursor][0] <= date) { last = known[cursor][1]; cursor += 1; }
+        return Math.round(last / baseValue * 1000) / 10;
+      });
+      return { name: shortLabel(entry.name, 22), color: PALETTE[index % PALETTE.length], values };
+    });
+    return { dates, series };
+  })();
   const savedFilters = { assetType, currency, search, from, to, groupBy, allocationCurrency: selectedAllocationCurrency };
   const exportRows = filteredPositions.map((position) => ({
     type: position.assetType,
@@ -3048,8 +3110,8 @@ function InvestmentReports({ data, initialFilters, onSaveView, onOpenPage }: {
     unitsRecorded: point.units,
     source: point.source,
   }));
-  const visiblePositions = pageRecords(filteredPositions, positionPage);
-  const visibleHistory = pageRecords(filteredHistory, historyPage);
+  const visiblePositions = pageRecords(filteredPositions, positionPage, positionPageSize);
+  const visibleHistory = pageRecords(filteredHistory, historyPage, historyPageSize);
 
   return <>
     <PageHeading eyebrow="Recorded holdings" title="Investment & portfolio" subtitle="Review reported holdings, recorded values, and available market/NAV history." />
@@ -3103,6 +3165,35 @@ function InvestmentReports({ data, initialFilters, onSaveView, onOpenPage }: {
         {groupedRows.length ? <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>{groupBy === "institution" ? "Institution" : "Holding type"}</th><th>Currency</th><th>Positions</th><th>Recorded current value</th><th>Recorded invested value</th></tr></thead><tbody>{groupedRows.map((group) => <tr key={`${group.type}:${group.currency}`}><td data-label={groupBy === "institution" ? "Institution" : "Holding type"}>{group.type}</td><td data-label="Currency">{group.currency}</td><td data-label="Positions">{group.count}</td><td data-label="Recorded current value">{group.currentCount ? reportCurrencyAmount(group.current, group.currency) : "Not recorded"}</td><td data-label="Recorded invested value">{group.investedCount ? reportCurrencyAmount(group.invested, group.currency) : "Not recorded"}</td></tr>)}</tbody></table></div> : <EmptyState icon={<TrendingUp size={18} />} title="No positions match these filters" description={positions.length ? "Try changing the filters or date range." : "Tracked stock and asset positions will appear when recorded."} />}
       </Card>
     </div>
+    <div className="report-grid investment-chart-grid">
+      <Card className="investment-chart-card">
+        <div className="card-head"><div><h2 className="section-title">Invested vs current value</h2><p className="section-description">By {groupBy === "institution" ? "institution" : "holding type"} · {selectedAllocationCurrency || "no currency"}</p></div></div>
+        {compareRows.length ? <ColumnChart height={300} symbol={symbol} showValues={false} categories={compareRows.map((group) => shortLabel(group.type))}
+          series={[{ name: "Invested", color: "#8190a5", values: compareRows.map((group) => group.invested) }, { name: "Current", color: "#257de0", values: compareRows.map((group) => group.current) }]}
+          label="Invested versus current value" tooltip={(index) => `${compareRows[index].type}\nInvested ${reportCurrencyAmount(compareRows[index].invested, selectedAllocationCurrency)}\nCurrent ${reportCurrencyAmount(compareRows[index].current, selectedAllocationCurrency)}`} />
+          : <EmptyState icon={<BarChart3 size={18} />} title="No values to compare" description="Recorded invested and current values are needed." />}
+        {compareRows.length > 0 && <div className="bank-an-legend"><span><i className="bank-an-dot" style={{ background: "#8190a5" }} />Invested</span><span><i className="bank-an-dot" style={{ background: "#257de0" }} />Current</span></div>}
+      </Card>
+      <Card className="investment-chart-card">
+        <div className="card-head"><div><h2 className="section-title">Top holdings by value</h2><p className="section-description">Largest recorded current values · {selectedAllocationCurrency || "no currency"}</p></div></div>
+        {topHoldings.length ? <HBarChart symbol={symbol} color="#00b894" total={topHoldingsTotal} label="Top holdings by current value" items={topHoldings.map((position) => ({ label: position.name, value: position.currentValue ?? 0 }))} />
+          : <EmptyState icon={<BarChart3 size={18} />} title="No current values recorded" description="Holdings need a positive recorded current value." />}
+      </Card>
+      <Card className="investment-chart-card">
+        <div className="card-head"><div><h2 className="section-title">Biggest recorded gains and losses</h2><p className="section-description">Current value minus entered cost; not verified returns · {selectedAllocationCurrency || "no currency"}</p></div></div>
+        {movers.length ? <ColumnChart height={300} symbol={symbol} showValues={false} categories={movers.map((position) => shortLabel(position.name, 12))}
+          series={[{ name: "Recorded difference", color: "#f47230", values: movers.map((position) => position.recordedDifference ?? 0) }]}
+          label="Recorded gains and losses by holding" tooltip={(index) => `${movers[index].name}\n${reportCurrencyAmount(movers[index].recordedDifference, selectedAllocationCurrency)}`} />
+          : <EmptyState icon={<BarChart3 size={18} />} title="No recorded differences" description="Holdings need both a cost and a current value." />}
+      </Card>
+      <Card className="investment-chart-card">
+        <div className="card-head"><div><h2 className="section-title">Price and NAV trend</h2><p className="section-description">Up to 5 holdings with the most history, indexed to 100 at the common start date.</p></div></div>
+        {trend ? <><LineChart symbol="" categories={trend.dates.map((date) => date.slice(2))} series={trend.series} label="Indexed price and NAV trend"
+          tooltip={(index) => `${trend.dates[index]}\n${trend.series.map((entry) => `${entry.name} ${entry.values[index].toFixed(1)}`).join("\n")}`} />
+          <div className="bank-an-legend">{trend.series.map((entry) => <span key={entry.name}><i className="bank-an-dot" style={{ background: entry.color }} />{entry.name}</span>)}</div></>
+          : <EmptyState icon={<History size={18} />} title="Not enough history" description="At least two recorded prices for a holding are needed to draw a trend." />}
+      </Card>
+    </div>
     <Card className="investment-readiness-card" style={{ marginTop: 16 }}>
       <div className="card-head"><div><h2 className="section-title">Investment data readiness</h2><p className="section-description">Current checks follow holding type, currency, and search filters; date filters do not hide current data gaps.</p></div><Badge>{readiness.positionCount} positions checked</Badge></div>
       <div className="investment-readiness-grid">
@@ -3116,8 +3207,8 @@ function InvestmentReports({ data, initialFilters, onSaveView, onOpenPage }: {
         {readiness.assetPositionsNeedingAttention > 0 && onOpenPage && <Button type="button" size="sm" variant="outline" onClick={() => onOpenPage("Asset manager")}>Review asset records ({readiness.assetPositionsNeedingAttention})</Button>}
       </div>}
     </Card>
-    <Card style={{ marginTop: 16 }}><div className="card-head"><div><h2 className="section-title">Holdings and recorded value differences</h2><p className="section-description">No value is inferred when required quantity, price, or valuation data is missing.</p></div></div>{filteredPositions.length ? <><div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Holding</th><th>Type</th><th>Currency</th><th>Units</th><th>Invested value</th><th>Current value</th><th>Difference</th><th>Value date</th></tr></thead><tbody>{visiblePositions.map((position) => <tr key={position.id}><td data-label="Holding"><div className="table-primary">{position.name}</div><div className="table-secondary">{position.institution} · {position.source}</div></td><td data-label="Type">{position.assetType}</td><td data-label="Currency">{position.currency}</td><td data-label="Units">{position.quantity ?? "Not recorded"}</td><td data-label="Invested value">{reportCurrencyAmount(position.investedValue, position.currency)}</td><td data-label="Current value">{reportCurrencyAmount(position.currentValue, position.currency)}</td><td data-label="Difference">{reportCurrencyAmount(position.recordedDifference, position.currency)}</td><td data-label="Value date">{position.valueDate || "Not recorded"}</td></tr>)}</tbody></table></div><ReportPagination count={filteredPositions.length} page={positionPage} onPageChange={setPositionPage} /></> : <p className="report-empty">No matching recorded holdings.</p>}</Card>
-    <Card style={{ marginTop: 16 }}><div className="card-head"><div><h2 className="section-title">Recorded price and NAV history</h2><p className="section-description">Per-unit quotes and NAVs are displayed as recorded, not treated as total portfolio value.</p></div><Badge>{filteredHistory.length} points</Badge></div>{filteredHistory.length ? <><div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Date</th><th>Holding</th><th>Type</th><th>Recorded price / NAV</th><th>Currency</th><th>Units recorded</th><th>Source</th></tr></thead><tbody>{visibleHistory.map((point) => <tr key={point.id}><td data-label="Date">{point.date}</td><td data-label="Holding">{point.name}</td><td data-label="Type">{point.assetType}</td><td data-label="Price / NAV">{reportCurrencyAmount(point.value, point.currency)} / {point.unit}</td><td data-label="Currency">{point.currency}</td><td data-label="Units">{point.units ?? "Not recorded"}</td><td data-label="Source">{point.source}</td></tr>)}</tbody></table></div><ReportPagination count={filteredHistory.length} page={historyPage} onPageChange={setHistoryPage} /></> : <EmptyState icon={<History size={18} />} title="No dated market history matches these filters" description="Only saved quote and NAV snapshots with recorded dates are included." />}</Card>
+    <Card style={{ marginTop: 16 }}><div className="card-head"><div><h2 className="section-title">Holdings and recorded value differences</h2><p className="section-description">No value is inferred when required quantity, price, or valuation data is missing.</p></div></div>{filteredPositions.length ? <><div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Holding</th><th>Type</th><th>Currency</th><th>Units</th><th>Invested value</th><th>Current value</th><th>Difference</th><th>Value date</th></tr></thead><tbody>{visiblePositions.map((position) => <tr key={position.id}><td data-label="Holding"><div className="table-primary">{position.name}</div><div className="table-secondary">{position.institution} · {position.source}</div></td><td data-label="Type">{position.assetType}</td><td data-label="Currency">{position.currency}</td><td data-label="Units">{position.quantity ?? "Not recorded"}</td><td data-label="Invested value">{reportCurrencyAmount(position.investedValue, position.currency)}</td><td data-label="Current value">{reportCurrencyAmount(position.currentValue, position.currency)}</td><td data-label="Difference">{reportCurrencyAmount(position.recordedDifference, position.currency)}</td><td data-label="Value date">{position.valueDate || "Not recorded"}</td></tr>)}</tbody></table></div><ReportPagination count={filteredPositions.length} page={positionPage} onPageChange={setPositionPage} pageSize={positionPageSize} onPageSizeChange={(size) => { setPositionPageSize(size); setPositionPage(0); }} /></> : <p className="report-empty">No matching recorded holdings.</p>}</Card>
+    <Card style={{ marginTop: 16 }}><div className="card-head"><div><h2 className="section-title">Recorded price and NAV history</h2><p className="section-description">Per-unit quotes and NAVs are displayed as recorded, not treated as total portfolio value.</p></div><Badge>{filteredHistory.length} points</Badge></div>{filteredHistory.length ? <><div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Date</th><th>Holding</th><th>Type</th><th>Recorded price / NAV</th><th>Currency</th><th>Units recorded</th><th>Source</th></tr></thead><tbody>{visibleHistory.map((point) => <tr key={point.id}><td data-label="Date">{point.date}</td><td data-label="Holding">{point.name}</td><td data-label="Type">{point.assetType}</td><td data-label="Price / NAV">{reportCurrencyAmount(point.value, point.currency)} / {point.unit}</td><td data-label="Currency">{point.currency}</td><td data-label="Units">{point.units ?? "Not recorded"}</td><td data-label="Source">{point.source}</td></tr>)}</tbody></table></div><ReportPagination count={filteredHistory.length} page={historyPage} onPageChange={setHistoryPage} pageSize={historyPageSize} onPageSizeChange={(size) => { setHistoryPageSize(size); setHistoryPage(0); }} /></> : <EmptyState icon={<History size={18} />} title="No dated market history matches these filters" description="Only saved quote and NAV snapshots with recorded dates are included." />}</Card>
   </>;
 }
 
