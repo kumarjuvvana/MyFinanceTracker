@@ -4481,3 +4481,52 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .category-choice.selected,.app-shell.dark .category-choice.selected span,.app-shell.dark .category-choice.selected:hover{color:#fff!important}
 .app-shell.dark .category-choice.selected{background:color-mix(in srgb,var(--user-accent) 38%,#19251d)!important;border-color:var(--user-accent)!important}
 .app-shell.dark .category-choice:hover:not(.selected){color:#fff;border-color:var(--user-accent)}
+
+/* ===== Issues & maintenance: compact, clear, dark-ready (matches Notes & reminders) ===== */
+.issues-filter-toolbar{display:flex;align-items:center;flex-wrap:wrap!important;gap:6px 10px;max-width:100%;min-width:0}
+.issues-filter-toolbar>.search-wrap{flex:1 1 200px;min-width:160px;max-width:340px}
+.issues-quick-filters{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-width:0}
+.issues-filter-toolbar .field-wrap{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0}
+.issues-filter-toolbar .field-label{margin:0;white-space:nowrap;font-size:10.5px;font-weight:700}
+.issues-filter-toolbar .issues-group-control{width:auto;flex:none}
+.issues-filter-toolbar select.field{height:30px;font-size:12px;padding:0 22px 0 8px;width:auto;min-width:96px;max-width:160px}
+.issues-filter-toolbar .button,.issues-filter-toolbar .document-view-switch .button,.issues-filter-toolbar .filter-drawer-trigger{min-height:30px;height:30px;padding:0 9px;font-size:11.5px;gap:5px;white-space:nowrap}
+.issues-filter-toolbar .document-view-switch{display:inline-flex;flex-wrap:nowrap;align-items:center;gap:4px;margin:0 0 0 auto;width:auto}
+.issues-filter-toolbar>.badge{font-size:10.5px;padding:4px 8px;white-space:nowrap}
+.issues-summary span{font-size:12px;color:#59635a;font-weight:600}
+.issues-summary strong{font-size:20px}
+.issue-card{padding:14px 16px}
+.issue-card h2{font-size:15px;color:#2b352c}
+.issue-card-meta{font-size:12px;color:#4d584e}
+.issue-card-controls>span{font-size:12px;color:#4d584e}
+.issue-card>p{font-size:12.5px;color:#4d584e}
+.issues-list.record-grid-layout{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+
+/* table */
+.table-card:has(.issues-table){overflow-x:visible}
+.issues-table{table-layout:fixed;width:100%;min-width:0!important}
+.issues-table th{padding:0 10px;height:34px;font-size:11px;color:#59635a}
+.issues-table td{padding:8px 10px;font-size:13px;color:#38423a;vertical-align:middle}
+.issues-table th:nth-child(1){width:26%}.issues-table th:nth-child(2){width:84px}.issues-table th:nth-child(3){width:96px}.issues-table th:nth-child(4){width:80px}.issues-table th:nth-child(5){width:150px}.issues-table th:nth-child(6),.issues-table th:nth-child(7){width:100px}.issues-table th:nth-child(8){width:100px}
+.issues-table td:first-child strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:break-word;font-size:13px}
+.issues-table select.field{height:30px;font-size:12px;width:100%}
+.issues-table .table-actions{flex-wrap:nowrap;gap:0}
+@media(max-width:760px){.issues-table{table-layout:auto}.table-card:has(.issues-table){overflow-x:auto}}
+
+/* wide horizontal add / edit form */
+.modal.issue-edit-modal{width:min(96vw,980px)}
+.issue-edit-form>.form-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 14px;align-items:end}
+.issue-edit-form>.form-grid>.full{grid-column:1/-1}
+.issue-edit-form .field-label{font-size:12px;font-weight:700}
+.inline-editor .issue-edit-form>.form-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:900px){.issue-edit-form>.form-grid,.inline-editor .issue-edit-form>.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.issue-edit-form>.form-grid,.inline-editor .issue-edit-form>.form-grid{grid-template-columns:1fr}}
+
+/* dark mode */
+.app-shell.dark .issues-summary span,.app-shell.dark .issue-card-meta,.app-shell.dark .issue-card-controls>span,.app-shell.dark .issue-card>p{color:#c3cfc0}
+.app-shell.dark .issue-card h2,.app-shell.dark .issues-summary strong{color:#eef4ee}
+.app-shell.dark .issues-table th{color:#c3cfc0;background:#2a332b}
+.app-shell.dark .issues-table td{color:#e4eae1}
+.app-shell.dark .issues-filter-toolbar .field-label,.app-shell.dark .issue-edit-form .field-label{color:#d3dfd0}
+.app-shell.dark .issue-edit-form input,.app-shell.dark .issue-edit-form textarea,.app-shell.dark .issue-edit-form select,.app-shell.dark .issues-table select{background:#19251d;color:#eef4ee;border-color:#405345;color-scheme:dark}
+.app-shell.dark .modal.issue-edit-modal,.app-shell.dark .modal.issue-edit-modal .modal-head h2,.app-shell.dark .inline-editor .modal-head h2{color:#eef4ee}

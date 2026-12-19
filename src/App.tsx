@@ -15744,8 +15744,8 @@ function IssueRecordModal({ initial, types, statuses, onClose, onSave }: {
     });
   }
 
-  return <Modal title={initial ? "Edit issue or repair" : "Add issue or repair"} onClose={onClose} wide inline={Boolean(initial)}>
-    <form onSubmit={submit}><div className="form-grid">
+  return <Modal title={initial ? "Edit issue or repair" : "Add issue or repair"} onClose={onClose} wide className="issue-edit-modal" inline={Boolean(initial)}>
+    <form className="issue-edit-form" onSubmit={submit}><div className="form-grid">
       <Field className="full" label="Title"><Input autoFocus required maxLength={160} placeholder="e.g. Leaking kitchen tap, laptop issue, or project follow-up" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
       <Field label="Area"><Select value={area} onChange={(event) => setArea(event.target.value as IssueArea)}><option>Personal</option><option>Professional</option><option>Home</option><option>Vehicle</option><option>Other</option></Select></Field>
       {area === "Other" && <Field label="Describe the area"><Input required maxLength={80} placeholder="e.g. Community, travel" value={customArea} onChange={(event) => setCustomArea(event.target.value)} /></Field>}
@@ -15926,7 +15926,7 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
 
   function renderIssueCards(entries: IssueRecord[]) {
     if (view === "table") {
-      return <Card className="table-card"><table className="data-table mobile-card-table">
+      return <Card className="table-card"><table className="data-table mobile-card-table issues-table">
         <thead><tr><th>Title</th><th>Area</th><th>Type</th><th>Priority</th><th>Status</th><th>Reported</th><th>Due</th><th><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>{entries.map((record) => <tr key={record.id}>
           <td data-label="Title"><strong>{record.title}</strong></td><td data-label="Area">{record.area === "Other" ? record.customArea : record.area}</td>
@@ -15989,7 +15989,7 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
       <Field label="Reported from"><DateInput aria-label="Filter issues reported from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field>
       <Field label="Reported to"><DateInput aria-label="Filter issues reported to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
       {[areaFilter !== "All areas", statusFilter !== "All statuses", kindFilter !== "All types", priorityFilter !== "All priorities", dateFrom, dateTo].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setAreaFilter("All areas"); setStatusFilter("All statuses"); setKindFilter("All types"); setPriorityFilter("All priorities"); setDateFrom(""); setDateTo(""); }}>Clear filters</Button>}
-    </FilterDrawer><div className="issues-group-control"><Select aria-label="Group issues and maintenance records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Reported date</option><option value="status">Status</option><option value="area">Area</option><option value="type">Record type</option><option value="none">No grouping</option></Select></div><RecordViewToggle value={view} onChange={setView} label="Issues and maintenance" screen="issues-maintenance" settings={{ search, areaFilter, statusFilter, kindFilter, priorityFilter, dateFrom, dateTo, groupBy }} /><Badge>{visibleRecords.length} {visibleRecords.length === 1 ? "record" : "records"}</Badge></div>
+    </FilterDrawer><div className="issues-quick-filters"><Field label="Area"><Select aria-label="Quick filter by area" value={areaFilter} onChange={(event) => setAreaFilter(event.target.value)}><option>All areas</option><option>Personal</option><option>Professional</option><option>Home</option><option>Vehicle</option><option>Other</option></Select></Field><Field label="Status"><Select aria-label="Quick filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All statuses</option>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></Field><Field className="issues-group-control" label="Group by"><Select aria-label="Group issues and maintenance records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Reported date</option><option value="status">Status</option><option value="area">Area</option><option value="type">Record type</option><option value="none">No grouping</option></Select></Field></div><RecordViewToggle value={view} onChange={setView} label="Issues and maintenance" screen="issues-maintenance" settings={{ search, areaFilter, statusFilter, kindFilter, priorityFilter, dateFrom, dateTo, groupBy }} /><Badge>{visibleRecords.length} {visibleRecords.length === 1 ? "record" : "records"}</Badge></div>
     {visibleRecords.length ? groupBy === "none" ? renderIssueCards(visibleRecords) : groupBy === "date"
       ? <DateGroupedRecords items={visibleRecords} getDate={(record) => record.dateReported} title={(date) => `Reported · ${dateLabel(date)}`}>{renderIssueCards}</DateGroupedRecords>
       : <div className="issue-record-groups">{issueGroups.map((group) => <section key={group.title}><h2 className="shopping-record-group-title">{group.title}<span>{group.records.length}</span></h2>{renderIssueCards(group.records)}</section>)}</div>
