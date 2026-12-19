@@ -4609,3 +4609,8 @@ button.fleet-bar-row:disabled{cursor:default}
 .reminder-detail-modal .reminder-detail-title{font-size:21px}
 .reminder-detail-modal .reminder-detail-actions{margin-top:14px;justify-content:flex-end}
 @media(max-width:820px){.reminder-detail-modal .reminder-detail{grid-template-columns:1fr;grid-template-areas:"title" "badges" "facts" "body" "links"}.reminder-detail-modal .reminder-detail-facts{grid-template-columns:repeat(3,minmax(0,1fr))}.reminder-detail-modal .reminder-detail-facts>div:first-child{grid-column:auto}}
+
+/* Cooking: compact stock on hand / remaining note */
+.cooking-stock-note { display: block; grid-column: 1 / -1; margin: -2px 0 2px; font-size: 0.74rem; line-height: 1.25; color: var(--muted, #64748b); }
+.cooking-stock-note.is-low { color: #b45309; }
+.cooking-stock-note.is-negative { color: #dc2626; font-weight: 600; }

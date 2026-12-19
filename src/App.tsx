@@ -345,6 +345,25 @@ function cookingMeasurePrice(item: CookingInventoryItem, measure: CookingStockMe
   }
   return measure.unitPrice;
 }
+function cookingStockUsed(quantity: number | null | undefined): number {
+  return typeof quantity === "number" && Number.isFinite(quantity) && quantity > 0 ? quantity : 0;
+}
+function cookingStockLabel(item: CookingInventoryItem): string {
+  const parts = item.measures.filter((measure) => measure.stockQuantity !== null).map((measure) => Math.round((measure.stockQuantity ?? 0) * 1000) / 1000 + " " + measure.unit);
+  return parts.length ? " · Stock " + parts.join(", ") : "";
+}
+function loggedStockUsed(log: { dishes: CookedDish[] } | null | undefined, ingredient: CookingRecipeIngredient, measureId: string): number {
+  return (log?.dishes ?? []).reduce((total, dish) => total + (dish.actualIngredients ?? [])
+    .filter((entry) => entry.inventoryItemId === ingredient.inventoryItemId && entry.inventoryMeasureId === measureId)
+    .reduce((sum, entry) => sum + cookingStockUsed(entry.quantity), 0), 0);
+}
+function CookingStockNote({ onHand, unit, used }: { onHand: number | null; unit: string; used: number }) {
+  if (onHand === null) return <small className="cooking-stock-note">Stock: not set</small>;
+  const shown = Math.round(onHand * 1000) / 1000;
+  const remaining = Math.round((onHand - used) * 1000) / 1000;
+  const tone = remaining < 0 ? " is-negative" : used > 0 && remaining === 0 ? " is-low" : "";
+  return <small className={"cooking-stock-note" + tone}>{"Stock " + shown + " " + unit + (used > 0 ? " · Remaining " + remaining + " " + unit : "")}</small>;
+}
 function cookingPlanIngredientPrice(ingredient: CookingPlan["ingredients"][number], inventory: CookingInventoryItem[]): number | null {
   if (ingredient.inventoryItemId && ingredient.inventoryMeasureId && !ingredient.unitPriceOverride) {
     const item = inventory.find((entry) => entry.id === ingredient.inventoryItemId);
@@ -14545,7 +14564,7 @@ function CookingRecipeModal({ initial, inventory, onClose, onSave }: {
           return <div className="cooking-recipe-ingredient cooking-compact-ingredient-row" key={ingredient.id}>
             <Field className="cooking-ingredient-item" label="Kitchen item"><Select aria-label="Select kitchen stock item" value={ingredient.inventoryItemId ?? ""} onChange={(event) => selectInventoryItem(ingredient, event.target.value)}>
               <option value="">Custom ingredient</option>
-              {inventory.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}</option>)}
+              {inventory.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}{cookingStockLabel(entry)}</option>)}
             </Select></Field>
             {ingredient.inventoryItemId && <Field className="cooking-ingredient-measure" label="Stock measure"><Select aria-label="Select stock unit" value={ingredient.inventoryMeasureId ?? ""} onChange={(event) => {
               const measure = item?.measures.find((entry) => entry.id === event.target.value);
@@ -14556,12 +14575,13 @@ function CookingRecipeModal({ initial, inventory, onClose, onSave }: {
                 unitPrice: item && measure ? cookingMeasurePrice(item, measure) : null,
                 unitPriceOverride: false,
               }));
-            }}><option value="">No measure</option>{item?.measures.map((measure) => <option value={measure.id} key={measure.id}>{measure.unit}</option>)}</Select></Field>}
+            }}><option value="">No measure</option>{item?.measures.map((measure) => <option value={measure.id} key={measure.id}>{measure.unit}{measure.stockQuantity !== null ? " · " + Math.round(measure.stockQuantity * 1000) / 1000 + " in stock" : ""}</option>)}</Select></Field>}
             <Field className="cooking-ingredient-name" label="Ingredient name"><Input required maxLength={120} value={ingredient.name} onChange={(event) => updateInventoryIngredient(ingredient.id, (current) => ({ ...current, name: event.target.value }))} /></Field>
             <Field className="cooking-ingredient-quantity" label="Quantity"><Input type="number" min="0.001" step="any" value={ingredient.quantity ?? ""} onChange={(event) => updateInventoryIngredient(ingredient.id, (current) => ({ ...current, quantity: event.target.value === "" ? null : Number(event.target.value) }))} /></Field>
             <Field className="cooking-ingredient-unit" label="Unit"><Input maxLength={40} placeholder={selectedMeasure?.unit ?? "e.g. kg, piece"} value={ingredient.unit} onChange={(event) => updateInventoryIngredient(ingredient.id, (current) => ({ ...current, unit: event.target.value }))} /></Field>
             <Field className="cooking-ingredient-price" label="Price / unit"><Input type="number" min="0" step="any" value={currentUnitPrice ?? ""} onChange={(event) => updateInventoryIngredient(ingredient.id, (current) => ({ ...current, unitPrice: event.target.value === "" ? null : Number(event.target.value), unitPriceOverride: true }))} /></Field>
             <div className="cooking-recipe-ingredient-cost cooking-ingredient-cost"><span>Line cost</span><strong>{lineTotal === null ? "—" : formatCurrency(lineTotal)}</strong><button className="icon-button" type="button" aria-label={`Remove ${ingredient.name || "ingredient"}`} onClick={() => setInventoryIngredients((current) => current.filter((entry) => entry.id !== ingredient.id))}><X size={14} /></button></div>
+            {item && selectedMeasure && <CookingStockNote onHand={selectedMeasure.stockQuantity} unit={selectedMeasure.unit} used={inventoryIngredients.filter((entry) => entry.inventoryItemId === ingredient.inventoryItemId && entry.inventoryMeasureId === selectedMeasure.id).reduce((total, entry) => total + cookingStockUsed(entry.quantity), 0)} />}
           </div>;
         })}
         {inventoryIngredients.length > 0 && <div className="cooking-recipe-total">Estimated ingredient total <strong>{formatCurrency(ingredientCost)}</strong></div>}
@@ -14944,7 +14964,7 @@ function CookingLogModal({ initial, recipes, inventory, stockSaving, onAddStock,
       {dishes.map((dish, dishIndex) => <section className="full cooking-log-ingredients" key={`${dish.recipeId ?? "custom"}-${dishIndex}`}>
         <div className="cooking-stock-heading"><div><strong>Actual ingredients · {dish.name}</strong><span>Choose from Kitchen stock or enter custom ingredients. Quantities recorded here determine stock use.</span></div>
           <div className="cooking-record-actions">
-            {inventory.length > 0 && <Select aria-label={`Add kitchen stock to ${dish.name}`} value={selectedInventoryByDish[dishIndex] ?? ""} onChange={(event) => setSelectedInventoryByDish((current) => ({ ...current, [dishIndex]: event.target.value }))}><option value="">Choose kitchen stock</option>{inventory.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>}
+            {inventory.length > 0 && <Select aria-label={`Add kitchen stock to ${dish.name}`} value={selectedInventoryByDish[dishIndex] ?? ""} onChange={(event) => setSelectedInventoryByDish((current) => ({ ...current, [dishIndex]: event.target.value }))}><option value="">Choose kitchen stock</option>{inventory.map((item) => <option key={item.id} value={item.id}>{item.name}{cookingStockLabel(item)}</option>)}</Select>}
             <Button type="button" size="sm" variant="outline" disabled={!selectedInventoryByDish[dishIndex]} onClick={() => addStockIngredient(dishIndex)}><Plus size={13} />Add stock item</Button>
             <Button type="button" size="sm" variant="outline" onClick={() => addCustomActualIngredient(dishIndex)}><Plus size={13} />Custom ingredient</Button>
           </div>
@@ -14955,7 +14975,7 @@ function CookingLogModal({ initial, recipes, inventory, stockSaving, onAddStock,
           const lineCost = ingredient.quantity !== null && ingredient.unitPrice !== null ? ingredient.quantity * ingredient.unitPrice : null;
           return <div className="cooking-log-ingredient cooking-compact-ingredient-row" key={ingredient.id}>
           <Field className="cooking-ingredient-name" label="Ingredient"><Input maxLength={120} value={ingredient.name} onChange={(event) => updateActualIngredient(dishIndex, ingredient.id, { name: event.target.value })} /></Field>
-          {ingredient.inventoryItemId && <Field className="cooking-ingredient-measure" label="Kitchen stock unit"><Select value={ingredient.inventoryMeasureId ?? ""} onChange={(event) => updateActualMeasure(dishIndex, ingredient, event.target.value)}><option value="">No measure</option>{item?.measures.map((measure) => <option key={measure.id} value={measure.id}>{measure.unit}</option>)}</Select></Field>}
+          {ingredient.inventoryItemId && <Field className="cooking-ingredient-measure" label="Kitchen stock unit"><Select value={ingredient.inventoryMeasureId ?? ""} onChange={(event) => updateActualMeasure(dishIndex, ingredient, event.target.value)}><option value="">No measure</option>{item?.measures.map((measure) => <option key={measure.id} value={measure.id}>{measure.unit}{measure.stockQuantity !== null ? " · " + Math.round(measure.stockQuantity * 1000) / 1000 + " in stock" : ""}</option>)}</Select></Field>}
           <Field className="cooking-ingredient-quantity" label="Actual quantity"><Input type="number" min="0.001" step="any" placeholder="Not used" value={ingredient.quantity ?? ""} onChange={(event) => updateActualIngredient(dishIndex, ingredient.id, { quantity: event.target.value === "" ? null : Number(event.target.value) })} /></Field>
           {(!ingredient.inventoryItemId || !ingredient.inventoryMeasureId) && <Field className="cooking-ingredient-unit" label="Actual unit"><Input maxLength={40} placeholder="e.g. pieces, portion" value={ingredient.unit} onChange={(event) => updateActualIngredient(dishIndex, ingredient.id, { unit: event.target.value })} /></Field>}
           <Field className="cooking-ingredient-price" label="Actual price / unit"><Input type="number" min="0" step="any" value={ingredient.unitPrice ?? ""} onChange={(event) => updateActualIngredient(dishIndex, ingredient.id, { unitPrice: event.target.value === "" ? null : Number(event.target.value), unitPriceOverride: true })} /></Field>
@@ -14964,6 +14984,7 @@ function CookingLogModal({ initial, recipes, inventory, stockSaving, onAddStock,
             {item && measure && <AddCookingStockButton item={item} measure={measure} disabled={stockSaving} onAdd={onAddStock} />}
             <button type="button" className="icon-button" aria-label={`Remove ${ingredient.name} from ${dish.name}`} onClick={() => removeActualIngredient(dishIndex, ingredient.id)}><X size={13} /></button>
           </div>
+          {item && measure && <CookingStockNote onHand={measure.stockQuantity === null ? null : measure.stockQuantity + loggedStockUsed(initial, ingredient, measure.id)} unit={measure.unit} used={loggedStockUsed({ dishes }, ingredient, measure.id)} />}
         </div>;
         })}
       </section>)}
@@ -15146,13 +15167,13 @@ function CookingPlanCard({ plan, recipes, inventory, logs, stockSaving, onAddSto
             }} />
             <Input aria-label={`Price per ${ingredient.unit || "unit"} for ${ingredient.productName}`} type="number" min="0" step="any" value={unitPrice ?? ""} onChange={(event) => saveIngredient(ingredient.id, { unitPrice: event.target.value === "" ? null : Number(event.target.value), unitPriceOverride: true })} />
             {ingredient.inventoryItemId && !ingredient.inventoryMeasureId && <Field className="cooking-plan-measure-note" label="Why is there no stock measure?"><Input maxLength={1000} placeholder="e.g. Received from relatives; not counted or weighed" value={ingredient.measureNote ?? ""} onChange={(event) => saveIngredient(ingredient.id, { measureNote: event.target.value })} /></Field>}
-            <div className="cooking-plan-ingredient-cost"><span>{ingredient.quantity} {ingredient.unit} · {unitPrice === null ? "price not set" : formatCurrency(ingredient.quantity * unitPrice)}</span>
+            <div className="cooking-plan-ingredient-cost">{item && measure && <CookingStockNote onHand={measure.stockQuantity} unit={measure.unit} used={cookingStockUsed(ingredient.quantity)} />}<span>{ingredient.quantity} {ingredient.unit} · {unitPrice === null ? "price not set" : formatCurrency(ingredient.quantity * unitPrice)}</span>
               {item && measure && <AddCookingStockButton item={item} measure={measure} disabled={stockSaving} onAdd={onAddStock} />}
             </div>
             <button className="icon-button" type="button" aria-label={`Remove ${ingredient.productName}`} onClick={() => onSave({ ...plan, ingredients: plan.ingredients.filter((entry) => entry.id !== ingredient.id) })}><X size={13} /></button>
           </div>;
         })}
-        <div className="cooking-add-ingredient"><Select aria-label={`Choose kitchen stock for ${plan.name}`} value={selectedInventoryId} onChange={(event) => setSelectedInventoryId(event.target.value)}><option value="">Choose Kitchen stock</option>{inventory.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select><Button type="button" variant="outline" size="sm" disabled={!selectedInventoryId} onClick={() => {
+        <div className="cooking-add-ingredient"><Select aria-label={`Choose kitchen stock for ${plan.name}`} value={selectedInventoryId} onChange={(event) => setSelectedInventoryId(event.target.value)}><option value="">Choose Kitchen stock</option>{inventory.map((item) => <option key={item.id} value={item.id}>{item.name}{cookingStockLabel(item)}</option>)}</Select><Button type="button" variant="outline" size="sm" disabled={!selectedInventoryId} onClick={() => {
           const item = inventoryById.get(selectedInventoryId);
           const measure = item?.measures[0];
           if (!item) return;

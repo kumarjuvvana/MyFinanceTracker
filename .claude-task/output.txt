@@ -1,257 +1,13 @@
-
-=== recipe modal row end (uncut) (L14564-L14567) ===
-L14564:             <div className="cooking-recipe-ingredient-cost cooking-ingredient-cost"><span>Line cost</span><strong>{lineTotal === null ? "—" : formatCurrency(lineTotal)}</strong><button className="icon-button" type="button" aria-label={`Remove ${ingredient.name || "ingredient"}`} onClick={() => setInventoryIngredients((current) => current.filter((entry) => entry.id !== ingredient.id))}><X size={14} /></button></div>
-L14565:           </div>;
-L14566:         })}
-L14567:         {inventoryIngredients.length > 0 && <div className="cooking-recipe-total">Estimated ingredient total <strong>{formatCurrency(ingredientCost)}</strong></div>}
-
-=== CookingLogModal (L14781-L14978) ===
-L14781: function CookingLogModal({ initial, recipes, inventory, stockSaving, onAddStock, onClose, onSave }: {
-L14782:   initial: CookingLog | null;
-L14783:   recipes: CookingRecipe[];
-L14784:   inventory: CookingInventoryItem[];
-L14785:   stockSaving: boolean;
-L14786:   onAddStock: (itemId: string, measureId: string, quantity: number) => Promise<void>;
-L14787:   onClose: () => void;
-L14788:   onSave: (log: Omit<CookingLog, "id">) => Promise<void>;
-L14789: }) {
-L14790:   const formatCurrency = useCurrencyFormatter();
-L14791:   const [date, setDate] = useState(initial?.date ?? today());
-L14792:   const [occasion, setOccasion] = useState(initial?.occasion ?? "");
-L14793:   const [dishes, setDishes] = useState<CookedDish[]>(() => (initial?.dishes ?? []).map((dish) => {
-L14794:     if (dish.actualIngredients) return dish;
-L14795:     const recipe = recipes.find((entry) => entry.id === dish.recipeId);
-L14796:     return recipe ? { ...dish, actualIngredients: recipe.inventoryIngredients?.map((ingredient) => ({ ...ingredient, id: createId() })) ?? [] } : dish;
-L14797:   }));
-L14798:   const [recipeId, setRecipeId] = useState("");
-L14799:   const [customDish, setCustomDish] = useState("");
-L14800:   const [selectedInventoryByDish, setSelectedInventoryByDish] = useState<Record<number, string>>({});
-L14801:   const [rating, setRating] = useState(initial?.rating?.toString() ?? "");
-L14802:   const [learning, setLearning] = useState(initial?.learning ?? "");
-L14803:   const [notes, setNotes] = useState(initial?.notes ?? "");
-L14804:   const [error, setError] = useState("");
-L14805:   const [saving, setSaving] = useState(false);
-L14806: 
-L14807:   function addRecipe() {
-L14808:     const recipe = recipes.find((entry) => entry.id === recipeId);
-L14809:     if (!recipe) return;
-L14810:     setDishes((current) => [...current, {
-L14811:       recipeId: recipe.id,
-L14812:       name: recipe.name,
-L14813:       actualIngredients: (recipe.inventoryIngredients ?? []).map((ingredient) => ({ ...ingredient, id: createId() })),
-L14814:     }]);
-L14815:     setRecipeId("");
-L14816:   }
-L14817: 
-L14818:   function updateActualIngredient(dishIndex: number, ingredientId: string, changes: Partial<CookingRecipeIngredient>) {
-L14819:     setDishes((current) => current.map((dish, index) => index !== dishIndex ? dish : {
-L14820:       ...dish,
-L14821:       actualIngredients: (dish.actualIngredients ?? []).map((ingredient) =>
-L14822:         ingredient.id === ingredientId ? { ...ingredient, ...changes } : ingredient),
-L14823:     }));
-L14824:   }
-L14825: 
-L14826:   function removeActualIngredient(dishIndex: number, ingredientId: string) {
-L14827:     setDishes((current) => current.map((dish, index) => index !== dishIndex ? dish : {
-L14828:       ...dish,
-L14829:       actualIngredients: (dish.actualIngredients ?? []).filter((ingredient) => ingredient.id !== ingredientId),
-L14830:     }));
-L14831:   }
-L14832: 
-L14833:   function addStockIngredient(dishIndex: number) {
-L14834:     const item = inventory.find((entry) => entry.id === selectedInventoryByDish[dishIndex]);
-L14835:     if (!item) return;
-L14836:     const measure = item.measures[0];
-L14837:     setDishes((current) => current.map((dish, index) => index !== dishIndex ? dish : {
-L14838:       ...dish,
-L14839:       actualIngredients: [...(dish.actualIngredients ?? []), {
-L14840:         id: createId(),
-L14841:         inventoryItemId: item.id,
-L14842:         inventoryMeasureId: measure?.id ?? null,
-L14843:         name: item.name,
-L14844:         quantity: null,
-L14845:         unit: measure?.unit ?? "",
-L14846:         unitPrice: measure ? cookingMeasurePrice(item, measure) : null,
-L14847:         unitPriceOverride: false,
-L14848:       }],
-L14849:     }));
-L14850:     setSelectedInventoryByDish((current) => ({ ...current, [dishIndex]: "" }));
-L14851:   }
-L14852: 
-L14853:   function addCustomActualIngredient(dishIndex: number) {
-L14854:     setDishes((current) => current.map((dish, index) => index !== dishIndex ? dish : {
-L14855:       ...dish,
-L14856:       actualIngredients: [...(dish.actualIngredients ?? []), {
-L14857:         id: createId(), inventoryItemId: null, inventoryMeasureId: null,
-L14858:         name: "", quantity: null, unit: "", unitPrice: null, unitPriceOverride: false,
-L14859:       }],
-L14860:     }));
-L14861:   }
-L14862: 
-L14863:   function updateActualMeasure(dishIndex: number, ingredient: CookingRecipeIngredient, measureId: string) {
-L14864:     const item = inventory.find((entry) => entry.id === ingredient.inventoryItemId);
-L14865:     const measure = item?.measures.find((entry) => entry.id === measureId);
-L14866:     updateActualIngredient(dishIndex, ingredient.id, {
-L14867:       inventoryMeasureId: measure?.id ?? null,
-L14868:       unit: measure?.unit ?? "",
-L14869:       unitPrice: item && measure && !ingredient.unitPriceOverride ? cookingMeasurePrice(item, measure) : measure ? ingredient.unitPrice : null,
-L14870:       measureNote: measure ? "" : ingredient.measureNote,
-L14871:     });
-L14872:   }
-L14873: 
-L14874:   function actualIngredientCost(ingredients: CookingRecipeIngredient[]) {
-L14875:     return ingredients.reduce((total, ingredient) =>
-L14876:       total + (ingredient.quantity !== null && ingredient.unitPrice !== null
-L14877:         ? ingredient.quantity * ingredient.unitPrice
-L14878:         : 0), 0);
-L14879:   }
-L14880: 
-L14881:   function addCustomDish() {
-L14882:     const name = customDish.trim();
-L14883:     if (!name) return;
-L14884:     setDishes((current) => [...current, { recipeId: null, name }]);
-L14885:     setCustomDish("");
-L14886:   }
-L14887: 
-L14888:   async function submit(event: FormEvent) {
-L14889:     event.preventDefault();
-L14890:     if (saving) return;
-L14891:     if (!date) {
-L14892:       setError("Choose the date for this cooking log.");
-L14893:       return;
-L14894:     }
-L14895:     if (!dishes.length) {
-L14896:       setError("Add at least one prepared dish, drink, or other item.");
-L14897:       return;
-L14898:     }
-L14899:     if (dishes.some((dish) => (dish.actualIngredients ?? []).some((ingredient) =>
-L14900:       !ingredient.name.trim() ||
-L14901:       ingredient.quantity !== null && (!Number.isFinite(ingredient.quantity) || ingredient.quantity <= 0) ||
-L14902:       ingredient.unitPrice !== null && (!Number.isFinite(ingredient.unitPrice) || ingredient.unitPrice < 0)))) {
-L14903:       setError("Ingredient names are required. Actual quantities must be positive, and prices must be zero or more.");
-L14904:       return;
-L14905:     }
-L14906:     const parsedRating = rating ? Number(rating) : null;
-L14907:     if (parsedRating !== null && (!Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5)) {
-L14908:       setError("Choose a rating from 1 to 5.");
-L14909:       return;
-L14910:     }
-L14911:     setSaving(true);
-L14912:     setError("");
-L14913:     try {
-L14914:       await onSave({
-L14915:         date,
-L14916:         occasion: occasion.trim(),
-L14917:         dishes: dishes.map((dish) => ({
-L14918:           ...dish,
-L14919:           actualIngredients: (dish.actualIngredients ?? []).map((ingredient) => ({
-L14920:             ...ingredient,
-L14921:             name: ingredient.name.trim(),
-L14922:             unit: ingredient.unit.trim(),
-L14923:           })),
-L14924:         })),
-L14925:         rating: parsedRating,
-L14926:         learning: learning.trim(),
-L14927:         notes: notes.trim(),
-L14928:       });
-L14929:       onClose();
-L14930:     } catch (caught) {
-L14931:       setError(caught instanceof Error ? caught.message : "Could not save this cooking log.");
-L14932:     } finally {
-L14933:       setSaving(false);
-L14934:     }
-L14935:   }
-L14936: 
-L14937:   return <Modal title={initial ? "Edit daily cooking log" : "Add daily cooking log"} onClose={onClose} wide className="cooking-log-modal">
-L14938:     <form className="cooking-log-form" onSubmit={submit}><div className="form-grid cooking-log-form-grid">
-L14939:       <Field label="Date"><DateInput autoFocus required value={date} onValueChange={setDate} /></Field>
-L14940:       <Field label="Meal / occasion"><Input maxLength={100} placeholder="Breakfast, lunch, snack, family dinner..." value={occasion} onChange={(event) => setOccasion(event.target.value)} /></Field>
-L14941:       <Field className="full" label="Add from your recipe book">{recipes.length ? <><div className="cooking-add-dish"><Select aria-label="Choose a saved recipe" value={recipeId} onChange={(event) => setRecipeId(event.target.value)}><option value="">Choose a recipe or prepared item</option>{recipes.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name} · {recipe.dishType}</option>)}</Select><Button type="button" variant="outline" disabled={!recipeId} onClick={addRecipe}><Plus size={13} /> Add</Butto…
-L14942:       <Field className="full" label="Add a one-off dish, drink, or prepared item"><div className="cooking-add-dish"><Input maxLength={120} placeholder="e.g. Fresh lime juice" value={customDish} onChange={(event) => setCustomDish(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addCustomDish(); } }} /><Button type="button" variant="outline" disabled={!customDish.trim()} onClick={addCustomDish}><Plus size={13} /> Add item</Button></div></Field>
-L14943:       {dishes.length > 0 && <div className="full cooking-selected-dishes"><strong>Prepared today</strong>{dishes.map((dish, index) => <div key={`${dish.recipeId ?? "custom"}-${index}`}><span>{dish.name}{dish.actualIngredients?.length ? ` · known ingredient cost ${formatCurrency(actualIngredientCost(dish.actualIngredients))}` : ""}</span><button className="icon-button" type="button" aria-label={`Remove ${dish.name}`} onClick={() => setDishes((current) => current.filter((_, dishIndex) => dishIndex !== index))}><X siz…
-L14944:       {dishes.map((dish, dishIndex) => <section className="full cooking-log-ingredients" key={`${dish.recipeId ?? "custom"}-${dishIndex}`}>
-L14945:         <div className="cooking-stock-heading"><div><strong>Actual ingredients · {dish.name}</strong><span>Choose from Kitchen stock or enter custom ingredients. Quantities recorded here determine stock use.</span></div>
-L14946:           <div className="cooking-record-actions">
-L14947:             {inventory.length > 0 && <Select aria-label={`Add kitchen stock to ${dish.name}`} value={selectedInventoryByDish[dishIndex] ?? ""} onChange={(event) => setSelectedInventoryByDish((current) => ({ ...current, [dishIndex]: event.target.value }))}><option value="">Choose kitchen stock</option>{inventory.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>}
-L14948:             <Button type="button" size="sm" variant="outline" disabled={!selectedInventoryByDish[dishIndex]} onClick={() => addStockIngredient(dishIndex)}><Plus size={13} />Add stock item</Button>
-L14949:             <Button type="button" size="sm" variant="outline" onClick={() => addCustomActualIngredient(dishIndex)}><Plus size={13} />Custom ingredient</Button>
-L14950:           </div>
-L14951:         </div>
-L14952:         {(dish.actualIngredients ?? []).map((ingredient) => {
-L14953:           const item = inventory.find((entry) => entry.id === ingredient.inventoryItemId);
-L14954:           const measure = item?.measures.find((entry) => entry.id === ingredient.inventoryMeasureId);
-L14955:           const lineCost = ingredient.quantity !== null && ingredient.unitPrice !== null ? ingredient.quantity * ingredient.unitPrice : null;
-L14956:           return <div className="cooking-log-ingredient cooking-compact-ingredient-row" key={ingredient.id}>
-L14957:           <Field className="cooking-ingredient-name" label="Ingredient"><Input maxLength={120} value={ingredient.name} onChange={(event) => updateActualIngredient(dishIndex, ingredient.id, { name: event.target.value })} /></Field>
-L14958:           {ingredient.inventoryItemId && <Field className="cooking-ingredient-measure" label="Kitchen stock unit"><Select value={ingredient.inventoryMeasureId ?? ""} onChange={(event) => updateActualMeasure(dishIndex, ingredient, event.target.value)}><option value="">No measure</option>{item?.measures.map((measure) => <option key={measure.id} value={measure.id}>{measure.unit}</option>)}</Select></Field>}
-L14959:           <Field className="cooking-ingredient-quantity" label="Actual quantity"><Input type="number" min="0.001" step="any" placeholder="Not used" value={ingredient.quantity ?? ""} onChange={(event) => updateActualIngredient(dishIndex, ingredient.id, { quantity: event.target.value === "" ? null : Number(event.target.value) })} /></Field>
-L14960:           {(!ingredient.inventoryItemId || !ingredient.inventoryMeasureId) && <Field className="cooking-ingredient-unit" label="Actual unit"><Input maxLength={40} placeholder="e.g. pieces, portion" value={ingredient.unit} onChange={(event) => updateActualIngredient(dishIndex, ingredient.id, { unit: event.target.value })} /></Field>}
-L14961:           <Field className="cooking-ingredient-price" label="Actual price / unit"><Input type="number" min="0" step="any" value={ingredient.unitPrice ?? ""} onChange={(event) => updateActualIngredient(dishIndex, ingredient.id, { unitPrice: event.target.value === "" ? null : Number(event.target.value), unitPriceOverride: true })} /></Field>
-L14962:           {ingredient.inventoryItemId && !ingredient.inventoryMeasureId && <Field className="full cooking-log-ingredient-measure-note" label="Why is there no stock measure?"><Input maxLength={1000} placeholder="e.g. Received from relatives; not counted or weighed" value={ingredient.measureNote ?? ""} onChange={(event) => updateActualIngredient(dishIndex, ingredient.id, { measureNote: event.target.value })} /></Field>}
-L14963:           <div className="cooking-log-ingredient-cost cooking-ingredient-cost"><span>Actual cost</span><strong>{lineCost !== null ? formatCurrency(lineCost) : "—"}</strong>
-L14964:             {item && measure && <AddCookingStockButton item={item} measure={measure} disabled={stockSaving} onAdd={onAddStock} />}
-L14965:             <button type="button" className="icon-button" aria-label={`Remove ${ingredient.name} from ${dish.name}`} onClick={() => removeActualIngredient(dishIndex, ingredient.id)}><X size={13} /></button>
-L14966:           </div>
-L14967:         </div>;
-L14968:         })}
-L14969:       </section>)}
-L14970:       <Field label="How did it turn out?"><Select value={rating} onChange={(event) => setRating(event.target.value)}><option value="">Not rated</option><option value="1">1 · Needs practice</option><option value="2">2 · Fair</option><option value="3">3 · Good</option><option value="4">4 · Very good</option><option value="5">5 · Excellent</option></Select></Field>
-L14971:       <Field className="full" label="What I learned"><textarea className="field textarea" rows={3} maxLength={5000} placeholder="What worked, what you would change, or a new technique to remember" value={learning} onChange={(event) => setLearning(event.target.value)} /></Field>
-L14972:       <Field className="full" label="Daily notes"><textarea className="field textarea" rows={2} maxLength={5000} value={notes} onChange={(event) => setNotes(event.target.value)} /></Field>
-L14973:     </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
-L14974:       <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : initial ? "Save changes" : "Save daily log"}</Button></div>
-L14975:     </form>
-L14976:   </Modal>;
-L14977: }
-L14978: 
-
-=== planner / plan card picker lines L14979-L15400 ===
-L14985:   onAddStock: (itemId: string, measureId: string, quantity: number) => Promise<void>;
-L14996:   const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
-L15003:     return total + (price === null ? 0 : ingredient.quantity * price);
-L15012:         inventoryItemId: ingredient.inventoryItemId ?? null,
-L15013:         inventoryMeasureId: ingredient.inventoryMeasureId ?? null,
-L15015:         quantity: ingredient.quantity,
-L15031:   function selectInventoryItem(ingredient: CookingPlan["ingredients"][number], inventoryItemId: string) {
-L15032:     const item = inventory.find((entry) => entry.id === inventoryItemId);
-L15037:       inventoryItemId: item?.id ?? null,
-L15038:       inventoryMeasureId: measure?.id ?? null,
-L15047:     const item = ingredient.inventoryItemId ? inventoryById.get(ingredient.inventoryItemId) : undefined;
-L15050:       inventoryMeasureId: measure?.id ?? null,
-L15065:         const item = ingredient.inventoryItemId ? inventoryById.get(ingredient.inventoryItemId) : undefined;
-L15066:         const measure = item?.measures.find((entry) => entry.id === ingredient.inventoryMeasureId);
-L15069:           productId: ingredient.inventoryItemId ?? `custom-${id}`,
-L15071:           inventoryItemId: ingredient.inventoryItemId,
-L15072:           inventoryMeasureId: ingredient.inventoryMeasureId,
-L15073:           quantity: ingredient.quantity ?? 1,
-L15110:         <Field className="cooking-plan-status" label="Status"><Select aria-label={`Status for ${plan.name}`} value={plan.status} onChange={(event) => onSave({ ...plan, status: event.target.value as CookingPlan["status"] })}>
-L15132:           const item = ingredient.inventoryItemId ? inventoryById.get(ingredient.inventoryItemId) : undefined;
-L15133:           const measure = item?.measures.find((entry) => entry.id === ingredient.inventoryMeasureId);
-L15136:             <Select aria-label={`Kitchen stock item for ${plan.name}`} value={ingredient.inventoryItemId ?? ""} onChange={(event) => selectInventoryItem(ingredient, event.target.value)}>
-L15141:             {item ? <Select aria-label={`Stock unit for ${ingredient.productName}`} value={ingredient.inventoryMeasureId ?? ""} onChange={(event) => selectMeasure(ingredient, event.target.value)}><option value="">No measure</option>{item.measures.map((measureOption) => <option key={measureOption.id}…
-L15142:             <Input aria-label={`Quantity of ${ingredient.productName}`} type="number" min="0.001" step="any" value={quantityDrafts[ingredient.id] ?? String(ingredient.quantity)} onChange={(event) => setQuantityDrafts((current) => ({ ...current, [ingredient.id]: event.target.value }))} onBlur={() => …
-L15143:               const quantity = Number(quantityDrafts[ingredient.id]);
-L15144:               if (Number.isFinite(quantity) && quantity > 0) saveIngredient(ingredient.id, { quantity });
-L15145:               setQuantityDrafts((current) => ({ ...current, [ingredient.id]: String(Number.isFinite(quantity) && quantity > 0 ? quantity : ingredient.quantity) }));
-L15147:             <Input aria-label={`Price per ${ingredient.unit || "unit"} for ${ingredient.productName}`} type="number" min="0" step="any" value={unitPrice ?? ""} onChange={(event) => saveIngredient(ingredient.id, { unitPrice: event.target.value === "" ? null : Number(event.target.value), unitPriceOver…
-L15148:             {ingredient.inventoryItemId && !ingredient.inventoryMeasureId && <Field className="cooking-plan-measure-note" label="Why is there no stock measure?"><Input maxLength={1000} placeholder="e.g. Received from relatives; not counted or weighed" value={ingredient.measureNote ?? ""} onChange={(…
-L15149:             <div className="cooking-plan-ingredient-cost"><span>{ingredient.quantity} {ingredient.unit} · {unitPrice === null ? "price not set" : formatCurrency(ingredient.quantity * unitPrice)}</span>
-L15155:         <div className="cooking-add-ingredient"><Select aria-label={`Choose kitchen stock for ${plan.name}`} value={selectedInventoryId} onChange={(event) => setSelectedInventoryId(event.target.value)}><option value="">Choose Kitchen stock</option>{inventory.map((item) => <option key={item.id} value…
-L15159:           onSave({ ...plan, ingredients: [...plan.ingredients, { id: createId(), productId: item.id, productName: item.name, inventoryItemId: item.id, inventoryMeasureId: measure?.id ?? null, quantity: 1, unit: measure?.unit ?? "unit", unitPrice: measure ? cookingMeasurePrice(item, measure) : null }…
-L15161:         }}><Plus size={13} />Add stock item</Button><Button type="button" variant="outline" size="sm" onClick={() => onSave({ ...plan, ingredients: [...plan.ingredients, { id: createId(), productId: `custom-${createId()}`, productName: "Custom ingredient", quantity: 1, unit: "unit", unitPrice: 0 }] …
-L15175:   onAddStock: (itemId: string, measureId: string, quantity: number) => Promise<void>;
-L15220:     return planTotal + (price === null ? 0 : ingredient.quantity * price);
-L15252:         const item = ingredient.inventoryItemId ? inventoryById.get(ingredient.inventoryItemId) : undefined;
-L15253:         const measure = item?.measures.find((entry) => entry.id === ingredient.inventoryMeasureId);
-L15259:           productId: ingredient.inventoryItemId ?? `custom-${id}`,
-L15261:           inventoryItemId: ingredient.inventoryItemId,
-L15262:           inventoryMeasureId: ingredient.inventoryMeasureId,
-L15263:           quantity: ingredient.quantity ?? 1,
-L15369:           <Field label="Meal type"><Select aria-label="Filter planned meals by type" value={planMealTypeFilter} onChange={(event) => setPlanMealTypeFilter(event.target.value)}><option>All meal types</option>{[...new Set(recipes.map((recipe) => recipe.dishType).filter(Boolean))].sort((a, b) => a.loca…
-L15370:           <Field label="Recipe"><Select aria-label="Filter plans by recipe" value={planRecipeFilter} onChange={(event) => setPlanRecipeFilter(event.target.value)}><option>All recipes</option>{recipes.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}<option value="Cus…
-L15371:           <Field label="Status"><Select aria-label="Filter plans by status" value={planStatusFilter} onChange={(event) => setPlanStatusFilter(event.target.value)}><option>All statuses</option><option>Planned</option><option>In progress</option><option>Cooked</option><option>Skipped</option></Select>…
-L15372:           <Field label="Group by"><Select aria-label="Group plans by status" value={planGroupBy} onChange={(event) => setPlanGroupBy(event.target.value)}><option value="none">No grouping</option><option value="status">Status</option></Select></Field>
-L15374:         {recipes.length > 0 && <div className="cooking-plan-add-recipe"><Select aria-label="Choose a recipe to plan" value={selectedRecipeId} onChange={(event) => setSelectedRecipeId(event.target.value)}><option value="">Choose an existing recipe template</option>{recipes.map((recipe) => <option key…
+PATCH REPORT
+APPLIED helpers
+APPLIED recipe item options: 1 place(s)
+APPLIED log/plan item options: 2 place(s)
+APPLIED recipe measure options: 1 place(s)
+APPLIED log measure options: 1 place(s)
+APPLIED recipe ingredient row note
+APPLIED daily log ingredient row note
+APPLIED plan ingredient note: 1 place(s)
+APPLIED css
 
 > daily-shopping-tracker@1.0.0 build
 > tsc -b && vite build
@@ -263,19 +19,19 @@ rendering chunks...
 computing gzip size...
 [2mdist/[22m[32mindex.html                                    [39m[1m[2m    0.86 kB[22m[1m[22m[2m │ gzip:   0.45 kB[22m
 [2mdist/[22m[2massets/[22m[32mpdf.worker.min-yatZIOMy.mjs            [39m[1m[2m1,375.84 kB[22m[1m[22m
-[2mdist/[22m[2massets/[22m[35mindex-bI4kBCF8.css                     [39m[1m[2m  447.28 kB[22m[1m[22m[2m │ gzip:  71.31 kB[22m
+[2mdist/[22m[2massets/[22m[35mindex-BRnfPzjQ.css                     [39m[1m[2m  447.52 kB[22m[1m[22m[2m │ gzip:  71.38 kB[22m
 [2mdist/[22m[2massets/[22m[36mpdf.worker.min-ocdtAcA3.js             [39m[1m[2m    0.07 kB[22m[1m[22m[2m │ gzip:   0.09 kB[22m
 [2mdist/[22m[2massets/[22m[36m_commonjs-dynamic-modules-TDtrdbi3.js  [39m[1m[2m    0.24 kB[22m[1m[22m[2m │ gzip:   0.19 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-Ci9MEwd0.js                      [39m[1m[2m   15.73 kB[22m[1m[22m[2m │ gzip:   6.78 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-CEvH06n2.js                      [39m[1m[2m   15.73 kB[22m[1m[22m[2m │ gzip:   6.78 kB[22m
 [2mdist/[22m[2massets/[22m[36mpurify.es-BKvm9NlY.js                  [39m[1m[2m   31.55 kB[22m[1m[22m[2m │ gzip:  12.23 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-8aDspmYr.js                      [39m[1m[2m  310.90 kB[22m[1m[22m[2m │ gzip:  99.63 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-D42il9Tn.js                      [39m[1m[2m  310.90 kB[22m[1m[22m[2m │ gzip:  99.63 kB[22m
 [2mdist/[22m[2massets/[22m[36mpdf-CcZYcL52.js                        [39m[1m[2m  365.12 kB[22m[1m[22m[2m │ gzip: 107.61 kB[22m
 [2mdist/[22m[2massets/[22m[36mxlsx-D9UGuzH6.js                       [39m[1m[33m  500.05 kB[39m[22m[2m │ gzip: 163.12 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-DNxtx3EQ.js                      [39m[1m[33m1,877.68 kB[39m[22m[2m │ gzip: 462.66 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-CQpbeQRr.js                      [39m[1m[33m1,879.07 kB[39m[22m[2m │ gzip: 463.14 kB[22m
 [33m
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
-[32m✓ built in 6.49s[39m
+[32m✓ built in 10.40s[39m
 BUILD_OK
