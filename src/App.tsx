@@ -4411,7 +4411,7 @@ function ReportsAnalytics({ data, section, onSectionChange, onSaveShoppingBudget
     }));
   }
 
-  return <>
+  return <div className="reports-hub-page">
     <PageHeading eyebrow="Reports hub" title="Reports & Analytics" subtitle="Explore recorded activity and see which report areas are ready." />
     {section === "externalFinance" ? <ExternalFinanceReports key="externalFinance" /> : section === "payments" ? <ExternalFinanceReports key="payments" initialDataset="payments" fixedDataset /> : section === "income" ? <ExternalFinanceReports key="income" initialDataset="incomes" fixedDataset /> : section === "shopping" ? <ShoppingReports key={activeSavedView?.id ?? section} data={data} onSaveBudget={onSaveShoppingBudget} initialFilters={activeFilters} onSaveView={(name, filters) => saveView(name, "shopping", filters)} /> : section === "overview" ? <>
       <div className="stat-grid reports-hub-stats">
@@ -4484,7 +4484,7 @@ function ReportsAnalytics({ data, section, onSectionChange, onSaveShoppingBudget
       : section === "forecasts" ? <ForecastReports key={activeSavedView?.id ?? section} data={data} initialFilters={activeFilters} onSaveView={(name, filters) => saveView(name, "forecasts", filters)} onSavePreferences={onSaveReportPreferences} />
       : section === "saved" ? <SavedReports views={savedViews} onApply={openSavedView} onDelete={deleteSavedView} />
       : null}
-  </>;
+  </div>;
 }
 
 function CopyFieldButton({ label, value }: { label: string; value: string }) {
