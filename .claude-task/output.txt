@@ -1,6 +1,13 @@
-App.tsx lines: 22196
 
-=== types: CookingInventoryItem ===
+=== types: CookingStockMeasure ===
+L883: export interface CookingStockMeasure {
+L884:   id: string;
+L885:   unit: string;
+L886:   stockQuantity: number | null;
+L887:   unitPrice: number | null;
+L888:   piecesPerKg?: number | null;
+L889: }
+L890: 
 L891: export interface CookingInventoryItem {
 L892:   id: string;
 L893:   name: string;
@@ -15,208 +22,179 @@ L901:   recipeName: string;
 L902:   date: string;
 L903:   inventoryItemId: string;
 L904:   itemName: string;
-L905:   inventoryMeasureId: string;
-L906:   unit: string;
-L907:   quantity: number;
-L908: }
-L909: 
-L910: export interface CookingRecipeIngredient {
-L911:   id: string;
-L912:   inventoryItemId: string | null;
-L913:   inventoryMeasureId: string | null;
-L914:   name: string;
-L915:   quantity: number | null;
-L916:   unit: string;
-L917:   unitPrice: number | null;
-L918:   measureNote?: string;
-L919:   unitPriceOverride?: boolean;
-L920: }
 
-=== types: CookingInventoryUsage ===
-L898: export interface CookingInventoryUsage {
-L899:   logId: string;
-L900:   recipeId: string;
-L901:   recipeName: string;
-L902:   date: string;
-L903:   inventoryItemId: string;
-L904:   itemName: string;
-L905:   inventoryMeasureId: string;
-L906:   unit: string;
-L907:   quantity: number;
-L908: }
-L909: 
-L910: export interface CookingRecipeIngredient {
-L911:   id: string;
-L912:   inventoryItemId: string | null;
-L913:   inventoryMeasureId: string | null;
-L914:   name: string;
-L915:   quantity: number | null;
-L916:   unit: string;
-L917:   unitPrice: number | null;
-L918:   measureNote?: string;
-L919:   unitPriceOverride?: boolean;
-L920: }
-L921: 
-L922: export interface CookedDish {
-L923:   recipeId: string | null;
-L924:   name: string;
-L925:   actualIngredients?: CookingRecipeIngredient[];
-L926: }
-L927: 
+=== types: CookingLog ===
+L928: export interface CookingLog {
+L929:   id: string;
+L930:   date: string;
+L931:   occasion: string;
+L932:   dishes: CookedDish[];
+L933:   rating: number | null;
+L934:   learning: string;
+L935:   notes: string;
+L936: }
+L937: 
+L938: export type CookingPlanStatus = "Planned" | "In progress" | "Cooked" | "Skipped";
+L939: 
+L940: export interface CookingPlanIngredient {
+L941:   id: string;
+L942:   productId: string;
+L943:   productName: string;
+L944:   inventoryItemId?: string | null;
+L945:   inventoryMeasureId?: string | null;
 
-=== inventory identifiers (/CookingInventory|cookingInventory/) ===
-L24: import { loadCookingInventory, saveCookingInventory } from "./lib/cookingInventoryApi";
-L45: import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DARK_THEMES, DEFAULT_TRACKER_PREFERENCES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE
-L57: import type { CookingInventoryUsage } from "./types";
-L336: function cookingMeasurePrice(item: CookingInventoryItem, measure: CookingStockMeasure): number | null {
-L348: function cookingPlanIngredientPrice(ingredient: CookingPlan["ingredients"][number], inventory: CookingInventoryItem[]): number | null {
-L14408: inventory: CookingInventoryItem[];
-L14584: function CookingInventoryModal({ initial, onClose, onSave }: {
-L14585: initial: CookingInventoryItem | null;
-L14587: onSave: (item: CookingInventoryItem) => Promise<void>;
-L14671: item: CookingInventoryItem;
-L14714: function CookingInventoryPage({ items, loading, saving, error, onSave, onDelete, onAddStock }: {
-L14715: items: CookingInventoryItem[];
-L14719: onSave: (items: CookingInventoryItem[]) => Promise<void>;
-L14720: onDelete: (item: CookingInventoryItem) => void;
-L14725: const [editor, setEditor] = useState<CookingInventoryItem | null | undefined>(undefined);
-L14774: {editor !== undefined && <CookingInventoryModal key={editor?.id ?? "new-kitchen-stock"} initial={editor} onClose={() => setEditor(undefined)} onSave={async (item) => {
-L14784: inventory: CookingInventoryItem[];
-L14982: inventory: CookingInventoryItem[];
-L15172: inventory: CookingInventoryItem[];
-L15437: const [inventory, setInventory] = useState<CookingInventoryItem[]>([]);
-L15438: const [inventoryUsage, setInventoryUsage] = useState<CookingInventoryUsage[]>([]);
-L15450: const result = await loadCookingInventory();
-L15475: async function saveInventory(items: CookingInventoryItem[]) {
-L15481: inventoryRevision.current = await saveCookingInventory(items, revision);
-L15488: const latest = await loadCookingInventory();
-L15517: function deleteInventoryItem(item: CookingInventoryItem) {
-L15635: {activeTab === "stock" && <CookingInventoryPage items={inventory} loading={inventoryLoading} saving={inventorySaving} error={inventoryError} onSave={saveInventory} onDele
--- 27 matches, 27 shown
+=== types: CookingPlan ===
+L953: export interface CookingPlan {
+L954:   id: string;
+L955:   name: string;
+L956:   recipeId?: string | null;
+L957:   date: string;
+L958:   status: CookingPlanStatus;
+L959:   ingredients: CookingPlanIngredient[];
+L960:   notes: string;
+L961: }
+L962: 
+L963: export type IssueArea = "Personal" | "Professional" | "Home" | "Vehicle" | "Other";
+L964: export const BUILT_IN_ISSUE_AREAS = ["Personal", "Professional", "Home", "Vehicle"] as const;
+L965: export const DEFAULT_ISSUE_KINDS = ["Issue", "Repair", "Maintenance", "Task"] as const;
+L966: export const DEFAULT_ISSUE_STATUSES = ["Open", "In progress", "Waiting", "Resolved", "Closed"] as const;
+L967: export const DEFAULT_ISSUE_CLOSED_STATUSES = ["Resolved", "Closed"] as const;
+L968: export type IssueKind = string;
+L969: export type IssueStatus = string;
+L970: export type IssuePriority = "Low" | "Medium" | "High" | "Urgent";
+L971: 
+L972: export interface IssueRecord {
+L973:   id: string;
+L974:   title: string;
 
-=== daily log (/daily ?log/i) ===
-L14974: <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : init
-L15164: <div className="cooking-plan-footer"><strong>Estimated total: {formatCurrency(plannedCost)}</strong><Button type="button" size="sm" variant="outline" disabled={alreadyLog
-L15566: <td><div className="table-actions"><Button type="button" size="sm" variant="outline" onClick={() => setRecipeEditor(recipe)}><Pencil size={13} />Edit</Button><Button type
-L15571: <div className="table-actions cooking-record-actions"><Button type="button" size="sm" variant="outline" onClick={() => setRecipeEditor(recipe)}><Pencil size={13} />Edit r
-L15671: : <Card><EmptyState icon={<Utensils size={18} />} title={logs.length ? "No matching daily logs" : "No cooking days logged yet"} description={logs.length ? "Try another se
--- 5 matches, 5 shown
-
-=== cooking (/cooking/i) ===
-L7: RefreshCw, ScanText, Star, Sun, Trash2, TrendingUp, Upload, Wallet, Wrench, X, Zap, Heart, CookingPot, Utensils, UsersRound, HardDrive,
-L24: import { loadCookingInventory, saveCookingInventory } from "./lib/cookingInventoryApi";
-L45: import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DARK_THEMES, DEFAULT_TRACKER_PREFERENCES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE
-L55: import type { CookingPlan } from "./types";
-L57: import type { CookingInventoryUsage } from "./types";
-L148: { id: "cooking", label: "Cooking", description: "Recently logged dishes and cooking lessons" },
-L164: type NavigationGroup = "Overview" | "Shopping" | "Finance" | "Personal growth" | "Cooking" | "Home & family" | "Data & tools";
-L172: const NAVIGATION_GROUP_ORDER: NavigationGroup[] = ["Overview", "Shopping", "Finance", "Personal growth", "Cooking", "Home & family", "Data & tools"];
-L196: { name: "Cooking", icon: CookingPot, group: "Cooking" },
-L327: const isCookingCountUnit = (unit: string) => {
-L333: const isCookingKgUnit = (unit: string) => ["kg", "kgs", "kilogram", "kilograms", "kilo", "kilos"]
-L335: const roundCookingPrice = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100;
-L336: function cookingMeasurePrice(item: CookingInventoryItem, measure: CookingStockMeasure): number | null {
-L337: if (isCookingCountUnit(measure.unit)) {
-L338: const kgMeasure = item.measures.find((entry) => isCookingKgUnit(entry.unit));
-L342: ? roundCookingPrice(kgMeasure.unitPrice / measure.piecesPerKg)
-L348: function cookingPlanIngredientPrice(ingredient: CookingPlan["ingredients"][number], inventory: CookingInventoryItem[]): number | null {
-L352: if (item && measure) return cookingMeasurePrice(item, measure);
-L941: cooking: {
-L942: title: "Cooking", page: "Cooking", emptyMessage: "No cooking logs recorded yet.",
-L943: entries: [...(data.cookingLogs ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4).map((entry) => ({ title: entry.dishes.map((dish) => dish.name).join(", "),
-L2934: const COOKING_PAGE_SIZE = 10;
-L2936: function savedPageSize(settings: Record<string, string>, fallback = COOKING_PAGE_SIZE): number {
-L5184: cookingRecipes: mergeArchivedRows(previous.cookingRecipes, snapshot.cookingRecipes),
-L5185: cookingLogs: mergeArchivedRows(previous.cookingLogs, snapshot.cookingLogs),
-L5186: cookingPlans: mergeArchivedRows(previous.cookingPlans, snapshot.cookingPlans),
+=== component declarations between L14400 and L15700 ===
 L14406: function CookingRecipeModal({ initial, inventory, onClose, onSave }: {
-L14407: initial: CookingRecipe | null;
-L14408: inventory: CookingInventoryItem[];
-L14410: onSave: (recipe: Omit<CookingRecipe, "id">) => void;
-L14426: const [inventoryIngredients, setInventoryIngredients] = useState<CookingRecipeIngredient[]>(initial?.inventoryIngredients ?? []);
-L14429: function ingredientPrice(ingredient: CookingRecipeIngredient): number | null {
-L14433: if (item && measure) return cookingMeasurePrice(item, measure);
-L14457: function updateInventoryIngredient(id: string, update: (ingredient: CookingRecipeIngredient) => CookingRecipeIngredient) {
-L14461: function selectInventoryItem(ingredient: CookingRecipeIngredient, itemId: string) {
-L14470: unitPrice: item && measure ? cookingMeasurePrice(item, measure) : null,
-L14495: setError("Servings must be a positive whole number; preparation and cooking times must be zero or more whole minutes.");
-L14529: return <Modal title={initial ? "Edit recipe or prepared item" : "Add recipe or prepared item"} onClose={onClose} wide className="cooking-recipe-modal">
-L14530: <form className="cooking-recipe-form" onSubmit={submit}><div className="form-grid cooking-recipe-form-grid">
-L14536: <div className="full cooking-recipe-stock">
-L14537: <div className="cooking-stock-heading"><div><strong>Kitchen stock ingredients</strong><span>Optional. Choose a stocked item or enter a custom ingredient; quantity and pri
-L14545: return <div className="cooking-recipe-ingredient cooking-compact-ingredient-row" key={ingredient.id}>
-L14546: <Field className="cooking-ingredient-item" label="Kitchen item"><Select aria-label="Select kitchen stock item" value={ingredient.inventoryItemId ?? ""} onChange={(event) 
-L14550: {ingredient.inventoryItemId && <Field className="cooking-ingredient-measure" label="Stock measure"><Select aria-label="Select stock unit" value={ingredient.inventoryMeasu
-L14556: unitPrice: item && measure ? cookingMeasurePrice(item, measure) : null,
-L14560: <Field className="cooking-ingredient-name" label="Ingredient name"><Input required maxLength={120} value={ingredient.name} onChange={(event) => updateInventoryIngredient(
-L14561: <Field className="cooking-ingredient-quantity" label="Quantity"><Input type="number" min="0.001" step="any" value={ingredient.quantity ?? ""} onChange={(event) => updateI
-L14562: <Field className="cooking-ingredient-unit" label="Unit"><Input maxLength={40} placeholder={selectedMeasure?.unit ?? "e.g. kg, piece"} value={ingredient.unit} onChange={(e
-L14563: <Field className="cooking-ingredient-price" label="Price / unit"><Input type="number" min="0" step="any" value={currentUnitPrice ?? ""} onChange={(event) => updateInvento
-L14564: <div className="cooking-recipe-ingredient-cost cooking-ingredient-cost"><span>Line cost</span><strong>{lineTotal === null ? "—" : formatCurrency(lineTotal)}</strong><butt
-L14567: {inventoryIngredients.length > 0 && <div className="cooking-recipe-total">Estimated ingredient total <strong>{formatCurrency(ingredientCost)}</strong></div>}
-L14569: <Field className="full" label="Preparation steps"><textarea className="field textarea" rows={4} maxLength={8000} placeholder={"Add each cooking step on a new line"} value
-L14572: <Field label="Cooking time (minutes)"><Input type="number" min="0" step="1" value={cookMinutes} onChange={(event) => setCookMinutes(event.target.value)} /></Field>
 L14584: function CookingInventoryModal({ initial, onClose, onSave }: {
-L14585: initial: CookingInventoryItem | null;
-L14587: onSave: (item: CookingInventoryItem) => Promise<void>;
-L14612: const savedMeasures: CookingStockMeasure[] = [];
-L14613: const kgMeasure = measures.find((measure) => isCookingKgUnit(measure.unit));
-L14621: const usesKgConversion = isCookingCountUnit(measure.unit) && Boolean(kgMeasure);
-L14624: ? kgPrice !== null && piecesPerKg !== null && piecesPerKg > 0 ? roundCookingPrice(kgPrice / piecesPerKg) : null
--- 314 matches, 60 shown
+L14670: function AddCookingStockButton({ item, measure, disabled = false, onAdd }: {
+L14714: function CookingInventoryPage({ items, loading, saving, error, onSave, onDelete, onAddStock }: {
+L14781: function CookingLogModal({ initial, recipes, inventory, stockSaving, onAddStock, onClose, onSave }: {
+L14979: function CookingPlanCard({ plan, recipes, inventory, logs, stockSaving, onAddStock, onSave, onCopy, onDelete, onEditRecipe, onSaveLog }: {
+L15169: function CookingPlanner({ plans, recipes, inventory, logs, stockSaving, onAddStock, onSavePlan, onCopyPlan, onDeletePlan, onEditRecipe, onSaveLog }: {
+L15400: function CookingPage({ recipes, logs, plans, onSaveRecipe, onDeleteRecipe, onSaveLog, onDeleteLog, onSavePlan, onCopyPlan, onDeletePlan }: {
+L15679: function IssueRecordModal({ initial, types, statuses, customAreas, onClose, onSave }: {
 
-=== stock / remaining (/remaining|\bstock\b/i) ===
-L156: function stockIdentityKey(stock: Pick<TrackedStock, "symbol" | "exchange" | "broker">) {
-L157: return `${stock.exchange}:${stock.symbol.trim().toLocaleUpperCase()}:${stock.broker.trim().toLocaleLowerCase()}`;
-L754: <div className="category-line" key={index === 5 ? "remaining-categories" : category}>
-L881: entries: (data.stocks ?? []).slice(0, 4).map((stock) => ({ title: `${stock.symbol} · ${stock.name}`, detail: `${stock.exchange}${stock.quantity ? ` · ${stock.quantity} sh
-L1007: const remaining = daysUntil(record.dueDate);
-L1008: return <div className="reminder-row" key={record.id}><FileText size={15} /><div className="recent-info"><div className="recent-name">{record.title}</div><div className="r
-L1567: const remainingTotal = pending.reduce((sum, item) => sum + numberValue(item.price), 0);
-L1568: const itemTotal = pickedTotal + remainingTotal;
-L1599: <div className="external-shopping-summary-card is-pending" style={{ background: "var(--shopping-pending-bg, rgba(217,119,6,.12))", color: "var(--text, #9a3412)", border: 
-L2298: <div className="shopping-report-budget-summary"><strong>{reportCurrencyAmount(currentMonthActual, currency)}</strong><span>of {reportCurrencyAmount(monthlyBudget, currenc
-L2884: const stock = record.asset_type === "Stocks"
-L2894: ? `stock:${record.asset_id}`
-L2902: assetType: record.asset_type === "Stocks" ? "Stock" : record.asset_type,
-L2907: units: stock?.quantity ?? scheme?.units ?? asset?.quantity ?? null,
-L3107: {groupedRows.length ? <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>{groupBy === "institution" ? "Institution
-L3119: {readiness.stockPositionsNeedingAttention > 0 && onOpenPage && <Button type="button" size="sm" variant="outline" onClick={() => onOpenPage("Stocks")}>Review stock records
-L3402: const selectedAutomatedType = assetType === "Stock" ? "Stocks" : assetType;
-L4206: <p className="shopping-report-budget-note">Uses average buy price × current stock quantity, or recorded invested/contribution amounts for funds and NPS. Recorded NPS with
-L4427: ]} summary={`Overview: ${monthPurchases.recordCount} local purchases this month; external payments are shown in the Shopping report; ${assets.length + stocks.length} asse
-L4456: <p className="section-description">Explore automation-job stock, mutual-fund, and NPS price/NAV history with interactive chart choices.</p>
-L5218: "SCRIP", "STOCK", "STOCKS", "SYMBOL", "TOTAL", "VALUE",
-L5363: for (const stock of stocks) {
-L5364: if (!stock.latestQuote) continue;
-L5365: const quote: StockQuoteSnapshot = { ...stock.latestQuote, id: `latest-${stock.id}`, stockId: stock.id };
-L5366: const previous = latest.get(stock.id);
-L5368: latest.set(stock.id, quote);
-L5387: async function fetchStockQuote(stock: TrackedStock): Promise<Omit<StockQuoteSnapshot, "id" | "stockId">> {
-L5388: const params = new URLSearchParams({ symbol: stock.symbol, exchange: stock.exchange });
-L5389: const response = await fetch(`/api/stock-price?${params.toString()}`);
-L5416: onSaveStock: (stock: Omit<TrackedStock, "id">, id?: string) => void;
-L5496: const portfolioPositions = stocks.flatMap((stock) => {
-L5497: const latest = latestQuotes.get(stock.id);
-L5498: const averageBuyPrice = stock.averageBuyPrice ?? null;
-L5499: const quantity = stock.quantity ?? 0;
-L5506: stock,
-L5514: const totalInvested = stocks.reduce((total, stock) =>
-L5515: total + (stock.averageBuyPrice != null && stock.averageBuyPrice > 0 && (stock.quantity ?? 0) > 0 ? stock.averageBuyPrice * (stock.quantity ?? 0) : 0), 0);
-L5516: const heldStockCount = stocks.filter((stock) => (stock.quantity ?? 0) > 0).length;
-L5517: const investmentCoverageCount = stocks.filter((stock) =>
-L5518: (stock.quantity ?? 0) > 0 && stock.averageBuyPrice != null && stock.averageBuyPrice > 0).length;
-L5545: const label = key === "broker" ? position.stock.broker || "No broker" : position.stock.exchange;
-L5562: const staleQuoteCount = stocks.filter((stock) => {
-L5563: const latest = latestQuotes.get(stock.id);
-L5570: function editStock(stock: TrackedStock) {
-L5571: setEditingId(stock.id); setSymbol(stock.symbol); setName(stock.name); setExchange(stock.exchange); setBroker(stock.broker);
-L5572: setAverageBuyPrice(stock.averageBuyPrice == null ? "" : String(stock.averageBuyPrice));
-L5573: setQuantity(stock.quantity ? String(stock.quantity) : ""); setStockTab("manage");
-L5576: function copyStock(stock: TrackedStock) {
-L5578: setSymbol(stock.symbol);
-L5579: setName(copyLabel(stock.name, 100));
--- 386 matches, 50 shown
+=== usage / available / remaining mentions L14400-L15700 ===
+L14594:     stockQuantity: measure.stockQuantity?.toString() ?? "",
+L14602:     setMeasures((current) => [...current, { id: createId(), unit: "", stockQuantity: "", unitPrice: "", piecesPerKg: "" }]);
+L14619:       const stockQuantity = measure.stockQuantity.trim() ? Number(measure.stockQuantity) : null;
+L14626:       if (stockQuantity !== null && !Number.isFinite(stockQuantity) ||
+L14632:       savedMeasures.push({ id: measure.id, unit: measure.unit.trim(), stockQuantity, unitPrice, piecesPerKg });
+L14657:           <Field className="cooking-stock-measure-quantity" label="Stock on hand"><Input type="number" step="any" value={measure.stockQuantity} onChange={(event) => setMeasures((current) => current.map((entry) => entry.id === measure.id ? { ...entry, stockQuan…
+L14680:   const currentQuantity = measure.stockQuantity ?? 0;
+L14704:         <Field label={`Current stock (${measure.unit})`}><Input readOnly value={measure.stockQuantity === null ? "Not set (treated as 0)" : currentQuantity} /></Field>
+L14750:           return <div key={measure.id}><strong>{measure.unit}</strong><span>On hand: {measure.stockQuantity ?? "Not set"}</span><span>Price / unit: {unitPrice === null ? "Not set" : formatCurrency(unitPrice)}</span><AddCookingStockButton item={item} measure={m…
+L14759:             <strong>{measure.unit}</strong><span>On hand: {measure.stockQuantity ?? "Not set"}</span><span>Price / unit: {unitPrice === null ? "Not set" : formatCurrency(unitPrice)}</span><AddCookingStockButton item={item} measure={measure} disabled={loading |…
+L15414:   const savedUsageView = useSavedScreenView("cooking-usage");
+L15417:   const [activeTab, setActiveTab] = useState<"planner" | "recipes" | "logs" | "stock" | "usage">("planner");
+L15438:   const [inventoryUsage, setInventoryUsage] = useState<CookingInventoryUsage[]>([]);
+L15452:       setInventoryUsage(result.usage);
+L15491:           setInventoryUsage(latest.usage);
+L15506:     if (!item || !measure) throw new Error("This Kitchen stock measure is no longer available. Reload the page and try again.");
+L15511:         stockQuantity: (current.stockQuantity ?? 0) + quantity,
+L15534:   const visibleUsage = inventoryUsage.filter((entry) => !usageMonth || entry.date.startsWith(usageMonth));
+L15537:   const currentUsagePage = Math.min(usagePage, Math.max(0, Math.ceil(visibleUsage.length / usagePageSize) - 1));
+L15540:   const pageUsage = pageRecords(visibleUsage, currentUsagePage, usagePageSize);
+L15606:       <Button variant={activeTab === "usage" ? "primary" : "outline"} aria-pressed={activeTab === "usage"} onClick={() => setActiveTab("usage")}><History size={14} />Stock usage<Badge>{inventoryUsage.length}</Badge></Button>
+L15636:     {activeTab === "usage" && <section className="cooking-section cooking-records">
+L15637:       <div className="devotional-section-head"><div><h2><History size={15} /> Stock usage history</h2><p>Recipe ingredient usage by cooking-log date. Editing or removing a log reconciles the recorded stock use.</p></div><Field label="Month"><Input type="month"…
+L15638:       {!inventoryLoading && visibleUsage.length > 0 && <ReportPagination count={visibleUsage.length} page={currentUsagePage} pageSize={usagePageSize} onPageChange={setUsagePage} onPageSizeChange={(size) => { setUsagePageSize(size); setUsagePage(0); }} classNam…
+L15639:       {inventoryLoading ? <Card><p className="section-description">Loading stock usage…</p></Card> :
+L15640:         visibleUsage.length ? usageView === "table" ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Date</th><th>Kitchen item</th><th>Dish</th><th>Quantity used</th><th><span className="sr-only">Actions</span></th>…
+L15642:           return <tr key={`${entry.logId}-${entry.recipeId}-${entry.inventoryMeasureId}-${index}`}><td>{dateLabel(entry.date)}</td><td>{entry.itemName}</td><td>{entry.recipeName}</td><td><Badge tone="amber">−{entry.quantity} {entry.unit}</Badge></td><td>{sourc…
+L15643:         })}</tbody></table></Card> : <DateGroupedRecords items={pageUsage} getDate={(entry) => entry.date} title={(date) => `Stock usage · ${dateLabel(date)}`}>{(dateUsage) => <div className={`cooking-list ${usageView === "grid" ? "record-grid-layout" : "recor…
+L15645:           return <details className="compact-details cooking-usage-card" key={`${entry.logId}-${entry.recipeId}-${entry.inventoryMeasureId}-${index}`}>
+L15646:             <summary className="compact-summary cooking-usage-top"><div><strong>{entry.itemName}</strong><span>{dateLabel(entry.date)} · {entry.recipeName}</span></div><Badge tone="amber">−{entry.quantity} {entry.unit}</Badge></summary>
+L15647:             <div className="compact-details-body cooking-usage-details"><span><strong>Used:</strong> {entry.quantity} {entry.unit}</span><span><strong>Dish:</strong> {entry.recipeName}</span>
+L15648:               {sourceLog ? <Button type="button" size="sm" variant="outline" onClick={() => setLogEditor(sourceLog)}><Pencil size={13} />Edit cooking log</Button> : <span>The related cooking log is no longer available.</span>}
+L15652:         <Card><EmptyState icon={<History size={18} />} title="No stock usage recorded" description={usageMonth ? "No linked ingredients were actually used in this month." : "Usage is recorded when a daily cooking log is saved with actual quantities for linked …
+L15653:       {!inventoryLoading && visibleUsage.length > 0 && <ReportPagination count={visibleUsage.length} page={currentUsagePage} pageSize={usagePageSize} onPageChange={setUsagePage} className="cooking-pagination" />}
+
+=== recipe modal: selectInventoryItem (L14461-L14473) ===
+L14461:   function selectInventoryItem(ingredient: CookingRecipeIngredient, itemId: string) {
+L14462:     const item = inventory.find((entry) => entry.id === itemId);
+L14463:     const measure = item?.measures[0];
+L14464:     updateInventoryIngredient(ingredient.id, (current) => ({
+L14465:       ...current,
+L14466:       inventoryItemId: item?.id ?? null,
+L14467:       inventoryMeasureId: measure?.id ?? null,
+L14468:       name: item?.name ?? "",
+L14469:       unit: measure?.unit ?? "",
+L14470:       unitPrice: item && measure ? cookingMeasurePrice(item, measure) : null,
+L14471:       unitPriceOverride: false,
+L14472:     }));
+L14473:   }
+
+=== recipe modal: ingredient row (L14544-L14564) ===
+L14544:             : null;
+L14545:           return <div className="cooking-recipe-ingredient cooking-compact-ingredient-row" key={ingredient.id}>
+L14546:             <Field className="cooking-ingredient-item" label="Kitchen item"><Select aria-label="Select kitchen stock item" value={ingredient.inventoryItemId ?? ""} onChange={(event) => selectInventoryItem(ingredient, event.target.value)}>
+L14547:               <option value="">Custom ingredient</option>
+L14548:               {inventory.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}</option>)}
+L14549:             </Select></Field>
+L14550:             {ingredient.inventoryItemId && <Field className="cooking-ingredient-measure" label="Stock measure"><Select aria-label="Select stock unit" value={ingredient.inventoryMeasureId ?? ""} onChange={(event) => {
+L14551:               const measure = item?.measures.find((entry) => entry.id === event.target.value);
+L14552:               updateInventoryIngredient(ingredient.id, (current) => ({
+L14553:                 ...current,
+L14554:                 inventoryMeasureId: measure?.id ?? null,
+L14555:                 unit: measure?.unit ?? "",
+L14556:                 unitPrice: item && measure ? cookingMeasurePrice(item, measure) : null,
+L14557:                 unitPriceOverride: false,
+L14558:               }));
+L14559:             }}><option value="">No measure</option>{item?.measures.map((measure) => <option value={measure.id} key={measure.id}>{measure.unit}</option>)}</Select></Field>}
+L14560:             <Field className="cooking-ingredient-name" label="Ingredient name"><Input required maxLength={120} value={ingredient.name} onChange={(event) => updateInventoryIngredient(ingredient.id, (current) => ({ ...current, name: event.target.value }))} /></Field>
+L14561:             <Field className="cooking-ingredient-quantity" label="Quantity"><Input type="number" min="0.001" step="any" value={ingredient.quantity ?? ""} onChange={(event) => updateInventoryIngredient(ingredient.id, (current) => ({ ...current, quantity: event.target.value === "" ? null : Number(event.target.value) }))} /></Field…
+L14562:             <Field className="cooking-ingredient-unit" label="Unit"><Input maxLength={40} placeholder={selectedMeasure?.unit ?? "e.g. kg, piece"} value={ingredient.unit} onChange={(event) => updateInventoryIngredient(ingredient.id, (current) => ({ ...current, unit: event.target.value }))} /></Field>
+L14563:             <Field className="cooking-ingredient-price" label="Price / unit"><Input type="number" min="0" step="any" value={currentUnitPrice ?? ""} onChange={(event) => updateInventoryIngredient(ingredient.id, (current) => ({ ...current, unitPrice: event.target.value === "" ? null : Number(event.target.value), unitPriceOverride:…
+L14564:             <div className="cooking-recipe-ingredient-cost cooking-ingredient-cost"><span>Line cost</span><strong>{lineTotal === null ? "—" : formatCurrency(lineTotal)}</strong><button className="icon-button" type="button" aria-label={`Remove ${ingredient.name || "ingredient"}`} onClick={() => setInventoryIngredients((current) =…
+
+=== inventory item card (L14671-L14712) ===
+L14671:   item: CookingInventoryItem;
+L14672:   measure: CookingStockMeasure;
+L14673:   disabled?: boolean;
+L14674:   onAdd: (itemId: string, measureId: string, quantity: number) => Promise<void>;
+L14675: }) {
+L14676:   const [open, setOpen] = useState(false);
+L14677:   const [quantity, setQuantity] = useState("");
+L14678:   const [saving, setSaving] = useState(false);
+L14679:   const [error, setError] = useState("");
+L14680:   const currentQuantity = measure.stockQuantity ?? 0;
+L14681:   const addition = Number(quantity);
+L14682:   const validAddition = quantity.trim() !== "" && Number.isFinite(addition) && addition > 0;
+L14683: 
+L14684:   async function submit() {
+L14685:     if (!validAddition || saving) return;
+L14686:     setSaving(true);
+L14687:     setError("");
+L14688:     try {
+L14689:       await onAdd(item.id, measure.id, addition);
+L14690:       setOpen(false);
+L14691:       setQuantity("");
+L14692:     } catch (caught) {
+L14693:       setError(caught instanceof Error ? caught.message : "Could not add this stock.");
+L14694:     } finally {
+L14695:       setSaving(false);
+L14696:     }
+L14697:   }
+L14698: 
+L14699:   return <>
+L14700:     <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => { setError(""); setQuantity(""); setOpen(true); }}><Plus size={13} />Add stock</Button>
+L14701:     {open && <Modal title={`Add ${item.name} stock`} onClose={() => !saving && setOpen(false)}>
+L14702:       <div className="cooking-add-stock-dialog">
+L14703:         <p className="section-description">Enter the amount newly received. It will be added to the current on-hand stock.</p>
+L14704:         <Field label={`Current stock (${measure.unit})`}><Input readOnly value={measure.stockQuantity === null ? "Not set (treated as 0)" : currentQuantity} /></Field>
+L14705:         <Field label={`New stock to add (${measure.unit})`}><Input autoFocus type="number" min="0.001" step="any" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></Field>
+L14706:         <div className="cooking-add-stock-total"><span>Updated stock</span><strong>{validAddition ? `${currentQuantity + addition} ${measure.unit}` : `${currentQuantity} ${measure.unit}`}</strong></div>
+L14707:         {error && <div className="alert alert-error" role="alert">{error}</div>}
+L14708:         <div className="modal-actions"><Button type="button" variant="outline" disabled={saving} onClick={() => setOpen(false)}>Cancel</Button><Button type="button" disabled={!validAddition || saving} onClick={() => void submit()}>{saving ? "Adding…" : "Add to stock"}</Button></div>
+L14709:       </div>
+L14710:     </Modal>}
+L14711:   </>;
+L14712: }
 
 > daily-shopping-tracker@1.0.0 build
 > tsc -b && vite build
@@ -242,5 +220,5 @@ computing gzip size...
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
-[32m✓ built in 7.22s[39m
+[32m✓ built in 7.13s[39m
 BUILD_OK
