@@ -4609,3 +4609,23 @@ button.fleet-bar-row:disabled{cursor:default}
 .reminder-detail-modal .reminder-detail-title{font-size:21px}
 .reminder-detail-modal .reminder-detail-actions{margin-top:14px;justify-content:flex-end}
 @media(max-width:820px){.reminder-detail-modal .reminder-detail{grid-template-columns:1fr;grid-template-areas:"title" "badges" "facts" "body" "links"}.reminder-detail-modal .reminder-detail-facts{grid-template-columns:repeat(3,minmax(0,1fr))}.reminder-detail-modal .reminder-detail-facts>div:first-child{grid-column:auto}}
+
+/* Family screen: advanced options (sorting, chips, compact density, tree levels) */
+.family-filter-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px}
+.family-filter-chip{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:0 10px;border:1px solid var(--border-color,#dfe6dc);border-radius:999px;background:var(--hover-background,#edf4ee);color:var(--text-primary,#2f3a31);font:600 10px inherit;font-family:inherit;cursor:pointer;transition:border-color .15s,background-color .15s}
+.family-filter-chip:hover{border-color:var(--primary-color,#356a4a)}
+.family-filter-chip:focus-visible{outline:2px solid var(--primary-color,#356a4a);outline-offset:2px}
+.family-filter-chip-clear{background:transparent;color:var(--text-secondary,#6e766d)}
+.family-export-message{margin:0 0 10px}
+.family-tree-controls{align-items:flex-end}
+.family-tree-level-control{min-width:130px}
+.family-tree-count{display:inline-block;width:max-content;padding:1px 7px;border-radius:999px;background:var(--hover-background,#edf4ee);color:var(--text-secondary,#6e766d)!important;font-size:9px;font-weight:600}
+.family-summary strong{overflow-wrap:anywhere}
+.family-compact .family-card{padding:10px 12px;gap:6px}
+.family-compact .family-details{gap:6px}
+.family-compact .data-table th,.family-compact .data-table td{padding-top:6px;padding-bottom:6px}
+.family-compact .family-tree-person{padding:5px 10px}
+.family-compact .family-tree ul{margin-top:5px}
+.family-compact .family-tree ul>li{margin-bottom:5px}
+.family-compact .family-notes{display:none}
+.filter-drawer-content .button{margin-top:6px}

@@ -16773,6 +16773,34 @@ function FamilyRelationshipsModal({ members, relationships, focusPersonId, onClo
   </Modal>;
 }
 
+type FamilyGroupBy = "relationship" | "residence" | "sex" | "ageGroup" | "none";
+type FamilySortBy = "manual" | "name-asc" | "name-desc" | "age-desc" | "age-asc" | "relationship";
+type FamilyDensity = "comfortable" | "compact";
+type FamilyAdvancedFilters = { sex: string; ageMin: string; ageMax: string; place: string; contact: string };
+const FAMILY_GROUP_OPTIONS: readonly FamilyGroupBy[] = ["relationship", "residence", "sex", "ageGroup", "none"];
+const FAMILY_SORT_OPTIONS: readonly FamilySortBy[] = ["name-asc", "name-desc", "age-desc", "age-asc", "relationship", "manual"];
+const FAMILY_DENSITY_OPTIONS: readonly FamilyDensity[] = ["comfortable", "compact"];
+const FAMILY_NO_ADVANCED_FILTERS: FamilyAdvancedFilters = { sex: "All", ageMin: "", ageMax: "", place: "", contact: "any" };
+const FAMILY_AGE_GROUPS = ["Children (0-12)", "Teens (13-19)", "Adults (20-59)", "Seniors (60+)", "Age unknown"] as const;
+
+function familyAgeNumber(member: Pick<FamilyMember, "dateOfBirth" | "birthYear">, currentDate: string): number | null {
+  const text = familyAge(member, currentDate).replace("~", "");
+  const age = text ? Number(text) : NaN;
+  return Number.isFinite(age) ? age : null;
+}
+
+function familyAgeGroup(age: number | null): (typeof FAMILY_AGE_GROUPS)[number] {
+  if (age === null || age < 0) return "Age unknown";
+  if (age <= 12) return FAMILY_AGE_GROUPS[0];
+  if (age <= 19) return FAMILY_AGE_GROUPS[1];
+  if (age <= 59) return FAMILY_AGE_GROUPS[2];
+  return FAMILY_AGE_GROUPS[3];
+}
+
+function familySexLabel(member: Pick<FamilyMember, "sex">): string {
+  return member.sex && member.sex !== "Unspecified" ? member.sex : "Not specified";
+}
+
 function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsChange, onReorder }: {
   members: FamilyMember[];
   relationships: FamilyRelationshipLink[];
@@ -16794,7 +16822,17 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const [relationshipManagerFor, setRelationshipManagerFor] = useState<string | null>(null);
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [relationshipFilter, setRelationshipFilter] = useState(() => savedView.relationshipFilter ?? "All relationships");
-  const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "relationship", ["relationship", "none"]));
+  const [groupBy, setGroupBy] = useState<FamilyGroupBy>(() => savedScreenSetting<FamilyGroupBy>(savedView, "groupBy", "relationship", FAMILY_GROUP_OPTIONS));
+  const [sortBy, setSortBy] = useState<FamilySortBy>(() => savedScreenSetting<FamilySortBy>(savedView, "sortBy", "name-asc", FAMILY_SORT_OPTIONS));
+  const [density, setDensity] = useState<FamilyDensity>(() => savedScreenSetting<FamilyDensity>(savedView, "density", "comfortable", FAMILY_DENSITY_OPTIONS));
+  const [advanced, setAdvanced] = useState<FamilyAdvancedFilters>(() => ({
+    sex: savedView.sexFilter ?? "All",
+    ageMin: savedView.ageMin ?? "",
+    ageMax: savedView.ageMax ?? "",
+    place: savedView.placeFilter ?? "",
+    contact: savedView.contactFilter === "has" || savedView.contactFilter === "none" ? savedView.contactFilter : "any",
+  }));
+  const [exportMessage, setExportMessage] = useState("");
   const [collapsedTreeNodes, setCollapsedTreeNodes] = useState<Set<string>>(() => new Set());
   const [isReordering, setIsReordering] = useState(false);
   const [orderDraft, setOrderDraft] = useState<FamilyMember[] | null>(null);
@@ -16804,6 +16842,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     search: string;
     relationshipFilter: string;
     groupBy: typeof groupBy;
+    advanced: FamilyAdvancedFilters;
   } | null>(null);
   const [currentDate, setCurrentDate] = useState(today);
   useEffect(() => {
@@ -16836,15 +16875,105 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const childrenCount = members.filter((member) => relationshipFor(member) === "Child").length;
   const relativesCount = members.filter((member) => !["Self", "Spouse", "Child"].includes(relationshipFor(member))).length;
   const orderedMembers = isReordering && orderDraft ? orderDraft : members;
+  const placeQuery = advanced.place.trim().toLocaleLowerCase();
+  const ageMinValue = advanced.ageMin.trim() === "" ? null : Number(advanced.ageMin);
+  const ageMaxValue = advanced.ageMax.trim() === "" ? null : Number(advanced.ageMax);
+  const advancedFilterCount = [
+    advanced.sex !== "All", ageMinValue !== null || ageMaxValue !== null, placeQuery !== "", advanced.contact !== "any",
+  ].filter(Boolean).length;
+  const filtersActive = query !== "" || relationshipFilter !== "All relationships" || advancedFilterCount > 0;
+  const passesAdvancedFilters = (member: FamilyMember) => {
+    if (advanced.sex !== "All" && familySexLabel(member) !== advanced.sex) return false;
+    if (ageMinValue !== null || ageMaxValue !== null) {
+      const age = familyAgeNumber(member, currentDate);
+      if (age === null) return false;
+      if (ageMinValue !== null && Number.isFinite(ageMinValue) && age < ageMinValue) return false;
+      if (ageMaxValue !== null && Number.isFinite(ageMaxValue) && age > ageMaxValue) return false;
+    }
+    if (placeQuery && ![member.birthPlace, member.currentResidence].some((value) => value.toLocaleLowerCase().includes(placeQuery))) return false;
+    const hasContact = Boolean(member.phone.trim() || member.email.trim());
+    if (advanced.contact === "has" && !hasContact) return false;
+    if (advanced.contact === "none" && hasContact) return false;
+    return true;
+  };
   const filteredMembers = [...orderedMembers].filter((member) =>
     (relationshipFilter === "All relationships" || relationshipFor(member) === relationshipFilter || relationshipLabelFor(member) === relationshipFilter) &&
+    passesAdvancedFilters(member) &&
     (!query || [
       member.name, relationshipLabelFor(member), member.birthPlace, member.currentResidence,
       member.education, member.institution, member.occupation, member.organization, member.notes,
     ].some((value) => value.toLocaleLowerCase().includes(query))));
-  const visibleMembers = isReordering
+  const compareAge = (a: FamilyMember, b: FamilyMember, direction: 1 | -1) => {
+    const ageA = familyAgeNumber(a, currentDate);
+    const ageB = familyAgeNumber(b, currentDate);
+    if (ageA === null && ageB === null) return a.name.localeCompare(b.name);
+    if (ageA === null) return 1;
+    if (ageB === null) return -1;
+    return (ageA - ageB) * direction || a.name.localeCompare(b.name);
+  };
+  const visibleMembers = isReordering || sortBy === "manual"
     ? filteredMembers
-    : filteredMembers.sort((a, b) => a.name.localeCompare(b.name));
+    : filteredMembers.sort((a, b) => {
+      if (sortBy === "name-desc") return b.name.localeCompare(a.name);
+      if (sortBy === "age-desc") return compareAge(a, b, -1);
+      if (sortBy === "age-asc") return compareAge(a, b, 1);
+      if (sortBy === "relationship") return relationshipLabelFor(a).localeCompare(relationshipLabelFor(b)) || a.name.localeCompare(b.name);
+      return a.name.localeCompare(b.name);
+    });
+  const memberAges = members.map((member) => familyAgeNumber(member, currentDate)).filter((age): age is number => age !== null && age >= 0);
+  const averageAge = memberAges.length ? Math.round(memberAges.reduce((total, age) => total + age, 0) / memberAges.length) : null;
+  const oldestMember = members.reduce<{ member: FamilyMember; age: number } | null>((best, member) => {
+    const age = familyAgeNumber(member, currentDate);
+    return age !== null && age >= 0 && (!best || age > best.age) ? { member, age } : best;
+  }, null);
+  const youngestMember = members.reduce<{ member: FamilyMember; age: number } | null>((best, member) => {
+    const age = familyAgeNumber(member, currentDate);
+    return age !== null && age >= 0 && (!best || age < best.age) ? { member, age } : best;
+  }, null);
+  const filterChips: { key: string; label: string; clear: () => void }[] = [
+    ...(query ? [{ key: "search", label: `Search: ${search.trim()}`, clear: () => setSearch("") }] : []),
+    ...(relationshipFilter !== "All relationships" ? [{ key: "relationship", label: `Relationship: ${relationshipFilter}`, clear: () => setRelationshipFilter("All relationships") }] : []),
+    ...(advanced.sex !== "All" ? [{ key: "sex", label: `Sex: ${advanced.sex}`, clear: () => setAdvanced((current) => ({ ...current, sex: "All" })) }] : []),
+    ...(ageMinValue !== null || ageMaxValue !== null ? [{ key: "age", label: `Age: ${advanced.ageMin.trim() || "0"}–${advanced.ageMax.trim() || "any"}`, clear: () => setAdvanced((current) => ({ ...current, ageMin: "", ageMax: "" })) }] : []),
+    ...(placeQuery ? [{ key: "place", label: `Place: ${advanced.place.trim()}`, clear: () => setAdvanced((current) => ({ ...current, place: "" })) }] : []),
+    ...(advanced.contact !== "any" ? [{ key: "contact", label: advanced.contact === "has" ? "Has phone or email" : "No phone or email", clear: () => setAdvanced((current) => ({ ...current, contact: "any" })) }] : []),
+  ];
+  function clearAllFilters() {
+    setSearch("");
+    setRelationshipFilter("All relationships");
+    setAdvanced(FAMILY_NO_ADVANCED_FILTERS);
+  }
+  function exportVisibleMembers() {
+    const rows = visibleMembers.map((member) => ({
+      Name: member.name,
+      Relationship: relationshipLabelFor(member),
+      Sex: familySexLabel(member),
+      Age: familyAge(member, currentDate),
+      "Birth year": member.birthYear ?? "",
+      "Date of birth": member.dateOfBirth ?? "",
+      "Marriage date": member.marriageDate ?? "",
+      "Place of birth": member.birthPlace,
+      "Current residence": member.currentResidence,
+      Phone: member.phone,
+      Email: member.email,
+      Education: member.education,
+      Institution: member.institution,
+      Occupation: member.occupation,
+      Organization: member.organization,
+      Notes: member.notes,
+    }));
+    const csv = exportCsvRows(rows);
+    if (!csv) { setExportMessage("There are no family members to export."); return; }
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `family-members-${today()}.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setExportMessage(`Exported ${rows.length} ${rows.length === 1 ? "member" : "members"} to CSV.`);
+  }
   const orderChanged = orderDraft !== null &&
     orderDraft.some((member, index) => member.id !== members[index]?.id);
   const relationshipFilters = [...new Set([
@@ -16855,9 +16984,18 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     ...members.map((member) => member.rootRelationshipLabel?.trim() ?? ""),
     ...(relationshipFilter === "All relationships" ? [] : [relationshipFilter]),
   ])].sort((a, b) => a.localeCompare(b));
-  const familyGroups = !isReordering && groupBy === "relationship"
-    ? [...new Set(visibleMembers.map(relationshipFor))].sort((a, b) => a.localeCompare(b))
-      .map((title) => ({ title, members: visibleMembers.filter((member) => relationshipFor(member) === title) }))
+  const groupTitleFor = (member: FamilyMember): string => {
+    if (groupBy === "residence") return member.currentResidence.trim() || "No residence recorded";
+    if (groupBy === "sex") return familySexLabel(member);
+    if (groupBy === "ageGroup") return familyAgeGroup(familyAgeNumber(member, currentDate));
+    return relationshipFor(member);
+  };
+  const familyGroups = !isReordering && groupBy !== "none"
+    ? [...new Set(visibleMembers.map(groupTitleFor))]
+      .sort((a, b) => groupBy === "ageGroup"
+        ? FAMILY_AGE_GROUPS.indexOf(a as (typeof FAMILY_AGE_GROUPS)[number]) - FAMILY_AGE_GROUPS.indexOf(b as (typeof FAMILY_AGE_GROUPS)[number])
+        : a.localeCompare(b))
+      .map((title) => ({ title, members: visibleMembers.filter((member) => groupTitleFor(member) === title) }))
     : [{ title: "", members: visibleMembers }];
   const treeChildren = new Map<string, FamilyMember[]>();
   const unlinkedMembers: FamilyMember[] = [];
@@ -16868,7 +17006,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     else unlinkedMembers.push(member);
   }
   const includedTreeMembers = new Set<string>();
-  if (!query && relationshipFilter === "All relationships") {
+  if (!filtersActive) {
     members.forEach((member) => includedTreeMembers.add(member.id));
   } else {
     for (const member of visibleMembers) {
@@ -16888,11 +17026,12 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
     [...collapsibleTreeNodeIds].every((personId) => collapsedTreeNodes.has(personId));
 
   function startReordering() {
-    previousViewRef.current = { view, search, relationshipFilter, groupBy };
+    previousViewRef.current = { view, search, relationshipFilter, groupBy, advanced };
     setOrderDraft([...members]);
     setView("table");
     setSearch("");
     setRelationshipFilter("All relationships");
+    setAdvanced(FAMILY_NO_ADVANCED_FILTERS);
     setGroupBy("none");
     setIsReordering(true);
   }
@@ -16907,6 +17046,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
       setSearch(previousView.search);
       setRelationshipFilter(previousView.relationshipFilter);
       setGroupBy(previousView.groupBy);
+      setAdvanced(previousView.advanced);
     }
   }
 
@@ -16947,6 +17087,28 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
 
   function hideAllTreeNodes() {
     setCollapsedTreeNodes(new Set(collapsibleTreeNodeIds));
+  }
+
+  function showTreeLevels(levels: number) {
+    const depths = new Map<string, number>();
+    const walk = (id: string, depth: number) => {
+      if (depths.has(id)) return;
+      depths.set(id, depth);
+      for (const child of treeChildren.get(id) ?? []) if (includedTreeMembers.has(child.id)) walk(child.id, depth + 1);
+    };
+    if (focusPersonId) walk(focusPersonId, 0);
+    for (const member of unlinkedMembers) if (includedTreeMembers.has(member.id)) walk(member.id, 0);
+    setCollapsedTreeNodes(new Set([...collapsibleTreeNodeIds].filter((id) => (depths.get(id) ?? 0) >= levels)));
+  }
+
+  function countDescendants(personId: string, seen = new Set<string>()): number {
+    let total = 0;
+    for (const child of treeChildren.get(personId) ?? []) {
+      if (!includedTreeMembers.has(child.id) || seen.has(child.id)) continue;
+      seen.add(child.id);
+      total += 1 + countDescendants(child.id, seen);
+    }
+    return total;
   }
 
   function confirmDelete(member: FamilyMember) {
@@ -17010,6 +17172,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
           } : undefined}
         >
           <strong>{member.name}</strong><span>{relationshipLabelFor(member)}</span>{member.relationship === "Spouse" && member.marriageDate && <span>Married {new Date(`${member.marriageDate}T12:00:00`).toLocaleDateString()}</span>}
+          {children.length > 0 && <span className="family-tree-count">{countDescendants(member.id)} {countDescendants(member.id) === 1 ? "descendant" : "descendants"}</span>}
         </div>
         {memberActions(member)}
       </div>
@@ -17023,13 +17186,25 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
       <Card><span>Family members</span><strong>{members.length}</strong></Card>
       <Card><span>Children</span><strong>{childrenCount}</strong></Card>
       <Card><span>Other relatives</span><strong>{relativesCount}</strong></Card>
+      <Card><span>Average age</span><strong>{averageAge ?? "—"}</strong></Card>
+      <Card><span>Oldest</span><strong>{oldestMember ? `${oldestMember.member.name} · ${oldestMember.age}` : "—"}</strong></Card>
+      <Card><span>Youngest</span><strong>{youngestMember ? `${youngestMember.member.name} · ${youngestMember.age}` : "—"}</strong></Card>
     </div>
     <div className="alert"><UsersRound size={15} style={{ flex: "none", marginTop: 1 }} /><span>Birth year, birthplace, residence, phone, and email are optional. Family information is shared Everyday Tracker data visible to people with access; get consent before adding another adult’s contact details and avoid sensitive information.</span></div>
     <div className="toolbar filter-toolbar family-filter-toolbar">
       {!isReordering && <>
         <div className="search-wrap"><Search size={15} /><Input aria-label="Search family members" placeholder="Search name, relationship, place, education, or work..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-        <FilterDrawer activeCount={relationshipFilter === "All relationships" ? 0 : 1}><Field label="Relationship"><Select aria-label="Filter family members by relationship" value={relationshipFilter} onChange={(event) => setRelationshipFilter(event.target.value)}><option>All relationships</option>{relationshipFilters.map((filter) => <option key={filter}>{filter}</option>)}</Select></Field></FilterDrawer>
-        <Field className="family-group-control" label="Group by"><Select aria-label="Group family members" value={groupBy} onChange={(event) => setGroupBy(event.target.value as "relationship" | "none")}><option value="relationship">Relationship</option><option value="none">No grouping</option></Select></Field>
+        <FilterDrawer activeCount={(relationshipFilter === "All relationships" ? 0 : 1) + advancedFilterCount} closeOnChange={false} closeOnButtonClick={false}>
+          <Field label="Relationship"><Select aria-label="Filter family members by relationship" value={relationshipFilter} onChange={(event) => setRelationshipFilter(event.target.value)}><option>All relationships</option>{relationshipFilters.map((filter) => <option key={filter}>{filter}</option>)}</Select></Field>
+          <Field label="Sex"><Select aria-label="Filter family members by sex" value={advanced.sex} onChange={(event) => setAdvanced((current) => ({ ...current, sex: event.target.value }))}><option value="All">All</option><option>Male</option><option>Female</option><option>Other</option><option>Not specified</option></Select></Field>
+          <Field label="Minimum age"><Input aria-label="Minimum age" type="number" min={0} max={130} inputMode="numeric" placeholder="Any" value={advanced.ageMin} onChange={(event) => setAdvanced((current) => ({ ...current, ageMin: event.target.value }))} /></Field>
+          <Field label="Maximum age"><Input aria-label="Maximum age" type="number" min={0} max={130} inputMode="numeric" placeholder="Any" value={advanced.ageMax} onChange={(event) => setAdvanced((current) => ({ ...current, ageMax: event.target.value }))} /></Field>
+          <Field label="Birthplace or residence contains"><Input aria-label="Place contains" placeholder="e.g. Hyderabad" value={advanced.place} onChange={(event) => setAdvanced((current) => ({ ...current, place: event.target.value }))} /></Field>
+          <Field label="Contact details"><Select aria-label="Filter family members by contact details" value={advanced.contact} onChange={(event) => setAdvanced((current) => ({ ...current, contact: event.target.value }))}><option value="any">Any</option><option value="has">Has phone or email</option><option value="none">No phone or email</option></Select></Field>
+          <Button type="button" size="sm" variant="outline" disabled={!filtersActive} onClick={clearAllFilters}>Clear all filters</Button>
+        </FilterDrawer>
+        <Field className="family-group-control" label="Group by"><Select aria-label="Group family members" value={groupBy} onChange={(event) => setGroupBy(event.target.value as FamilyGroupBy)}><option value="relationship">Relationship</option><option value="residence">Residence</option><option value="sex">Sex</option><option value="ageGroup">Age group</option><option value="none">No grouping</option></Select></Field>
+        <Field className="family-group-control" label="Sort by"><Select aria-label="Sort family members" value={sortBy} onChange={(event) => setSortBy(event.target.value as FamilySortBy)}><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="age-desc">Oldest first</option><option value="age-asc">Youngest first</option><option value="relationship">Relationship</option><option value="manual">Saved position</option></Select></Field>
       </>}
       <div className="document-view-switch" role="group" aria-label="Family members display mode">
         {isReordering ? <>
@@ -17042,18 +17217,26 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
           <Button type="button" size="sm" variant={view === "table" ? "primary" : "outline"} aria-pressed={view === "table"} onClick={() => setView("table")}>Table</Button>
           <Button type="button" size="sm" variant={view === "tree" ? "primary" : "outline"} aria-pressed={view === "tree"} onClick={() => setView("tree")}><ListTree size={14} />Tree</Button>
           <Button type="button" size="sm" variant="outline" disabled={members.length < 2} onClick={startReordering}>Reorder positions</Button>
-          <SaveScreenViewButton screen="family" settings={{ search, relationshipFilter, groupBy, rootPersonId: focusPersonId, view }} label="Family filters, root person, and display" />
+          <Button type="button" size="sm" variant="outline" aria-pressed={density === "compact"} title="Toggle compact rows" onClick={() => setDensity((current) => current === "compact" ? "comfortable" : "compact")}>{density === "compact" ? "Comfortable" : "Compact"}</Button>
+          <Button type="button" size="sm" variant="outline" disabled={visibleMembers.length === 0} title="Download the members currently shown as CSV" onClick={exportVisibleMembers}><Download size={13} />Export CSV</Button>
+          <SaveScreenViewButton screen="family" settings={{ search, relationshipFilter, groupBy, sortBy, density, sexFilter: advanced.sex, ageMin: advanced.ageMin, ageMax: advanced.ageMax, placeFilter: advanced.place, contactFilter: advanced.contact, rootPersonId: focusPersonId, view }} label="Family filters, root person, and display" />
         </>}
       </div>
       <Badge>{visibleMembers.length} {visibleMembers.length === 1 ? "member" : "members"}</Badge>
     </div>
+    {!isReordering && filterChips.length > 0 && <div className="family-filter-chips" role="group" aria-label="Active family filters">
+      {filterChips.map((chip) => <button key={chip.key} type="button" className="family-filter-chip" aria-label={`Remove filter ${chip.label}`} onClick={chip.clear}>{chip.label}<X size={12} aria-hidden="true" /></button>)}
+      <button type="button" className="family-filter-chip family-filter-chip-clear" onClick={clearAllFilters}>Clear all</button>
+    </div>}
+    {exportMessage && <p className="section-description family-export-message" role="status">{exportMessage}</p>}
     {view === "tree" && <div className="toolbar family-tree-controls">
       <Button type="button" size="sm" variant="outline" disabled={collapsedTreeNodes.size === 0} onClick={showAllTreeNodes}>Show all</Button>
       <Button type="button" size="sm" variant="outline" disabled={allTreeNodesCollapsed} onClick={hideAllTreeNodes}>Hide all</Button>
+      <Field className="family-tree-level-control" label="Levels shown"><Select aria-label="Tree levels shown" value="" onChange={(event) => { if (event.target.value) showTreeLevels(Number(event.target.value)); }}><option value="">Choose…</option><option value="1">1 level</option><option value="2">2 levels</option><option value="3">3 levels</option><option value="4">4 levels</option></Select></Field>
     </div>}
     {view === "tree" && <div className="family-tree-root-picker"><FamilyPersonPicker members={members} value={focusPersonId} onChange={setFocusPersonId} label="Root / Focus person" placeholder="Search for a root person..." /></div>}
     {visibleMembers.length ? view === "tree" ? focusPersonId
-      ? <div className="family-tree-panel">
+      ? <div className={`family-tree-panel${density === "compact" ? " family-compact" : ""}`}>
         <ul className="family-tree"><li className="family-tree-root">
           {members.filter((member) => member.id === focusPersonId).map((member) => {
             const expanded = !collapsedTreeNodes.has(member.id);
@@ -17072,7 +17255,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
                     toggleTreeNode(member.id);
                   }
                 } : undefined}
-              ><strong>{member.name}</strong><span>Self · Root person</span></div>
+              ><strong>{member.name}</strong><span>Self · Root person</span>{focusTreeChildren.length > 0 && <span className="family-tree-count">{countDescendants(member.id)} {countDescendants(member.id) === 1 ? "descendant" : "descendants"}</span>}</div>
               {memberActions(member)}
             </div>;
           })}
@@ -17084,7 +17267,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
         </section>}
       </div>
       : <Card><EmptyState icon={<UsersRound size={18} />} title="Add a person to start the tree" description="Create a family profile, then choose it as the root person." /></Card>
-      : <div className="family-record-groups">{familyGroups.map((group) => <section key={group.title || "all-members"}>
+      : <div className={`family-record-groups${density === "compact" ? " family-compact" : ""}`}>{familyGroups.map((group) => <section key={group.title || "all-members"}>
       {group.title && <h2 className="shopping-record-group-title">{group.title}<span>{group.members.length}</span></h2>}
       {view === "table" ? <Card className="table-card"><table className="data-table mobile-card-table">
         <thead><tr>{isReordering && <th>Position</th>}<th>Name</th><th>Relationship</th><th>Birth year / age</th><th>Marriage date</th><th>Residence</th><th>Contact</th><th>Education / work</th><th><span className="sr-only">Actions</span></th></tr></thead>
