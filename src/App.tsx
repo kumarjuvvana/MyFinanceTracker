@@ -417,8 +417,8 @@ function ActivitiesPage({ sessions, completedItemIds, onSave, onToggleItem, onSe
   );
   const [dragOverItemId, setDragOverItemId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [sessionFilter, setSessionFilter] = useState("all");
-  const [taskFilter, setTaskFilter] = useState("All tasks");
+  const [sessionFilters, setSessionFilters] = useState<string[]>([]);
+  const [taskFilters, setTaskFilters] = useState<string[]>([]);
   const [sessionGroupBy, setSessionGroupBy] = useState("session");
   const [editingLinkItemId, setEditingLinkItemId] = useState<string | null>(null);
   const [linkDrafts, setLinkDrafts] = useState<Record<string, ActivityChecklistLink[]>>({});
@@ -432,17 +432,16 @@ function ActivitiesPage({ sessions, completedItemIds, onSave, onToggleItem, onSe
     label: item.appLink.label,
   }] : []);
   const visibleSessions = sessions.filter((session) =>
-    sessionFilter === "all" || session.id === sessionFilter).map((session) => {
+    sessionFilters.length === 0 || sessionFilters.includes(session.name)).map((session) => {
     const sessionMatches = !query || session.name.toLocaleLowerCase().includes(query);
     const items = session.items.filter((item) =>
       (!query || sessionMatches || item.name.toLocaleLowerCase().includes(query) ||
         itemLinksForSearch(item).some((link) => `${link.label} ${link.url}`.toLocaleLowerCase().includes(query))) &&
-      (taskFilter === "All tasks" ||
-        (taskFilter === "Completed" ? checkedItems.has(item.id) : !checkedItems.has(item.id))));
+      (taskFilters.length === 0 || taskFilters.includes(checkedItems.has(item.id) ? "Completed" : "Incomplete")));
     return { session, items, sessionMatches };
   }).filter(({ items, sessionMatches }) =>
     (!query || sessionMatches || items.length > 0) &&
-    (taskFilter === "All tasks" || items.length > 0 || (query && sessionMatches)));
+    (taskFilters.length === 0 || items.length > 0 || (query && sessionMatches)));
   const activitySessionGroups = sessionGroupBy === "session"
     ? [{ key: "sessions", title: "", sessions: visibleSessions }]
     : ["In progress", "Not started", "Completed"].map((title) => ({
@@ -558,11 +557,8 @@ function ActivitiesPage({ sessions, completedItemIds, onSave, onToggleItem, onSe
     <div className="toolbar filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search activity sessions and tasks" placeholder="Search sessions, activities, or links..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
       <div className="activity-filter-controls">
-        <Field label="Category"><Select aria-label="Filter activities by category" value={sessionFilter} onChange={(event) => setSessionFilter(event.target.value)}>
-          <option value="all">All categories</option>
-          {sessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}
-        </Select></Field>
-        <Field label="Task status"><Select aria-label="Filter activities by completion" value={taskFilter} onChange={(event) => setTaskFilter(event.target.value)}><option>All tasks</option><option>Incomplete</option><option>Completed</option></Select></Field>
+        <Field label="Category"><MultiSelect ariaLabel="Filter activities by category" allLabel="All categories" options={sessions.map((session) => session.name)} value={sessionFilters} onChange={setSessionFilters} /></Field>
+        <Field label="Task status"><MultiSelect ariaLabel="Filter activities by completion" allLabel="All tasks" options={["Incomplete", "Completed"]} value={taskFilters} onChange={setTaskFilters} /></Field>
         <Field label="Group by"><Select aria-label="Group activity sessions" value={sessionGroupBy} onChange={(event) => setSessionGroupBy(event.target.value)}><option value="session">Session</option><option value="progress">Progress status</option></Select></Field>
       </div>
       <Badge>{visibleSessions.reduce((total, entry) => total + entry.items.length, 0)} matching {visibleSessions.reduce((total, entry) => total + entry.items.length, 0) === 1 ? "task" : "tasks"}</Badge>
@@ -1160,8 +1156,8 @@ function ImportantDatesPage() {
   const [elapsedAt, setElapsedAt] = useState(() => new Date());
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest" | "title">(() => savedScreenSetting(savedView, "sortOrder", "newest", ["newest", "oldest", "title"]));
   const [groupBy, setGroupBy] = useState<"date" | "category" | "person" | "feeling" | "none">(() => savedScreenSetting(savedView, "groupBy", "date", ["date", "category", "person", "feeling", "none"]));
-  const [dateFilterCategory, setDateFilterCategory] = useState(() => savedView.dateFilterCategory ?? "all");
-  const [dateFilterFeeling, setDateFilterFeeling] = useState(() => savedView.dateFilterFeeling ?? "all");
+  const [dateFilterCategories, setDateFilterCategories] = useState<string[]>(() => parseMultiFilter(savedView.dateFilterCategory, "all"));
+  const [dateFilterFeelings, setDateFilterFeelings] = useState<string[]>(() => parseMultiFilter(savedView.dateFilterFeeling, "all"));
   const [reminderFilter, setReminderFilter] = useState<"all" | "reminders" | "no-reminders">(() => savedScreenSetting(savedView, "reminderFilter", "all", ["all", "reminders", "no-reminders"]));
   const [dateFrom, setDateFrom] = useState(() => savedView.dateFrom ?? "");
   const [dateTo, setDateTo] = useState(() => savedView.dateTo ?? "");
@@ -1296,12 +1292,12 @@ function ImportantDatesPage() {
   const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
   const feelingById = new Map(feelings.map((feeling) => [feeling.id, feeling]));
   const query = search.trim().toLocaleLowerCase();
-  const activeFilterCount = Number(dateFilterCategory !== "all") + Number(dateFilterFeeling !== "all") +
+  const activeFilterCount = Number(dateFilterCategories.length > 0) + Number(dateFilterFeelings.length > 0) +
     Number(reminderFilter !== "all") + Number(Boolean(dateFrom)) + Number(Boolean(dateTo)) +
     Number(sortOrder !== "newest") + Number(groupBy !== "date");
   const visible = records
-    .filter((entry) => dateFilterCategory === "all" || entry.categoryId === dateFilterCategory)
-    .filter((entry) => dateFilterFeeling === "all" || (dateFilterFeeling === "none" ? !entry.feelingId : entry.feelingId === dateFilterFeeling))
+    .filter((entry) => dateFilterCategories.length === 0 || categories.some((category) => category.id === entry.categoryId && dateFilterCategories.includes(category.name)))
+    .filter((entry) => dateFilterFeelings.length === 0 || (!entry.feelingId ? dateFilterFeelings.includes("No tag") : feelings.some((feeling) => feeling.id === entry.feelingId && dateFilterFeelings.includes(feeling.name))))
     .filter((entry) => reminderFilter === "all" || (reminderFilter === "reminders" ? entry.reminder : !entry.reminder))
     .filter((entry) => !dateFrom || entry.date >= dateFrom)
     .filter((entry) => !dateTo || entry.date <= dateTo)
@@ -1343,8 +1339,8 @@ function ImportantDatesPage() {
     setSearch("");
     setSortOrder("newest");
     setGroupBy("date");
-    setDateFilterCategory("all");
-    setDateFilterFeeling("all");
+    setDateFilterCategories([]);
+    setDateFilterFeelings([]);
     setReminderFilter("all");
     setDateFrom("");
     setDateTo("");
@@ -1386,13 +1382,13 @@ function ImportantDatesPage() {
           <FilterDrawer activeCount={activeFilterCount} label="Filters, sorting & grouping">
             <Field label="Sort by"><Select aria-label="Sort important dates" value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></Select></Field>
             <Field label="Group by"><Select aria-label="Group important dates" value={groupBy} onChange={(event) => { setGroupBy(event.target.value as typeof groupBy); setAllGroupsExpanded(false); }}><option value="date">Date</option><option value="category">Category</option><option value="person">Person</option><option value="feeling">Good / bad tag</option><option value="none">No grouping</option></Select></Field>
-            <Field label="Category"><Select aria-label="Filter important dates by category" value={dateFilterCategory} onChange={(event) => setDateFilterCategory(event.target.value)}><option value="all">All categories</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</Select></Field>
-            <Field label="Good / bad tag"><Select aria-label="Filter important dates by life tag" value={dateFilterFeeling} onChange={(event) => setDateFilterFeeling(event.target.value)}><option value="all">All tags</option><option value="none">No tag</option>{feelings.map((feeling) => <option key={feeling.id} value={feeling.id}>{feeling.name}</option>)}</Select></Field>
+            <Field label="Category"><MultiSelect ariaLabel="Filter important dates by category" allLabel="All categories" options={categories.map((category) => category.name)} value={dateFilterCategories} onChange={setDateFilterCategories} /></Field>
+            <Field label="Good / bad tag"><MultiSelect ariaLabel="Filter important dates by life tag" allLabel="All tags" options={["No tag", ...feelings.map((feeling) => feeling.name)]} value={dateFilterFeelings} onChange={setDateFilterFeelings} /></Field>
             <Field label="Reminder"><Select aria-label="Filter important dates by reminder" value={reminderFilter} onChange={(event) => setReminderFilter(event.target.value as typeof reminderFilter)}><option value="all">All dates</option><option value="reminders">With reminders</option><option value="no-reminders">Without reminders</option></Select></Field>
             <Field label="From date"><DateInput aria-label="Filter from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field>
             <Field label="To date"><DateInput aria-label="Filter to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
           </FilterDrawer>
-          <RecordViewToggle value={recordLayout} onChange={setRecordLayout} label="Important dates" screen="important-dates" settings={{ search, sortOrder, groupBy, dateFilterCategory, dateFilterFeeling, reminderFilter, dateFrom, dateTo, pageSize: String(pageSize) }} />
+          <RecordViewToggle value={recordLayout} onChange={setRecordLayout} label="Important dates" screen="important-dates" settings={{ search, sortOrder, groupBy, dateFilterCategory: dateFilterCategories.length ? dateFilterCategories.join("||") : "all", dateFilterFeeling: dateFilterFeelings.length ? dateFilterFeelings.join("||") : "all", reminderFilter, dateFrom, dateTo, pageSize: String(pageSize) }} />
           <Badge>{visible.length} {visible.length === 1 ? "date" : "dates"}</Badge>
         </div>
         {(search || activeFilterCount > 0) && <div className="important-date-clear-filters"><Button type="button" size="sm" variant="outline" onClick={clearDateFilters}>Clear search, filters & sorting</Button></div>}
@@ -1663,7 +1659,7 @@ function ShoppingTrips({ data, onAdd, onSave, onCopy, onDelete }: { data: Tracke
   const formatCurrency = useCurrencyFormatter();
   const [editing, setEditing] = useState<ShoppingTrip | null>(null);
   const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [store, setStore] = useState(() => savedView.storeFilter ?? "All stores");
+  const [store, setStore] = useState<string[]>(() => parseMultiFilter(savedView.storeFilter, "All stores"));
   const [from, setFrom] = useState(() => savedView.from ?? "");
   const [to, setTo] = useState(() => savedView.to ?? "");
   const [sortBy, setSortBy] = useState(() => savedScreenSetting(savedView, "sortBy", "date-newest", ["date-newest", "date-oldest", "store", "total-highest"]));
@@ -1679,7 +1675,7 @@ function ShoppingTrips({ data, onAdd, onSave, onCopy, onDelete }: { data: Tracke
     const searchable = [trip.store, trip.notes, ...purchases.flatMap((purchase) => [purchase.itemName, purchase.category, purchase.store])]
       .join(" ").toLocaleLowerCase();
     return (!search || searchable.includes(search.toLocaleLowerCase())) &&
-      (store === "All stores" || trip.store === store) && (!from || trip.date >= from) && (!to || trip.date <= to);
+      (store.length === 0 || store.includes(trip.store)) && (!from || trip.date >= from) && (!to || trip.date <= to);
   }).sort((a, b) => {
     if (sortBy === "date-oldest") return a.date.localeCompare(b.date);
     if (sortBy === "store") return a.store.localeCompare(b.store) || b.date.localeCompare(a.date);
@@ -1718,7 +1714,7 @@ function ShoppingTrips({ data, onAdd, onSave, onCopy, onDelete }: { data: Tracke
     <div className="toolbar filter-toolbar shopping-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search shopping trips" placeholder="Search stores, notes, or purchased items..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></div>
       <div className="shopping-quick-filters">
-        <Field label="Store"><Select aria-label="Filter trips by store" value={store} onChange={(event) => { setStore(event.target.value); setPage(0); }}><option>All stores</option>{stores.map((name) => <option key={name}>{name}</option>)}</Select></Field>
+        <Field label="Store"><MultiSelect ariaLabel="Filter trips by store" allLabel="All stores" options={stores} value={store} onChange={(next) => { setStore(next); setPage(0); }} /></Field>
         <Field className="shopping-group-control" label="Group by"><Select aria-label="Group shopping trips" value={groupBy} onChange={(event) => { setGroupBy(event.target.value); setPage(0); }}><option value="date">Date</option><option value="month">Month</option><option value="store">Store</option><option value="none">No grouping</option></Select></Field>
       </div>
       <FilterDrawer label="Apply filters" activeCount={[Boolean(from), Boolean(to), sortBy !== "date-newest"].filter(Boolean).length}>
@@ -1726,7 +1722,7 @@ function ShoppingTrips({ data, onAdd, onSave, onCopy, onDelete }: { data: Tracke
         <Field label="To date"><DateInput className="filter-date" aria-label="To date" min={from || undefined} value={to} onValueChange={setTo} /></Field>
         <Field label="Sort by"><Select aria-label="Sort shopping trips" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="date-newest">Date (newest)</option><option value="date-oldest">Date (oldest)</option><option value="store">Store (A–Z)</option><option value="total-highest">Total (highest)</option></Select></Field>
       </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label="Shopping trips" screen="shopping-trips" settings={{ search, storeFilter: store, from, to, sortBy, groupBy, pageSize: String(pageSize) }} />
+      <RecordViewToggle value={view} onChange={setView} label="Shopping trips" screen="shopping-trips" settings={{ search, storeFilter: store.length ? store.join("||") : "All stores", from, to, sortBy, groupBy, pageSize: String(pageSize) }} />
       <Badge>{trips.length} {trips.length === 1 ? "trip" : "trips"}</Badge>
     </div>
     {trips.length > 0 && <ReportPagination count={trips.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} className="shopping-pagination" />}
@@ -1797,9 +1793,9 @@ function PriceHistory() {
   const savedView = useSavedScreenView("item-price-history");
   const formatCurrency = useCurrencyFormatter();
   const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [item, setItem] = useState(() => savedView.itemFilter ?? "All items");
-  const [store, setStore] = useState(() => savedView.storeFilter ?? "All stores");
-  const [category, setCategory] = useState(() => savedView.categoryFilter ?? "All categories");
+  const [item, setItem] = useState<string[]>(() => parseMultiFilter(savedView.itemFilter, "All items"));
+  const [store, setStore] = useState<string[]>(() => parseMultiFilter(savedView.storeFilter, "All stores"));
+  const [category, setCategory] = useState<string[]>(() => parseMultiFilter(savedView.categoryFilter, "All categories"));
   const [from, setFrom] = useState(() => savedView.from ?? "");
   const [to, setTo] = useState(() => savedView.to ?? "");
   const [sortBy, setSortBy] = useState(() => savedScreenSetting(savedView, "sortBy", "date-oldest", ["date-oldest", "date-newest", "item", "price-highest", "unit-price-highest"]));
@@ -1869,9 +1865,9 @@ function PriceHistory() {
   const categories = [...new Set(visibleExternalPurchases.map((purchase) => purchase.category))].sort((a, b) => a.localeCompare(b));
   const purchases = [...visibleExternalPurchases].filter((purchase) =>
     (!search || [purchase.itemName, purchase.store, purchase.category, purchase.unit].join(" ").toLocaleLowerCase().includes(search.toLocaleLowerCase())) &&
-    (item === "All items" || purchase.itemName === item) &&
-    (store === "All stores" || purchase.store === store) &&
-    (category === "All categories" || purchase.category === category) &&
+    (item.length === 0 || item.includes(purchase.itemName)) &&
+    (store.length === 0 || store.includes(purchase.store)) &&
+    (category.length === 0 || category.includes(purchase.category)) &&
     (!from || purchase.date >= from) && (!to || purchase.date <= to)).sort((a, b) => {
     if (sortBy === "date-newest") return b.date.localeCompare(a.date);
     if (sortBy === "item") return a.itemName.localeCompare(b.itemName) || a.date.localeCompare(b.date);
@@ -1924,9 +1920,9 @@ function PriceHistory() {
     <div className="toolbar filter-toolbar shopping-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search price history" placeholder="Search items, stores, or categories..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></div>
       <div className="shopping-quick-filters">
-        <Field label="Item"><Select aria-label="Filter price history by item" value={item} onChange={(event) => { setItem(event.target.value); setPage(0); }}><option>All items</option>{names.map((name) => <option key={name}>{name}</option>)}</Select></Field>
-        <Field label="Store"><Select aria-label="Filter price history by store" value={store} onChange={(event) => { setStore(event.target.value); setPage(0); }}><option>All stores</option>{stores.map((name) => <option key={name}>{name}</option>)}</Select></Field>
-        <Field label="Category"><Select aria-label="Filter price history by category" value={category} onChange={(event) => { setCategory(event.target.value); setPage(0); }}><option>All categories</option>{categories.map((name) => <option key={name}>{name}</option>)}</Select></Field>
+        <Field label="Item"><MultiSelect ariaLabel="Filter price history by item" allLabel="All items" options={names} value={item} onChange={(next) => { setItem(next); setPage(0); }} /></Field>
+        <Field label="Store"><MultiSelect ariaLabel="Filter price history by store" allLabel="All stores" options={stores} value={store} onChange={(next) => { setStore(next); setPage(0); }} /></Field>
+        <Field label="Category"><MultiSelect ariaLabel="Filter price history by category" allLabel="All categories" options={categories} value={category} onChange={(next) => { setCategory(next); setPage(0); }} /></Field>
         <Field className="shopping-group-control" label="Group by"><Select aria-label="Group price history" value={groupBy} onChange={(event) => { setGroupBy(event.target.value); setPage(0); }}><option value="item">Item</option><option value="category">Category</option><option value="store">Store</option><option value="date">Date</option><option value="none">No grouping</option></Select></Field>
       </div>
       <FilterDrawer label="Apply filters" activeCount={[Boolean(from), Boolean(to), sortBy !== "date-oldest"].filter(Boolean).length}>
@@ -1934,7 +1930,7 @@ function PriceHistory() {
         <Field label="To date"><DateInput className="filter-date" aria-label="To date" min={from || undefined} value={to} onValueChange={(value) => { setTo(value); setPage(0); }} /></Field>
         <Field label="Sort by"><Select aria-label="Sort price history" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="date-oldest">Date (oldest)</option><option value="date-newest">Date (newest)</option><option value="item">Item (A–Z)</option><option value="price-highest">Price paid (highest)</option><option value="unit-price-highest">Unit price (highest)</option></Select></Field>
       </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label="Price logs" screen="item-price-history" settings={{ search, itemFilter: item, storeFilter: store, categoryFilter: category, from, to, sortBy, groupBy, pageSize: String(pageSize) }} />
+      <RecordViewToggle value={view} onChange={setView} label="Price logs" screen="item-price-history" settings={{ search, itemFilter: item.length ? item.join("||") : "All items", storeFilter: store.length ? store.join("||") : "All stores", categoryFilter: category.length ? category.join("||") : "All categories", from, to, sortBy, groupBy, pageSize: String(pageSize) }} />
       <Badge>{loadingExternalPrices ? "Loading external records…" : `${purchases.length} external records`}</Badge>
     </div>
     {priceEditor && <Modal title={priceEditor.id ? "Edit price record" : "Create price record"} onClose={() => !priceSaving && setPriceEditor(null)} wide><form className="form-grid" onSubmit={(event) => void submitPriceEditor(event)}><Field label="Product name"><Input required maxLength={200} value={priceEditor.productName} onChange={(event) => setPriceEditor({ ...priceEditor, productName: event.target.value })} /></Field><Field label="Purchase date"><DateInput value={priceEditor.date} onValueChange={(value) => setPriceEditor({ ...priceEditor, date: value })} /></Field><Field label="Total price"><Input required type="number" min="0" step="0.01" value={priceEditor.totalPrice} onChange={(event) => setPriceEditor({ ...priceEditor, totalPrice: event.target.value })} /></Field><Field label="Currency"><Input required maxLength={3} value={priceEditor.currency} onChange={(event) => setPriceEditor({ ...priceEditor, currency: event.target.value.toUpperCase() })} /></Field><Field label="Category"><Input value={priceEditor.category} onChange={(event) => setPriceEditor({ ...priceEditor, category: event.target.value })} /></Field><Field label="Brand"><Input value={priceEditor.brandName} onChange={(event) => setPriceEditor({ ...priceEditor, brandName: event.target.value })} /></Field><Field label="Store"><Input value={priceEditor.store} onChange={(event) => setPriceEditor({ ...priceEditor, store: event.target.value })} /></Field><Field label="Quantity"><Input type="number" min="0.0001" step="any" value={priceEditor.quantity} onChange={(event) => setPriceEditor({ ...priceEditor, quantity: event.target.value })} /></Field><Field label="Unit"><Input value={priceEditor.unit} onChange={(event) => setPriceEditor({ ...priceEditor, unit: event.target.value })} /></Field><Field label="Unit price (optional)"><Input type="number" min="0" step="any" value={priceEditor.unitPrice} onChange={(event) => setPriceEditor({ ...priceEditor, unitPrice: event.target.value })} /></Field><Field label="Source"><Input value={priceEditor.source} onChange={(event) => setPriceEditor({ ...priceEditor, source: event.target.value })} /></Field><Field label="Notes"><Input value={priceEditor.notes} onChange={(event) => setPriceEditor({ ...priceEditor, notes: event.target.value })} /></Field><div className="modal-actions"><Button type="button" variant="outline" disabled={priceSaving} onClick={() => setPriceEditor(null)}>Cancel</Button><Button type="submit" disabled={priceSaving}>{priceSaving ? "Saving…" : priceEditor.id ? "Save changes" : "Create record"}</Button></div></form></Modal>}
@@ -2104,8 +2100,8 @@ function ShoppingReports({ data, onSaveBudget, initialFilters, onSaveView }: {
   onSaveView?: SaveReportView;
 }) {
   const currency = useContext(CurrencyContext);
-  const [store, setStore] = useState(() => initialFilters?.store ?? "All stores");
-  const [category, setCategory] = useState(() => initialFilters?.category ?? "All categories");
+  const [store, setStore] = useState<string[]>(() => parseMultiFilter(initialFilters?.store, "All stores"));
+  const [category, setCategory] = useState<string[]>(() => parseMultiFilter(initialFilters?.category, "All categories"));
   const [from, setFrom] = useState(() => initialFilters?.from ?? "");
   const [to, setTo] = useState(() => initialFilters?.to ?? "");
   const [groupBy, setGroupBy] = useState<"month" | "category" | "store" | "source">(() => {
@@ -2113,8 +2109,8 @@ function ShoppingReports({ data, onSaveBudget, initialFilters, onSaveView }: {
     return savedGroupBy === "category" || savedGroupBy === "store" || savedGroupBy === "source"
       ? savedGroupBy : "month";
   });
-  const [sourceFilter, setSourceFilter] = useState(() => initialFilters?.source ?? ALL_SHOPPING_SOURCES);
-  const [paymentType, setPaymentType] = useState(() => initialFilters?.paymentType ?? "All types");
+  const [sourceFilter, setSourceFilter] = useState<string[]>(() => parseMultiFilter(initialFilters?.source, ALL_SHOPPING_SOURCES));
+  const [paymentType, setPaymentType] = useState<string[]>(() => parseMultiFilter(initialFilters?.paymentType, "All types"));
   const [reportCurrency, setReportCurrency] = useState(() => initialFilters?.currency ?? currency);
   const [externalPayments, setExternalPayments] = useState<ExternalShoppingPayment[]>([]);
   const [externalLoading, setExternalLoading] = useState(true);
@@ -2154,11 +2150,11 @@ function ShoppingReports({ data, onSaveBudget, initialFilters, onSaveView }: {
   const stores = reportDimensionValues(currencyRecords, shoppingCashflowReport, "store");
   const categories = reportDimensionValues(currencyRecords, shoppingCashflowReport, "category");
   const paymentTypes = reportDimensionValues(currencyRecords, shoppingCashflowReport, "paymentType");
-  const filters: Record<string, string> = {
-    ...(store === "All stores" ? {} : { store }),
-    ...(category === "All categories" ? {} : { category }),
-    ...(sourceFilter === ALL_SHOPPING_SOURCES ? {} : { source: sourceFilter }),
-    ...(paymentType === "All types" ? {} : { paymentType }),
+  const filters: Record<string, string[]> = {
+    ...(store.length === 0 ? {} : { store }),
+    ...(category.length === 0 ? {} : { category }),
+    ...(sourceFilter.length === 0 ? {} : { source: sourceFilter }),
+    ...(paymentType.length === 0 ? {} : { paymentType }),
   };
   const dateRange = from || to ? { ...(from ? { from } : {}), ...(to ? { to } : {}) } : undefined;
   const groupByOption = groupBy === "month"
@@ -2225,7 +2221,7 @@ function ShoppingReports({ data, onSaveBudget, initialFilters, onSaveView }: {
     paymentType: record.paymentType,
     status: record.paymentStatus,
   }));
-  const savedFilters = { store, category, from, to, groupBy, source: sourceFilter, paymentType, currency: selectedCurrency };
+  const savedFilters = { store: store.length ? store.join("||") : "All stores", category: category.length ? category.join("||") : "All categories", from, to, groupBy, source: sourceFilter.length ? sourceFilter.join("||") : ALL_SHOPPING_SOURCES, paymentType: paymentType.length ? paymentType.join("||") : "All types", currency: selectedCurrency };
   const localRecordCount = report.records.filter((record) => record.source === LOCAL_SHOPPING_SOURCE).length;
   const externalRecordCount = report.records.filter((record) => record.source === EXTERNAL_SHOPPING_SOURCE).length;
 
@@ -2263,10 +2259,10 @@ function ShoppingReports({ data, onSaveBudget, initialFilters, onSaveView }: {
       <p className="shopping-report-budget-note">{externalSummary.excludedStatusCount} external payment{externalSummary.excludedStatusCount === 1 ? " has" : "s have"} a status other than paid and are excluded from spending totals.</p>}
     <div className="toolbar filter-toolbar shopping-filter-toolbar report-filter-toolbar">
       <div className="shopping-quick-filters">
-        <Field label="Store / payee"><Select aria-label="Filter reports by store or payee" value={store} onChange={(event) => setStore(event.target.value)}><option>All stores</option>{stores.map((name) => <option key={name}>{name}</option>)}</Select></Field>
-        <Field label="Category"><Select aria-label="Filter reports by category" value={category} onChange={(event) => setCategory(event.target.value)}><option>All categories</option>{categories.map((name) => <option key={name}>{name}</option>)}</Select></Field>
-        <Field label="Payment type"><Select aria-label="Filter reports by payment type" value={paymentType} onChange={(event) => setPaymentType(event.target.value)}><option>All types</option>{paymentTypes.map((name) => <option key={name}>{name}</option>)}</Select></Field>
-        <Field label="Data source"><Select aria-label="Filter reports by data source" value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)}><option>{ALL_SHOPPING_SOURCES}</option><option>{LOCAL_SHOPPING_SOURCE}</option><option>{EXTERNAL_SHOPPING_SOURCE}</option></Select></Field>
+        <Field label="Store / payee"><MultiSelect ariaLabel="Filter reports by store or payee" allLabel="All stores" options={stores} value={store} onChange={setStore} /></Field>
+        <Field label="Category"><MultiSelect ariaLabel="Filter reports by category" allLabel="All categories" options={categories} value={category} onChange={setCategory} /></Field>
+        <Field label="Payment type"><MultiSelect ariaLabel="Filter reports by payment type" allLabel="All types" options={paymentTypes} value={paymentType} onChange={setPaymentType} /></Field>
+        <Field label="Data source"><MultiSelect ariaLabel="Filter reports by data source" allLabel={ALL_SHOPPING_SOURCES} options={[LOCAL_SHOPPING_SOURCE, EXTERNAL_SHOPPING_SOURCE]} value={sourceFilter} onChange={setSourceFilter} /></Field>
         <Field label="Currency"><Select aria-label="Filter reports by currency" value={selectedCurrency} onChange={(event) => setReportCurrency(event.target.value)}>{currencyOptions.map((option) => <option key={option}>{option}</option>)}</Select></Field>
         <Field label="Group by"><Select aria-label="Group report summary" value={groupBy} onChange={(event) => setGroupBy(event.target.value === "category" || event.target.value === "store" || event.target.value === "source" ? event.target.value : "month")}><option value="month">Month</option><option value="category">Category</option><option value="store">Store / payee</option><option value="source">Data source</option></Select></Field>
       </div>
@@ -2277,7 +2273,7 @@ function ShoppingReports({ data, onSaveBudget, initialFilters, onSaveView }: {
       <Badge>{report.recordCount} records · {formatReportCurrency(report.total)}</Badge>
     </div>
     <div className="report-actions-row">
-      <ReportExportActions label="shopping-report" rows={exportRows} summary={`${report.recordCount} records (${localRecordCount} local, ${externalRecordCount} external); total ${formatReportCurrency(report.total)}; currency ${selectedCurrency}; filters: ${store}, ${category}, ${sourceFilter}, ${from || "any date"} to ${to || "any date"}.`} />
+      <ReportExportActions label="shopping-report" rows={exportRows} summary={`${report.recordCount} records (${localRecordCount} local, ${externalRecordCount} external); total ${formatReportCurrency(report.total)}; currency ${selectedCurrency}; filters: ${store.join(" / ") || "All stores"}, ${category.join(" / ") || "All categories"}, ${sourceFilter.join(" / ") || ALL_SHOPPING_SOURCES}, ${from || "any date"} to ${to || "any date"}.`} />
       <SavedViewControls filters={savedFilters} onSave={onSaveView} />
     </div>
     <div className="report-grid">
@@ -4810,7 +4806,7 @@ function MasterData({ stores, products, reminders, reminderCategories, onAddStor
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [activeTab, setActiveTab] = useState<"products" | "stores" | "categories" | "editor">("products");
   const [masterSearch, setMasterSearch] = useState(() => productSavedView.search ?? "");
-  const [productCategoryFilter, setProductCategoryFilter] = useState(() => productSavedView.categoryFilter ?? "All categories");
+  const [productCategoryFilter, setProductCategoryFilter] = useState<string[]>(() => parseMultiFilter(productSavedView.categoryFilter, "All categories"));
   const [masterSort, setMasterSort] = useState(() => savedScreenSetting(productSavedView, "sortBy", "name", ["name", "price-highest", "price-lowest"]));
   const [masterViews, setMasterViews] = useState<Record<"products" | "stores" | "categories", RecordViewMode>>(() => ({
     products: savedViewMode(productSavedView),
@@ -4827,7 +4823,7 @@ function MasterData({ stores, products, reminders, reminderCategories, onAddStor
   const [error, setError] = useState("");
   const query = masterSearch.trim().toLocaleLowerCase();
   const visibleProducts = products.filter((product) =>
-    (productCategoryFilter === "All categories" || product.category === productCategoryFilter) &&
+    (productCategoryFilter.length === 0 || productCategoryFilter.includes(product.category)) &&
     `${product.name} ${product.category} ${product.unit}`.toLocaleLowerCase().includes(query))
     .sort((a, b) => masterSort === "price-highest" ? b.estimatedPrice - a.estimatedPrice || a.name.localeCompare(b.name) :
       masterSort === "price-lowest" ? a.estimatedPrice - b.estimatedPrice || a.name.localeCompare(b.name) :
@@ -4856,7 +4852,7 @@ function MasterData({ stores, products, reminders, reminderCategories, onAddStor
     if (tab === "editor") return;
     const saved = tab === "products" ? productSavedView : tab === "stores" ? storeSavedView : reminderCategorySavedView;
     setMasterSearch(saved.search ?? "");
-    setProductCategoryFilter(saved.categoryFilter ?? "All categories");
+    setProductCategoryFilter(parseMultiFilter(saved.categoryFilter, "All categories"));
     setMasterSort(tab === "products"
       ? savedScreenSetting(saved, "sortBy", "name", ["name", "price-highest", "price-lowest"])
       : tab === "stores"
@@ -4942,12 +4938,12 @@ function MasterData({ stores, products, reminders, reminderCategories, onAddStor
       <Button variant={activeTab === "categories" ? "primary" : "outline"} aria-pressed={activeTab === "categories"} onClick={() => selectMasterTab("categories")}><Bell size={14} />Reminder categories<Badge>{reminderCategories.length}</Badge></Button>
       <Button variant={activeTab === "editor" ? "primary" : "outline"} aria-pressed={activeTab === "editor"} onClick={() => { setEditorKind(null); selectMasterTab("editor"); }}><Plus size={14} />Add / edit</Button>
     </nav>
-    {activeTab !== "editor" && <div className="toolbar filter-toolbar shopping-filter-toolbar master-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label={`Search master ${activeTab}`} placeholder={activeTab === "products" ? "Search products..." : activeTab === "stores" ? "Search stores and locations..." : "Search reminder categories..."} value={masterSearch} onChange={(event) => { setMasterSearch(event.target.value); setMasterPage(0); }} /></div><FilterDrawer label="Search & sort" activeCount={(activeTab === "products" && productCategoryFilter !== "All categories" ? 1 : 0) + (masterSort !== "name" ? 1 : 0)}>
-      {activeTab === "products" && <Field label="Product category"><Select aria-label="Filter products by category" value={productCategoryFilter} onChange={(event) => setProductCategoryFilter(event.target.value)}><option>All categories</option>{CATEGORIES.map((entry) => <option key={entry}>{entry}</option>)}</Select></Field>}
+    {activeTab !== "editor" && <div className="toolbar filter-toolbar shopping-filter-toolbar master-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label={`Search master ${activeTab}`} placeholder={activeTab === "products" ? "Search products..." : activeTab === "stores" ? "Search stores and locations..." : "Search reminder categories..."} value={masterSearch} onChange={(event) => { setMasterSearch(event.target.value); setMasterPage(0); }} /></div><FilterDrawer label="Search & sort" activeCount={(activeTab === "products" && productCategoryFilter.length > 0 ? 1 : 0) + (masterSort !== "name" ? 1 : 0)}>
+      {activeTab === "products" && <Field label="Product category"><MultiSelect ariaLabel="Filter products by category" allLabel="All categories" options={[...CATEGORIES]} value={productCategoryFilter} onChange={setProductCategoryFilter} /></Field>}
       {activeTab === "products" && <Field label="Sort by"><Select aria-label="Sort products" value={masterSort} onChange={(event) => setMasterSort(event.target.value)}><option value="name">Name (A–Z)</option><option value="price-highest">Price (highest)</option><option value="price-lowest">Price (lowest)</option></Select></Field>}
       {activeTab === "stores" && <Field label="Sort by"><Select aria-label="Sort stores" value={masterSort} onChange={(event) => setMasterSort(event.target.value)}><option value="name">Name (A–Z)</option><option value="location">Location (A–Z)</option></Select></Field>}
       {activeTab === "categories" && <Field label="Sort by"><Select aria-label="Sort reminder categories" value={masterSort} onChange={(event) => setMasterSort(event.target.value)}><option value="name">Name (A–Z)</option><option value="most-used">Most used</option></Select></Field>}
-    </FilterDrawer><RecordViewToggle value={activeMasterView} onChange={(nextView) => { setMasterViews((current) => ({ ...current, [masterListTab]: nextView })); setMasterPage(0); }} label={activeTab === "products" ? "Master products" : activeTab === "stores" ? "Master stores" : "Master reminder categories"} screen={activeMasterScreen} settings={{ search: masterSearch, categoryFilter: productCategoryFilter, sortBy: masterSort, pageSize: String(activeMasterPageSize) }} /><Badge>{activeTab === "products" ? `${visibleProducts.length} products` : activeTab === "stores" ? `${visibleStores.length} stores` : `${visibleReminderCategories.length} categories`}</Badge></div>}
+    </FilterDrawer><RecordViewToggle value={activeMasterView} onChange={(nextView) => { setMasterViews((current) => ({ ...current, [masterListTab]: nextView })); setMasterPage(0); }} label={activeTab === "products" ? "Master products" : activeTab === "stores" ? "Master stores" : "Master reminder categories"} screen={activeMasterScreen} settings={{ search: masterSearch, categoryFilter: productCategoryFilter.length ? productCategoryFilter.join("||") : "All categories", sortBy: masterSort, pageSize: String(activeMasterPageSize) }} /><Badge>{activeTab === "products" ? `${visibleProducts.length} products` : activeTab === "stores" ? `${visibleStores.length} stores` : `${visibleReminderCategories.length} categories`}</Badge></div>}
     {activeTab !== "editor" && activeMasterCount > 0 && <ReportPagination count={activeMasterCount} page={activeMasterPage} pageSize={activeMasterPageSize} onPageChange={setMasterPage} onPageSizeChange={(size) => { setMasterPageSizes((current) => ({ ...current, [masterListTab]: size })); setMasterPage(0); }} className="shopping-pagination master-pagination" />}
     {activeTab === "products" && <Card>
       <div className="card-head"><div><h2 className="section-title">Product master</h2><p className="section-description">Reusable names, units and per-unit price estimates</p></div><Button onClick={() => openEditor("product")}><Plus size={14} />Add product</Button></div>
@@ -4995,7 +4991,7 @@ function ArchivePage({ records, onRestore, onCopy, onDelete }: { records: Archiv
   const savedView = useSavedScreenView("archive");
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [collection, setCollection] = useState(() => savedView.collection ?? "All record types");
+  const [collection, setCollection] = useState<string[]>(() => parseMultiFilter(savedView.collection, "All record types"));
   const [from, setFrom] = useState(() => savedView.from ?? "");
   const [to, setTo] = useState(() => savedView.to ?? "");
   const [sortBy, setSortBy] = useState(() => savedScreenSetting(savedView, "sortBy", "date-newest", ["date-newest", "date-oldest", "label", "records"]));
@@ -5006,7 +5002,7 @@ function ArchivePage({ records, onRestore, onCopy, onDelete }: { records: Archiv
     const recordCollections = Object.entries(record.snapshot).flatMap(([key, rows]) => Array.isArray(rows) && rows.length ? [key] : []);
     const archivedDate = record.archivedAt.slice(0, 10);
     return (!search || `${record.label} ${recordCollections.join(" ")}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) &&
-      (collection === "All record types" || recordCollections.includes(collection)) &&
+      (collection.length === 0 || collection.some((name) => recordCollections.includes(name))) &&
       (!from || archivedDate >= from) && (!to || archivedDate <= to);
   }).sort((a, b) => {
     if (sortBy === "date-oldest") return a.archivedAt.localeCompare(b.archivedAt);
@@ -5020,14 +5016,14 @@ function ArchivePage({ records, onRestore, onCopy, onDelete }: { records: Archiv
   return <><PageHeading eyebrow="Recover or permanently remove" title="Archive" subtitle="Deleted records are kept here until you restore them or permanently delete them. The encrypted credential vault is not included." />
     <div className="toolbar filter-toolbar compact-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search archive" placeholder="Search archived labels or record types..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-      <FilterDrawer activeCount={[collection !== "All record types", Boolean(from), Boolean(to), sortBy !== "date-newest", groupBy !== "date"].filter(Boolean).length} label="Archive filters">
-        <Field label="Record type"><Select aria-label="Filter archive by record type" value={collection} onChange={(event) => setCollection(event.target.value)}><option>All record types</option>{collections.map((name) => <option key={name}>{name}</option>)}</Select></Field>
+      <FilterDrawer activeCount={[collection.length > 0, Boolean(from), Boolean(to), sortBy !== "date-newest", groupBy !== "date"].filter(Boolean).length} label="Archive filters">
+        <Field label="Record type"><MultiSelect ariaLabel="Filter archive by record type" allLabel="All record types" options={collections} value={collection} onChange={setCollection} /></Field>
         <Field label="Archived from"><DateInput className="filter-date" aria-label="Archived from date" value={from} onValueChange={setFrom} /></Field>
         <Field label="Archived to"><DateInput className="filter-date" aria-label="Archived to date" min={from || undefined} value={to} onValueChange={setTo} /></Field>
         <Field label="Sort by"><Select aria-label="Sort archived records" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="date-newest">Archived (newest)</option><option value="date-oldest">Archived (oldest)</option><option value="label">Label (A–Z)</option><option value="records">Record count</option></Select></Field>
         <Field label="Group by"><Select aria-label="Group archived records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Archived date</option><option value="type">Record type</option><option value="none">No grouping</option></Select></Field>
       </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label="Archive" screen="archive" settings={{ search, collection, from, to, sortBy, groupBy }} />
+      <RecordViewToggle value={view} onChange={setView} label="Archive" screen="archive" settings={{ search, collection: collection.length ? collection.join("||") : "All record types", from, to, sortBy, groupBy }} />
       <Badge>{sortedRecords.length} {sortedRecords.length === 1 ? "archive item" : "archive items"}</Badge>
     </div>
     {sortedRecords.length ? <DateGroupedRecords items={sortedRecords} getDate={(record) => groupBy === "date" ? record.archivedAt.slice(0, 10) : Object.entries(record.snapshot).find(([, rows]) => Array.isArray(rows) && rows.length)?.[0] ?? "Other"} title={(key) => groupBy === "date" ? `Archive · ${dateLabel(key)}` : key} groupOrder={groupBy === "date" && sortBy === "date-oldest" ? "oldest" : "newest"} grouped={groupBy !== "none"}>{(dateRecords) => view === "table"
