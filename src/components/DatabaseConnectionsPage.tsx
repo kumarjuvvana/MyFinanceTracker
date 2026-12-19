@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Database, Eye, EyeOff, KeyRound, LockKeyhole, Pencil, Trash2 } from "lucide-react";
+import { Database, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Field, Input, Select } from "./ui";
+import { SavedConnectionsGrid, type ConnectionGridRow } from "./SavedConnectionsGrid";
 import { createId } from "../lib/data";
 import {
   loadDatabaseCatalog,
@@ -78,6 +79,34 @@ function registryRecordFromProfile(profile: DatabaseConnectionProfile): Database
     sql_editor_url: dashboardUrl ? `${dashboardUrl}/sql` : "",
     api_url: projectUrl, storage_url: storageUrl, storage_bucket: profile.storageBucket ?? "",
     assigned_modules: profile.modules, status: "Active", notes: "",
+  };
+}
+
+const CURRENT_APP_DATABASE_ROW: ConnectionGridRow = {
+  id: CURRENT_APP_DATABASE_PROFILE_ID,
+  name: CURRENT_APP_DATABASE.name,
+  subtitle: "Built-in · application database",
+  provider: "Supabase",
+  projectId: CURRENT_APP_DATABASE.projectId,
+  database: CURRENT_APP_DATABASE.database,
+  host: CURRENT_APP_DATABASE.host,
+  modules: ["Core application"],
+  status: "Active",
+  builtIn: true,
+};
+
+function connectionRowFromProfile(profile: DatabaseConnectionProfile): ConnectionGridRow {
+  const record = registryRecordFromProfile(profile);
+  return {
+    id: profile.id,
+    name: profile.name,
+    provider: record.provider,
+    projectId: record.project_id,
+    database: record.database_name,
+    host: record.host,
+    modules: record.assigned_modules,
+    status: record.status,
+    builtIn: false,
   };
 }
 
@@ -413,15 +442,30 @@ export function DatabaseConnectionsPage() {
               <div className="full connector-actions"><Button type="submit" disabled={busy}>{busy ? "Testing..." : "Test database connection"}</Button><Button type="button" variant="outline" disabled={busy || !storageUrl.trim() || !storageServiceRoleKey.trim() || !storageBucket.trim() || testedStorageFingerprint === currentStorageFingerprint} onClick={() => void testStorageConnection()}>{busy ? "Testing..." : testedStorageFingerprint === currentStorageFingerprint ? "Private bucket verified" : "Test Storage & create private bucket"}</Button><Button type="button" variant="outline" disabled={busy || testedFingerprint !== currentFingerprint || (Boolean(storageUrl.trim() || storageServiceRoleKey.trim()) && testedStorageFingerprint !== currentStorageFingerprint)} onClick={() => void saveProfile()}>{busy ? "Saving..." : profileId ? "Save profile changes" : "Save encrypted profile"}</Button>{profileId && <Button type="button" variant="ghost" disabled={busy} onClick={resetEditor}>Cancel edit</Button>}</div>
             </form>
           </Card>
-          <Card className="connector-card"><div className="card-head"><div><h2 className="section-title">Saved connection profiles</h2><p className="section-description">Assignments remain labels for other modules. Use Read tables to browse this database without changing any data.</p></div><Badge>{profiles.length + 1}</Badge></div>
-            {true
-              ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Connection</th><th>Provider</th><th>Project ID</th><th>Database</th><th>Host</th><th>Modules</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr key={CURRENT_APP_DATABASE_PROFILE_ID}><td><strong>{CURRENT_APP_DATABASE.name}</strong><div className="section-description">Built-in · application database</div></td><td>Supabase</td><td>{CURRENT_APP_DATABASE.projectId}</td><td>{CURRENT_APP_DATABASE.database}</td><td>{CURRENT_APP_DATABASE.host}</td><td>Core application</td><td><Badge>Active</Badge></td><td><div className="table-actions"><Button type="button" size="sm" variant="outline" disabled={busy || profileBrowseBusy} onClick={() => void browseProfile(CURRENT_APP_DATABASE)}>Read tables</Button></div></td></tr>{profiles.map((profile) => {
-                const record = registryRecordFromProfile(profile);
-                const expanded = selectedRegistryId === profile.id;
-                return <><tr key={profile.id}><td><button type="button" className="text-button" onClick={() => setSelectedRegistryId(expanded ? "" : profile.id)}>{profile.name}</button></td><td>{record.provider}</td><td>{record.project_id || "—"}</td><td>{record.database_name}</td><td>{record.host}</td><td>{record.assigned_modules.join(", ") || "—"}</td><td><Badge>{record.status}</Badge></td><td><div className="table-actions"><Button type="button" size="sm" variant="outline" disabled={busy || profileBrowseBusy} onClick={() => void browseProfile(profile)}>Read tables</Button><button type="button" className="icon-button" aria-label={`Edit ${profile.name}`} onClick={() => editProfile(profile)}><Pencil size={14}/></button><button type="button" className="icon-button" aria-label={`Remove ${profile.name}`} onClick={() => void removeProfile(profile)}><Trash2 size={14}/></button></div></td></tr>{expanded && <tr key={profile.id + "-details"}><td colSpan={8}><div className="database-connection-meta"><div><span>Project name</span><strong>{record.project_name}</strong></div><div><span>Project reference / ID</span><strong>{record.project_id || "Not detected"}</strong></div><div><span>Database account</span><strong>{record.database_user}</strong></div><div><span>Port</span><strong>{record.port}</strong></div><div><span>Region</span><strong>{record.region || "Not recorded"}</strong></div><div><span>Environment</span><strong>{record.environment}</strong></div><div><span>Project URL</span><strong>{record.project_url || "—"}</strong></div><div><span>Dashboard</span><strong>{record.dashboard_url ? <a href={record.dashboard_url} target="_blank" rel="noreferrer">Open dashboard</a> : "—"}</strong></div><div><span>SQL Editor</span><strong>{record.sql_editor_url ? <a href={record.sql_editor_url} target="_blank" rel="noreferrer">Open SQL Editor</a> : "—"}</strong></div><div><span>API URL</span><strong>{record.api_url || "—"}</strong></div><div><span>Storage URL / bucket</span><strong>{record.storage_url || "—"} · {record.storage_bucket || "—"}</strong></div><div><span>CA certificate</span><strong>{profile.caCertificate ? "Configured · encrypted" : "Not configured"}</strong></div><div><span>Storage secret</span><strong>{profile.storageServiceRoleKey ? "Configured · encrypted" : "Not configured"}</strong></div><div className="database-connection-uri"><span>Connection string · password masked</span><code>{connectionDetails(profile).maskedUri}</code></div></div></td></tr>}</>;
-              })}</tbody></table></div>
-              : <EmptyState icon={<KeyRound size={18} />} title="No saved profiles" description="Test a connection above, assign module names, and save the first encrypted profile." />}
-          </Card>
+          <SavedConnectionsGrid
+            rows={[CURRENT_APP_DATABASE_ROW, ...profiles.map(connectionRowFromProfile)]}
+            busy={busy || profileBrowseBusy}
+            expandedId={selectedRegistryId}
+            onToggleExpand={(id) => setSelectedRegistryId(selectedRegistryId === id ? "" : id)}
+            onRead={(id) => {
+              const target = id === CURRENT_APP_DATABASE_PROFILE_ID ? CURRENT_APP_DATABASE : profiles.find((entry) => entry.id === id);
+              if (target) void browseProfile(target);
+            }}
+            onEdit={(id) => {
+              const target = profiles.find((entry) => entry.id === id);
+              if (target) editProfile(target);
+            }}
+            onRemove={(id) => {
+              const target = profiles.find((entry) => entry.id === id);
+              if (target) void removeProfile(target);
+            }}
+            renderDetails={(id) => {
+              const profile = profiles.find((entry) => entry.id === id);
+              if (!profile) return null;
+              const record = registryRecordFromProfile(profile);
+              return <div className="database-connection-meta"><div><span>Project name</span><strong>{record.project_name}</strong></div><div><span>Project reference / ID</span><strong>{record.project_id || "Not detected"}</strong></div><div><span>Database account</span><strong>{record.database_user}</strong></div><div><span>Port</span><strong>{record.port}</strong></div><div><span>Region</span><strong>{record.region || "Not recorded"}</strong></div><div><span>Environment</span><strong>{record.environment}</strong></div><div><span>Project URL</span><strong>{record.project_url || "—"}</strong></div><div><span>Dashboard</span><strong>{record.dashboard_url ? <a href={record.dashboard_url} target="_blank" rel="noreferrer">Open dashboard</a> : "—"}</strong></div><div><span>SQL Editor</span><strong>{record.sql_editor_url ? <a href={record.sql_editor_url} target="_blank" rel="noreferrer">Open SQL Editor</a> : "—"}</strong></div><div><span>API URL</span><strong>{record.api_url || "—"}</strong></div><div><span>Storage URL / bucket</span><strong>{record.storage_url || "—"} · {record.storage_bucket || "—"}</strong></div><div><span>CA certificate</span><strong>{profile.caCertificate ? "Configured · encrypted" : "Not configured"}</strong></div><div><span>Storage secret</span><strong>{profile.storageServiceRoleKey ? "Configured · encrypted" : "Not configured"}</strong></div><div className="database-connection-uri"><span>Connection string · password masked</span><code>{connectionDetails(profile).maskedUri}</code></div></div>;
+            }}
+          />
           {browsingProfileId && <Card className="database-browser"><div className="card-head"><div><h2 className="section-title">Read-only database browser</h2><p className="section-description">{browsingProfileId === CURRENT_APP_DATABASE_PROFILE_ID ? CURRENT_APP_DATABASE.name : profiles.find((profile) => profile.id === browsingProfileId)?.name ?? "Saved profile"} · public tables · up to 50 rows per page · passphrase is used only for this authenticated request</p></div><Badge tone="blue">Read only</Badge></div>
             {profileBrowseError && <div className="alert alert-error" role="alert">{profileBrowseError}</div>}
             {profileBrowseBusy && !profileTables.length && <p className="section-description">Connecting and loading tables...</p>}
