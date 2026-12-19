@@ -48,7 +48,7 @@ import type { VehicleMaintenanceType } from "./types";
 import type { MorningExerciseTargets } from "./types";
 import { DEFAULT_MORNING_EXERCISE_TARGETS } from "./types";
 import { DEFAULT_MINDFUL_HABIT_CATEGORIES } from "./types";
-import { DEFAULT_ISSUE_CLOSED_STATUSES, DEFAULT_ISSUE_KINDS, DEFAULT_ISSUE_STATUSES } from "./types";
+import { BUILT_IN_ISSUE_AREAS, DEFAULT_ISSUE_CLOSED_STATUSES, DEFAULT_ISSUE_KINDS, DEFAULT_ISSUE_STATUSES } from "./types";
 import { buildMorningExerciseAnalytics } from "./lib/morningExerciseAnalytics";
 import { buildMindfulnessAnalytics } from "./lib/mindfulnessAnalytics";
 import type { CookingPlan } from "./types";
@@ -15675,8 +15675,9 @@ function CookingPage({ recipes, logs, plans, onSaveRecipe, onDeleteRecipe, onSav
   </>;
 }
 
-function IssueRecordModal({ initial, types, statuses, onClose, onSave }: {
+function IssueRecordModal({ initial, types, statuses, customAreas, onClose, onSave }: {
   initial: IssueRecord | null;
+  customAreas: string[];
   types: string[];
   statuses: string[];
   onClose: () => void;
@@ -15747,8 +15748,12 @@ function IssueRecordModal({ initial, types, statuses, onClose, onSave }: {
   return <Modal title={initial ? "Edit issue or repair" : "Add issue or repair"} onClose={onClose} wide className="issue-edit-modal" inline={Boolean(initial)}>
     <form className="issue-edit-form" onSubmit={submit}><div className="form-grid">
       <Field className="full" label="Title"><Input autoFocus required maxLength={160} placeholder="e.g. Leaking kitchen tap, laptop issue, or project follow-up" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
-      <Field label="Area"><Select value={area} onChange={(event) => setArea(event.target.value as IssueArea)}><option>Personal</option><option>Professional</option><option>Home</option><option>Vehicle</option><option>Other</option></Select></Field>
-      {area === "Other" && <Field label="Describe the area"><Input required maxLength={80} placeholder="e.g. Community, travel" value={customArea} onChange={(event) => setCustomArea(event.target.value)} /></Field>}
+      <Field label="Area"><Select value={area === "Other" && customAreas.includes(customArea) ? `custom:${customArea}` : area} onChange={(event) => {
+        const value = event.target.value;
+        if (value.startsWith("custom:")) { setArea("Other"); setCustomArea(value.slice(7)); }
+        else { setArea(value as IssueArea); if (value !== "Other") setCustomArea(""); else if (customAreas.includes(customArea)) setCustomArea(""); }
+      }}>{BUILT_IN_ISSUE_AREAS.map((entry) => <option key={entry} value={entry}>{entry}</option>)}{customAreas.map((entry) => <option key={entry} value={`custom:${entry}`}>{entry}</option>)}<option value="Other">Other…</option></Select></Field>
+      {area === "Other" && !customAreas.includes(customArea) && <Field label="Describe the area"><Input required maxLength={80} placeholder="e.g. Community, travel" value={customArea} onChange={(event) => setCustomArea(event.target.value)} /></Field>}
       <Field label="Record type"><Select value={kind} onChange={(event) => setKind(event.target.value as IssueKind)}>{types.map((type) => <option key={type}>{type}</option>)}</Select></Field>
       <Field label="Priority"><Select value={priority} onChange={(event) => setPriority(event.target.value as IssuePriority)}><option>Low</option><option>Medium</option><option>High</option><option>Urgent</option></Select></Field>
       <Field label="Status"><Select value={status} onChange={(event) => setStatus(event.target.value as IssueStatus)}>{statuses.map((statusOption) => <option key={statusOption}>{statusOption}</option>)}</Select></Field>
@@ -15768,7 +15773,9 @@ function IssueRecordModal({ initial, types, statuses, onClose, onSave }: {
   </Modal>;
 }
 
-function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, records, archivedRecords, onChange }: {
+function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, customAreas, onAreasChange, records, archivedRecords, onChange }: {
+  customAreas: string[];
+  onAreasChange: (areas: string[]) => void;
   customTypes: string[];
   customStatuses: string[];
   closedStatuses: string[];
@@ -15776,7 +15783,8 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, reco
   archivedRecords: ArchivedRecord[];
   onChange: (types: string[], statuses: string[], closed: string[]) => void;
 }) {
-  const [activeTab, setActiveTab] = useState<"types" | "statuses">("types");
+  const [activeTab, setActiveTab] = useState<"types" | "statuses" | "areas">("types");
+  const [newArea, setNewArea] = useState("");
   const [newType, setNewType] = useState("");
   const [newStatus, setNewStatus] = useState("");
   const [newStatusClosed, setNewStatusClosed] = useState(false);
@@ -15808,6 +15816,21 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, reco
     setError("");
   }
 
+  function addArea(event: FormEvent) {
+    event.preventDefault();
+    const value = newArea.trim();
+    if (!value || value.length > 60) { setError("Enter an area between 1 and 60 characters."); return; }
+    if ([...BUILT_IN_ISSUE_AREAS, "Other", ...customAreas].some((option) => option.toLocaleLowerCase() === value.toLocaleLowerCase())) { setError("That area already exists."); return; }
+    if (customAreas.length >= 40) { setError("You can add up to 40 custom areas."); return; }
+    onAreasChange([...customAreas, value]);
+    setNewArea("");
+    setError("");
+  }
+
+  function removeArea(area: string) {
+    onAreasChange(customAreas.filter((option) => option !== area));
+  }
+
   function removeType(type: string) {
     onChange(customTypes.filter((option) => option !== type), customStatuses, closedStatuses);
   }
@@ -15827,17 +15850,29 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, reco
       <div className="document-view-switch" role="tablist" aria-label="Issue option categories">
         <Button type="button" role="tab" id="issue-types-tab" aria-controls="issue-types-panel" aria-selected={activeTab === "types"} variant={activeTab === "types" ? "primary" : "outline"} onClick={() => setActiveTab("types")}>Record types</Button>
         <Button type="button" role="tab" id="issue-statuses-tab" aria-controls="issue-statuses-panel" aria-selected={activeTab === "statuses"} variant={activeTab === "statuses" ? "primary" : "outline"} onClick={() => setActiveTab("statuses")}>Statuses</Button>
+        <Button type="button" role="tab" id="issue-areas-tab" aria-controls="issue-areas-panel" aria-selected={activeTab === "areas"} variant={activeTab === "areas" ? "primary" : "outline"} onClick={() => setActiveTab("areas")}>Areas</Button>
       </div>
-      {activeTab === "types" ? <div id="issue-types-panel" role="tabpanel" aria-labelledby="issue-types-tab">
+      {activeTab === "areas" ? <div id="issue-areas-panel" role="tabpanel" aria-labelledby="issue-areas-tab">
+          <form onSubmit={addArea}>
+            <Field label="Add an area"><Input maxLength={60} value={newArea} onChange={(event) => setNewArea(event.target.value)} placeholder="e.g. Community, Travel, Side business" /></Field>
+            <Button type="submit" size="sm"><Plus size={14} /> Add area</Button>
+          </form>
+          <div className="issue-option-list">{[...BUILT_IN_ISSUE_AREAS, ...customAreas].map((area) => {
+            const isCustom = customAreas.includes(area);
+            const inUse = records.some((record) => record.area === "Other" && record.customArea === area) ||
+              archivedRecords.some((archived) => archived.snapshot.issueRecords?.some((record) => record.area === "Other" && record.customArea === area));
+            return <div key={area} className="issue-option-item"><Badge>{area}</Badge>{isCustom && <button className="icon-button" type="button" aria-label={`Remove area ${area}`} title={inUse ? "This area is used by a record" : "Remove area"} disabled={inUse} onClick={() => removeArea(area)}><Trash2 size={13} /></button>}</div>;
+          })}</div>
+        </div> : activeTab === "types" ? <div id="issue-types-panel" role="tabpanel" aria-labelledby="issue-types-tab">
           <form onSubmit={(event) => addOption("type", event)}>
             <Field label="Add a record type"><Input maxLength={60} value={newType} onChange={(event) => setNewType(event.target.value)} placeholder="e.g. Inspection" /></Field>
             <Button type="submit" size="sm"><Plus size={14} /> Add type</Button>
           </form>
-          <div className="issue-option-list" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 10 }}>{types.map((type) => {
+          <div className="issue-option-list">{types.map((type) => {
             const isCustom = customTypes.includes(type);
             const inUse = records.some((record) => record.kind === type) ||
               archivedRecords.some((archived) => archived.snapshot.issueRecords?.some((record) => record.kind === type));
-            return <div key={type} style={{ display: "flex", alignItems: "center", gap: 5 }}><Badge>{type}</Badge>{isCustom && <button className="icon-button" type="button" aria-label={`Remove type ${type}`} title={inUse ? "This type is used by a record" : "Remove type"} disabled={inUse} onClick={() => removeType(type)}><Trash2 size={13} /></button>}</div>;
+            return <div key={type} className="issue-option-item"><Badge>{type}</Badge>{isCustom && <button className="icon-button" type="button" aria-label={`Remove type ${type}`} title={inUse ? "This type is used by a record" : "Remove type"} disabled={inUse} onClick={() => removeType(type)}><Trash2 size={13} /></button>}</div>;
           })}</div>
         </div> : <div id="issue-statuses-panel" role="tabpanel" aria-labelledby="issue-statuses-tab">
           <form onSubmit={(event) => addOption("status", event)}>
@@ -15845,13 +15880,13 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, reco
             <label><input type="checkbox" checked={newStatusClosed} onChange={(event) => setNewStatusClosed(event.target.checked)} /> Treat as completed</label>
             <Button type="submit" size="sm"><Plus size={14} /> Add status</Button>
           </form>
-          <div className="issue-option-list" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 10 }}>{statuses.map((status) => {
+          <div className="issue-option-list">{statuses.map((status) => {
             const isCustom = customStatuses.includes(status);
             const isDefaultClosed = DEFAULT_ISSUE_CLOSED_STATUSES.some((closedStatus) => closedStatus === status);
             const isClosed = isDefaultClosed || closedStatuses.includes(status);
             const inUse = records.some((record) => record.status === status) ||
               archivedRecords.some((archived) => archived.snapshot.issueRecords?.some((record) => record.status === status));
-            return <div key={status} style={{ display: "flex", alignItems: "center", gap: 5 }}>
+            return <div key={status} className="issue-option-item">
               <Badge>{status}</Badge>
               {isCustom && <label><input type="checkbox" checked={isClosed} onChange={(event) => toggleClosedStatus(status, event.target.checked)} /> Completed</label>}
               {isCustom && <button className="icon-button" type="button" aria-label={`Remove status ${status}`} title={inUse ? "This status is used by a record" : "Remove status"} disabled={inUse} onClick={() => removeStatus(status)}><Trash2 size={13} /></button>}
@@ -15862,8 +15897,10 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, reco
     </Card>;
 }
 
-function IssuesMaintenancePage({ records, customTypes, customStatuses, closedStatuses, archivedRecords, onOptionsChange, onSave, onDelete }: {
+function IssuesMaintenancePage({ records, customTypes, customStatuses, closedStatuses, customAreas, onAreasChange, archivedRecords, onOptionsChange, onSave, onDelete }: {
   records: IssueRecord[];
+  customAreas: string[];
+  onAreasChange: (areas: string[]) => void;
   customTypes: string[];
   customStatuses: string[];
   closedStatuses: string[];
@@ -15893,7 +15930,7 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
   const urgentCount = records.filter((record) => record.priority === "Urgent" && !isClosedStatus(record.status)).length;
   const maintenanceCount = records.filter((record) => record.kind === "Repair" || record.kind === "Maintenance").length;
   const visibleRecords = [...records].filter((record) =>
-    (areaFilter === "All areas" || record.area === areaFilter) &&
+    (areaFilter === "All areas" || (areaFilter.startsWith("custom:") ? record.area === "Other" && record.customArea === areaFilter.slice(7) : record.area === areaFilter)) &&
     (statusFilter === "All statuses" || record.status === statusFilter) &&
     (kindFilter === "All types" || record.kind === kindFilter) &&
     (priorityFilter === "All priorities" || record.priority === priorityFilter) &&
@@ -15971,6 +16008,8 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
       customTypes={customTypes}
       customStatuses={customStatuses}
       closedStatuses={closedStatuses}
+      customAreas={customAreas}
+      onAreasChange={onAreasChange}
       records={records}
       archivedRecords={archivedRecords}
       onChange={onOptionsChange}
@@ -15982,19 +16021,19 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
       <Card><span>Repairs / maintenance</span><strong>{maintenanceCount}</strong></Card>
     </div>
     <div className="toolbar filter-toolbar issues-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search issues and repairs" placeholder="Search title, asset, provider, or notes..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[areaFilter !== "All areas", statusFilter !== "All statuses", kindFilter !== "All types", priorityFilter !== "All priorities", dateFrom, dateTo].filter(Boolean).length}>
-      <Field label="Area"><Select aria-label="Filter by area" value={areaFilter} onChange={(event) => setAreaFilter(event.target.value)}><option>All areas</option><option>Personal</option><option>Professional</option><option>Home</option><option>Vehicle</option><option>Other</option></Select></Field>
+      <Field label="Area"><Select aria-label="Filter by area" value={areaFilter} onChange={(event) => setAreaFilter(event.target.value)}><option value="All areas">All areas</option>{BUILT_IN_ISSUE_AREAS.map((entry) => <option key={entry} value={entry}>{entry}</option>)}{customAreas.map((entry) => <option key={entry} value={`custom:${entry}`}>{entry}</option>)}<option value="Other">Other</option></Select></Field>
       <Field label="Status"><Select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All statuses</option>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></Field>
       <Field label="Record type"><Select aria-label="Filter by issue type" value={kindFilter} onChange={(event) => setKindFilter(event.target.value)}><option>All types</option>{issueTypes.map((type) => <option key={type}>{type}</option>)}</Select></Field>
       <Field label="Priority"><Select aria-label="Filter by priority" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}><option>All priorities</option><option>Urgent</option><option>High</option><option>Medium</option><option>Low</option></Select></Field>
       <Field label="Reported from"><DateInput aria-label="Filter issues reported from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field>
       <Field label="Reported to"><DateInput aria-label="Filter issues reported to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
       {[areaFilter !== "All areas", statusFilter !== "All statuses", kindFilter !== "All types", priorityFilter !== "All priorities", dateFrom, dateTo].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setAreaFilter("All areas"); setStatusFilter("All statuses"); setKindFilter("All types"); setPriorityFilter("All priorities"); setDateFrom(""); setDateTo(""); }}>Clear filters</Button>}
-    </FilterDrawer><div className="issues-quick-filters"><Field label="Area"><Select aria-label="Quick filter by area" value={areaFilter} onChange={(event) => setAreaFilter(event.target.value)}><option>All areas</option><option>Personal</option><option>Professional</option><option>Home</option><option>Vehicle</option><option>Other</option></Select></Field><Field label="Status"><Select aria-label="Quick filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All statuses</option>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></Field><Field className="issues-group-control" label="Group by"><Select aria-label="Group issues and maintenance records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Reported date</option><option value="status">Status</option><option value="area">Area</option><option value="type">Record type</option><option value="none">No grouping</option></Select></Field></div><RecordViewToggle value={view} onChange={setView} label="Issues and maintenance" screen="issues-maintenance" settings={{ search, areaFilter, statusFilter, kindFilter, priorityFilter, dateFrom, dateTo, groupBy }} /><Badge>{visibleRecords.length} {visibleRecords.length === 1 ? "record" : "records"}</Badge></div>
+    </FilterDrawer><div className="issues-quick-filters"><Field label="Area"><Select aria-label="Quick filter by area" value={areaFilter} onChange={(event) => setAreaFilter(event.target.value)}><option value="All areas">All areas</option>{BUILT_IN_ISSUE_AREAS.map((entry) => <option key={entry} value={entry}>{entry}</option>)}{customAreas.map((entry) => <option key={entry} value={`custom:${entry}`}>{entry}</option>)}<option value="Other">Other</option></Select></Field><Field label="Status"><Select aria-label="Quick filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All statuses</option>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></Field><Field className="issues-group-control" label="Group by"><Select aria-label="Group issues and maintenance records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Reported date</option><option value="status">Status</option><option value="area">Area</option><option value="type">Record type</option><option value="none">No grouping</option></Select></Field></div><RecordViewToggle value={view} onChange={setView} label="Issues and maintenance" screen="issues-maintenance" settings={{ search, areaFilter, statusFilter, kindFilter, priorityFilter, dateFrom, dateTo, groupBy }} /><Badge>{visibleRecords.length} {visibleRecords.length === 1 ? "record" : "records"}</Badge></div>
     {visibleRecords.length ? groupBy === "none" ? renderIssueCards(visibleRecords) : groupBy === "date"
       ? <DateGroupedRecords items={visibleRecords} getDate={(record) => record.dateReported} title={(date) => `Reported · ${dateLabel(date)}`}>{renderIssueCards}</DateGroupedRecords>
       : <div className="issue-record-groups">{issueGroups.map((group) => <section key={group.title}><h2 className="shopping-record-group-title">{group.title}<span>{group.records.length}</span></h2>{renderIssueCards(group.records)}</section>)}</div>
       : <Card><EmptyState icon={<Wrench size={18} />} title={records.length ? "No matching records" : "Nothing to track yet"} description={records.length ? "Try changing the search or filters." : "Add a personal or work issue, household repair, vehicle service, or any task you want to follow."} /></Card>}
-    {editor !== undefined && <IssueRecordModal key={editor?.id ?? "new-issue-record"} initial={editor} types={issueTypes} statuses={issueStatuses} onClose={() => setEditor(undefined)} onSave={(record) => { onSave(record, editor?.id); setEditor(undefined); }} />}
+    {editor !== undefined && <IssueRecordModal key={editor?.id ?? "new-issue-record"} customAreas={customAreas} initial={editor} types={issueTypes} statuses={issueStatuses} onClose={() => setEditor(undefined)} onSave={(record) => { onSave(record, editor?.id); setEditor(undefined); }} />}
     </>}
   </>;
 }
@@ -21814,6 +21853,8 @@ export default function App() {
       customTypes={data.issueRecordTypes ?? []}
       customStatuses={data.issueRecordStatuses ?? []}
       closedStatuses={data.issueClosedStatuses ?? []}
+      customAreas={data.preferences?.issueAreas ?? []}
+      onAreasChange={(areas) => updatePreferences((current) => ({ ...current, issueAreas: areas }))}
       archivedRecords={data.archivedRecords ?? []}
       onOptionsChange={(types, statuses, closed) => update((previous) => ({
         ...previous,

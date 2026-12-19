@@ -4530,3 +4530,24 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .issues-filter-toolbar .field-label,.app-shell.dark .issue-edit-form .field-label{color:#d3dfd0}
 .app-shell.dark .issue-edit-form input,.app-shell.dark .issue-edit-form textarea,.app-shell.dark .issue-edit-form select,.app-shell.dark .issues-table select{background:#19251d;color:#eef4ee;border-color:#405345;color-scheme:dark}
 .app-shell.dark .modal.issue-edit-modal,.app-shell.dark .modal.issue-edit-modal .modal-head h2,.app-shell.dark .inline-editor .modal-head h2{color:#eef4ee}
+
+/* ===== Issues: Types, statuses & areas manager ===== */
+.issue-options-settings{display:grid;gap:12px;padding:16px 18px}
+.issue-options-settings>p{margin:0;font-size:13px;color:#4d584e}
+.issue-options-settings .document-view-switch{display:inline-flex;gap:6px;flex-wrap:wrap}
+.issue-options-settings .document-view-switch .button{min-height:32px;height:32px;padding:0 14px;font-size:12px}
+.issue-options-settings [role=tabpanel]{display:grid;gap:12px}
+.issue-options-settings form{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px 12px}
+.issue-options-settings form .field-wrap{flex:1 1 260px;max-width:420px;margin:0}
+.issue-options-settings form .field-label{font-size:12px;font-weight:700}
+.issue-options-settings form .button{height:38px;white-space:nowrap}
+.issue-options-settings form label:not(.field-wrap){display:inline-flex;align-items:center;gap:6px;font-size:12px;height:38px}
+.issue-option-list{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.issue-option-item{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 0;border-radius:999px}
+.issue-option-item .badge,.issue-option-list .badge{font-size:12px;padding:5px 11px}
+.issue-option-item label{display:inline-flex;align-items:center;gap:4px;font-size:11px}
+.app-shell.dark .issue-options-settings>p{color:#c3cfc0}
+.app-shell.dark .issue-options-settings .field-label{color:#d3dfd0}
+.app-shell.dark .issue-options-settings input[type=text],.app-shell.dark .issue-options-settings input:not([type]){background:#19251d;color:#eef4ee;border-color:#405345}
+.app-shell.dark .issue-option-list .badge{background:#2f3d31;color:#eef4ee}
+.app-shell.dark .issue-option-item label,.app-shell.dark .issue-options-settings form label:not(.field-wrap){color:#d3dfd0}

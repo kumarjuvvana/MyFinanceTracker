@@ -425,6 +425,10 @@ export function validateData(value: unknown): value is TrackerData {
         preferences.mindfulHabitCategories.every((category) => typeof category === "string" &&
           category.trim().length > 0 && category.length <= 80) &&
         new Set(preferences.mindfulHabitCategories.map((category) => category.trim().toLocaleLowerCase())).size === preferences.mindfulHabitCategories.length)) &&
+      (preferences.issueAreas === undefined || (Array.isArray(preferences.issueAreas) &&
+        preferences.issueAreas.length <= 40 &&
+        preferences.issueAreas.every((area) => typeof area === "string" && area.trim().length > 0 && area.length <= 60 && area === area.trim()) &&
+        new Set(preferences.issueAreas.map((area) => area.toLocaleLowerCase())).size === preferences.issueAreas.length)) &&
       (preferences.savedReportViews === undefined || isValidSavedReportViews(preferences.savedReportViews)) &&
       (preferences.savedScreenViews === undefined || (isRecord(preferences.savedScreenViews) &&
         Object.entries(preferences.savedScreenViews).length <= 60 &&

@@ -961,6 +961,7 @@ export interface CookingPlan {
 }
 
 export type IssueArea = "Personal" | "Professional" | "Home" | "Vehicle" | "Other";
+export const BUILT_IN_ISSUE_AREAS = ["Personal", "Professional", "Home", "Vehicle"] as const;
 export const DEFAULT_ISSUE_KINDS = ["Issue", "Repair", "Maintenance", "Task"] as const;
 export const DEFAULT_ISSUE_STATUSES = ["Open", "In progress", "Waiting", "Resolved", "Closed"] as const;
 export const DEFAULT_ISSUE_CLOSED_STATUSES = ["Resolved", "Closed"] as const;
@@ -1372,6 +1373,7 @@ export interface TrackerPreferences {
   monthlyShoppingBudget?: number;
   morningExerciseTargets?: MorningExerciseTargets;
   mindfulHabitCategories?: string[];
+  issueAreas?: string[];
   savedReportViews?: SavedReportView[];
   savedScreenViews?: Record<string, Record<string, string>>;
   forecastSavingsGoal?: ForecastSavingsGoal;
