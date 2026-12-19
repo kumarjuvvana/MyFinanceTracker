@@ -1,0 +1,160 @@
+App.tsx lines: 22391  styles.css lines: 4807
+
+=== APP credentials (/Account credentials|credential-card|credentialView|CredentialsPage/) ===
+211: { name: "Account credentials", icon: KeyRound, group: "Data & tools" },
+15960: return <details className={`credential-card compact-details issue-detail-card${overdue ? " is-overdue" : ""}${resolved ? " is-resolved" : ""}`} key={record.id}>
+15961: <summary className="credential-card-head compact-summary">
+15962: <div className="credential-card-title">
+18682: <Button variant="outline" onClick={() => onNavigate("Account credentials")}><KeyRound size={14} />Account credentials</Button>
+18731: </table></Card> : <div className={`credential-list${view === "grid" ? " record-grid-layout" : ""}`}>{group.accounts.map((account) => <details className="credential-…
+18732: <summary className="credential-card-head compact-summary"><div className="credential-card-title"><div className="credential-icon"><Landmark size={17} /></div><div><…
+18778: function AccountCredentialsPage({ records, archivedRecords, vault, onSave, onArchive, onRestore, onImportLegacy }: {
+18866: return <details className="credential-card credential-record compact-details" key={record.id}>
+18867: <summary className="credential-card-head compact-summary">
+18868: <div className="credential-card-title"><div className="credential-icon"><KeyRound size={17} /></div><div><h2>{record.provider}</h2><p><LinkifiedText>{`${record.ca…
+18927: <PageHeading eyebrow="Finance & account references" title="Account credentials" subtitle="Search and manage account sign-in details." action={!showArchived ? <Button …
+18932: <div className="toolbar filter-toolbar compact-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search account credentials" placeho…
+19058: <Button variant={section === "credentials" ? "primary" : "outline"} aria-pressed={section === "credentials"} onClick={() => navigateSection("Account credentials")}><K…
+19170: <PageHeading eyebrow="Private account vault" title={section === "banks" ? "Bank accounts" : "Account credentials"} subtitle={section === "banks" ? "Keep essential ban…
+19205: <PageHeading eyebrow="Private account vault" title={bankAccounts ? "Bank accounts" : "Account credentials"} subtitle={bankAccounts ? "Search and manage encrypted bank…
+19211: {bankAccounts ? <div className="credential-list">{records.map((record) => <Card className="credential-card" key={record.id}>
+19212: <div className="credential-card-head"><div className="credential-card-title"><div className="credential-icon"><Landmark size={17} /></div><div><h2>{record.provider}…
+19221: </Card>)}</div> : <div className="credential-list">{records.map((record) => <Card className="credential-card" key={record.id}>
+19222: <div className="credential-card-head"><div className="credential-card-title"><div className="credential-icon"><KeyRound size={17} /></div><div><h2>{record.provider}…
+19318: <div className="alert"><Sparkles size={15} style={{ flex: "none", marginTop: 1 }} /><span>Everyday Tracker records, favorites, and display preferences sync to Supabas…
+19358: <Card className="settings-card"><div className="settings-icon"><FileJson2 size={17} /></div><h3>Download an Everyday Tracker backup</h3><p>Save shared Everyday Trac…
+22290: "Account credentials": <DocumentModulesDatabaseGate onDataChange={setDocumentModulesData}>{({ data: moduleData, mutate }) => <AccountCredentialsPage
+-- 23 shown
+
+=== APP record-grid-layout (/record-grid-layout/) ===
+1712: : <div className={`trip-grid ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{records.map((trip) => {
+1921: : <div className={`price-history-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{records.map((purchase) => <Card className="price-history-car…
+8125: <div className={`asset-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{group.records.map((vehicle) => {
+8182: <div className={`asset-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{group.records.map((stock) => {
+8222: <div className={`asset-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{group.records.map((account) => {
+8325: <div className={`asset-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{group.records.map((asset) => {
+11031: return <div className={`learning-list${view === "grid" ? " record-grid-layout" : ""}`}>{entries.map(renderLearningRecord)}</div>;
+11170: return <div className={`prompt-list${view === "grid" ? " record-grid-layout" : ""}`}>{entries.map(renderPrompt)}</div>;
+11712: return <div className={`education-entry-list${habitView === "grid" ? " record-grid-layout" : ""}`}>{entries.map(renderHabitRow)}</div>;
+12190: return <div className={`exercise-day-list${view === "grid" ? " record-grid-layout" : view === "list" ? " record-list-layout" : ""}`}>{dateGroups.map(({ date, logs: da…
+12864: return <div className={`training-session-list${view === "grid" ? " record-grid-layout" : " record-list-layout"}`}>{entries.map((session) => <Card className="training-…
+13270: {grouped.size ? <div className={`electricity-list${view === "grid" ? " record-grid-layout" : ""}`}>{[...grouped.entries()].sort((a, b) => sortBy === "meter-name"
+13532: </table></Card> : <div className={`subscription-list${view === "grid" ? " record-grid-layout" : " record-list-layout"}`}>{group.accounts.map((account) => {
+13992: `${className}${view === "grid" ? " record-grid-layout" : " record-list-layout"}`;
+14753: </tr>)}</tbody></table></Card> : <div className={`cooking-inventory-list ${view === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{pageItems.map((item) =>…
+15568: return <div className={`cooking-list cooking-recipe-list ${recipeView === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{entries.map((recipe) => <details cl…
+15581: return <div className={`cooking-list ${logView === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{entries.map((log) => <details className="cooking-card comp…
+15643: })}</tbody></table></Card> : <DateGroupedRecords items={pageUsage} getDate={(entry) => entry.date} title={(date) => `Stock usage · ${dateLabel(date)}`}>{(dateUsag…
+15955: return <div className={`credential-list issues-list${view === "grid" ? " record-grid-layout" : ""}`}>{entries.map((record) => {
+16302: : <div className={`${listClassName}${view === "grid" ? " record-grid-layout" : " record-list-layout"}`}>{entries.map(renderEntry)}</div>;
+17298: </table></Card> : <div className={`family-list${view === "grid" ? " record-grid-layout" : ""}`}>{group.members.map((member) => <Card className="family-card" key={me…
+17467: return <div className={`personal-record-list${view === "grid" ? " record-grid-layout" : ""}`}>{entries.map((record) => {
+18731: </table></Card> : <div className={`credential-list${view === "grid" ? " record-grid-layout" : ""}`}>{group.accounts.map((account) => <details className="credential-…
+-- 23 shown
+
+=== APP notes/reminders headings (/Notes and Reminders|Notes & Reminders|reminders-page|notes-page|ReminderCard|NoteCard/i) ===
+137: { id: "reminders", label: "Notes & reminders", description: "Upcoming and overdue reminders" },
+183: { name: "Notes & reminders", icon: Bell, group: "Shopping" },
+1004: {widgets.includes("reminders") && <Card className="dashboard-reminders"><div className="card-head"><div><h2 className="section-title">Notes & reminders</h2><p classNa…
+4540: function ReminderCard({ reminder, onEdit, onView, onKeyData, onSave, onDelete, onToggle }: {
+4729: function renderReminderCards(entries: Reminder[]) {
+4749: return <div className={`reminder-page-list ${recordLayout === "grid" ? "reminder-grid-layout" : "reminder-list-layout"}`}>{entries.map((reminder) => <ReminderCard key…
+4751: return <><PageHeading eyebrow="Keep a note of it" title="Notes & reminders" subtitle="Keep personal notes and dated reminders organized in one place." action={activeTab…
+4752: <nav className="student-profile-tabs reminder-tabs" aria-label="Notes and reminders sections">
+4753: <Button variant={activeTab === "list" ? "primary" : "outline"} aria-pressed={activeTab === "list"} onClick={() => setActiveTab("list")}><Bell size={14} />Notes & re…
+4784: {groupBy === "none" ? renderReminderCards(pageVisible) : <div className="record-date-groups">{groupedReminders.map(([key, group]) => <DevotionalRecordGroup key={`${…
+4967: <div className="card-head"><div><h2 className="section-title">Reminder categories</h2><p className="section-description">Create reusable groups for Notes & reminder…
+19366: <SettingsDisclosure title="Data overview" description="Counts for data currently saved in Supabase" icon={<Database size={17} />}><Card style={{ marginTop: 16 }}><div…
+21878: "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggl…
+-- 13 shown
+
+=== CSS credential (/credential/) ===
+2284: .credential-lock-card{max-width:560px;margin:18px auto;padding:26px}
+2285: .credential-lock-icon,.credential-icon{display:grid;place-items:center;flex:none;border-radius:11px;background:#edf4ee;color:#4e7e57}
+2286: .credential-lock-icon{width:44px;height:44px;margin-bottom:14px}
+2287: .credential-lock-card h2{font:700 17px Manrope,sans-serif;color:#303830;margin:0}
+2288: .credential-lock-card>p{font-size:12px;line-height:1.55;color:#858d83;margin:7px 0 18px}
+2289: .credential-lock-form{display:grid;gap:14px}
+2290: .credential-page-actions{display:flex;gap:8px;flex-wrap:wrap}
+2291: .credential-list{display:grid;gap:14px}
+2292: .credential-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+2293: .credential-grid>.credential-card{min-width:0;padding:16px}
+2294: .credential-grid .credential-card-head{align-items:flex-start}
+2295: .credential-grid .credential-card-title,.credential-list .credential-card-title{flex:1}
+2296: .credential-table-wrap{overflow-x:auto;border:1px solid var(--panel-line,#e8ece6);border-radius:12px}
+2297: .credential-table{min-width:900px}
+2298: .credential-table-password{display:flex;align-items:center;gap:6px;min-width:130px}
+2299: .credential-table-password code{min-width:0;overflow-wrap:anywhere;word-break:break-all}
+2300: .credential-table-disclosure>summary{cursor:pointer;list-style:none}
+2301: .credential-table-disclosure>summary::-webkit-details-marker{display:none}
+2302: .credential-table-disclosure>summary strong{display:block;color:var(--text,#303830)}
+2303: .credential-table-disclosure>summary span{display:block;margin-top:3px;color:var(--text-muted,#858d83);font-size:10px}
+2304: .credential-table-disclosure[open] .credential-secondary{max-width:320px}
+2305: .app-shell.dark .credential-table-disclosure>summary strong{color:#e3e8e2}
+2306: .credential-card{min-width:0;padding:18px}
+2307: .credential-card-head,.credential-card-title{display:flex;align-items:center;gap:10px}
+2308: .credential-card-head{justify-content:space-between}
+2309: .credential-card-title{min-width:0}
+2310: .credential-card-title>div:last-child{min-width:0}
+2311: .credential-card-title h2{font:700 14px Manrope,sans-serif;color:#303830;margin:0;overflow-wrap:anywhere}
+2312: .credential-card-title p{font-size:11px;color:#858d83;margin:4px 0 0;overflow-wrap:anywhere}
+2313: .credential-icon{width:36px;height:36px}
+2314: .credential-password-row{display:flex;align-items:center;gap:9px;min-width:0;margin-top:12px;padding:8px 10px;border:1px solid #eef0ec;border-radius:9px}
+2315: .credential-password-row>span{font-size:10px;color:#92998f}
+2316: .credential-password-row code{flex:1;min-width:0;color:#414a42;font-size:12px;overflow-wrap:anywhere;word-break:break-all}
+2317: .credential-password-row .icon-button{flex:none}
+2318: .credential-secondary{font-size:11px;line-height:1.5;color:#747d73;margin:10px 0 0;overflow-wrap:anywhere}
+2319: .credential-secondary strong{color:#59645a}
+2320: .credential-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+2321: .credential-secret-field{display:flex;align-items:center;gap:4px}
+2322: .credential-secret-field .field{min-width:0;flex:1}
+2323: .credential-secret-field .icon-button{flex:none}
+-- 40 shown
+
+=== CSS record-grid-layout (/record-grid-layout/) ===
+1190: .asset-list.record-grid-layout{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+1232: .record-grid-layout{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start;gap:14px}
+4503: .issues-list.record-grid-layout{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+4790: .record-grid-layout:not(.exercise-day-list):not(.training-session-list):not(.electricity-list):not(.education-entry-list):not(.price-history-list):not(.trip-grid)>*{
+4792: .record-grid-layout:not(.exercise-day-list):not(.training-session-list):not(.electricity-list):not(.education-entry-list):not(.price-history-list):not(.trip-grid)>*:hover…
+4794: .record-grid-layout>details[open]{box-shadow:0 10px 26px rgb(31 42 33 / 12%)}
+4795: .record-grid-layout>.compact-details>summary,.record-grid-layout>details>summary{cursor:pointer}
+4796: .record-grid-layout .personal-record-details>div{border-radius:10px}
+4797: .record-grid-layout .personal-record-details>div>span:first-child{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#7a847b}
+4798: .record-grid-layout .personal-record-details>div>strong{font-size:13px}
+4799: .record-grid-layout .credential-card-title h2{font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+4800: .record-grid-layout .credential-card-title p{margin:2px 0 0;font-size:12px}
+4801: .app-shell.dark .record-grid-layout>*:hover{box-shadow:0 8px 22px rgb(0 0 0 / 35%)}
+4802: .app-shell.dark .record-grid-layout>details[open]{box-shadow:0 10px 26px rgb(0 0 0 / 40%)}
+4803: .app-shell.dark .record-grid-layout .personal-record-details>div{border-color:#3a443b;background:#1f2822}
+4804: .app-shell.dark .record-grid-layout .personal-record-details>div>span:first-child{color:#aebbab}
+4805: .app-shell.dark .record-grid-layout .personal-record-details>div>strong,.app-shell.dark .record-grid-layout .credential-card-title h2{color:#eef4ee}
+4806: .app-shell.dark .record-grid-layout .credential-card-title p{color:#c3cfc0}
+-- 18 shown
+
+> daily-shopping-tracker@1.0.0 build
+> tsc -b && vite build
+
+[36mvite v6.4.5 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 1998 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                                    [39m[1m[2m    0.86 kB[22m[1m[22m[2m │ gzip:   0.45 kB[22m
+[2mdist/[22m[2massets/[22m[32mpdf.worker.min-yatZIOMy.mjs            [39m[1m[2m1,375.84 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[35mindex-BkPnZrZv.css                     [39m[1m[2m  463.45 kB[22m[1m[22m[2m │ gzip:  74.18 kB[22m
+[2mdist/[22m[2massets/[22m[36mpdf.worker.min-ocdtAcA3.js             [39m[1m[2m    0.07 kB[22m[1m[22m[2m │ gzip:   0.09 kB[22m
+[2mdist/[22m[2massets/[22m[36m_commonjs-dynamic-modules-TDtrdbi3.js  [39m[1m[2m    0.24 kB[22m[1m[22m[2m │ gzip:   0.19 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-nWCWjN03.js                      [39m[1m[2m   15.73 kB[22m[1m[22m[2m │ gzip:   6.78 kB[22m
+[2mdist/[22m[2massets/[22m[36mpurify.es-BKvm9NlY.js                  [39m[1m[2m   31.55 kB[22m[1m[22m[2m │ gzip:  12.23 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-tiBYaLMi.js                      [39m[1m[2m  310.90 kB[22m[1m[22m[2m │ gzip:  99.63 kB[22m
+[2mdist/[22m[2massets/[22m[36mpdf-CcZYcL52.js                        [39m[1m[2m  365.12 kB[22m[1m[22m[2m │ gzip: 107.61 kB[22m
+[2mdist/[22m[2massets/[22m[36mxlsx-D9UGuzH6.js                       [39m[1m[33m  500.05 kB[39m[22m[2m │ gzip: 163.12 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-DAPW9HO3.js                      [39m[1m[33m1,921.91 kB[39m[22m[2m │ gzip: 475.94 kB[22m
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 6.63s[39m
+BUILD_OK
