@@ -4657,3 +4657,13 @@ button.fleet-bar-row:disabled{cursor:default}
 .family-tree-controls{align-items:center;gap:8px;margin-bottom:6px}
 .app-shell .toolbar.family-tree-controls>.field.family-tree-level-select{flex:0 0 150px;width:150px;min-width:0;height:32px;padding:0 28px 0 10px;font-size:12px;font-weight:600}
 .family-controls-primary .field-wrap>.field,.family-controls-primary .field-wrap>div>.field{height:42px}
+
+/* Fleet: compact saved-profile connection */
+.fleet-connection-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:2px 2px;font-size:11px;color:var(--text-secondary,#6e766d)}
+.fleet-connection-bar svg{flex:none;color:var(--primary-color,#356a4a)}
+.fleet-connection-bar strong{color:var(--text-primary,inherit);font-weight:600}
+.fleet-connection-bar .text-link{margin-left:4px;padding:0;border:0;background:transparent;font-size:11px;cursor:pointer}
+.fleet-profile-compact{max-width:none;padding:12px 14px}
+.fleet-profile-row{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px 12px}
+.fleet-profile-row .fleet-profile-select{flex:1 1 260px;max-width:420px;min-width:0}
+.fleet-profile-compact .section-description{margin:8px 0 0}

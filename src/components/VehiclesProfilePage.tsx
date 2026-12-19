@@ -180,6 +180,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [showProfilePicker, setShowProfilePicker] = useState(false);
   const [search, setSearch] = useState("");
   const [editor, setEditor] = useState<{
     table: VehicleProfileTable;
@@ -273,6 +274,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
     try {
       const loaded = await loadSavedProfileVehicleData(profileId, key);
       setData(loaded);
+      setShowProfilePicker(false);
       setSelectedProfileId(profileId);
       if (resetToReports) {
         setActiveTable("overview");
@@ -603,6 +605,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
   ].filter(Boolean).length;
   const monthlyMax = Math.max(1, ...analytics.costByMonth.flatMap((month) => [month.expenses, month.fuel, month.services]));
   const selectedProfile = profiles.find((profile) => profile.id === selectedProfileId);
+  const profileConnected = data !== null;
   const truncatedTables = tableData.filter((table) => table.truncated);
 
   return <div className="rider-fleet">
@@ -626,11 +629,19 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
             {!vault && !error && <p className="section-description full">No saved profile vault was found. Create a profile assigned to Vehicles in Database connections.</p>}
           </form>
         </Card>
-        : <Card className="connector-card"><div className="connector-form">
-          <Field className="full" label="Saved profile assigned to Vehicles"><Select value={selectedProfileId} onChange={(event) => { setSelectedProfileId(event.target.value); setData(null); setActiveTable("overview"); setActiveModule("overview"); setError(""); setNotice(""); }}>{profiles.map((profile) => <option value={profile.id} key={profile.id}>{profile.name}</option>)}</Select></Field>
-          {selectedProfile && <p className="section-description full">Connected to {selectedProfile.name} · {selectedProfile.modules.join(", ")}</p>}
-          {!data && <div className="full"><Button type="button" disabled={loading || busy} onClick={() => void loadProfileData(selectedProfileId)}>{loading ? "Connecting..." : "Connect selected profile"}</Button></div>}
-        </div></Card>}
+        : profileConnected && !showProfilePicker
+          ? <div className="fleet-connection-bar" role="status">
+            <Database size={13} aria-hidden="true" />
+            <span>Connected to <strong>{selectedProfile?.name ?? "profile"}</strong>{selectedProfile ? ` · ${selectedProfile.modules.join(", ")}` : ""}</span>
+            {profiles.length > 1 && <button type="button" className="text-link" onClick={() => setShowProfilePicker(true)}>Change profile</button>}
+          </div>
+          : <Card className="connector-card fleet-profile-compact"><div className="fleet-profile-row">
+            <Field className="fleet-profile-select" label="Saved profile assigned to Vehicles"><Select value={selectedProfileId} onChange={(event) => { setSelectedProfileId(event.target.value); setData(null); setActiveTable("overview"); setActiveModule("overview"); setError(""); setNotice(""); }}>{profiles.map((profile) => <option value={profile.id} key={profile.id}>{profile.name}</option>)}</Select></Field>
+            {!data && <Button type="button" disabled={loading || busy} onClick={() => void loadProfileData(selectedProfileId)}>{loading ? "Connecting..." : "Connect selected profile"}</Button>}
+            {data && <Button type="button" variant="outline" onClick={() => setShowProfilePicker(false)}>Done</Button>}
+          </div>
+          {selectedProfile && !data && <p className="section-description">{selectedProfile.name} · {selectedProfile.modules.join(", ")}</p>}
+        </Card>}
     {data && <>
       {loading && <div className="alert" role="status">Refreshing RiderTracker data...</div>}
       {truncatedTables.length > 0 && <div className="alert alert-warning"><AlertTriangle size={15} style={{ flex: "none", marginTop: 1 }} /><span>For safety, only the first 1,000 records per table are loaded. Reports use the loaded rows for: {truncatedTables.map((table) => table.name).join(", ")}.</span></div>}
