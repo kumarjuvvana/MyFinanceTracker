@@ -78,6 +78,7 @@ import {
   localShoppingCashflowRecords,
   shoppingCashflowReport,
   type ExternalShoppingPayment,
+  type ShoppingCashflowRecord,
 } from "./lib/shoppingCashflow";
 import {
   buildAssetHistory,
@@ -2094,6 +2095,44 @@ function SavedViewControls({ filters, onSave }: {
   </form>;
 }
 
+function ShoppingInsightCharts({ records, symbol, currency }: { records: ShoppingCashflowRecord[]; symbol: string; currency: string }) {
+  const sum = (list: { label: string; value: number }[]) => list.filter((item) => item.value > 0).sort((a, b) => b.value - a.value);
+  const bucket = (keyOf: (record: ShoppingCashflowRecord) => string) => {
+    const map = new Map<string, number>();
+    for (const record of records) {
+      const key = keyOf(record) || "Unspecified";
+      map.set(key, (map.get(key) ?? 0) + (Number(record.price) || 0));
+    }
+    return sum([...map.entries()].map(([label, value]) => ({ label, value })));
+  };
+  const stores = bucket((record) => record.store).slice(0, 10);
+  const payments = bucket((record) => record.paymentType).slice(0, 8);
+  const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const weekdayTotals = weekdayNames.map(() => 0);
+  const monthMap = new Map<string, number>();
+  for (const record of records) {
+    const date = new Date(`${String(record.date).slice(0, 10)}T00:00:00`);
+    if (Number.isNaN(date.getTime())) continue;
+    weekdayTotals[date.getDay()] += Number(record.price) || 0;
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    monthMap.set(key, (monthMap.get(key) ?? 0) + (Number(record.price) || 0));
+  }
+  const monthKeys = [...monthMap.keys()].sort().slice(-12);
+  const hasData = records.length > 0;
+  const total = records.reduce((sum2, record) => sum2 + (Number(record.price) || 0), 0);
+  const average = monthKeys.length ? monthKeys.reduce((sum2, key) => sum2 + (monthMap.get(key) ?? 0), 0) / monthKeys.length : 0;
+  return <div className="report-grid investment-chart-grid" style={{ marginTop: 16 }}>
+    <Card className="investment-chart-card"><div className="card-head"><div><h2 className="section-title">Top stores by spend</h2><p className="section-description">Where most of the money goes · {currency}</p></div></div>
+      {stores.length ? <HBarChart items={stores} color={PALETTE[0]} label="Top stores by spend" total={total} symbol={symbol} /> : <EmptyState icon={<BarChart3 size={18} />} title="No store data" description="No spending with a store in these filters." />}</Card>
+    <Card className="investment-chart-card"><div className="card-head"><div><h2 className="section-title">12-month spending trend</h2><p className="section-description">{hasData && monthKeys.length ? `Average ${symbol}${Math.round(average).toLocaleString()} per month` : "Monthly totals"}</p></div></div>
+      {monthKeys.length ? <LineChart categories={monthKeys} series={[{ name: "Spend", color: PALETTE[0], values: monthKeys.map((key) => monthMap.get(key) ?? 0) }]} label="Monthly spending trend" tooltip={(i) => `${monthKeys[i]}: ${symbol}${Math.round(monthMap.get(monthKeys[i]) ?? 0).toLocaleString()}`} symbol={symbol} /> : <EmptyState icon={<BarChart3 size={18} />} title="No trend yet" description="Add dated purchases to see the trend." />}</Card>
+    <Card className="investment-chart-card"><div className="card-head"><div><h2 className="section-title">Spending by weekday</h2><p className="section-description">Find the days you spend the most</p></div></div>
+      {hasData ? <ColumnChart categories={weekdayNames} series={[{ name: "Spend", color: PALETTE[1] ?? PALETTE[0], values: weekdayTotals }]} showValues label="Spending by weekday" tooltip={(i) => `${weekdayNames[i]}: ${symbol}${Math.round(weekdayTotals[i]).toLocaleString()}`} height={260} symbol={symbol} /> : <EmptyState icon={<BarChart3 size={18} />} title="No data" description="No records in these filters." />}</Card>
+    <Card className="investment-chart-card"><div className="card-head"><div><h2 className="section-title">Payment methods</h2><p className="section-description">How purchases are paid</p></div></div>
+      {payments.length ? <HBarChart items={payments} color={PALETTE[2] ?? PALETTE[0]} label="Spend by payment method" total={total} symbol={symbol} /> : <EmptyState icon={<BarChart3 size={18} />} title="No payment data" description="No payment types recorded." />}</Card>
+  </div>;
+}
+
 function ShoppingReports({ data, onSaveBudget, initialFilters, onSaveView }: {
   data: TrackerData;
   onSaveBudget: (amount: number | undefined) => Promise<void>;
@@ -2281,6 +2320,7 @@ function ShoppingReports({ data, onSaveBudget, initialFilters, onSaveView }: {
       <Card><div className="card-head"><div><h2 className="section-title">Monthly spending</h2><p className="section-description">Latest six months matching your filters · {selectedCurrency}</p></div><Badge tone="green"><BarChart3 size={11} /> {selectedCurrency}</Badge></div>{months.length ? <div className="report-bars">{months.map((month) => <div className="report-bar-item" key={month.key} title={`${month.label}: ${formatReportCurrency(month.total)}`}><span className="report-bar-value">{formatReportCurrency(month.total)}</span><div className="report-bar" style={{ height: `${Math.max(3, month.total / max * 100)}%`, opacity: month.key === latestMonthKey ? 1 : .65 }} /><span className="report-bar-label">{month.label}</span></div>)}</div> : <EmptyState icon={<BarChart3 size={18} />} title="No spending in this range" description="Try widening the date range or changing the store, category, source, or currency." />}</Card>
       <Card><div className="card-head"><div><h2 className="section-title">Category trend</h2><p className="section-description">Monthly recorded payments within the selected filters · {selectedCurrency}</p></div></div>{categoryTrendRows.length && months.length ? <div className="shopping-report-table-wrap"><table className="data-table"><thead><tr><th>Category</th>{months.map((month) => <th key={month.key}>{month.label}</th>)}</tr></thead><tbody>{categoryTrendRows.map((row) => <tr key={row.name}><td><div className="table-primary">{row.name}</div></td>{row.totals.map((total, index) => <td key={`${row.name}:${months[index].key}`}>{formatReportCurrency(total)}</td>)}</tr>)}</tbody></table></div> : <EmptyState icon={<ShoppingBasket size={18} />} title="No category trends yet" description="Try widening the date range or changing the store, category, source, or currency." />}</Card>
     </div>
+    <ShoppingInsightCharts records={report.records} symbol={currencySymbolFor(selectedCurrency)} currency={selectedCurrency} />
     <div className="report-grid" style={{ marginTop: 16 }}>
       <Card><div className="card-head"><div><h2 className="section-title">Category breakdown</h2><p className="section-description">Share of recorded spend in the selected range · {selectedCurrency}</p></div></div>{report.records.length ? <CategoryBreakdown purchases={report.records} currency={selectedCurrency} /> : <p className="report-empty">No matching payments.</p>}</Card>
       <Card><div className="card-head"><div><h2 className="section-title">{groupBy === "month" ? "Monthly summary" : groupBy === "category" ? "Category summary" : groupBy === "store" ? "Store / payee comparison" : "Source comparison"}</h2><p className="section-description">Grouped totals for matching records · {selectedCurrency}</p></div></div>{reportGroups.length ? <div className="recent-list">{reportGroups.map((group) => <div className="recent-row" key={group.key}><div className="item-dot">{groupBy === "month" ? <CalendarDays size={15} /> : groupBy === "store" ? <ShoppingBag size={15} /> : groupBy === "source" ? <Database size={15} /> : <ShoppingBasket size={15} />}</div><div className="recent-info"><div className="recent-name">{groupBy === "month" && group.key !== "undated" ? new Date(`${group.key}-01T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : group.label}</div><div className="recent-meta">{group.recordCount} records · {new Set(group.records.map((record) => record.source)).size} sources</div></div><div className="recent-price">{formatReportCurrency(group.total)}</div></div>)}</div> : <EmptyState icon={<BarChart3 size={18} />} title={allRecords.length ? "No records match these filters" : "No data to report yet"} description={allRecords.length ? "Try widening the date range or changing the store, category, source, or currency." : "No local purchases or paid external payments were returned."} />}</Card>
@@ -2556,6 +2596,58 @@ function ExternalFinanceReports({
   </>;
 }
 
+function FinanceInsightCharts({ monthlyRows, summaries }: { monthlyRows: { key: string; credits: number; debits: number }[]; summaries: { name: string; credits: number; debits: number; net: number }[] }) {
+  const monthMap = new Map<string, { credits: number; debits: number }>();
+  for (const row of monthlyRows) {
+    const current = monthMap.get(row.key) ?? { credits: 0, debits: 0 };
+    current.credits += row.credits;
+    current.debits += row.debits;
+    monthMap.set(row.key, current);
+  }
+  const months = [...monthMap.keys()].sort().slice(-12);
+  const credits = months.map((key) => monthMap.get(key)?.credits ?? 0);
+  const debits = months.map((key) => monthMap.get(key)?.debits ?? 0);
+  const net = months.map((_, index) => credits[index] - debits[index]);
+  const byDebit = summaries.map((summary) => ({ label: summary.name, value: summary.debits })).filter((item) => item.value > 0).sort((a, b) => b.value - a.value).slice(0, 10);
+  const byCredit = summaries.map((summary) => ({ label: summary.name, value: summary.credits })).filter((item) => item.value > 0).sort((a, b) => b.value - a.value).slice(0, 10);
+  const totalDebit = byDebit.reduce((sum, item) => sum + item.value, 0);
+  const totalCredit = byCredit.reduce((sum, item) => sum + item.value, 0);
+  const fmt = (value: number) => Math.round(value).toLocaleString();
+  const empty = (title: string) => <EmptyState icon={<BarChart3 size={18} />} title={title} description="No dated transactions in the selected filters." />;
+  return <div className="report-grid investment-chart-grid" style={{ marginTop: 16 }}>
+    <Card className="investment-chart-card"><div className="card-head"><div><h2 className="section-title">Money in vs money out</h2><p className="section-description">Last 12 months · currency not recorded</p></div></div>
+      {months.length ? <ColumnChart categories={months} series={[{ name: "Credits", color: "var(--an-credit, #16a34a)", values: credits }, { name: "Debits", color: "var(--an-spend, #dc2626)", values: debits }]} showValues={false} label="Credits versus debits by month" tooltip={(i) => `${months[i]} · in ${fmt(credits[i])} · out ${fmt(debits[i])}`} height={280} symbol="" /> : empty("No monthly data")}</Card>
+    <Card className="investment-chart-card"><div className="card-head"><div><h2 className="section-title">Net cashflow trend</h2><p className="section-description">Credits minus debits each month</p></div></div>
+      {months.length ? <LineChart categories={months} series={[{ name: "Net", color: PALETTE[0], values: net }]} label="Net cashflow by month" tooltip={(i) => `${months[i]}: net ${fmt(net[i])}`} symbol="" /> : empty("No trend yet")}</Card>
+    <Card className="investment-chart-card"><div className="card-head"><div><h2 className="section-title">Top accounts by debits</h2><p className="section-description">Which accounts money leaves most</p></div></div>
+      {byDebit.length ? <HBarChart items={byDebit} color="var(--an-spend, #dc2626)" label="Debits by account" total={totalDebit} symbol="" /> : empty("No debits")}</Card>
+    <Card className="investment-chart-card"><div className="card-head"><div><h2 className="section-title">Top accounts by credits</h2><p className="section-description">Which accounts receive the most</p></div></div>
+      {byCredit.length ? <HBarChart items={byCredit} color="var(--an-credit, #16a34a)" label="Credits by account" total={totalCredit} symbol="" /> : empty("No credits")}</Card>
+  </div>;
+}
+
+function SubscriptionInsightCharts({ monthlyRows, categoryRows }: { monthlyRows: { currency: Currency; key: string; total: number }[]; categoryRows: { category: string; currency: Currency; total: number }[] }) {
+  const currencies = [...new Set(monthlyRows.map((row) => row.currency))].sort();
+  if (!currencies.length) return null;
+  return <>{currencies.map((cur) => {
+    const symbol = currencySymbolFor(cur);
+    const monthMap = new Map<string, number>();
+    for (const row of monthlyRows.filter((item) => item.currency === cur)) monthMap.set(row.key, (monthMap.get(row.key) ?? 0) + row.total);
+    const months = [...monthMap.keys()].sort().slice(-12);
+    const values = months.map((key) => monthMap.get(key) ?? 0);
+    const cats = categoryRows.filter((row) => row.currency === cur && row.total > 0).map((row) => ({ label: row.category, value: row.total })).slice(0, 10);
+    const catTotal = cats.reduce((sum, item) => sum + item.value, 0);
+    const yearly = values.reduce((sum, value) => sum + value, 0);
+    const avg = months.length ? yearly / months.length : 0;
+    return <div className="report-grid investment-chart-grid" style={{ marginTop: 16 }} key={cur}>
+      <Card className="investment-chart-card"><div className="card-head"><div><h2 className="section-title">Paid per month ({cur})</h2><p className="section-description">Average {symbol}{Math.round(avg).toLocaleString()} per month · projected {symbol}{Math.round(avg * 12).toLocaleString()} per year</p></div></div>
+        {months.length ? <ColumnChart categories={months} series={[{ name: "Paid", color: PALETTE[0], values }]} showValues label={`Subscription payments per month in ${cur}`} tooltip={(i) => `${months[i]}: ${symbol}${Math.round(values[i]).toLocaleString()}`} height={260} symbol={symbol} /> : null}</Card>
+      <Card className="investment-chart-card"><div className="card-head"><div><h2 className="section-title">Top categories ({cur})</h2><p className="section-description">Share of paid subscription spend</p></div></div>
+        {cats.length ? <HBarChart items={cats} color={PALETTE[2] ?? PALETTE[0]} label={`Subscription spend by category in ${cur}`} total={catTotal} symbol={symbol} /> : null}</Card>
+    </div>;
+  })}</>;
+}
+
 function FinanceCashflowReports({ data, initialFilters, onSaveView }: {
   data: TrackerData;
   initialFilters?: Record<string, string>;
@@ -2644,6 +2736,7 @@ function FinanceCashflowReports({ data, initialFilters, onSaveView }: {
       <Card><div className="card-head"><div><h2 className="section-title">Savings rate</h2><p className="section-description">Not calculated from the available records.</p></div><Badge>Unavailable</Badge></div><p className="section-description">Imported transactions are not guaranteed to include all accounts or complete income and expenses. Their currency is also not recorded, so a savings percentage could be misleading.</p><div className="reports-hub-source"><strong>{transactionCount}</strong><span>bank transactions in the selected date range</span></div></Card>
     </div>
     <Card style={{ marginTop: 16 }}><div className="card-head"><div><h2 className="section-title">Monthly movement by account</h2><p className="section-description">Credits, debits, and their difference in each account’s unrecorded source currency.</p></div></div>{monthlyRows.length ? <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Month</th><th>Account</th><th>Credits</th><th>Debits</th><th>Net movement</th></tr></thead><tbody>{monthlyRows.map((row) => <tr key={`${row.accountId}:${row.key}`}><td data-label="Month">{new Date(`${row.key}-01T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</td><td data-label="Account">{row.account}</td><td data-label="Credits">{formatAmount(row.credits)}</td><td data-label="Debits">{formatAmount(row.debits)}</td><td data-label="Net movement" className="table-total">{formatAmount(row.net)}</td></tr>)}</tbody></table></div> : <EmptyState icon={<CalendarDays size={18} />} title="No monthly movement to show" description="Dated bank activity in the selected range will appear here." />}{missingDateCount > 0 && <p className="shopping-report-budget-note">{missingDateCount} imported transaction{missingDateCount === 1 ? " has" : "s have"} no valid date and are omitted when a date filter is active.</p>}</Card>
+    <FinanceInsightCharts monthlyRows={monthlyRows} summaries={summaries} />
   </>;
 }
 
@@ -2753,6 +2846,7 @@ function SubscriptionSpendingReports({ data, initialFilters, onSaveView }: {
       <Card><div className="card-head"><div><h2 className="section-title">Paid spending by category</h2><p className="section-description">Amounts are grouped by account currency; the same category in different currencies stays separate.</p></div></div>{categoryRows.length ? <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Category</th><th>Currency</th><th>Paid records</th><th>Total paid</th></tr></thead><tbody>{categoryRows.map((row) => <tr key={`${row.currency}:${row.category}`}><td data-label="Category">{row.category}</td><td data-label="Currency">{row.currency}</td><td data-label="Paid records">{row.count}</td><td data-label="Total paid" className="table-total">{formatMoney(row.total, row.currency)}</td></tr>)}</tbody></table></div> : <EmptyState icon={<ShoppingBasket size={18} />} title="No paid spending by category" description="Paid transactions with amounts and dates will appear here." />}</Card>
       <Card><div className="card-head"><div><h2 className="section-title">Monthly paid trend</h2><p className="section-description">Monthly payment totals stay separated by account and currency.</p></div></div>{monthlyRows.length ? <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Month</th><th>Account</th><th>Currency</th><th>Paid records</th><th>Total paid</th></tr></thead><tbody>{monthlyRows.map((row) => <tr key={`${row.accountId}:${row.key}`}><td data-label="Month">{new Date(`${row.key}-01T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</td><td data-label="Account">{row.account}</td><td data-label="Currency">{row.currency}</td><td data-label="Paid records">{row.count}</td><td data-label="Total paid" className="table-total">{formatMoney(row.total, row.currency)}</td></tr>)}</tbody></table></div> : <EmptyState icon={<CalendarDays size={18} />} title="No dated payments yet" description="Paid transactions within the selected range will appear here." />}</Card>
     </div>
+    <SubscriptionInsightCharts monthlyRows={monthlyRows} categoryRows={categoryRows} />
   </>;
 }
 
