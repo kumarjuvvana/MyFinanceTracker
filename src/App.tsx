@@ -4577,7 +4577,7 @@ function ReminderDetailModal({ reminder, onClose, onEdit, onSave, onDelete, onTo
     const text = [reminder.title, `${dateLabel(reminder.date)} · ${reminder.category || "General"}`, reminder.details].filter(Boolean).join("\n\n");
     void navigator.clipboard?.writeText(text).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1800); }).catch(() => undefined);
   }
-  return <Modal title="Note or reminder details" onClose={onClose}>
+  return <Modal title="Note or reminder details" wide className="reminder-detail-modal" onClose={onClose}>
     <div className={`reminder-detail state-${state.key}`}>
       <div className="reminder-detail-titlebar"><h3 className="reminder-detail-title">{reminder.title}</h3><CopyFieldButton label="title" value={reminder.title} /></div>
       <div className="reminder-detail-badges"><Badge tone={state.tone}>{state.label}</Badge><Badge>{reminder.category || "General"}</Badge><CopyFieldButton label="category" value={reminder.category || "General"} /></div>
