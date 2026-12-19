@@ -15952,27 +15952,42 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
         </tr>)}</tbody>
       </table></Card>;
     }
-    return <div className={`issues-list${view === "grid" ? " record-grid-layout" : ""}`}>{entries.map((record) => {
+    return <div className={`credential-list issues-list${view === "grid" ? " record-grid-layout" : ""}`}>{entries.map((record) => {
       const resolved = isClosedStatus(record.status);
       const overdue = Boolean(record.dueDate && record.dueDate < today() && !resolved);
-      return <Card className="issue-card" key={record.id}>
-        <div className="issue-card-head">
-          <div className="issue-card-title"><div className="issue-badges"><Badge>{record.area === "Other" ? record.customArea : record.area}</Badge><Badge tone={record.kind === "Repair" || record.kind === "Maintenance" ? "blue" : "neutral"}>{record.kind}</Badge><Badge tone={record.priority === "Urgent" || record.priority === "High" ? "amber" : "neutral"}>{record.priority} priority</Badge></div><h2>{record.title}</h2></div>
-          <div className="table-actions"><button className="icon-button" aria-label={`Edit ${record.title}`} onClick={() => setEditor(record)}><Pencil size={13} /></button><button className="icon-button" aria-label={`Copy ${record.title}`} onClick={() => { const { id, ...copy } = record; void id; onSave(copy); }}><Copy size={13} /></button><button className="icon-button" aria-label={`Archive ${record.title}`} onClick={() => deleteRecord(record)}><Archive size={13} /></button></div>
+      const areaName = record.area === "Other" ? record.customArea : record.area;
+      const cost = [record.estimatedCost !== null ? `Estimate ${formatCurrency(record.estimatedCost)}` : "", record.actualCost !== null ? `Actual ${formatCurrency(record.actualCost)}` : ""].filter(Boolean).join(" · ");
+      return <details className={`credential-card compact-details issue-detail-card${overdue ? " is-overdue" : ""}${resolved ? " is-resolved" : ""}`} key={record.id}>
+        <summary className="credential-card-head compact-summary">
+          <div className="credential-card-title">
+            <div className="credential-icon">{resolved ? <CheckCircle2 size={17} /> : <Wrench size={17} />}</div>
+            <div><h2>{record.title}</h2><p>{[areaName, record.kind].filter(Boolean).join(" · ")}</p></div>
+          </div>
+          <div className="issue-summary-side">
+            <Badge tone={resolved ? "green" : overdue ? "amber" : "neutral"}>{overdue ? "Overdue" : record.status}</Badge>
+            <div className="personal-record-actions">
+              <button type="button" className="icon-button" aria-label={`Edit ${record.title}`} onClick={(event) => { event.preventDefault(); setEditor(record); }}><Pencil size={14} /></button>
+              <button type="button" className="icon-button" aria-label={`Copy ${record.title}`} title="Create a separately editable copy" onClick={(event) => { event.preventDefault(); const { id, ...copy } = record; void id; onSave(copy); }}><Copy size={14} /></button>
+              <button type="button" className="icon-button" aria-label={`Archive ${record.title}`} onClick={(event) => { event.preventDefault(); deleteRecord(record); }}><Archive size={14} /></button>
+            </div>
+          </div>
+        </summary>
+        <div className="compact-details-body">
+          <div className="personal-record-details">
+            <div><span>Status</span><Select aria-label={`Status for ${record.title}`} value={record.status} onChange={(event) => onSave({ ...record, status: event.target.value as IssueStatus }, record.id)}>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></div>
+            <div><span>Priority</span><strong>{record.priority}</strong></div>
+            <div><span>Reported</span><strong>{dateLabel(record.dateReported)}</strong></div>
+            <div><span>{overdue ? "Overdue since" : "Due"}</span><strong className={overdue ? "issue-overdue" : ""}>{record.dueDate ? dateLabel(record.dueDate) : "—"}</strong></div>
+            {record.assetName && <div><span>Asset</span><strong>{record.assetName}</strong></div>}
+            {record.location && <div><span>Location</span><strong>{record.location}</strong></div>}
+            {record.assignedTo && <div><span>Assigned to</span><strong>{record.assignedTo}</strong></div>}
+            {record.provider && <div><span>Provider</span><strong>{record.provider}</strong></div>}
+            {cost && <div><span>Cost</span><strong>{cost}</strong></div>}
+          </div>
+          {record.description && <p className="personal-record-notes"><strong>Details:</strong> <LinkifiedText>{record.description}</LinkifiedText></p>}
+          {record.updates && <p className="personal-record-notes"><strong>Updates:</strong> <LinkifiedText>{record.updates}</LinkifiedText></p>}
         </div>
-        <div className="issue-card-meta">
-          <span>Reported {dateLabel(record.dateReported)}</span>
-          {record.dueDate && <span className={overdue ? "issue-overdue" : ""}>{overdue ? "Overdue · " : "Due · "}{dateLabel(record.dueDate)}</span>}
-          {record.assetName && <span>{record.assetName}</span>}
-          {record.location && <span>{record.location}</span>}
-        </div>
-        <div className="issue-card-controls"><Select aria-label={`Status for ${record.title}`} value={record.status} onChange={(event) => onSave({ ...record, status: event.target.value as IssueStatus }, record.id)}>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select>
-          {(record.assignedTo || record.provider) && <span>{[record.assignedTo ? `Assigned: ${record.assignedTo}` : "", record.provider ? `Provider: ${record.provider}` : ""].filter(Boolean).join(" · ")}</span>}
-          {(record.estimatedCost !== null || record.actualCost !== null) && <span>{record.estimatedCost !== null ? `Estimate ${formatCurrency(record.estimatedCost)}` : ""}{record.estimatedCost !== null && record.actualCost !== null ? " · " : ""}{record.actualCost !== null ? `Actual ${formatCurrency(record.actualCost)}` : ""}</span>}
-        </div>
-        {record.description && <p><strong>Details:</strong> <LinkifiedText>{record.description}</LinkifiedText></p>}
-        {record.updates && <p><strong>Updates:</strong> <LinkifiedText>{record.updates}</LinkifiedText></p>}
-      </Card>;
+      </details>;
     })}</div>;
   }
 

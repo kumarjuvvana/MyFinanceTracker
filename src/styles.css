@@ -4762,3 +4762,26 @@ button.fleet-bar-row:disabled{cursor:default}
 .va-cover-pct{margin-left:8px;color:var(--va-muted)}
 @media(max-width:640px){.va-insight{grid-template-columns:minmax(0,1fr)}.va-stack-list li{grid-template-columns:minmax(0,1fr) auto}.va-stack-bar{grid-column:1/-1;grid-row:2}}
 @media print{.va-tabs{display:none}.va-card{break-inside:avoid;box-shadow:none}}
+
+/* Issues & maintenance: Bank accounts-style expandable cards */
+.issue-detail-card{border-left:4px solid var(--user-accent,#4a8b5a);transition:box-shadow .15s ease,transform .15s ease}
+.issue-detail-card:hover{box-shadow:0 8px 22px rgb(31 42 33 / 10%);transform:translateY(-1px)}
+.issue-detail-card.is-overdue{border-left-color:#d9822b}
+.issue-detail-card.is-resolved{border-left-color:#5b9a62}
+.issue-detail-card.is-resolved .credential-card-title h2{opacity:.75}
+.issue-detail-card .credential-card-title{min-width:0;flex:1}
+.issue-detail-card .credential-card-title h2{font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.issue-detail-card .credential-card-title p{margin:2px 0 0;font-size:12px}
+.issue-detail-card .compact-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.issue-summary-side{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+.issue-detail-card .personal-record-details{margin-top:12px;gap:8px}
+.issue-detail-card .personal-record-details>div{padding:9px 10px}
+.issue-detail-card .personal-record-details span{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#7a847b}
+.issue-detail-card .personal-record-details strong{font-size:13px}
+.issue-detail-card .personal-record-details select.field{height:30px;font-size:12px}
+.issue-detail-card .personal-record-notes{font-size:12.5px;margin:10px 0 0}
+.app-shell.dark .issue-detail-card:hover{box-shadow:0 8px 22px rgb(0 0 0 / 35%)}
+.app-shell.dark .issue-detail-card .personal-record-details span{color:#aebbab}
+.app-shell.dark .issue-detail-card .personal-record-details strong,.app-shell.dark .issue-detail-card .credential-card-title h2{color:#eef4ee}
+.app-shell.dark .issue-detail-card .credential-card-title p,.app-shell.dark .issue-detail-card .personal-record-notes{color:#c3cfc0}
+.app-shell.dark .issue-detail-card .personal-record-details>div{border-color:#3a443b;background:#1f2822}
