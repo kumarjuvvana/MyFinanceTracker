@@ -1,0 +1,119 @@
+TOTAL LINES 22195
+MATCHES 89
+44: import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DARK_THEMES, DEFAULT_TRACKER_PREFERENCES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE_TYPES, EDUCATION_LEVELS, EXER
+865: const reminders = (data.reminders ?? []).filter((reminder) => !reminder.completed && reminder.date <= dateAfterDays(7)).sort((a, b) => a.date.localeCompare(b.date));
+1003: {widgets.includes("reminders") && <Card className="dashboard-reminders"><div className="card-head"><div><h2 className="section-title">Notes & reminders</h2><p className="section-description">Due now o
+1009: <div className="dashboard-module-grid">{DASHBOARD_WIDGET_OPTIONS.filter((option): option is typeof option & { id: Exclude<DashboardWidget, "shopping" | "reminders" | "personalDocuments" | "subscriptio
+1038: const upcoming = records.filter((entry) => entry.reminder && entry.date >= today() && entry.date <= throughDate)
+1047: return <div className="reminder-row" key={entry.id}><CalendarDays size={15} /><div className="recent-info"><div className="recent-name">{entry.title}</div><div className="recent-meta">{[categoryNames.
+1164: const [reminderFilter, setReminderFilter] = useState<"all" | "reminders" | "no-reminders">(() => savedScreenSetting(savedView, "reminderFilter", "all", ["all", "reminders", "no-reminders"]));
+1299: Number(reminderFilter !== "all") + Number(Boolean(dateFrom)) + Number(Boolean(dateTo)) +
+1304: .filter((entry) => reminderFilter === "all" || (reminderFilter === "reminders" ? entry.reminder : !entry.reminder))
+1347: setReminderFilter("all");
+1368: return <Card className="important-date-card" key={entry.id}><div className="important-date-card-main"><div className="important-date-card-title"><strong>{entry.title}</strong><span>{[categoryNames.get
+1390: <Field label="Reminder"><Select aria-label="Filter important dates by reminder" value={reminderFilter} onChange={(event) => setReminderFilter(event.target.value as typeof reminderFilter)}><option valu
+1394: <RecordViewToggle value={recordLayout} onChange={setRecordLayout} label="Important dates" screen="important-dates" settings={{ search, sortOrder, groupBy, dateFilterCategory, dateFilterFeeling, remind
+4559: <Badge className="reminder-category-badge">{reminder.category || "General"}</Badge>
+4560: <Badge className="reminder-status-badge" tone={state.tone}>{state.label}</Badge>
+4577: const text = [reminder.title, `${dateLabel(reminder.date)} · ${reminder.category || "General"}`, reminder.details].filter(Boolean).join("\n\n");
+4583: <div className="reminder-detail-badges"><Badge tone={state.tone}>{state.label}</Badge><Badge>{reminder.category || "General"}</Badge><CopyFieldButton label="category" value={reminder.category || "Gene
+4634: <Field className="full" label="Category"><div className="reminder-category-grid" role="group" aria-label="Choose reminder category">{categories.map((entry) => <button key={entry} type="button" classNa
+4657: const [statusFilter, setStatusFilter] = useState(() => savedView.statusFilter ?? "All reminders");
+4670: if (!title.trim() || !date || !category.trim()) { setError("Enter a reminder title, date, and category."); return; }
+4674: const categories = [...new Set([...REMINDER_CATEGORIES, ...savedCategories, ...reminders.map((reminder) => reminder.category?.trim() || "General")])]
+4678: .filter((reminder) => categoryFilter === "All categories" || (reminder.category || "General") === categoryFilter)
+4679: .filter((reminder) => statusFilter === "All reminders" || (statusFilter === "Completed" ? reminder.completed : !reminder.completed))
+4680: .filter((reminder) => !dateFrom || reminder.date >= dateFrom)
+4681: .filter((reminder) => !dateTo || reminder.date <= dateTo)
+4682: .filter((reminder) => [reminder.title, reminder.category || "General", reminder.details, reminder.date, reminder.completed ? "completed done" : "pending upcoming"]
+4693: const activeFilterCount = Number(statusFilter !== "All reminders") + Number(categoryFilter !== "All categories") +
+4698: const categoryName = reminder.category?.trim() || "General";
+4701: : groupBy === "status" ? reminder.completed ? "completed" : "pending" : "__all";
+4704: : groupBy === "status" ? reminder.completed ? "Completed" : "Pending" : "All reminders";
+4721: setStatusFilter("All reminders");
+4735: <td data-label="Category">{reminder.category || "General"}</td>
+4758: <Field className="full" label="Category"><div className="reminder-category-grid" role="group" aria-label="Choose reminder category">{categories.map((entry) => <button key={entry} type="button" classNa
+4764: <div className="toolbar filter-toolbar reminder-filter-toolbar">
+4765: <div className="search-wrap"><Search size={15} /><Input aria-label="Search reminders" placeholder="Search title, category, date, details..." value={search} onChange={(event) => { setSearch(event.targe
+4767: <Field label="Status"><Select aria-label="Filter reminders by status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(0); }}><option>All reminders</option><opt
+4768: <Field label="Category"><Select aria-label="Filter reminders by category" value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(0); }}><option>All categories</op
+4769: <Field className="shopping-group-control" label="Group by"><Select aria-label="Group reminders" value={groupBy} onChange={(event) => { setGroupBy(event.target.value as typeof groupBy); setAllGroupsExp
+4772: <Field label="Sort by"><Select aria-label="Sort reminders" value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)}><option value="date-ascending">Due date (earlies
+4773: <Field label="From date"><DateInput aria-label="Filter reminders from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field>
+4774: <Field label="To date"><DateInput aria-label="Filter reminders to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
+4776: <RecordViewToggle value={recordLayout} onChange={setRecordLayout} label="Reminders" screen="reminders" settings={{ search, categoryFilter, statusFilter, sortOrder, groupBy, dateFrom, dateTo, pageSize:
+4778: {(search || activeFilterCount > 0) && <Button type="button" size="sm" variant="outline" className="reminder-clear-button" title="Clear search, filters & sorting" aria-label="Clear search, filters and 
+4784: </> : <div className="reminder-page-list"><Card><EmptyState icon={<Bell size={18} />} title={reminders.length ? "No matching reminders" : "No notes or reminders yet"} description={reminders.length ? "
+4789: { label: "Category", value: keyDataReminder.category || "General" }, { label: "Status", value: reminderState(keyDataReminder).label },
+4796: function MasterData({ stores, products, reminders, reminderCategories, onAddStore, onSaveStore, onDeleteStore, onAddProduct, onSaveProduct, onDeleteProduct, onAddReminderCategory, onRenameReminderCate
+4799: const reminderCategorySavedView = useSavedScreenView("master-reminder-categories");
+4807: const [reminderCategoryName, setReminderCategoryName] = useState("");
+4817: categories: savedViewMode(reminderCategorySavedView),
+4822: categories: savedPageSize(reminderCategorySavedView),
+4836: const visibleReminderCategories = reminderCategories.filter((entry) => entry.toLocaleLowerCase().includes(query))
+4838: ? reminders.filter((reminder) => (reminder.category || "General").toLocaleLowerCase() === b.toLocaleLowerCase()).length -
+4839: reminders.filter((reminder) => (reminder.category || "General").toLocaleLowerCase() === a.toLocaleLowerCase()).length || a.localeCompare(b)
+4856: const saved = tab === "products" ? productSavedView : tab === "stores" ? storeSavedView : reminderCategorySavedView;
+4881: setReminderCategoryName("");
+4921: function addReminderCategory(event: FormEvent) {
+4923: const name = reminderCategoryName.trim();
+4924: if (!name) { setError("Enter a reminder category name."); return; }
+4927: setError("That reminder category already exists.");
+4930: onAddReminderCategory(name);
+4931: setReminderCategoryName("");
+4941: <Button variant={activeTab === "categories" ? "primary" : "outline"} aria-pressed={activeTab === "categories"} onClick={() => selectMasterTab("categories")}><Bell size={14} />Reminder categories<Badge
+4944: {activeTab !== "editor" && <div className="toolbar filter-toolbar shopping-filter-toolbar master-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label={`Search master ${ac
+4948: {activeTab === "categories" && <Field label="Sort by"><Select aria-label="Sort reminder categories" value={masterSort} onChange={(event) => setMasterSort(event.target.value)}><option value="name">Name
+4949: </FilterDrawer><RecordViewToggle value={activeMasterView} onChange={(nextView) => { setMasterViews((current) => ({ ...current, [masterListTab]: nextView })); setMasterPage(0); }} label={activeTab === 
+4966: <div className="card-head"><div><h2 className="section-title">Reminder categories</h2><p className="section-description">Create reusable groups for Notes & reminders</p></div><Button onClick={() => op
+4968: ? <div className="master-table-scroll"><table className="data-table mobile-card-table"><thead><tr><th>Category</th><th>Reminders</th><th><span className="sr-only">Actions</span></th></tr></thead><tbod
+4969: : <div className={`master-entry-list ${activeMasterView === "grid" ? "master-record-grid" : ""}`}>{visibleReminderCategoriesPage.map((entry) => { const uses = reminders.filter((reminder) => (reminder.
+4974: <div className="card-head"><div><h2 className="section-title">{editorKind === "product" ? editingProduct ? "Edit product" : "Add product" : editorKind === "store" ? editingStore ? "Edit store" : "Add 
+4975: {!editorKind ? <div className="master-editor-choices"><Button variant="outline" onClick={() => openEditor("product")}><ShoppingBasket size={14} />Product</Button><Button variant="outline" onClick={() 
+4985: </form> : <form className="form-grid master-form" onSubmit={addReminderCategory}>
+4986: <Field className="full" label="New category"><Input autoFocus required maxLength={80} placeholder="e.g. Travel, Family" value={reminderCategoryName} onChange={(event) => setReminderCategoryName(event.
+10877: <div className="card-head"><div><h2 className="section-title">{selectedEntry.name}'s notes</h2><p className="section-description">Save details, reminders, or other information specific to this student
+17178: <Field label="Remind me"><Select value={reminderDays} onChange={(event) => setReminderDays(Number(event.target.value))}><option value={0}>On the due date</option><option value={7}>7 days before</optio
+20874: reminders: (previous.reminders ?? []).filter((entry) => entry.id !== id),
+20893: function addReminderCategory(category: string) {
+20894: update((previous) => ({ ...previous, reminderCategories: [...(previous.reminderCategories ?? []), category] }));
+20896: function renameReminderCategory(oldCategory: string, newCategory: string) {
+20897: if (!newCategory || newCategory.length > 80 || REMINDER_CATEGORIES.some((entry) => entry.toLocaleLowerCase() === newCategory.toLocaleLowerCase()) ||
+20898: data?.reminderCategories?.some((entry) => entry.toLocaleLowerCase() === newCategory.toLocaleLowerCase() && entry !== oldCategory)) {
+20904: reminderCategories: (previous.reminderCategories ?? []).map((entry) => entry === oldCategory ? newCategory : entry),
+20906: (reminder.category || "General").toLocaleLowerCase() === oldCategory.toLocaleLowerCase()
+20907: ? { ...reminder, category: newCategory }
+20911: function deleteReminderCategory(category: string) {
+20913: ...withArchivedRecord(previous, `Reminder category: ${category}`, { reminderCategories: [category] }),
+20914: reminderCategories: (previous.reminderCategories ?? []).filter((entry) => entry !== category),
+21668: void addReminderCategory;
+21669: void renameReminderCategory;
+21670: void deleteReminderCategory;
+FIRST "Notes & reminders" LINE 136
+
+> daily-shopping-tracker@1.0.0 build
+> tsc -b && vite build
+
+[36mvite v6.4.5 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 1995 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                                    [39m[1m[2m    0.86 kB[22m[1m[22m[2m │ gzip:   0.45 kB[22m
+[2mdist/[22m[2massets/[22m[32mpdf.worker.min-yatZIOMy.mjs            [39m[1m[2m1,375.84 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[35mindex-v92ynJ70.css                     [39m[1m[2m  447.19 kB[22m[1m[22m[2m │ gzip:  71.29 kB[22m
+[2mdist/[22m[2massets/[22m[36mpdf.worker.min-ocdtAcA3.js             [39m[1m[2m    0.07 kB[22m[1m[22m[2m │ gzip:   0.09 kB[22m
+[2mdist/[22m[2massets/[22m[36m_commonjs-dynamic-modules-TDtrdbi3.js  [39m[1m[2m    0.24 kB[22m[1m[22m[2m │ gzip:   0.19 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-BaNy0IQc.js                      [39m[1m[2m   15.73 kB[22m[1m[22m[2m │ gzip:   6.79 kB[22m
+[2mdist/[22m[2massets/[22m[36mpurify.es-BKvm9NlY.js                  [39m[1m[2m   31.55 kB[22m[1m[22m[2m │ gzip:  12.23 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-Cw5hkCrD.js                      [39m[1m[2m  310.90 kB[22m[1m[22m[2m │ gzip:  99.63 kB[22m
+[2mdist/[22m[2massets/[22m[36mpdf-CcZYcL52.js                        [39m[1m[2m  365.12 kB[22m[1m[22m[2m │ gzip: 107.61 kB[22m
+[2mdist/[22m[2massets/[22m[36mxlsx-D9UGuzH6.js                       [39m[1m[33m  500.05 kB[39m[22m[2m │ gzip: 163.12 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-CtXUuY5y.js                      [39m[1m[33m1,872.89 kB[39m[22m[2m │ gzip: 460.92 kB[22m
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 10.50s[39m
+BUILD_OK
