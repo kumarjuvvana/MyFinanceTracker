@@ -4442,3 +4442,16 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .modal.reminder-edit-modal input,.app-shell.dark .modal.reminder-edit-modal textarea,.app-shell.dark .modal.reminder-edit-modal select{background:#19251d;color:#eef4ee;border-color:#405345;color-scheme:dark}
 .app-shell.dark .modal.reminder-edit-modal .category-choice,.app-shell.dark .reminder-form-card .category-choice{background:#19251d;color:#c8d5c5;border-color:#405345}
 .app-shell.dark .modal.reminder-edit-modal .category-choice.selected,.app-shell.dark .reminder-form-card .category-choice.selected{background:var(--user-accent-soft);color:#eef4ee;border-color:var(--user-accent)}
+
+/* Reminders table: give Title room so rows stay short */
+.table-card:has(.reminder-table-row) .data-table{table-layout:fixed;width:100%}
+.reminder-table-row .reminder-title-button{overflow-wrap:break-word;word-break:normal;line-height:1.35}
+.table-card:has(.reminder-table-row) .data-table th:nth-child(1){width:112px}
+.table-card:has(.reminder-table-row) .data-table th:nth-child(2){width:28%}
+.table-card:has(.reminder-table-row) .data-table th:nth-child(3){width:90px}
+.table-card:has(.reminder-table-row) .data-table th:nth-child(4){width:92px}
+.table-card:has(.reminder-table-row) .data-table th:nth-child(6){width:196px}
+.reminder-table-row td:nth-child(2) strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13px}
+.reminder-table-row .reminder-preview{-webkit-line-clamp:2}
+.reminder-table-row .table-actions{flex-wrap:nowrap;gap:0}
+@media(max-width:760px){.table-card:has(.reminder-table-row) .data-table{table-layout:auto}}
