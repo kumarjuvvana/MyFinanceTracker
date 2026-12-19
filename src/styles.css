@@ -4388,3 +4388,57 @@ button.fleet-bar-row:disabled{cursor:default}
 .bank-an-cell-fill{fill:var(--an-credit)}
 .bank-an-cell-text{fill:currentColor;font-size:10px;font-weight:600}
 .bank-an-cell-text.is-light{fill:#fff}
+
+/* ===== Notes & reminders: same compact, clear, dark-ready design as AI Tools ===== */
+.reminder-filter-toolbar{align-items:center;flex-wrap:wrap;gap:8px 12px}
+.reminder-filter-toolbar>.search-wrap{flex:1 1 220px;min-width:180px;max-width:360px}
+.reminder-filter-toolbar>.shopping-quick-filters{display:flex;align-items:center;flex:0 1 auto;flex-wrap:wrap;gap:8px 14px;order:0}
+.reminder-filter-toolbar .field-wrap{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0}
+.reminder-filter-toolbar .field-label{margin:0;white-space:nowrap;font-size:11px;font-weight:700}
+.reminder-filter-toolbar .shopping-group-control{display:inline-flex;flex:none;width:auto}
+.reminder-filter-toolbar .shopping-group-control>.field{width:auto}
+.reminder-filter-toolbar select.field{height:32px;min-width:0;padding-top:0;padding-bottom:0}
+.reminder-filter-toolbar>.badge{margin:0;align-self:center}
+.reminder-filter-toolbar>.filter-drawer-trigger,.reminder-filter-toolbar>.reminder-clear-button{align-self:center}
+.reminder-tabs{gap:6px}
+.reminder-tabs .button{min-height:34px;font-size:12px}
+
+/* clearer grid / list / table text */
+.reminder-card .recent-name,.reminder-title-button{font-size:14px;font-weight:700;color:#2b352c}
+.reminder-card .recent-meta{font-size:12px;color:#4d584e}
+.reminder-preview{font-size:12.5px;color:#4d584e;line-height:1.55}
+.reminder-link-chip{font-size:11px}
+.reminder-table-row td{font-size:13px;color:#38423a;padding:8px 10px;vertical-align:middle}
+.reminder-table-row td small{font-size:11.5px}
+.reminder-table-row .reminder-preview{max-width:none}
+.reminder-page-list.reminder-grid-layout{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.table-card:has(.reminder-table-row){overflow-x:visible}
+.table-card:has(.reminder-table-row) .data-table{min-width:0}
+.table-card:has(.reminder-table-row) .data-table th{padding:0 10px;height:34px;font-size:11px;color:#59635a}
+
+/* wide horizontal add / edit popup */
+.modal.reminder-edit-modal{width:min(96vw,940px)}
+.modal.reminder-edit-modal>form>.form-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 14px;align-items:start}
+.modal.reminder-edit-modal>form>.form-grid>.full{grid-column:1/-1}
+.modal.reminder-edit-modal>form>.form-grid>.field-wrap:nth-child(3){grid-column:span 3}
+.modal.reminder-edit-modal .field-label{font-size:12px;font-weight:700}
+.modal.reminder-edit-modal textarea.field{min-height:130px}
+@media(max-width:720px){.modal.reminder-edit-modal>form>.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.modal.reminder-edit-modal>form>.form-grid>.field-wrap:nth-child(3){grid-column:1/-1}}
+@media(max-width:480px){.modal.reminder-edit-modal>form>.form-grid{grid-template-columns:1fr}}
+
+/* dark mode */
+.app-shell.dark .reminder-card .recent-name,.app-shell.dark .reminder-title-button{color:#eef4ee}
+.app-shell.dark .reminder-card .recent-meta,.app-shell.dark .reminder-preview{color:#c3cfc0}
+.app-shell.dark .reminder-table-row td{color:#e4eae1}
+.app-shell.dark .table-card:has(.reminder-table-row) .data-table th{color:#c3cfc0;background:#2a332b}
+.app-shell.dark .reminder-title-button:hover,.app-shell.dark .reminder-preview a,.app-shell.dark .reminder-details a,.app-shell.dark .reminder-detail-body a,.app-shell.dark .reminder-link-chip,.app-shell.dark .reminder-detail-links a{color:#9fdc9a}
+.app-shell.dark .reminder-link-chip{background:#ffffff12}
+.app-shell.dark .reminder-details,.app-shell.dark .reminder-link-preview{color:#e4eae1}
+.app-shell.dark .reminder-detail-facts dt,.app-shell.dark .reminder-link-more,.app-shell.dark .reminder-shortcut-hint{color:#b3bfb0}
+.app-shell.dark .reminder-detail-facts dd,.app-shell.dark .reminder-detail-title,.app-shell.dark .reminder-detail-body{color:#eef4ee}
+.app-shell.dark .reminder-relative.state-done{color:#b3bfb0}
+.app-shell.dark .reminder-filter-toolbar .field-label,.app-shell.dark .modal.reminder-edit-modal .field-label{color:#d3dfd0}
+.app-shell.dark .modal.reminder-edit-modal,.app-shell.dark .modal.reminder-edit-modal .modal-head h2{color:#eef4ee}
+.app-shell.dark .modal.reminder-edit-modal input,.app-shell.dark .modal.reminder-edit-modal textarea,.app-shell.dark .modal.reminder-edit-modal select{background:#19251d;color:#eef4ee;border-color:#405345;color-scheme:dark}
+.app-shell.dark .modal.reminder-edit-modal .category-choice,.app-shell.dark .reminder-form-card .category-choice{background:#19251d;color:#c8d5c5;border-color:#405345}
+.app-shell.dark .modal.reminder-edit-modal .category-choice.selected,.app-shell.dark .reminder-form-card .category-choice.selected{background:var(--user-accent-soft);color:#eef4ee;border-color:var(--user-accent)}
