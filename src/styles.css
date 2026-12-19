@@ -4455,3 +4455,16 @@ button.fleet-bar-row:disabled{cursor:default}
 .reminder-table-row .reminder-preview{-webkit-line-clamp:2}
 .reminder-table-row .table-actions{flex-wrap:nowrap;gap:0}
 @media(max-width:760px){.table-card:has(.reminder-table-row) .data-table{table-layout:auto}}
+
+/* Reminders toolbar: one compact row */
+.reminder-filter-toolbar{gap:6px 8px}
+.reminder-filter-toolbar>.search-wrap{flex:1 1 150px;min-width:120px;max-width:300px}
+.reminder-filter-toolbar>.shopping-quick-filters{flex-wrap:nowrap;gap:6px 10px}
+.reminder-filter-toolbar select.field{height:30px;font-size:12px;padding-left:8px;padding-right:22px;width:auto;min-width:96px;max-width:150px}
+.reminder-filter-toolbar .field-label{font-size:10.5px}
+.reminder-filter-toolbar .button,.reminder-filter-toolbar .document-view-switch .button{min-height:30px;height:30px;padding:0 9px;font-size:11.5px;gap:5px;white-space:nowrap}
+.reminder-filter-toolbar .document-view-switch{display:inline-flex;flex-wrap:nowrap;align-items:center;gap:4px;margin:0;width:auto}
+.reminder-filter-toolbar .filter-drawer-trigger{height:30px;padding:0 10px;font-size:11.5px}
+.reminder-filter-toolbar>.badge{font-size:10.5px;padding:4px 8px;white-space:nowrap}
+@media(min-width:1180px){.reminder-filter-toolbar{flex-wrap:nowrap}.reminder-filter-toolbar>.shopping-quick-filters{flex:0 0 auto;order:0}}
+@media(max-width:1179px){.reminder-filter-toolbar>.shopping-quick-filters{flex:1 1 100%;order:2}.reminder-filter-toolbar>.search-wrap{max-width:none}}
