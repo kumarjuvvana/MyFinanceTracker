@@ -4881,3 +4881,59 @@ button.fleet-bar-row:disabled{cursor:default}
 .reports-hub-page .badge{font-size:11px;font-weight:600}
 .reports-hub-page .report-pagination,.reports-hub-page .compact-report-pagination{font-size:12px}
 @media(max-width:700px){.reports-hub-page .report-filter-toolbar{padding:12px}.reports-hub-page .reports-hub-grid,.reports-hub-page .reports-hub-foot-grid{grid-template-columns:1fr}}
+
+/* ===== Reports: one main title; sub-report headings become a compact inline section line ===== */
+.reports-hub-page>.page-head:not(:first-child){margin:4px 0 -4px;align-items:center}
+.reports-hub-page>.page-head:not(:first-child)>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+.reports-hub-page>.page-head:not(:first-child) .eyebrow{order:2;margin:0;font-size:10px;letter-spacing:1.4px;opacity:.85}
+.reports-hub-page>.page-head:not(:first-child) .page-title{order:1;margin:0;font:700 20px Manrope,sans-serif;letter-spacing:-.2px}
+.reports-hub-page>.page-head:not(:first-child) .page-subtitle{display:none}
+.reports-hub-page>.page-head:first-child{margin-bottom:4px}
+
+/* ===== Modern charts (reports) ===== */
+.reports-hub-page .asset-analytics-line{stroke:var(--an-credit);stroke-width:2.75;filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--an-credit) 35%,transparent))}
+.reports-hub-page .asset-analytics-area{fill:color-mix(in srgb,var(--an-credit) 16%,transparent)}
+.reports-hub-page .asset-analytics-point{fill:var(--an-credit);stroke:var(--surface,#fff);stroke-width:2;r:3}
+.app-shell.dark .reports-hub-page .asset-analytics-point{stroke:#1a2230}
+.reports-hub-page .asset-analytics-gridline{stroke:var(--an-grid);stroke-dasharray:2 6;stroke-linecap:round}
+.reports-hub-page .asset-analytics-axis-label{fill:var(--an-ink2);font:500 11px Manrope,"DM Sans",sans-serif}
+.reports-hub-page .asset-analytics-bar{fill:var(--an-credit);opacity:.85;rx:5px;transition:opacity .15s ease}
+.reports-hub-page .asset-analytics-interactive-point:hover .asset-analytics-point,.reports-hub-page .asset-analytics-interactive-point:focus-visible .asset-analytics-point{r:6}
+.reports-hub-page .asset-analytics-tooltip{border-radius:12px;padding:10px 12px;box-shadow:0 10px 28px rgb(15 23 42 / 22%);border-color:var(--an-credit)}
+.reports-hub-page .asset-analytics-tooltip>strong{color:var(--an-credit);font-size:13px}
+.reports-hub-page .asset-analytics-chart-wrap{padding:4px 2px}
+/* bar charts */
+.reports-hub-page .report-bars{border-bottom:1px solid var(--an-grid);gap:12px;background:repeating-linear-gradient(to top,transparent 0,transparent 48px,var(--an-grid) 48px,var(--an-grid) 49px)}
+.reports-hub-page .report-bar{width:min(38px,70%);border-radius:9px 9px 3px 3px;background:linear-gradient(180deg,var(--an-credit),color-mix(in srgb,var(--an-credit) 55%,transparent));box-shadow:0 4px 10px color-mix(in srgb,var(--an-credit) 25%,transparent);transition:filter .15s ease,transform .15s ease;transform-origin:bottom}
+.reports-hub-page .report-bar-item:hover .report-bar{filter:brightness(1.12);transform:scaleX(1.06)}
+.reports-hub-page .report-bar-value{font-size:11px;font-weight:700;color:inherit;font-variant-numeric:tabular-nums}
+.reports-hub-page .report-bar-label{font-size:11px;color:var(--an-ink2);font-weight:600}
+/* allocation bars */
+.reports-hub-page .investment-allocation-list{gap:16px}
+.reports-hub-page .investment-allocation-label{font-size:13px;color:inherit}
+.reports-hub-page .investment-allocation-label>strong{font-size:13px;font-variant-numeric:tabular-nums;color:inherit}
+.reports-hub-page .investment-allocation-track{height:12px;border-radius:999px;background:color-mix(in srgb,var(--an-credit) 10%,var(--an-grid))}
+.reports-hub-page .investment-allocation-track>span{border-radius:999px;background:linear-gradient(90deg,var(--an-credit),color-mix(in srgb,var(--an-credit) 60%,#7c4dff));box-shadow:0 2px 8px color-mix(in srgb,var(--an-credit) 30%,transparent)}
+.reports-hub-page .investment-allocation-item:nth-child(5n+2) .investment-allocation-track>span{background:linear-gradient(90deg,#f47230,#f5a15f)}
+.reports-hub-page .investment-allocation-item:nth-child(5n+3) .investment-allocation-track>span{background:linear-gradient(90deg,#2f9e5b,#6fd197)}
+.reports-hub-page .investment-allocation-item:nth-child(5n+4) .investment-allocation-track>span{background:linear-gradient(90deg,#8a5cf6,#b79bf9)}
+.reports-hub-page .investment-allocation-item:nth-child(5n+5) .investment-allocation-track>span{background:linear-gradient(90deg,#e0488a,#f08db8)}
+
+/* ===== Assets & portfolio report charts: modern bars, donut and history ===== */
+.reports-hub-page .asset-intel-donut{width:150px;height:150px;filter:drop-shadow(0 6px 14px rgb(15 23 42 / 14%))}
+.reports-hub-page .asset-intel-donut:after{inset:30px;background:#fff;border:0;box-shadow:inset 0 0 0 1px var(--an-grid)}
+.app-shell.dark .reports-hub-page .asset-intel-donut:after{background:#1a2230;box-shadow:inset 0 0 0 1px #2c3a52}
+.reports-hub-page .asset-intel-donut>span{font:700 14px Manrope,sans-serif;color:inherit}
+.reports-hub-page .asset-intel-bar{height:12px;border-radius:999px}
+.reports-hub-page .asset-intel-bar-assets{background:linear-gradient(90deg,#2f9e5b,#6fd197)}
+.reports-hub-page .asset-intel-bar-liabilities{background:linear-gradient(90deg,#f47230,#f5a15f)}
+.reports-hub-page .asset-intel-quality-bars>div{font-size:13px}
+.reports-hub-page .asset-intel-quality-bars>div>span{color:var(--an-ink2)}
+.reports-hub-page .asset-intel-quality-bars>div>div,.reports-hub-page .asset-intel-category-bars>div>div{height:12px;border-radius:999px;background:color-mix(in srgb,var(--an-credit) 10%,var(--an-grid))}
+.reports-hub-page .asset-intel-quality-bars i,.reports-hub-page .asset-intel-category-bars i{border-radius:999px;box-shadow:0 2px 8px rgb(15 23 42 / 12%)}
+.reports-hub-page .asset-intel-quality-bars i.fresh{background:linear-gradient(90deg,#2f9e5b,#6fd197)}
+.reports-hub-page .asset-intel-quality-bars i.stale{background:linear-gradient(90deg,#f47230,#f5a15f)}
+.reports-hub-page .asset-intel-quality-bars i.missing{background:linear-gradient(90deg,#8190a5,#b3bdcb)}
+.reports-hub-page .asset-intel-category-bars>div{font-size:13px;gap:14px}
+.reports-hub-page .asset-intel-category-bars i{background:linear-gradient(90deg,var(--an-credit),color-mix(in srgb,var(--an-credit) 55%,#8a5cf6))}
+.reports-hub-page .asset-intel-history-chart{margin:12px 0 18px}
