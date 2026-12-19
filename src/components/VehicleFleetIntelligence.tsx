@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, Field, Input, Select } from "./ui";
 import { VehicleMarketValuePanel } from "./VehicleMarketValuePanel";
+import { VehicleAnalyticsViews } from "./VehicleAnalyticsViews";
 import {
   VEHICLE_PROFILE_TABLES,
   type VehicleProfileData,
@@ -415,6 +416,14 @@ export function VehicleFleetIntelligence({ data, onOpenTable, onSaveMarketValue 
       onSave={onSaveMarketValue}
     />
     <p className="fleet-data-note">Fuel, services, and expense totals are shown separately; they may overlap in the source records and are not combined into a potentially double-counted total. No previous-period comparison or availability percentage is shown because the profile does not provide verified status history.</p>
+
+    <VehicleAnalyticsViews
+      data={data}
+      vehicleIds={hasVehicleFilter ? selectedVehicleIds : null}
+      start={start}
+      end={end}
+      onSelectVehicle={(id) => { setVehicleId(id); setPage(0); }}
+    />
 
     <div className="fleet-chart-grid">
       <ChartCard title="Fleet by manufacturer" subtitle={manufacturerColumn ? `Grouped by ${humanize(manufacturerColumn.name)}` : "Manufacturer field not available"} icon={<Car size={16} />}>
