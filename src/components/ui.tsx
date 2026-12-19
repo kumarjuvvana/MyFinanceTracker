@@ -64,9 +64,9 @@ export function RecordViewToggle({ value, onChange, label, screen, settings }: {
   settings?: ScreenViewSettings;
 }) {
   return <div className="document-view-switch" role="group" aria-label={`${label} display mode`}>
-    <Button type="button" size="sm" variant={value === "grid" ? "primary" : "outline"} aria-pressed={value === "grid"} onClick={() => onChange("grid")}><Grid2X2 size={14} />Grid</Button>
-    <Button type="button" size="sm" variant={value === "list" ? "primary" : "outline"} aria-pressed={value === "list"} onClick={() => onChange("list")}><List size={14} />List</Button>
-    <Button type="button" size="sm" variant={value === "table" ? "primary" : "outline"} aria-pressed={value === "table"} onClick={() => onChange("table")}><Table2 size={14} />Table</Button>
+    <Button type="button" size="sm" variant={value === "grid" ? "primary" : "outline"} aria-pressed={value === "grid"} title="Grid view" onClick={() => onChange("grid")}><Grid2X2 size={14} />Grid</Button>
+    <Button type="button" size="sm" variant={value === "list" ? "primary" : "outline"} aria-pressed={value === "list"} title="List view" onClick={() => onChange("list")}><List size={14} />List</Button>
+    <Button type="button" size="sm" variant={value === "table" ? "primary" : "outline"} aria-pressed={value === "table"} title="Table view" onClick={() => onChange("table")}><Table2 size={14} />Table</Button>
     {screen && settings && <SaveScreenViewButton screen={screen} settings={{ ...settings, view: value }} label={`${label} filters, sorting, and display`} />}
   </div>;
 }

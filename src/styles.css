@@ -4574,3 +4574,23 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .issue-options-locked,.app-shell.dark .issue-option-note{color:#b3bfb0}
 .app-shell.dark .issue-option-modal input[type=text],.app-shell.dark .issue-option-modal input:not([type]){background:#19251d;color:#eef4ee;border-color:#405345}
 .app-shell.dark .issue-option-modal .field-label,.app-shell.dark .issue-option-check{color:#d3dfd0}
+
+/* Notes & reminders: inline ultra-compact header, tabs and filter bar */
+.reminder-tabs{gap:4px;margin-bottom:6px}
+.reminder-tabs .button{min-height:30px;height:30px;padding:0 11px;font-size:12px;gap:6px}
+.reminder-tabs .badge{font-size:10px;padding:2px 7px}
+.reminder-filter-toolbar{gap:6px 8px;flex-wrap:nowrap!important;align-items:center}
+.reminder-filter-toolbar>.search-wrap{flex:1 1 130px;min-width:110px;max-width:240px}
+.reminder-filter-toolbar>.search-wrap .field{height:32px;font-size:12px}
+.reminder-filter-toolbar>.shopping-quick-filters{flex:0 1 auto!important;flex-wrap:nowrap;gap:6px 8px;min-width:0}
+.reminder-filter-toolbar select.field{height:30px;font-size:11.5px;min-width:0;width:auto;max-width:118px;padding-left:6px}
+.reminder-filter-toolbar .field-label{font-size:10px}
+.reminder-filter-toolbar .document-view-switch{margin-left:0;gap:3px}
+/* view toggle + save default as icon-only buttons */
+.reminder-filter-toolbar .document-view-switch .button{font-size:0;gap:0;width:30px;padding:0;justify-content:center}
+.reminder-filter-toolbar .document-view-switch .button svg{width:15px;height:15px;flex:none}
+.reminder-filter-toolbar>.badge{padding:3px 8px;min-width:0}
+.reminder-filter-toolbar .reminder-clear-button{font-size:0;gap:0;width:30px;padding:0;justify-content:center}
+.reminder-filter-toolbar .reminder-clear-button svg{width:14px;height:14px}
+.reminder-filter-toolbar .filter-drawer-trigger{padding:0 8px;gap:4px}
+@media(max-width:1100px){.reminder-filter-toolbar{flex-wrap:wrap!important}.reminder-filter-toolbar>.search-wrap{flex:1 1 100%;max-width:none}.reminder-filter-toolbar>.shopping-quick-filters{flex-wrap:wrap}}
