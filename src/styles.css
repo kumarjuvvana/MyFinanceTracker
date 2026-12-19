@@ -4804,3 +4804,6 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .record-grid-layout .personal-record-details>div>span:first-child{color:#aebbab}
 .app-shell.dark .record-grid-layout .personal-record-details>div>strong,.app-shell.dark .record-grid-layout .credential-card-title h2{color:#eef4ee}
 .app-shell.dark .record-grid-layout .credential-card-title p{color:#c3cfc0}
+
+/* Account credentials: table matches Notes & reminders */
+.credential-table-card{overflow-x:auto}

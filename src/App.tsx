@@ -18876,17 +18876,17 @@ function AccountCredentialsPage({ records, archivedRecords, vault, onSave, onArc
   }
 
   function renderCredentialTable(entries: CredentialRecord[]) {
-    return <div className="credential-table-wrap"><table className="data-table document-table credential-table">
+    return <Card className="table-card credential-table-card"><table className="data-table mobile-card-table credential-table">
       <thead><tr><th>Provider</th><th>Category</th><th>Username</th><th>Password</th><th>Website</th><th>Actions</th></tr></thead>
       <tbody>{entries.map((record) => <tr key={record.id}>
-        <td><details className="credential-table-disclosure"><summary><strong>{record.provider}</strong><span>Details</span></summary>{renderCredentialDetails(record)}</details></td>
-        <td>{record.category || "—"}</td>
-        <td>{record.username || "—"}</td>
-        <td><div className="credential-table-password"><code>{visiblePasswords.has(record.id) ? record.password || "Not saved" : record.password ? "••••••••••••" : "Not saved"}</code><button type="button" className="icon-button" aria-label={visiblePasswords.has(record.id) ? `Hide ${record.provider} password` : `Show ${record.provider} password`} onClick={() => togglePassword(record)}>{visiblePasswords.has(record.id) ? <EyeOff size={14} /> : <Eye size={14} />}</button></div></td>
-        <td>{record.website ? <a href={activityLinkHref(record.website)} target="_blank" rel="noopener noreferrer">Open sign-in</a> : "—"}</td>
-        <td>{renderCredentialActions(record)}</td>
+        <td data-label="Provider"><details className="credential-table-disclosure"><summary><strong>{record.provider}</strong><span>Details</span></summary>{renderCredentialDetails(record)}</details></td>
+        <td data-label="Category">{record.category || "—"}</td>
+        <td data-label="Username">{record.username || "—"}</td>
+        <td data-label="Password"><div className="credential-table-password"><code>{visiblePasswords.has(record.id) ? record.password || "Not saved" : record.password ? "••••••••••••" : "Not saved"}</code><button type="button" className="icon-button" aria-label={visiblePasswords.has(record.id) ? `Hide ${record.provider} password` : `Show ${record.provider} password`} onClick={() => togglePassword(record)}>{visiblePasswords.has(record.id) ? <EyeOff size={14} /> : <Eye size={14} />}</button></div></td>
+        <td data-label="Website">{record.website ? <a href={activityLinkHref(record.website)} target="_blank" rel="noopener noreferrer">Open sign-in</a> : "—"}</td>
+        <td data-label="Actions">{renderCredentialActions(record)}</td>
       </tr>)}</tbody>
-    </table></div>;
+    </table></Card>;
   }
 
   async function importLegacyRecords(event: FormEvent<HTMLFormElement>) {
@@ -18935,10 +18935,10 @@ function AccountCredentialsPage({ records, archivedRecords, vault, onSave, onArc
       ? groupBy === "none"
         ? view === "table"
           ? renderCredentialTable(pageRecordsForView)
-          : <div className={view === "grid" ? "credential-grid" : "credential-list"}>{pageRecordsForView.map(renderCredentialCard)}</div>
+          : <div className={`credential-list${view === "grid" ? " record-grid-layout" : ""}`}>{pageRecordsForView.map(renderCredentialCard)}</div>
         : <div className="credential-groups">{credentialGroups.map((group) => <section key={group.title}><h2 className="shopping-record-group-title">{group.title}<span>{group.records.length}</span></h2>{view === "table"
           ? renderCredentialTable(group.records)
-          : <div className={view === "grid" ? "credential-grid" : "credential-list"}>{group.records.map(renderCredentialCard)}</div>}</section>)}</div>
+          : <div className={`credential-list${view === "grid" ? " record-grid-layout" : ""}`}>{group.records.map(renderCredentialCard)}</div>}</section>)}</div>
       : <Card><EmptyState icon={<KeyRound size={18} />} title={visibleSource.length ? "No matching accounts" : showArchived ? "No archived account credentials" : "No account credentials saved"} description={visibleSource.length ? "Try another search." : "Add account details for quick reference."} /></Card>}
     {filteredRecords.length > 0 && <ReportPagination count={filteredRecords.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} className="compact-report-pagination" />}
     {editor !== undefined && <CredentialModal key={editor?.id ?? "new-direct-credential"} initial={editor} onClose={() => setEditor(undefined)} onSave={async (record) => {

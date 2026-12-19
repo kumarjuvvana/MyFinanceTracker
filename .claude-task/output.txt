@@ -1,173 +1,4 @@
-
-=== APP credentials render tail lines 18934-18975 ===
-18934:     {filteredRecords.length
-18935:       ? groupBy === "none"
-18936:         ? view === "table"
-18937:           ? renderCredentialTable(pageRecordsForView)
-18938:           : <div className={view === "grid" ? "credential-grid" : "credential-list"}>{pageRecordsForView.map(renderCredentialCard)}</div>
-18939:         : <div className="credential-groups">{credentialGroups.map((group) => <section key={group.title}><h2 className="shopping-record-group-title">{group.title}<span>{group.records.length}</span></h2>{view === "table"
-18940:           ? renderCredentialTable(group.records)
-18941:           : <div className={view === "grid" ? "credential-grid" : "credential-list"}>{group.records.map(renderCredentialCard)}</div>}</section>)}</div>
-18942:       : <Card><EmptyState icon={<KeyRound size={18} />} title={visibleSource.length ? "No matching accounts" : showArchived ? "No archived account credentials" : "No account credentials saved"} description={visibleSource.length ? "Try another search." : "Add account details for quick reference."} /></Card>}
-18943:     {filteredRecords.length > 0 && <ReportPagination count={filteredRecords.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} className="compact-report-pagination" />}
-18944:     {editor !== undefined && <CredentialModal key={editor?.id ?? "new-direct-credential"} initial={editor} onClose={() => setEditor(undefined)} onSave={async (record) => {
-18945:       await onSave({ ...record, id: editor?.id ?? createId() });
-18946:     }} />}
-18947:     {importOpen && <Modal title="Import encrypted account vault" onClose={() => { if (!busy) { setImportOpen(false); setLegacyPassphrase(""); } }}>
-18948:       <form onSubmit={(event) => void importLegacyRecords(event)}>
-18949:         <p className="section-description">Enter the old vault passphrase to decrypt and move both account credentials and any remaining legacy bank entries into their respective direct-access tables. The encrypted vault will be removed after a successful transfer.</p>
-18950:         <Field label="Legacy vault passphrase"><Input type="password" autoComplete="current-password" maxLength={256} required value={legacyPassphrase} onChange={(event) => setLegacyPassphrase(event.target.value)} /></Field>
-18951:         {error && <div className="alert alert-error" role="alert">{error}</div>}
-18952:         <div className="modal-actions"><Button type="button" variant="outline" disabled={busy} onClick={() => { setImportOpen(false); setLegacyPassphrase(""); }}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? "Importing..." : "Decrypt and move records"}</Button></div>
-18953:       </form>
-18954:     </Modal>}
-18955:   </>;
-18956: }
-18957: 
-18958: function BankAccountModal({ initial, onClose, onSave }: {
-18959:   initial: CredentialRecord | null;
-18960:   onClose: () => void;
-18961:   onSave: (record: Omit<CredentialRecord, "id">) => Promise<void>;
-18962: }) {
-18963:   const [bankName, setBankName] = useState(initial?.provider ?? "");
-18964:   const [accountHolder, setAccountHolder] = useState(initial?.accountHolder ?? "");
-18965:   const [accountType, setAccountType] = useState(initial?.accountType ?? "Savings");
-18966:   const [accountNumber, setAccountNumber] = useState(initial?.accountNumber ?? "");
-18967:   const [routingCode, setRoutingCode] = useState(initial?.routingCode ?? "");
-18968:   const [branch, setBranch] = useState(initial?.branch ?? "");
-18969:   const [website, setWebsite] = useState(initial?.website ?? "");
-18970:   const [customerService, setCustomerService] = useState(initial?.customerService ?? "");
-18971:   const [notes, setNotes] = useState(initial?.notes ?? "");
-18972:   const [showAccountNumber, setShowAccountNumber] = useState(false);
-18973:   const [saving, setSaving] = useState(false);
-18974:   const [error, setError] = useState("");
-18975: 
-
-=== APP reminder page header and toolbar lines 4751-4790 ===
-4751:   return <><PageHeading eyebrow="Keep a note of it" title="Notes & reminders" subtitle="Keep personal notes and dated reminders organized in one place." action={activeTab === "list" ? <Button onClick={() => setActiveTab("add")}><Plus size={15} />Add reminder</Button> : undefined} />
-4752:     <nav className="student-profile-tabs reminder-tabs" aria-label="Notes and reminders sections">
-4753:       <Button variant={activeTab === "list" ? "primary" : "outline"} aria-pressed={activeTab === "list"} onClick={() => setActiveTab("list")}><Bell size={14} />Notes & reminders<Badge>{reminders.length}</Badge></Button>
-4754:       <Button variant={activeTab === "add" ? "primary" : "outline"} aria-pressed={activeTab === "add"} onClick={() => setActiveTab("add")}><Plus size={14} />Add note or reminder</Button>
-4755:     </nav>
-4756:     {activeTab === "add" && <Card className="reminder-form-card"><h2 className="section-title">Add a note or reminder</h2><form className="form-grid reminder-form" onSubmit={submit}>
-4757:       <Field label="Title"><Input autoFocus maxLength={120} required placeholder="e.g. Pick up a prescription" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
-4758:       <Field label="Date"><DateInput required value={date} onValueChange={setDate} /></Field>
-4759:       <Field className="full" label="Category"><div className="reminder-category-grid" role="group" aria-label="Choose reminder category">{categories.map((entry) => <button key={entry} type="button" className={`category-choice ${category === entry ? "selected" : ""}`} aria-pressed={category === entry} onClick={() => setCategory(entry)}>{entry}</button>)}</div></Field>
-4760:       <Field className="full" label="Details (optional, up to 5,000 characters)"><textarea className="field textarea" rows={6} maxLength={5000} placeholder="Add any useful details..." value={details} onChange={(event) => setDetails(event.target.value)} /></Field>
-4761:       {error && <div className="alert alert-error full" role="alert">{error}</div>}
-4762:       <div className="reminder-form-actions full"><Button type="submit"><Plus size={14} />Add reminder</Button><Button type="button" variant="outline" onClick={() => setActiveTab("list")}>Cancel</Button></div>
-4763:     </form></Card>}
-4764:     {activeTab === "list" && <>
-4765:     <div className="toolbar filter-toolbar reminder-filter-toolbar">
-4766:       <div className="search-wrap"><Search size={15} /><Input aria-label="Search reminders" placeholder="Search title, category, date, details..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></div>
-4767:       <div className="shopping-quick-filters">
-4768:         <Field label="Status"><MultiSelect ariaLabel="Filter reminders by status" allLabel="All reminders" options={["Pending", "Completed"]} value={statusFilter} onChange={(next) => { setStatusFilter(next); setPage(0); }} /></Field>
-4769:         <Field label="Category"><MultiSelect ariaLabel="Filter reminders by category" allLabel="All categories" options={categories} value={categoryFilter} onChange={(next) => { setCategoryFilter(next); setPage(0); }} /></Field>
-4770:         <Field className="shopping-group-control" label="Group by"><Select aria-label="Group reminders" value={groupBy} onChange={(event) => { setGroupBy(event.target.value as typeof groupBy); setAllGroupsExpanded(false); setPage(0); }}><option value="date">Date</option><option value="category">Category</option><option value="status">Status</option><option value="none">No grouping</option></Select></Field>
-4771:       </div>
-4772:       <FilterDrawer activeCount={[Number(Boolean(dateFrom)), Number(Boolean(dateTo)), Number(sortOrder !== "date-ascending")].reduce((sum, count) => sum + count, 0)} label="Apply filters">
-4773:         <Field label="Sort by"><Select aria-label="Sort reminders" value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)}><option value="date-ascending">Due date (earliest)</option><option value="date-descending">Due date (latest)</option><option value="title">Title A–Z</option><option value="category">Category A–Z</option></Select></Field>
-4774:         <Field label="From date"><DateInput aria-label="Filter reminders from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field>
-4775:         <Field label="To date"><DateInput aria-label="Filter reminders to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
-4776:       </FilterDrawer>
-4777:       <RecordViewToggle value={recordLayout} onChange={setRecordLayout} label="Reminders" screen="reminders" settings={{ search, categoryFilter: categoryFilter.length ? categoryFilter.join("||") : "All categories", statusFilter: statusFilter.length ? statusFilter.join("||") : "All reminders", sortOrder, groupBy, dateFrom, dateTo, pageSize: String(pageSize) }} />
-4778:       <span title={`${visible.length} ${visible.length === 1 ? "reminder" : "reminders"}`} style={{ display: "contents" }}><Badge>{visible.length}</Badge></span>
-4779:       {(search || activeFilterCount > 0) && <Button type="button" size="sm" variant="outline" className="reminder-clear-button" title="Clear search, filters & sorting" aria-label="Clear search, filters and sorting" onClick={clearListOptions}><X size={13} />Clear</Button>}
-4780:     </div>
-4781:     {visible.length > 0 && <ReportPagination count={visible.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} className="shopping-pagination" />}
-4782:     {visible.length ? <>
-4783:       {groupBy !== "none" && <div className="record-group-actions"><Button type="button" size="sm" variant="outline" onClick={() => setAllGroupsExpanded(true)}>Show all</Button><Button type="button" size="sm" variant="outline" onClick={() => setAllGroupsExpanded(false)}>Hide all</Button></div>}
-4784:       {groupBy === "none" ? renderReminderCards(pageVisible) : <div className="record-date-groups">{groupedReminders.map(([key, group]) => <DevotionalRecordGroup key={`${groupBy}:${key}`} title={group.title} count={group.records.length} expandAll={groupsExpanded} expansionRevision={groupExpansionRevision}>{renderReminderCards(group.records)}</DevotionalRecordGroup>)}</div>}
-4785:     </> : <div className="reminder-page-list"><Card><EmptyState icon={<Bell size={18} />} title={reminders.length ? "No matching reminders" : "No notes or reminders yet"} description={reminders.length ? "Try another search or clear the current filters." : "Add a dated reminder and it will appear here and on your dashboard when due."} /></Card></div>}
-4786:     {visible.length > 0 && <ReportPagination count={visible.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} className="shopping-pagination" />}
-4787:     </>}
-4788:     {keyDataReminder && <KeyDataModal title={keyDataReminder.title} onClose={() => setKeyDataId(null)} fields={[
-4789:       { label: "Title", value: keyDataReminder.title }, { label: "Date", value: dateLabel(keyDataReminder.date) },
-4790:       { label: "Category", value: keyDataReminder.category || "General" }, { label: "Status", value: reminderState(keyDataReminder).label },
-
-=== CSS table-card|mobile-card-table|document-subnav|document-table|compact-filter-toolbar (/table-card|mobile-card-table|document-subnav|document-table|compact-filter-toolbar|\.data-table\{/) ===
-59: .compact-filter-toolbar{flex-wrap:wrap;align-items:flex-end}.compact-filter-toolbar>.search-wrap{flex:1 1 230px;min-width:180px}.compact-filter-toolbar>.field-wrap{min-width:135px}.compact-filter-toolbar>.document-view-switch{flex:none}.compact-group-control{min-width:120px}.compact-report-pagination{justify-content:flex-start;flex-wrap:wrap;gap:6p…
-76: .table-card{padding:0;overflow:hidden}.data-table{width:100%;border-collapse:collapse;text-align:left}.data-table th{height:41px;background:#fafbf9;color:#92988f;font-size:9px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;padding:0 16px;border-bottom:1px solid #eef0ec;white-space:nowrap}.data-table td{padding:12px 16px;border-bottom:…
-114: @media(max-width:760px){.sidebar{width:210px;transform:translateX(-100%);transition:transform .2s}.sidebar.mobile-open{transform:translateX(0);box-shadow:12px 0 40px #18201925}.main-area{margin-left:0}.topbar{height:62px;padding:0 18px}.mobile-menu{display:grid;margin-right:10px}.topbar-left{display:flex;align-items:center}.topbar-right{gap:5px}.to…
-333: .stock-table-card{overflow:hidden}
-528: @media(max-width:600px){.stock-heading-actions{flex-wrap:wrap;justify-content:flex-start}.stock-list-header{display:none}.stock-list{--stock-grid-gap:5px;min-width:0}.stock-row-summary{grid-template-columns:minmax(0,1fr) auto 18px!important;gap:5px}.stock-row-summary>.stock-identity{grid-column:1;grid-row:1;min-width:0}.stock-row-summary>.stock-col…
-612: .table-card{border-radius:16px}
-748: .table-card{min-width:0;max-width:100%}
-754:   .table-card{overflow-x:auto}
-755:   .data-table{display:table;width:max-content;min-width:650px;padding:0}
-756:   .data-table.mobile-card-table{display:block;width:100%;min-width:0;padding:0 12px}
-757:   .mobile-card-table thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-758:   .mobile-card-table tbody{display:grid;gap:10px;padding:10px 0}
-759:   .mobile-card-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;padding:7px 11px;border:1px solid #e6ebe3;border-radius:12px;background:#fff}
-760:   .mobile-card-table tbody td{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;min-width:0;padding:8px 0;border-bottom:1px solid #edf0eb;white-space:normal;overflow-wrap:anywhere}
-761:   .mobile-card-table tbody td::before{content:attr(data-label);font-size:9px;font-weight:700;letter-spacing:.55px;text-transform:uppercase;color:#7a887c}
-762:   .mobile-card-table tbody td[data-label="Item"]{grid-column:1/-1}
-763:   .mobile-card-table tbody td[data-label="Actions"]{grid-column:1/-1;align-items:flex-end;border-bottom:0}
-764:   .mobile-card-table tbody td[data-label="Actions"]::before{content:none}
-765:   .mobile-card-table tbody tr td:last-child{border-bottom:0}
-766:   .mobile-card-table .table-actions{width:100%}
-767:   .app-shell.dark .mobile-card-table tbody tr{background:#202b24;border-color:#37483c}
-768:   .app-shell.dark .mobile-card-table tbody td{border-color:#344539}
-769:   .app-shell.dark .mobile-card-table tbody td::before{color:#adbdaf}
-794: .document-subnav,.document-view-switch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-795: .document-subnav{margin:18px 0 12px}
-812: .document-table-wrap{overflow-x:auto;border:1px solid var(--panel-line,#e8ece6);border-radius:12px}
-813: .document-table{width:100%;border-collapse:collapse;min-width:850px;background:var(--panel,#fff)}
-814: .document-table th,.document-table td{padding:11px 12px;border-bottom:1px solid var(--panel-line,#e8ece6);text-align:left;font-size:11px;vertical-align:middle}
-815: .document-table th{color:var(--muted,#94a3b8);font-size:10px;font-weight:700;white-space:nowrap}
-816: .document-table th:last-child{text-align:center}
-817: .document-table td strong,.document-table td small{display:block}
-818: .document-table td small{margin-top:4px;color:var(--muted,#94a3b8);font-size:10px}
-819: .document-table tbody tr:last-child td{border-bottom:0}
-820: .document-table .document-card-actions{width:auto;flex-wrap:nowrap}
-842: .app-shell.dark .document-table-wrap{border-color:var(--line,#343d35)}
-843: .app-shell.dark .document-table{background:var(--panel,#192b39)}
-844: .app-shell.dark .document-table th,.app-shell.dark .document-table td{border-bottom-color:var(--line,#343d35);color:var(--text,#f1f5f9)}
-1193: .asset-manager-table-card{overflow-x:auto}
-1194: .asset-manager-table-card .data-table{min-width:720px}
-1235: .electricity-record-table .data-table{min-width:560px}
-
-=== CSS credential (rest) (/credential/) ===
-2284: .credential-lock-card{max-width:560px;margin:18px auto;padding:26px}
-2285: .credential-lock-icon,.credential-icon{display:grid;place-items:center;flex:none;border-radius:11px;background:#edf4ee;color:#4e7e57}
-2286: .credential-lock-icon{width:44px;height:44px;margin-bottom:14px}
-2287: .credential-lock-card h2{font:700 17px Manrope,sans-serif;color:#303830;margin:0}
-2288: .credential-lock-card>p{font-size:12px;line-height:1.55;color:#858d83;margin:7px 0 18px}
-2289: .credential-lock-form{display:grid;gap:14px}
-2290: .credential-page-actions{display:flex;gap:8px;flex-wrap:wrap}
-2291: .credential-list{display:grid;gap:14px}
-2292: .credential-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-2293: .credential-grid>.credential-card{min-width:0;padding:16px}
-2294: .credential-grid .credential-card-head{align-items:flex-start}
-2295: .credential-grid .credential-card-title,.credential-list .credential-card-title{flex:1}
-2296: .credential-table-wrap{overflow-x:auto;border:1px solid var(--panel-line,#e8ece6);border-radius:12px}
-2297: .credential-table{min-width:900px}
-2298: .credential-table-password{display:flex;align-items:center;gap:6px;min-width:130px}
-2299: .credential-table-password code{min-width:0;overflow-wrap:anywhere;word-break:break-all}
-2300: .credential-table-disclosure>summary{cursor:pointer;list-style:none}
-2301: .credential-table-disclosure>summary::-webkit-details-marker{display:none}
-2302: .credential-table-disclosure>summary strong{display:block;color:var(--text,#303830)}
-2303: .credential-table-disclosure>summary span{display:block;margin-top:3px;color:var(--text-muted,#858d83);font-size:10px}
-2304: .credential-table-disclosure[open] .credential-secondary{max-width:320px}
-2305: .app-shell.dark .credential-table-disclosure>summary strong{color:#e3e8e2}
-2306: .credential-card{min-width:0;padding:18px}
-2307: .credential-card-head,.credential-card-title{display:flex;align-items:center;gap:10px}
-2308: .credential-card-head{justify-content:space-between}
-2309: .credential-card-title{min-width:0}
-2310: .credential-card-title>div:last-child{min-width:0}
-2311: .credential-card-title h2{font:700 14px Manrope,sans-serif;color:#303830;margin:0;overflow-wrap:anywhere}
-2312: .credential-card-title p{font-size:11px;color:#858d83;margin:4px 0 0;overflow-wrap:anywhere}
-2313: .credential-icon{width:36px;height:36px}
-2314: .credential-password-row{display:flex;align-items:center;gap:9px;min-width:0;margin-top:12px;padding:8px 10px;border:1px solid #eef0ec;border-radius:9px}
-2315: .credential-password-row>span{font-size:10px;color:#92998f}
-2316: .credential-password-row code{flex:1;min-width:0;color:#414a42;font-size:12px;overflow-wrap:anywhere;word-break:break-all}
-2317: .credential-password-row .icon-button{flex:none}
-2318: .credential-secondary{font-size:11px;line-height:1.5;color:#747d73;margin:10px 0 0;overflow-wrap:anywhere}
-2319: .credential-secondary strong{color:#59645a}
-2320: .credential-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
-2321: .credential-secret-field{display:flex;align-items:center;gap:4px}
-2322: .credential-secret-field .field{min-width:0;flex:1}
-2323: .credential-secret-field .icon-button{flex:none}
+PATCH_APPLIED: grid containers=2, table segment updated, css appended
 
 > daily-shopping-tracker@1.0.0 build
 > tsc -b && vite build
@@ -179,19 +10,19 @@ rendering chunks...
 computing gzip size...
 [2mdist/[22m[32mindex.html                                    [39m[1m[2m    0.86 kB[22m[1m[22m[2m │ gzip:   0.45 kB[22m
 [2mdist/[22m[2massets/[22m[32mpdf.worker.min-yatZIOMy.mjs            [39m[1m[2m1,375.84 kB[22m[1m[22m
-[2mdist/[22m[2massets/[22m[35mindex-BkPnZrZv.css                     [39m[1m[2m  463.45 kB[22m[1m[22m[2m │ gzip:  74.18 kB[22m
+[2mdist/[22m[2massets/[22m[35mindex-CCebmdFA.css                     [39m[1m[2m  463.49 kB[22m[1m[22m[2m │ gzip:  74.19 kB[22m
 [2mdist/[22m[2massets/[22m[36mpdf.worker.min-ocdtAcA3.js             [39m[1m[2m    0.07 kB[22m[1m[22m[2m │ gzip:   0.09 kB[22m
 [2mdist/[22m[2massets/[22m[36m_commonjs-dynamic-modules-TDtrdbi3.js  [39m[1m[2m    0.24 kB[22m[1m[22m[2m │ gzip:   0.19 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-nWCWjN03.js                      [39m[1m[2m   15.73 kB[22m[1m[22m[2m │ gzip:   6.78 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-DaF10e57.js                      [39m[1m[2m   15.73 kB[22m[1m[22m[2m │ gzip:   6.78 kB[22m
 [2mdist/[22m[2massets/[22m[36mpurify.es-BKvm9NlY.js                  [39m[1m[2m   31.55 kB[22m[1m[22m[2m │ gzip:  12.23 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-tiBYaLMi.js                      [39m[1m[2m  310.90 kB[22m[1m[22m[2m │ gzip:  99.63 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-b4XdUmlh.js                      [39m[1m[2m  310.90 kB[22m[1m[22m[2m │ gzip:  99.63 kB[22m
 [2mdist/[22m[2massets/[22m[36mpdf-CcZYcL52.js                        [39m[1m[2m  365.12 kB[22m[1m[22m[2m │ gzip: 107.61 kB[22m
 [2mdist/[22m[2massets/[22m[36mxlsx-D9UGuzH6.js                       [39m[1m[33m  500.05 kB[39m[22m[2m │ gzip: 163.12 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-DAPW9HO3.js                      [39m[1m[33m1,921.91 kB[39m[22m[2m │ gzip: 475.94 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-BAeRDF-C.js                      [39m[1m[33m1,922.08 kB[39m[22m[2m │ gzip: 475.95 kB[22m
 [33m
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
-[32m✓ built in 8.47s[39m
+[32m✓ built in 9.51s[39m
 BUILD_OK
