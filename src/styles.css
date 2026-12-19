@@ -4807,3 +4807,27 @@ button.fleet-bar-row:disabled{cursor:default}
 
 /* Account credentials: table matches Notes & reminders */
 .credential-table-card{overflow-x:auto}
+
+/* ===== Asset analytics: Bank analytics look (cards, chips, filter grid, tiles) ===== */
+.asset-an-card{--an-credit:#257de0;--an-spend:#f47230;--an-grid:#e4e9e1;--an-ink2:#6b776e;margin-bottom:16px}
+.app-shell.dark .asset-an-card{--an-credit:#338ced;--an-spend:#e76624;--an-grid:#303b32;--an-ink2:#9aa79c}
+.asset-an-controls .bank-an-hint{max-width:980px;line-height:1.55}
+.asset-an-fgrid{display:grid;grid-template-columns:minmax(220px,2fr) repeat(4,minmax(130px,1fr));gap:12px 14px;margin-top:16px;align-items:end}
+.asset-an-fgrid .field-wrap{margin:0;min-width:0}
+.asset-an-fgrid .field-label{font-size:12px;font-weight:700;color:var(--an-ink2)}
+.asset-an-fgrid select.field,.asset-an-fgrid .filter-date{height:38px;font-size:13px;width:100%}
+.asset-an-foot{justify-content:space-between;margin-top:14px}
+@media(max-width:1100px){.asset-an-fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.asset-an-fgrid{grid-template-columns:1fr}}
+.asset-analytics-card{border-radius:18px;padding:20px 22px;border-color:color-mix(in srgb,var(--user-accent,#356a4a) 22%,var(--line,#e4e9e1))}
+.app-shell.dark .asset-analytics-card{background:#1a2230;border-color:#2c3a52}
+.asset-analytics-card .section-title{font:700 18px Manrope,sans-serif}
+.asset-analytics-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.asset-analytics-summary .reports-hub-source{display:grid;gap:3px;padding:14px 16px;border-radius:14px}
+.asset-analytics-summary .reports-hub-source>strong{font:700 22px Manrope,sans-serif;font-variant-numeric:tabular-nums}
+.asset-analytics-summary .reports-hub-source>span{font-size:12px;color:#6b776e}
+.app-shell.dark .asset-analytics-summary .reports-hub-source{background:#222c3d;border-color:#33425c}
+.app-shell.dark .asset-analytics-summary .reports-hub-source>span{color:#9aa79c}
+.asset-analytics-positive{color:#2f9e5b}.asset-analytics-negative{color:#dc3c3d}
+.app-shell.dark .asset-analytics-positive{color:#5fd08a}.app-shell.dark .asset-analytics-negative{color:#f0706f}
+.asset-analytics-type-heading .section-title{font:700 18px Manrope,sans-serif}

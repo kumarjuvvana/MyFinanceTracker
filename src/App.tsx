@@ -4,7 +4,7 @@ import {
   ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock3, Database, Download,
   Copy, Eye, EyeOff, ExternalLink, FileDown, FileJson2, FileText, Filter, GraduationCap, KeyRound, Landmark, LayoutDashboard, Leaf, ListChecks, LockKeyhole, Mail, MapPin, Maximize2, Menu, Minimize2, Palette, Pencil, PlayCircle,
   ImagePlus, LoaderCircle, Moon, Music2, Plus, Search, Settings2, ShoppingBag, ShoppingBasket, ShoppingCart, Sparkles, ListTree, GripVertical,
-  RefreshCw, ScanText, Star, Sun, Trash2, TrendingUp, Upload, Wallet, Wrench, X, Zap, Heart, CookingPot, Utensils, UsersRound, HardDrive,
+  RefreshCw, RotateCcw, ScanText, Star, Sun, Trash2, TrendingUp, Upload, Wallet, Wrench, X, Zap, Heart, CookingPot, Utensils, UsersRound, HardDrive,
 } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
@@ -4262,17 +4262,19 @@ function AssetAnalyticsReports({ data }: { data: TrackerData }) {
 
   return <>
     <PageHeading eyebrow="Automated price history" title="Asset analytics" subtitle="See automation history across asset types or focus on an individual instrument." />
-    <p className="reports-hub-caveat">The default total applies currently recorded units to automated historical prices/NAVs; it is an estimate, not a historical holdings ledger. Individual charts show per-share/unit prices. The aggregate carries each holding’s last recorded price forward until its next observation, keeps currencies separate, and is not investment advice.</p>
-    <div className="report-subnav" role="group" aria-label="Asset type analytics">
-      {ASSET_ANALYTICS_TYPES.map((entry) => <button
-        key={entry.id}
-        type="button"
-        className={`reports-hub-tab${assetType === entry.id ? " active" : ""}`}
-        aria-pressed={assetType === entry.id}
-        onClick={() => { setAssetType(entry.id); setSelectedSeriesId("all"); setShowIndividualCharts(false); }}
-      >{entry.label}</button>)}
-    </div>
-    <div className="toolbar filter-toolbar shopping-filter-toolbar report-filter-toolbar asset-analytics-filters">
+    <Card className="bank-an-card asset-an-card asset-an-controls">
+      <h2 className="bank-an-title">Data and filters</h2>
+      <p className="bank-an-hint">The default total applies currently recorded units to automated historical prices/NAVs; it is an estimate, not a historical holdings ledger. Individual charts show per-share/unit prices. The aggregate carries each holding’s last recorded price forward until its next observation, keeps currencies separate, and is not investment advice.</p>
+      <div className="bank-an-chips" role="group" aria-label="Asset type analytics">
+        {ASSET_ANALYTICS_TYPES.map((entry) => <button
+          key={entry.id}
+          type="button"
+          className={`bank-an-chip${assetType === entry.id ? " is-active" : ""}`}
+          aria-pressed={assetType === entry.id}
+          onClick={() => { setAssetType(entry.id); setSelectedSeriesId("all"); setShowIndividualCharts(false); }}
+        >{entry.label}</button>)}
+      </div>
+      <div className="asset-an-fgrid">
       <Field label="Asset / instrument"><Select
         aria-label="Choose asset or instrument"
         value={selectedSeries?.id ?? "all"}
@@ -4295,8 +4297,12 @@ function AssetAnalyticsReports({ data }: { data: TrackerData }) {
       >{currencyOptions.map((entry) => <option key={entry}>{entry}</option>)}</Select></Field>}
       <Field label="From date"><DateInput className="filter-date" value={from} onValueChange={setFrom} max={to || undefined} /></Field>
       <Field label="To date"><DateInput className="filter-date" value={to} onValueChange={setTo} min={from || undefined} /></Field>
-      <Badge>{automatedHistory.records.length.toLocaleString()} of {automatedHistory.total.toLocaleString()} observations loaded</Badge>
-    </div>
+      </div>
+      <div className="bank-an-row asset-an-foot">
+        <Badge>{automatedHistory.records.length.toLocaleString()} of {automatedHistory.total.toLocaleString()} observations loaded</Badge>
+        <Button type="button" size="sm" variant="outline" className="bank-an-reset" onClick={() => { setSelectedSeriesId("all"); setChartType("line"); setFrom(""); setTo(""); }}><RotateCcw size={13} />Reset all</Button>
+      </div>
+    </Card>
     {automatedHistory.error && <p className="alert alert-error" role="alert">Automated price history could not be loaded: {automatedHistory.error}</p>}
     {automatedHistory.loading && <p className="section-description" role="status">Loading complete {assetType === "all" ? "all asset types" : assetAnalyticsTypeLabel(assetType)} automation history…</p>}
     {!automatedHistory.loading && !automatedHistory.error && selectedSeriesId === "all" && <>
