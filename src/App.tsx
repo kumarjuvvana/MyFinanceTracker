@@ -4774,7 +4774,7 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
         <Field label="To date"><DateInput aria-label="Filter reminders to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
       </FilterDrawer>
       <RecordViewToggle value={recordLayout} onChange={setRecordLayout} label="Reminders" screen="reminders" settings={{ search, categoryFilter, statusFilter, sortOrder, groupBy, dateFrom, dateTo, pageSize: String(pageSize) }} />
-      <Badge title={`${visible.length} ${visible.length === 1 ? "reminder" : "reminders"}`}>{visible.length}</Badge>
+      <span title={`${visible.length} ${visible.length === 1 ? "reminder" : "reminders"}`} style={{ display: "contents" }}><Badge>{visible.length}</Badge></span>
       {(search || activeFilterCount > 0) && <Button type="button" size="sm" variant="outline" className="reminder-clear-button" title="Clear search, filters & sorting" aria-label="Clear search, filters and sorting" onClick={clearListOptions}><X size={13} />Clear</Button>}
     </div>
     {visible.length > 0 && <ReportPagination count={visible.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} className="shopping-pagination" />}

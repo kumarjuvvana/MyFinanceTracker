@@ -4594,3 +4594,4 @@ button.fleet-bar-row:disabled{cursor:default}
 .reminder-filter-toolbar .reminder-clear-button svg{width:14px;height:14px}
 .reminder-filter-toolbar .filter-drawer-trigger{padding:0 8px;gap:4px}
 @media(max-width:1100px){.reminder-filter-toolbar{flex-wrap:wrap!important}.reminder-filter-toolbar>.search-wrap{flex:1 1 100%;max-width:none}.reminder-filter-toolbar>.shopping-quick-filters{flex-wrap:wrap}}
+.reminder-filter-toolbar>span>.badge{margin:0;align-self:center;font-size:10.5px;padding:3px 8px;white-space:nowrap}
