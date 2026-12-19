@@ -41,6 +41,7 @@ import { decodeGmailMessage, parseGmailTransactionMessage, type GmailTransaction
 import type { BankTransaction } from "./types";
 import type { EncryptedVault } from "./types";
 import type { DocumentFileAttachment } from "./types";
+import { MultiSelect, parseMultiFilter } from "./components/MultiSelect";
 import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DARK_THEMES, DEFAULT_TRACKER_PREFERENCES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE_TYPES, EDUCATION_LEVELS, EXERCISE_DAYPARTS, EXERCISE_INTENSITIES, FAMILY_RELATIONSHIP_CATEGORIES, FAVORITABLE_PAGES, FONT_FAMILIES, ITEM_UNITS, MAX_EXTERNAL_APPS, MORNING_EXERCISE_OPTIONS, REMINDER_CATEGORIES, VISUAL_THEMES, type AccentColor, type ActivityChecklistItem, type ActivityChecklistLink, type ActivityChecklistSession, type ArchivedRecord, type ArchiveSnapshot, type AssetManagerVisibleType, type AssetPriceHistoryRecord, type AssetPriceSchedule, type AssetPriceUpdateRun, type AssetRecord, type AssetType, type BankAccount, type Category, type CookingInventoryItem, type CookingLog, type CookingRecipe, type CookingRecipeIngredient, type CookingStockMeasure, type CookedDish, type CredentialRecord, type Currency, type DailyPrayerLog, type DailyPrayerType, type DarkTheme, type DashboardWidget, type DevotionalEntry, type DevotionalResource, type DevotionalSong, type DocumentAttachment, type DocumentCategory, type EducationAssignment, type EducationAssignmentDetail, type EducationAttendanceStatus, type EducationAward, type EducationDailyAttendance, type EducationExam, type EducationExpense, type EducationExpenseType, type EducationFeeCharge, type EducationFeeType, type EducationHoliday, type EducationLeave, type EducationLevel, type EducationMonthlyAttendance, type EducationPayment, type EducationRecord, type EducationStatus, type EducationSubject, type ElectricityReading, type EncryptedCredentialVault, type ExerciseDaypart, type ExerciseIntensity, type ExternalAppLink, type FamilyMember, type FamilyRelationship, type FamilyRelationshipCategory, type FamilyRelationshipLink, type FontFamily, type FontSize, type FontStyle, type ImportantDate, type ImportantDateCategory, type ImportantDateFeeling, type IssueArea, type IssueKind, type IssuePriority, type IssueRecord, type IssueStatus, type LearningLevel, type LearningRecord, type LearningStatus, type MenuSortOrder, type MindfulHabit, type MindfulnessEmotion, type MindfulnessLog, type MorningExerciseLog, type MutualFundNavSnapshot, type NpsNavSnapshot, type Page, type PersonalEducationRecord, type PersonalRecord, type PersonalRecordField, type PersonalRecordType, type PrayerPeriod, type PrayerRequest, type PrayerRequestStatus, type ProfessionalQualification, type ProfessionalSkill, type Product, type PromptRecord, type PromptType, type Purchase, type Reminder, type SavedReportSection, type SavedReportView, type ShoppingItem, type ShoppingTrip, type StockExchange, type StockQuoteSnapshot, type Store, type SubscriptionAccount, type SubscriptionBillingType, type SubscriptionCategory, type SubscriptionTransaction, type SubscriptionTransactionType, type TrackedStock, type TrackerData, type TrackerPreferences, type TrainingDeliveryMode, type TrainingSession, type Vehicle, type VehicleJourney, type VehicleMaintenance, type VisualTheme, type WorkExperience } from "./types";
 import { DESIGN_THEMES, type DesignTheme } from "./types";
 import { EDUCATION_PLAN_COST_CATEGORIES, type StudentEducationPlan, type StudentProfile } from "./types";
@@ -4653,8 +4654,8 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
   const [category, setCategory] = useState("General");
   const [details, setDetails] = useState("");
   const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [categoryFilter, setCategoryFilter] = useState(() => savedView.categoryFilter ?? "All categories");
-  const [statusFilter, setStatusFilter] = useState(() => savedView.statusFilter ?? "All reminders");
+  const [categoryFilter, setCategoryFilter] = useState<string[]>(() => parseMultiFilter(savedView.categoryFilter, "All categories"));
+  const [statusFilter, setStatusFilter] = useState<string[]>(() => parseMultiFilter(savedView.statusFilter, "All reminders"));
   const [sortOrder, setSortOrder] = useState<"date-ascending" | "date-descending" | "title" | "category">(() => savedScreenSetting(savedView, "sortOrder", "date-ascending", ["date-ascending", "date-descending", "title", "category"]));
   const [groupBy, setGroupBy] = useState<"date" | "category" | "status" | "none">(() => savedScreenSetting(savedView, "groupBy", "date", ["date", "category", "status", "none"]));
   const [dateFrom, setDateFrom] = useState(() => savedView.dateFrom ?? "");
@@ -4675,8 +4676,8 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
     .sort((a, b) => a.localeCompare(b));
   const query = search.trim().toLocaleLowerCase();
   const visible = reminders
-    .filter((reminder) => categoryFilter === "All categories" || (reminder.category || "General") === categoryFilter)
-    .filter((reminder) => statusFilter === "All reminders" || (statusFilter === "Completed" ? reminder.completed : !reminder.completed))
+    .filter((reminder) => categoryFilter.length === 0 || categoryFilter.includes(reminder.category || "General"))
+    .filter((reminder) => statusFilter.length === 0 || statusFilter.includes(reminder.completed ? "Completed" : "Pending"))
     .filter((reminder) => !dateFrom || reminder.date >= dateFrom)
     .filter((reminder) => !dateTo || reminder.date <= dateTo)
     .filter((reminder) => [reminder.title, reminder.category || "General", reminder.details, reminder.date, reminder.completed ? "completed done" : "pending upcoming"]
@@ -4690,7 +4691,7 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
     });
   const currentPage = Math.min(page, Math.max(0, Math.ceil(visible.length / pageSize) - 1));
   const pageVisible = pageRecords(visible, currentPage, pageSize);
-  const activeFilterCount = Number(statusFilter !== "All reminders") + Number(categoryFilter !== "All categories") +
+  const activeFilterCount = Number(statusFilter.length > 0) + Number(categoryFilter.length > 0) +
     Number(Boolean(dateFrom)) + Number(Boolean(dateTo)) + Number(sortOrder !== "date-ascending") + Number(groupBy !== "date");
   const groupedReminders = (() => {
     const groups = new Map<string, { title: string; records: Reminder[] }>();
@@ -4717,8 +4718,8 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
   }
   function clearListOptions() {
     setSearch("");
-    setCategoryFilter("All categories");
-    setStatusFilter("All reminders");
+    setCategoryFilter([]);
+    setStatusFilter([]);
     setDateFrom("");
     setDateTo("");
     setSortOrder("date-ascending");
@@ -4764,8 +4765,8 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
     <div className="toolbar filter-toolbar reminder-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search reminders" placeholder="Search title, category, date, details..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></div>
       <div className="shopping-quick-filters">
-        <Field label="Status"><Select aria-label="Filter reminders by status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(0); }}><option>All reminders</option><option>Pending</option><option>Completed</option></Select></Field>
-        <Field label="Category"><Select aria-label="Filter reminders by category" value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(0); }}><option>All categories</option>{categories.map((entry) => <option key={entry}>{entry}</option>)}</Select></Field>
+        <Field label="Status"><MultiSelect ariaLabel="Filter reminders by status" allLabel="All reminders" options={["Pending", "Completed"]} value={statusFilter} onChange={(next) => { setStatusFilter(next); setPage(0); }} /></Field>
+        <Field label="Category"><MultiSelect ariaLabel="Filter reminders by category" allLabel="All categories" options={categories} value={categoryFilter} onChange={(next) => { setCategoryFilter(next); setPage(0); }} /></Field>
         <Field className="shopping-group-control" label="Group by"><Select aria-label="Group reminders" value={groupBy} onChange={(event) => { setGroupBy(event.target.value as typeof groupBy); setAllGroupsExpanded(false); setPage(0); }}><option value="date">Date</option><option value="category">Category</option><option value="status">Status</option><option value="none">No grouping</option></Select></Field>
       </div>
       <FilterDrawer activeCount={[Number(Boolean(dateFrom)), Number(Boolean(dateTo)), Number(sortOrder !== "date-ascending")].reduce((sum, count) => sum + count, 0)} label="Apply filters">
@@ -4773,7 +4774,7 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
         <Field label="From date"><DateInput aria-label="Filter reminders from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field>
         <Field label="To date"><DateInput aria-label="Filter reminders to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
       </FilterDrawer>
-      <RecordViewToggle value={recordLayout} onChange={setRecordLayout} label="Reminders" screen="reminders" settings={{ search, categoryFilter, statusFilter, sortOrder, groupBy, dateFrom, dateTo, pageSize: String(pageSize) }} />
+      <RecordViewToggle value={recordLayout} onChange={setRecordLayout} label="Reminders" screen="reminders" settings={{ search, categoryFilter: categoryFilter.length ? categoryFilter.join("||") : "All categories", statusFilter: statusFilter.length ? statusFilter.join("||") : "All reminders", sortOrder, groupBy, dateFrom, dateTo, pageSize: String(pageSize) }} />
       <span title={`${visible.length} ${visible.length === 1 ? "reminder" : "reminders"}`} style={{ display: "contents" }}><Badge>{visible.length}</Badge></span>
       {(search || activeFilterCount > 0) && <Button type="button" size="sm" variant="outline" className="reminder-clear-button" title="Clear search, filters & sorting" aria-label="Clear search, filters and sorting" onClick={clearListOptions}><X size={13} />Clear</Button>}
     </div>
