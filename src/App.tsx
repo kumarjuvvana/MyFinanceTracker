@@ -12094,9 +12094,9 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
   const [reportError, setReportError] = useState("");
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
-  const [activityFilter, setActivityFilter] = useState(() => savedView.activityFilter ?? "");
-  const [daypartFilter, setDaypartFilter] = useState(() => savedView.daypartFilter ?? "");
-  const [intensityFilter, setIntensityFilter] = useState(() => savedView.intensityFilter ?? "");
+  const [activityFilter, setActivityFilter] = useState<string[]>(() => parseMultiFilter(savedView.activityFilter, ""));
+  const [daypartFilter, setDaypartFilter] = useState<string[]>(() => parseMultiFilter(savedView.daypartFilter, ""));
+  const [intensityFilter, setIntensityFilter] = useState<string[]>(() => parseMultiFilter(savedView.intensityFilter, ""));
   const [dateFrom, setDateFrom] = useState(() => savedView.dateFrom ?? "");
   const [dateTo, setDateTo] = useState(() => savedView.dateTo ?? "");
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "date", ["date", "activity", "daypart", "none"]));
@@ -12114,9 +12114,9 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
   const query = search.trim().toLocaleLowerCase();
   const formActivities = [...new Set([...activities, ...draftRows.map((row) => row.activity)])];
   const visibleLogs = [...logs].filter((log) =>
-    (!activityFilter || log.activity === activityFilter) &&
-    (!daypartFilter || (log.daypart ?? "Morning") === daypartFilter) &&
-    (!intensityFilter || log.intensity === intensityFilter) &&
+    (activityFilter.length === 0 || activityFilter.includes(log.activity)) &&
+    (daypartFilter.length === 0 || daypartFilter.includes(log.daypart ?? "Morning")) &&
+    (intensityFilter.length === 0 || intensityFilter.includes(log.intensity)) &&
     (!dateFrom || log.date >= dateFrom) &&
     (!dateTo || log.date <= dateTo) &&
     [log.date, log.activity, log.intensity, log.notes, log.daypart ?? "Morning", log.bodyCondition ?? "", log.discomfortNotes ?? "", log.status ?? "completed", String(log.energyLevel ?? "")].some((value) => value.toLocaleLowerCase().includes(query)));
@@ -12525,16 +12525,16 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
     {(editingDate || copyingDate) && exerciseEntryForm}
     <div className="toolbar filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search exercise logs" placeholder="Search date, activity, notes, wellbeing..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-      <FilterDrawer activeCount={[activityFilter, daypartFilter, intensityFilter, dateFrom, dateTo].filter(Boolean).length}>
-        <Field label="Activity"><Select aria-label="Filter by exercise activity" value={activityFilter} onChange={(event) => setActivityFilter(event.target.value)}><option value="">All activities</option>{[...new Set(logs.map((log) => log.activity))].sort((a, b) => a.localeCompare(b)).map((activity) => <option key={activity}>{activity}</option>)}</Select></Field>
-        <Field label="Daypart"><Select aria-label="Filter by exercise daypart" value={daypartFilter} onChange={(event) => setDaypartFilter(event.target.value)}><option value="">All dayparts</option>{EXERCISE_DAYPARTS.map((part) => <option key={part}>{part}</option>)}</Select></Field>
-        <Field label="Intensity"><Select aria-label="Filter by exercise intensity" value={intensityFilter} onChange={(event) => setIntensityFilter(event.target.value)}><option value="">All intensities</option>{EXERCISE_INTENSITIES.map((intensity) => <option key={intensity}>{intensity}</option>)}</Select></Field>
+      <FilterDrawer activeCount={[activityFilter.length > 0, daypartFilter.length > 0, intensityFilter.length > 0, dateFrom, dateTo].filter(Boolean).length}>
+        <Field label="Activity"><MultiSelect ariaLabel="Filter by exercise activity" allLabel="All activities" options={[...new Set(logs.map((log) => log.activity))].sort((a, b) => a.localeCompare(b))} value={activityFilter} onChange={setActivityFilter} /></Field>
+        <Field label="Daypart"><MultiSelect ariaLabel="Filter by exercise daypart" allLabel="All dayparts" options={[...EXERCISE_DAYPARTS]} value={daypartFilter} onChange={setDaypartFilter} /></Field>
+        <Field label="Intensity"><MultiSelect ariaLabel="Filter by exercise intensity" allLabel="All intensities" options={[...EXERCISE_INTENSITIES]} value={intensityFilter} onChange={setIntensityFilter} /></Field>
         <Field label="From date"><DateInput aria-label="Filter exercise records from date" value={dateFrom} onValueChange={setDateFrom} /></Field>
         <Field label="To date"><DateInput aria-label="Filter exercise records to date" value={dateTo} onValueChange={setDateTo} /></Field>
-        {[activityFilter, daypartFilter, intensityFilter, dateFrom, dateTo].some(Boolean) && <Button type="button" variant="outline" size="sm" onClick={() => { setActivityFilter(""); setDaypartFilter(""); setIntensityFilter(""); setDateFrom(""); setDateTo(""); }}>Clear filters</Button>}
+        {[activityFilter.length > 0, daypartFilter.length > 0, intensityFilter.length > 0, dateFrom, dateTo].some(Boolean) && <Button type="button" variant="outline" size="sm" onClick={() => { setActivityFilter([]); setDaypartFilter([]); setIntensityFilter([]); setDateFrom(""); setDateTo(""); }}>Clear filters</Button>}
       </FilterDrawer>
       <Field className="exercise-group-control" label="Group by"><Select aria-label="Group exercise records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Date</option><option value="activity">Activity</option><option value="daypart">Daypart</option><option value="none">No grouping</option></Select></Field>
-      <RecordViewToggle value={view} onChange={setView} label="Exercise records" screen="morning-exercise" settings={{ search, activityFilter, daypartFilter, intensityFilter, dateFrom, dateTo, groupBy }} />
+      <RecordViewToggle value={view} onChange={setView} label="Exercise records" screen="morning-exercise" settings={{ search, activityFilter: activityFilter.length ? activityFilter.join("||") : "", daypartFilter: daypartFilter.length ? daypartFilter.join("||") : "", intensityFilter: intensityFilter.length ? intensityFilter.join("||") : "", dateFrom, dateTo, groupBy }} />
       <Badge>{visibleDayGroups.length} {visibleDayGroups.length === 1 ? "day" : "days"} · {visibleLogs.length} {visibleLogs.length === 1 ? "activity" : "activities"}</Badge>
     </div>
     {visibleDayGroups.length && groupBy === "date" ? <DateGroupedRecords items={visibleDayGroups} getDate={(group) => group.date} title={(date) => `Exercise · ${dateLabel(date)}`}>{(dateGroups) => renderExerciseDayCards(dateGroups.flatMap((group) => group.logs))}</DateGroupedRecords>
@@ -13011,15 +13011,15 @@ function TrainingClassesPage({ sessions, onSave, onDelete }: {
   const [editor, setEditor] = useState<TrainingSession | null | undefined>(undefined);
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [modeFilter, setModeFilter] = useState(() => savedView.modeFilter ?? "All formats");
-  const [courseFilter, setCourseFilter] = useState(() => savedView.courseFilter ?? "All courses");
+  const [modeFilter, setModeFilter] = useState<string[]>(() => parseMultiFilter(savedView.modeFilter, "All formats"));
+  const [courseFilter, setCourseFilter] = useState<string[]>(() => parseMultiFilter(savedView.courseFilter, "All courses"));
   const [dateFrom, setDateFrom] = useState(() => savedView.dateFrom ?? "");
   const [dateTo, setDateTo] = useState(() => savedView.dateTo ?? "");
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "date", ["date", "month", "course", "none"]));
   const query = search.trim().toLocaleLowerCase();
   const visible = sessions
-    .filter((session) => modeFilter === "All formats" || session.mode === modeFilter)
-    .filter((session) => courseFilter === "All courses" || session.courseName === courseFilter)
+    .filter((session) => modeFilter.length === 0 || modeFilter.includes(session.mode))
+    .filter((session) => courseFilter.length === 0 || courseFilter.includes(session.courseName))
     .filter((session) => (!dateFrom || session.date >= dateFrom) && (!dateTo || session.date <= dateTo))
     .filter((session) => [
       session.courseName, session.institution, session.mode, session.date, session.topic,
@@ -13063,13 +13063,13 @@ function TrainingClassesPage({ sessions, onSave, onDelete }: {
   return <>
     <PageHeading eyebrow="Build your skills" title="Training & classes" subtitle="Keep a dated journal of institute classes, online or virtual training, and self-study sessions." action={<Button onClick={() => setEditor(null)}><Plus size={15} /> Log a session</Button>} />
     <div className="alert"><BookOpen size={15} style={{ flex: "none", marginTop: 1 }} /><span>This log is separate from daily Learning. Add one entry for each class or study date to track the subject, format, materials, and what you learned.</span></div>
-    <div className="toolbar filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search training sessions" placeholder="Search course, date, topic, learning..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[modeFilter !== "All formats", courseFilter !== "All courses", dateFrom, dateTo].filter(Boolean).length}>
-      <Field label="Training format"><Select aria-label="Filter training format" value={modeFilter} onChange={(event) => setModeFilter(event.target.value)}><option>All formats</option>{TRAINING_DELIVERY_MODES.map((entry) => <option key={entry}>{entry}</option>)}</Select></Field>
-      <Field label="Course / class"><Select aria-label="Filter by course" value={courseFilter} onChange={(event) => setCourseFilter(event.target.value)}><option>All courses</option>{[...new Set(sessions.map((session) => session.courseName))].sort((a, b) => a.localeCompare(b)).map((course) => <option key={course}>{course}</option>)}</Select></Field>
+    <div className="toolbar filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search training sessions" placeholder="Search course, date, topic, learning..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[modeFilter.length > 0, courseFilter.length > 0, dateFrom, dateTo].filter(Boolean).length}>
+      <Field label="Training format"><MultiSelect ariaLabel="Filter training format" allLabel="All formats" options={[...TRAINING_DELIVERY_MODES]} value={modeFilter} onChange={setModeFilter} /></Field>
+      <Field label="Course / class"><MultiSelect ariaLabel="Filter by course" allLabel="All courses" options={[...new Set(sessions.map((session) => session.courseName))].sort((a, b) => a.localeCompare(b))} value={courseFilter} onChange={setCourseFilter} /></Field>
       <Field label="From date"><DateInput aria-label="Filter training sessions from date" value={dateFrom} onValueChange={setDateFrom} /></Field>
       <Field label="To date"><DateInput aria-label="Filter training sessions to date" value={dateTo} onValueChange={setDateTo} /></Field>
-      {[modeFilter !== "All formats", courseFilter !== "All courses", dateFrom, dateTo].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setModeFilter("All formats"); setCourseFilter("All courses"); setDateFrom(""); setDateTo(""); }}>Clear filters</Button>}
-    </FilterDrawer><Field className="training-group-control" label="Group by"><Select aria-label="Group training sessions" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Date</option><option value="month">Month</option><option value="course">Course</option><option value="none">No grouping</option></Select></Field><RecordViewToggle value={view} onChange={setView} label="Training sessions" screen="training-classes" settings={{ search, modeFilter, courseFilter, dateFrom, dateTo, groupBy }} /><Badge>{visible.length} {visible.length === 1 ? "session" : "sessions"}</Badge></div>
+      {[modeFilter.length > 0, courseFilter.length > 0, dateFrom, dateTo].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setModeFilter([]); setCourseFilter([]); setDateFrom(""); setDateTo(""); }}>Clear filters</Button>}
+    </FilterDrawer><Field className="training-group-control" label="Group by"><Select aria-label="Group training sessions" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Date</option><option value="month">Month</option><option value="course">Course</option><option value="none">No grouping</option></Select></Field><RecordViewToggle value={view} onChange={setView} label="Training sessions" screen="training-classes" settings={{ search, modeFilter: modeFilter.length ? modeFilter.join("||") : "All formats", courseFilter: courseFilter.length ? courseFilter.join("||") : "All courses", dateFrom, dateTo, groupBy }} /><Badge>{visible.length} {visible.length === 1 ? "session" : "sessions"}</Badge></div>
     {visible.length ? groupBy === "date"
       ? <DateGroupedRecords items={visible} getDate={(session) => session.date} title={(date) => `Training sessions · ${dateLabel(date)}`}>{renderTrainingCards}</DateGroupedRecords>
       : groupBy === "none" ? renderTrainingCards(visible)
@@ -13241,9 +13241,9 @@ function VehicleManagement({ vehicles, journeys, maintenance, onSaveVehicle, onC
   const [journeyEditor, setJourneyEditor] = useState<{ vehicle: Vehicle; initial: VehicleJourney | null } | null>(null);
   const [maintenanceEditor, setMaintenanceEditor] = useState<{ vehicle: Vehicle; initial: VehicleMaintenance | null } | null>(null);
   const [search, setSearch] = useState("");
-  const [fuelType, setFuelType] = useState("All fuel types");
-  const [vehicleFilter, setVehicleFilter] = useState("All vehicles");
-  const [recordType, setRecordType] = useState("All records");
+  const [fuelType, setFuelType] = useState<string[]>([]);
+  const [vehicleFilter, setVehicleFilter] = useState<string[]>([]);
+  const [recordType, setRecordType] = useState<string[]>([]);
   const [groupBy, setGroupBy] = useState("vehicle");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -13258,8 +13258,8 @@ function VehicleManagement({ vehicles, journeys, maintenance, onSaveVehicle, onC
     const logMatches = !normalizedSearch ||
       journeys.some((journey) => journey.vehicleId === vehicle.id && journeySearchText(journey).includes(normalizedSearch)) ||
       maintenance.some((entry) => entry.vehicleId === vehicle.id && maintenanceSearchText(entry).includes(normalizedSearch));
-    return (fuelType === "All fuel types" || vehicle.fuelType === fuelType) &&
-      (vehicleFilter === "All vehicles" || vehicle.id === vehicleFilter) && (textMatches || logMatches);
+    return (fuelType.length === 0 || fuelType.includes(vehicle.fuelType)) &&
+      (vehicleFilter.length === 0 || vehicleFilter.includes(vehicle.name)) && (textMatches || logMatches);
   }).sort((a, b) => {
     if (sortBy === "make") return a.make.localeCompare(b.make) || a.model.localeCompare(b.model) || a.name.localeCompare(b.name);
     if (sortBy === "year-newest") return (b.year ?? 0) - (a.year ?? 0) || a.name.localeCompare(b.name);
@@ -13272,17 +13272,17 @@ function VehicleManagement({ vehicles, journeys, maintenance, onSaveVehicle, onC
 
   return <><PageHeading eyebrow="On the road" title="Vehicle management" subtitle="Keep vehicle details, travel logs, and service and repair history together." action={<Button onClick={() => setVehicleEditor({ initial: null })}><Plus size={15} /> Add a vehicle</Button>} />
     <div className="alert"><Car size={15} style={{ flex: "none", marginTop: 1 }} /><span>Travel, service and repair records are saved with your shared Everyday Tracker data and sync to your other devices.</span></div>
-    {vehicles.length > 0 && <div className="toolbar filter-toolbar vehicle-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search vehicles and logs" placeholder="Search vehicles, journeys, services, or notes..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[vehicleFilter !== "All vehicles", fuelType !== "All fuel types", recordType !== "All records", Boolean(from), Boolean(to), sortBy !== "name"].filter(Boolean).length}><Field label="Vehicle"><Select aria-label="Filter by vehicle" value={vehicleFilter} onChange={(event) => setVehicleFilter(event.target.value)}><option>All vehicles</option>{vehicles.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name}</option>)}</Select></Field><Field label="Fuel type"><Select aria-label="Filter vehicles by fuel type" value={fuelType} onChange={(event) => setFuelType(event.target.value)}><option>All fuel types</option>{fuelTypes.map((type) => <option key={type}>{type}</option>)}</Select></Field><Field label="Record type"><Select aria-label="Filter vehicle records by type" value={recordType} onChange={(event) => setRecordType(event.target.value)}><option>All records</option><option>Journeys</option><option>Service</option><option>Repair</option></Select></Field><Field label="From date"><DateInput className="filter-date" aria-label="From date" value={from} onValueChange={setFrom} max={to || undefined} /></Field><Field label="To date"><DateInput className="filter-date" aria-label="To date" min={from || undefined} value={to} onValueChange={setTo} /></Field><Field label="Sort by"><Select aria-label="Sort vehicles" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="name">Name (A–Z)</option><option value="make">Make / model (A–Z)</option><option value="year-newest">Year (newest)</option></Select></Field><Button type="button" size="sm" variant="outline" onClick={() => { setVehicleFilter("All vehicles"); setFuelType("All fuel types"); setRecordType("All records"); setFrom(""); setTo(""); setSortBy("name"); }}>Clear filters</Button></FilterDrawer><Field className="vehicle-group-control" label="Group by"><Select aria-label="Group vehicles" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="vehicle">Vehicle</option><option value="fuelType">Fuel type</option></Select></Field><Badge>{visibleVehicles.length} {visibleVehicles.length === 1 ? "vehicle" : "vehicles"}</Badge></div>}
+    {vehicles.length > 0 && <div className="toolbar filter-toolbar vehicle-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search vehicles and logs" placeholder="Search vehicles, journeys, services, or notes..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[vehicleFilter.length > 0, fuelType.length > 0, recordType.length > 0, Boolean(from), Boolean(to), sortBy !== "name"].filter(Boolean).length}><Field label="Vehicle"><MultiSelect ariaLabel="Filter by vehicle" allLabel="All vehicles" options={vehicles.map((vehicle) => vehicle.name)} value={vehicleFilter} onChange={setVehicleFilter} /></Field><Field label="Fuel type"><MultiSelect ariaLabel="Filter vehicles by fuel type" allLabel="All fuel types" options={fuelTypes} value={fuelType} onChange={setFuelType} /></Field><Field label="Record type"><MultiSelect ariaLabel="Filter vehicle records by type" allLabel="All records" options={["Journeys", "Service", "Repair"]} value={recordType} onChange={setRecordType} /></Field><Field label="From date"><DateInput className="filter-date" aria-label="From date" value={from} onValueChange={setFrom} max={to || undefined} /></Field><Field label="To date"><DateInput className="filter-date" aria-label="To date" min={from || undefined} value={to} onValueChange={setTo} /></Field><Field label="Sort by"><Select aria-label="Sort vehicles" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="name">Name (A–Z)</option><option value="make">Make / model (A–Z)</option><option value="year-newest">Year (newest)</option></Select></Field><Button type="button" size="sm" variant="outline" onClick={() => { setVehicleFilter([]); setFuelType([]); setRecordType([]); setFrom(""); setTo(""); setSortBy("name"); }}>Clear filters</Button></FilterDrawer><Field className="vehicle-group-control" label="Group by"><Select aria-label="Group vehicles" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="vehicle">Vehicle</option><option value="fuelType">Fuel type</option></Select></Field><Badge>{visibleVehicles.length} {visibleVehicles.length === 1 ? "vehicle" : "vehicles"}</Badge></div>}
     {!vehicles.length ? <Card><EmptyState icon={<Car size={18} />} title="No vehicles yet" description="Add a vehicle to start recording journeys, services and repairs." /></Card> :
       visibleVehicles.length ? <div className="vehicle-record-groups">{vehicleGroups.map((group) => <section key={group.title || "all-vehicles"}>
         {group.title && <h2 className="shopping-record-group-title">{group.title}<span>{group.vehicles.length}</span></h2>}
         <div className="vehicle-list">{group.vehicles.map((vehicle) => {
         const vehicleTextMatches = !normalizedSearch || vehicleSearchText(vehicle).includes(normalizedSearch);
         const vehicleJourneys = journeys.filter((journey) => journey.vehicleId === vehicle.id &&
-          (recordType === "All records" || recordType === "Journeys") && (!from || journey.date >= from) && (!to || journey.date <= to) &&
+          (recordType.length === 0 || recordType.includes("Journeys")) && (!from || journey.date >= from) && (!to || journey.date <= to) &&
           (vehicleTextMatches || !normalizedSearch || journeySearchText(journey).includes(normalizedSearch))).sort((a, b) => b.date.localeCompare(a.date));
         const vehicleMaintenance = maintenance.filter((entry) => entry.vehicleId === vehicle.id &&
-          (recordType === "All records" || recordType === entry.type) && (!from || entry.date >= from) && (!to || entry.date <= to) &&
+          (recordType.length === 0 || recordType.includes(entry.type)) && (!from || entry.date >= from) && (!to || entry.date <= to) &&
           (vehicleTextMatches || !normalizedSearch || maintenanceSearchText(entry).includes(normalizedSearch))).sort((a, b) => b.date.localeCompare(a.date));
         const recordedDistance = vehicleJourneys.reduce((total, journey) => total +
           (journey.odometerStart !== null && journey.odometerEnd !== null ? journey.odometerEnd - journey.odometerStart : 0), 0);
