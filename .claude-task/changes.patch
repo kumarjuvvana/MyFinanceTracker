@@ -1,0 +1,134 @@
+diff --git a/src/App.tsx b/src/App.tsx
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -10521,4 +10521,4 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
+-  const [selectedSubject, setSelectedSubject] = useState("all");
+-  const [selectedMonth, setSelectedMonth] = useState("all");
+-  const [selectedMarks, setSelectedMarks] = useState("all");
+-  const [selectedDays, setSelectedDays] = useState("all");
++  const [selectedSubject, setSelectedSubject] = useState<string[]>([]);
++  const [monthLabels, setMonthLabels] = useState<string[]>([]);
++  const [marksLabels, setMarksLabels] = useState<string[]>([]);
++  const [daysLabels, setDaysLabels] = useState<string[]>([]);
+@@ -10552,0 +10553,3 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
++  const selectedMonth = monthOptions.filter((month) => monthLabels.includes(formatMonth(month)));
++  const selectedMarks = marksOptions.filter((marks) => marksLabels.includes(marks.replace("/", " / ")));
++  const selectedDays = daysOptions.filter((days) => daysLabels.includes(`${days.replace("/", " / ")} days`));
+@@ -10569,4 +10572,4 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
+-            setSelectedSubject("all");
+-            setSelectedMonth("all");
+-            setSelectedMarks("all");
+-            setSelectedDays("all");
++            setSelectedSubject([]);
++            setMonthLabels([]);
++            setMarksLabels([]);
++            setDaysLabels([]);
+@@ -10574,4 +10577,4 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
+-          <Field label="Subject"><Select aria-label="Filter by subject" value={selectedSubject} onChange={(event) => setSelectedSubject(event.target.value)}><option value="all">All subjects</option>{subjectOptions.map((subject) => <option key={subject} value={subject}>{subject}</option>)}</Select></Field>
+-          <Field label="Month"><Select aria-label="Filter by month" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)}><option value="all">All months</option>{monthOptions.map((month) => <option key={month} value={month}>{formatMonth(month)}</option>)}</Select></Field>
+-          <Field label="Marks"><Select aria-label="Filter by marks" value={selectedMarks} onChange={(event) => setSelectedMarks(event.target.value)}><option value="all">All marks</option>{marksOptions.map((marks) => <option key={marks} value={marks}>{marks.replace("/", " / ")}</option>)}</Select></Field>
+-          <Field label="Days present"><Select aria-label="Filter by days present" value={selectedDays} onChange={(event) => setSelectedDays(event.target.value)}><option value="all">All days</option>{daysOptions.map((days) => <option key={days} value={days}>{days.replace("/", " / ")} days</option>)}</Select></Field>
++          <Field label="Subject"><MultiSelect ariaLabel="Filter by subject" allLabel="All subjects" options={subjectOptions} value={selectedSubject} onChange={setSelectedSubject} /></Field>
++          <Field label="Month"><MultiSelect ariaLabel="Filter by month" allLabel="All months" options={monthOptions.map((month) => formatMonth(month))} value={monthLabels} onChange={setMonthLabels} /></Field>
++          <Field label="Marks"><MultiSelect ariaLabel="Filter by marks" allLabel="All marks" options={marksOptions.map((marks) => marks.replace("/", " / "))} value={marksLabels} onChange={setMarksLabels} /></Field>
++          <Field label="Days present"><MultiSelect ariaLabel="Filter by days present" allLabel="All days" options={daysOptions.map((days) => `${days.replace("/", " / ")} days`)} value={daysLabels} onChange={setDaysLabels} /></Field>
+@@ -10588,5 +10591,5 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
+-          (selectedSubject === "all" || exam.subject.trim() === selectedSubject) &&
+-          (selectedMonth === "all" || exam.date.startsWith(selectedMonth)) &&
+-          selectedDays === "all" &&
+-          (selectedMarks === "all" || (exam.marksObtained !== null && exam.maximumMarks !== null &&
+-            `${exam.marksObtained}/${exam.maximumMarks}` === selectedMarks)));
++          (selectedSubject.length === 0 || selectedSubject.includes(exam.subject.trim())) &&
++          (selectedMonth.length === 0 || selectedMonth.some((month) => exam.date.startsWith(month))) &&
++          selectedDays.length === 0 &&
++          (selectedMarks.length === 0 || (exam.marksObtained !== null && exam.maximumMarks !== null &&
++            selectedMarks.includes(`${exam.marksObtained}/${exam.maximumMarks}`))));
+@@ -10596,3 +10599,3 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
+-          (selectedMonth === "all" || entry.month === selectedMonth) &&
+-          selectedSubject === "all" && selectedMarks === "all" &&
+-          (selectedDays === "all" || `${entry.daysPresent}/${entry.workingDays}` === selectedDays));
++          (selectedMonth.length === 0 || selectedMonth.includes(entry.month)) &&
++          selectedSubject.length === 0 && selectedMarks.length === 0 &&
++          (selectedDays.length === 0 || selectedDays.includes(`${entry.daysPresent}/${entry.workingDays}`)));
+@@ -10602,2 +10605,2 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
+-          selectedSubject === "all" && selectedMarks === "all" && selectedDays === "all" &&
+-          (selectedMonth === "all" || entry.date.startsWith(selectedMonth)));
++          selectedSubject.length === 0 && selectedMarks.length === 0 && selectedDays.length === 0 &&
++          (selectedMonth.length === 0 || selectedMonth.some((month) => entry.date.startsWith(month))));
+@@ -10609,2 +10612,2 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
+-          selectedSubject === "all" && selectedMonth === "all" && selectedDays === "all" &&
+-          (selectedMarks === "all" || summaryMarks === selectedMarks);
++          selectedSubject.length === 0 && selectedMonth.length === 0 && selectedDays.length === 0 &&
++          (selectedMarks.length === 0 || selectedMarks.includes(summaryMarks));
+@@ -10615 +10618 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
+-        if ((searchTerm || selectedSubject !== "all" || selectedMonth !== "all" || selectedMarks !== "all" || selectedDays !== "all") &&
++        if ((searchTerm || selectedSubject.length > 0 || selectedMonth.length > 0 || selectedMarks.length > 0 || selectedDays.length > 0) &&
+@@ -10650 +10653 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
+-      {(searchTerm || selectedSubject !== "all" || selectedMonth !== "all" || selectedMarks !== "all" || selectedDays !== "all") &&
++      {(searchTerm || selectedSubject.length > 0 || selectedMonth.length > 0 || selectedMarks.length > 0 || selectedDays.length > 0) &&
+@@ -10659,5 +10662,5 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
+-            (selectedSubject === "all" || exam.subject.trim() === selectedSubject) &&
+-            (selectedMonth === "all" || exam.date.startsWith(selectedMonth)) &&
+-            selectedDays === "all" &&
+-            (selectedMarks === "all" || (exam.marksObtained !== null && exam.maximumMarks !== null &&
+-              `${exam.marksObtained}/${exam.maximumMarks}` === selectedMarks)));
++            (selectedSubject.length === 0 || selectedSubject.includes(exam.subject.trim())) &&
++            (selectedMonth.length === 0 || selectedMonth.some((month) => exam.date.startsWith(month))) &&
++            selectedDays.length === 0 &&
++            (selectedMarks.length === 0 || (exam.marksObtained !== null && exam.maximumMarks !== null &&
++              selectedMarks.includes(`${exam.marksObtained}/${exam.maximumMarks}`))));
+@@ -10668,3 +10671,3 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
+-            (selectedMonth === "all" || entry.month === selectedMonth) &&
+-            selectedSubject === "all" && selectedMarks === "all" &&
+-            (selectedDays === "all" || `${entry.daysPresent}/${entry.workingDays}` === selectedDays));
++            (selectedMonth.length === 0 || selectedMonth.includes(entry.month)) &&
++            selectedSubject.length === 0 && selectedMarks.length === 0 &&
++            (selectedDays.length === 0 || selectedDays.includes(`${entry.daysPresent}/${entry.workingDays}`)));
+@@ -10674,2 +10677,2 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
+-            selectedSubject === "all" && selectedMarks === "all" && selectedDays === "all" &&
+-            (selectedMonth === "all" || entry.date.startsWith(selectedMonth)));
++            selectedSubject.length === 0 && selectedMarks.length === 0 && selectedDays.length === 0 &&
++            (selectedMonth.length === 0 || selectedMonth.some((month) => entry.date.startsWith(month))));
+@@ -10679,3 +10682,3 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
+-            selectedSubject === "all" && selectedMonth === "all" && selectedDays === "all" &&
+-            (selectedMarks === "all" || (summary.totalMarksObtained !== null && summary.totalMaximumMarks !== null &&
+-              `${summary.totalMarksObtained}/${summary.totalMaximumMarks}` === selectedMarks));
++            selectedSubject.length === 0 && selectedMonth.length === 0 && selectedDays.length === 0 &&
++            (selectedMarks.length === 0 || (summary.totalMarksObtained !== null && summary.totalMaximumMarks !== null &&
++              selectedMarks.includes(`${summary.totalMarksObtained}/${summary.totalMaximumMarks}`)));
+@@ -11583 +11586 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
+-  const [emotionFilter, setEmotionFilter] = useState(() => savedReflectionView.emotionFilter ?? "All emotions");
++  const [emotionFilter, setEmotionFilter] = useState<string[]>(() => parseMultiFilter(savedReflectionView.emotionFilter, "All emotions"));
+@@ -11591,2 +11594,2 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
+-  const [habitStatusFilter, setHabitStatusFilter] = useState(() => savedHabitView.statusFilter ?? "All check-ins");
+-  const [habitCategoryFilter, setHabitCategoryFilter] = useState(() => savedHabitView.categoryFilter ?? "All categories");
++  const [habitStatusFilter, setHabitStatusFilter] = useState<string[]>(() => parseMultiFilter(savedHabitView.statusFilter, "All check-ins"));
++  const [habitCategoryFilter, setHabitCategoryFilter] = useState<string[]>(() => parseMultiFilter(savedHabitView.categoryFilter, "All categories"));
+@@ -11604 +11607 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
+-    .filter((log) => emotionFilter === "All emotions" || log.emotion === emotionFilter)
++    .filter((log) => emotionFilter.length === 0 || emotionFilter.includes(log.emotion))
+@@ -11634 +11637 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
+-    .filter((habit) => habitCategoryFilter === "All categories" || (habit.category ?? "Uncategorized") === habitCategoryFilter)
++    .filter((habit) => habitCategoryFilter.length === 0 || habitCategoryFilter.includes(habit.category ?? "Uncategorized"))
+@@ -11638,2 +11641,2 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
+-      return habitStatusFilter === "All check-ins" ||
+-        (habitStatusFilter === "Checked in" ? checked : habitStatusFilter === "Partial" ? partial : !checked && !partial);
++      const state = checked ? "Checked in" : partial ? "Partial" : "Not checked in";
++      return habitStatusFilter.length === 0 || habitStatusFilter.includes(state);
+@@ -11954,2 +11957,2 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
+-          <Field label="Category"><Select aria-label="Filter habits by category" value={habitCategoryFilter} onChange={(event) => setHabitCategoryFilter(event.target.value)}><option>All categories</option>{habitCategories.map((category) => <option key={category}>{category}</option>)}</Select></Field>
+-          <Field label="Check-in"><Select aria-label="Filter habits by check-in status" value={habitStatusFilter} onChange={(event) => setHabitStatusFilter(event.target.value)}><option>All check-ins</option><option>Checked in</option><option>Partial</option><option>Not checked in</option></Select></Field>
++          <Field label="Category"><MultiSelect ariaLabel="Filter habits by category" allLabel="All categories" options={habitCategories} value={habitCategoryFilter} onChange={setHabitCategoryFilter} /></Field>
++          <Field label="Check-in"><MultiSelect ariaLabel="Filter habits by check-in status" allLabel="All check-ins" options={["Checked in", "Partial", "Not checked in"]} value={habitStatusFilter} onChange={setHabitStatusFilter} /></Field>
+@@ -11958 +11961 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
+-        <FilterDrawer label="Apply filters" activeCount={Number(habitSort !== "title") + Number(habitCategoryFilter !== "All categories")}>
++        <FilterDrawer label="Apply filters" activeCount={Number(habitSort !== "title") + Number(habitCategoryFilter.length > 0) + Number(habitStatusFilter.length > 0)}>
+@@ -11961 +11964 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
+-        <RecordViewToggle value={habitView} onChange={setHabitView} label="Habits" screen="mind-habits" settings={{ search: habitSearch, categoryFilter: habitCategoryFilter, statusFilter: habitStatusFilter, groupBy: habitGroupBy, sortBy: habitSort }} />
++        <RecordViewToggle value={habitView} onChange={setHabitView} label="Habits" screen="mind-habits" settings={{ search: habitSearch, categoryFilter: habitCategoryFilter.length ? habitCategoryFilter.join("||") : "All categories", statusFilter: habitStatusFilter.length ? habitStatusFilter.join("||") : "All check-ins", groupBy: habitGroupBy, sortBy: habitSort }} />
+@@ -12036 +12039 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
+-        <Field label="Emotion"><Select aria-label="Filter reflections by emotion" value={emotionFilter} onChange={(event) => setEmotionFilter(event.target.value)}><option>All emotions</option><option>Anger</option><option>Frustration</option><option>Stress</option><option>Calm</option><option>Love / kindness</option><option>Gratitude</option><option>Other</option></Select></Field>
++        <Field label="Emotion"><MultiSelect ariaLabel="Filter reflections by emotion" allLabel="All emotions" options={["Anger", "Frustration", "Stress", "Calm", "Love / kindness", "Gratitude", "Other"]} value={emotionFilter} onChange={setEmotionFilter} /></Field>
+@@ -12043 +12046 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
+-      <RecordViewToggle value={reflectionView} onChange={setReflectionView} label="Reflections" screen="mind-reflections" settings={{ search, emotionFilter, groupBy: reflectionGroupBy, dateFrom: reflectionDateFrom, dateTo: reflectionDateTo }} />
++      <RecordViewToggle value={reflectionView} onChange={setReflectionView} label="Reflections" screen="mind-reflections" settings={{ search, emotionFilter: emotionFilter.length ? emotionFilter.join("||") : "All emotions", groupBy: reflectionGroupBy, dateFrom: reflectionDateFrom, dateTo: reflectionDateTo }} />
