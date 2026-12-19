@@ -870,7 +870,7 @@ export function AiToolsDevelopmentPage() {
       onClose={() => setEditor(null)} onSave={saveUsage} />}
     {quickResetTool && <QuickResetEditor key={quickResetTool.id} tool={quickResetTool} initial={resetDraftForTool(quickResetTool)}
       saving={saving} onClose={() => setQuickResetTool(null)} onSave={(draft) => saveResetFields(quickResetTool, draft)} />}
-    {details && selectedDetails && <Modal title="Registry record" wide onClose={() => setDetails(null)}>
+    {details && selectedDetails && <Modal title="Registry record" wide className="ai-registry-modal" onClose={() => setDetails(null)}>
       <RecordDetails reference={details} data={data} onEdit={() => { const target = details; setDetails(null); openEditor(target); }}
         onOpenRecord={setDetails} onDelete={() => deleteRecord(details)} />
     </Modal>}
@@ -939,11 +939,11 @@ function ToolEditor({ initial, isCopy = false, saving, onClose, onSave }: {
     event.preventDefault();
     onSave({ ...record, customFields: parseCustomFields(customText) });
   }
-  return <Modal title={`${isCopy ? "Copy AI tool" : initial ? "Edit AI tool" : "Add AI tool"}${initial?.accountIdentifier ? ` · ${initial.accountIdentifier}` : ""}`} wide onClose={onClose}>
+  return <Modal title={`${isCopy ? "Copy AI tool" : initial ? "Edit AI tool" : "Add AI tool"}${initial?.accountIdentifier ? ` · ${initial.accountIdentifier}` : ""}`} wide className="ai-registry-modal" onClose={onClose}>
     <form className="form-grid ai-registry-form" onSubmit={submit}>
       <Field label="Provider name"><Input required maxLength={100} autoFocus value={record.provider} onChange={(event) => field("provider", event.target.value)} placeholder="Claude, ChatGPT, Gemini, Copilot…" /></Field>
       <Field label="Plan"><Input maxLength={100} value={record.plan} onChange={(event) => field("plan", event.target.value)} /></Field>
-      <details className="ai-registry-advanced full"><summary>Advanced details</summary><div className="form-grid">
+      <details className="ai-registry-advanced full" open><summary>Advanced details</summary><div className="form-grid">
         <Field label="Account identifier"><Input maxLength={200} value={record.accountIdentifier} onChange={(event) => field("accountIdentifier", event.target.value)} /></Field>
         <Field label="Billing amount"><Input type="number" min="0" step="0.01" value={record.billingAmount ?? ""} onChange={(event) => field("billingAmount", event.target.value === "" ? null : Number(event.target.value))} /></Field>
         <Field label="Billing cycle"><Input maxLength={50} value={record.billingCycle} onChange={(event) => field("billingCycle", event.target.value)} placeholder="Monthly, annual…" /></Field>
@@ -979,7 +979,7 @@ function ProjectEditor({ initial, tools, resources, aiToolIds, resourceIds, isCo
     event.preventDefault();
     onSave({ ...record, customFields: parseCustomFields(customText) }, toolIds, resourceIdsSelected);
   }
-  return <Modal title={isCopy ? "Copy project" : initial ? "Edit project" : "Add project"} wide onClose={onClose}>
+  return <Modal title={isCopy ? "Copy project" : initial ? "Edit project" : "Add project"} wide className="ai-registry-modal" onClose={onClose}>
     <form className="form-grid ai-registry-form" onSubmit={submit}>
       <Field label="Project name"><Input required maxLength={160} autoFocus value={record.name} onChange={(event) => setRecord((current) => ({ ...current, name: event.target.value }))} /></Field>
       <Field label="Status"><Select value={record.status} onChange={(event) => setRecord((current) => ({ ...current, status: event.target.value }))}><option>Active</option><option>Planning</option><option>Paused</option><option>Completed</option><option>Archived</option></Select></Field>
@@ -1020,7 +1020,7 @@ function ResourceEditor({ initial, projects, projectIds, isCopy = false, saving,
     onSave({ ...record, customFields: parseCustomFields(customText) }, linkedProjectIds);
   }
   const update = (patch: Partial<DevResource>) => setRecord((current) => ({ ...current, ...patch }));
-  return <Modal title={isCopy ? "Copy resource" : initial ? "Edit resource" : "Add resource"} wide onClose={onClose}>
+  return <Modal title={isCopy ? "Copy resource" : initial ? "Edit resource" : "Add resource"} wide className="ai-registry-modal" onClose={onClose}>
     <form className="form-grid ai-registry-form" onSubmit={submit}>
       <Field label="Resource type"><Select value={record.resourceType} onChange={(event) => update({ resourceType: event.target.value as RegistryResourceType })}>{RESOURCE_TYPES.map((type) => <option key={type}>{type}</option>)}</Select></Field>
       <Field label="Provider"><Input required maxLength={120} autoFocus value={record.provider} onChange={(event) => update({ provider: event.target.value })} placeholder="GitHub, Supabase, Cloudflare, Vercel…" /></Field>

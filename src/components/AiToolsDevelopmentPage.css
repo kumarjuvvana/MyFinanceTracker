@@ -133,3 +133,54 @@
 .ai-registry-inline-reset{flex-wrap:wrap}
 .app-shell.dark .ai-registry-table-card .data-table td small.ai-registry-account-id{color:#f1f5ef}
 @media(max-width:900px){.ai-registry-table-card{overflow-x:auto}}
+
+/* ---- Add / edit popups: wide horizontal layout ---- */
+.modal.ai-registry-modal{width:min(96vw,1080px);max-height:92vh;padding:20px 24px}
+.ai-registry-modal .ai-registry-form{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 14px;align-items:end}
+.ai-registry-modal .ai-registry-form>.full{grid-column:1/-1}
+.ai-registry-modal .ai-registry-form>.field-wrap:nth-child(1){grid-column:span 2}
+.ai-registry-modal .ai-registry-advanced{background:#f8faf7}
+.ai-registry-modal .ai-registry-advanced>summary{font-size:13px}
+.ai-registry-modal .ai-registry-advanced>.form-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 14px;align-items:end}
+.ai-registry-modal .ai-registry-advanced>.form-grid>.full{grid-column:1/-1}
+.ai-registry-modal .field-label{font-size:12px;font-weight:700}
+.ai-registry-modal .modal-actions{position:sticky;bottom:-20px;margin:0 -24px -20px;padding:12px 24px;background:inherit;border-top:1px solid #e5e9e3;justify-content:flex-end}
+.ai-registry-modal .ai-registry-details dl{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:900px){.ai-registry-modal .ai-registry-form,.ai-registry-modal .ai-registry-advanced>.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ai-registry-modal .ai-registry-form>.field-wrap:nth-child(1){grid-column:span 1}.ai-registry-modal .ai-registry-details dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.modal.ai-registry-modal{padding:16px}.ai-registry-modal .ai-registry-form,.ai-registry-modal .ai-registry-advanced>.form-grid{grid-template-columns:1fr}.ai-registry-modal .modal-actions{margin:0 -16px -16px;padding:12px 16px;bottom:-16px}}
+
+/* ---- Projects & Resources grids: larger, clearer text ---- */
+.ai-registry-table-card .data-table td{font-size:13px;color:#38423a}
+.ai-registry-table-card .data-table th{font-size:11px;color:#59635a;letter-spacing:.6px}
+.ai-registry-table-card .data-table td:first-child,.ai-registry-table-card .data-table td:nth-child(2){font-weight:600}
+.ai-registry-table-link{font-size:14px;font-weight:700;color:#2f6a36}
+.ai-registry-table-card td small{font-size:12px;color:#566057}
+.ai-registry-open-link{font-size:12px;font-weight:600;color:#2f6a36}
+.ai-registry-resource-type{font-size:13px;font-weight:700}
+
+/* ---- Dark mode ---- */
+.app-shell.dark .ai-registry-table-card .data-table td{color:#e4eae1}
+.app-shell.dark .ai-registry-table-card .data-table th{color:#c3cfc0;background:#2a332b}
+.app-shell.dark .ai-registry-table-link,.app-shell.dark .ai-registry-open-link{color:#9fdc9a}
+.app-shell.dark .ai-registry-table-card td small{color:#b3bfb0}
+.app-shell.dark .ai-registry-group-heading th{background:#2a332b;color:#cfe0cb}
+.app-shell.dark .ai-registry-sort-header:hover{color:#b6e8b0}
+.app-shell.dark .ai-registry-tabs button{color:#aab8a7}
+.app-shell.dark .ai-registry-tabs button.active{color:#b6e8b0;border-bottom-color:#7fbf7a}
+.app-shell.dark .ai-registry-section-title p,.app-shell.dark .ai-registry-toolbar-actions>span,.app-shell.dark .ai-registry-summary>.card>span{color:#aebbab}
+.app-shell.dark .ai-registry-hide-limit{color:#c8d5c5}
+.app-shell.dark .ai-registry-modal .ai-registry-advanced{background:#1d261f;border-color:#43504a}
+.app-shell.dark .ai-registry-modal .ai-registry-advanced>summary{color:#cfe0cb}
+.app-shell.dark .ai-registry-modal .modal-actions{border-color:#3a443b;background:#222a23}
+.app-shell.dark .ai-registry-modal .field-label{color:#d3dfd0}
+.app-shell.dark .ai-registry-modal .modal-head h2,.app-shell.dark .ai-registry-modal h2{color:#eef4ee}
+.app-shell.dark .ai-registry-secret-notice,.app-shell.dark .ai-registry-manual-note{color:#d9cfae}
+.app-shell.dark .ai-registry-selection legend{color:#cfe0cb}
+.app-shell.dark .ai-registry-selection>label strong{color:#e4eae1}
+.app-shell.dark .ai-registry-selection>label small,.app-shell.dark .ai-registry-selection>p{color:#aebbab}
+.app-shell.dark .ai-registry-details dt{color:#aebbab}
+.app-shell.dark .ai-registry-details h3,.app-shell.dark .ai-registry-detail-links h4{color:#eef4ee}
+.app-shell.dark .ai-registry-detail-url,.app-shell.dark .ai-registry-detail-links>button{color:#9fdc9a}
+.app-shell.dark .ai-registry-modal select,.app-shell.dark .ai-registry-modal textarea,.app-shell.dark .ai-registry-modal input{background:#19251d;color:#eef4ee;border-color:#405345;color-scheme:dark}
+.app-shell.dark .ai-registry-resource-chip small{color:#aebbab}
+.app-shell.dark .ai-registry-record-name span,.app-shell.dark .ai-registry-tree-count{color:#aebbab}
