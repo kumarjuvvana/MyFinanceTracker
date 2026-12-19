@@ -15773,9 +15773,12 @@ function IssueRecordModal({ initial, types, statuses, customAreas, onClose, onSa
   </Modal>;
 }
 
-function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, customAreas, onAreasChange, records, archivedRecords, onChange }: {
+type IssueOptionKind = "type" | "status" | "area";
+
+function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, customAreas, onAreasChange, onRename, records, archivedRecords, onChange }: {
   customAreas: string[];
   onAreasChange: (areas: string[]) => void;
+  onRename: (kind: IssueOptionKind, from: string, to: string) => void;
   customTypes: string[];
   customStatuses: string[];
   closedStatuses: string[];
@@ -15783,124 +15786,98 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, cust
   archivedRecords: ArchivedRecord[];
   onChange: (types: string[], statuses: string[], closed: string[]) => void;
 }) {
-  const [activeTab, setActiveTab] = useState<"types" | "statuses" | "areas">("types");
-  const [newArea, setNewArea] = useState("");
-  const [newType, setNewType] = useState("");
-  const [newStatus, setNewStatus] = useState("");
-  const [newStatusClosed, setNewStatusClosed] = useState(false);
+  const [activeTab, setActiveTab] = useState<IssueOptionKind>("type");
+  const [dialog, setDialog] = useState<{ mode: "add" } | { mode: "edit"; value: string } | null>(null);
+  const [name, setName] = useState("");
+  const [completed, setCompleted] = useState(false);
   const [error, setError] = useState("");
-  const types = [...DEFAULT_ISSUE_KINDS, ...customTypes];
-  const statuses = [...DEFAULT_ISSUE_STATUSES, ...customStatuses];
+  const noun = activeTab === "type" ? "record type" : activeTab;
+  const builtIns: string[] = activeTab === "type" ? [...DEFAULT_ISSUE_KINDS] : activeTab === "status" ? [...DEFAULT_ISSUE_STATUSES] : [...BUILT_IN_ISSUE_AREAS];
+  const customs = activeTab === "type" ? customTypes : activeTab === "status" ? customStatuses : customAreas;
+  const all = [...builtIns, ...customs];
+  const reserved = activeTab === "area" ? [...all, "Other"] : all;
 
-  function addOption(optionType: "type" | "status", event: FormEvent) {
+  function usage(value: string) {
+    const match = (record: IssueRecord) => activeTab === "type" ? record.kind === value : activeTab === "status" ? record.status === value : record.area === "Other" && record.customArea === value;
+    return records.filter(match).length + archivedRecords.reduce((sum, archived) => sum + (archived.snapshot.issueRecords?.filter(match).length ?? 0), 0);
+  }
+  function openDialog(next: { mode: "add" } | { mode: "edit"; value: string }) {
+    setDialog(next);
+    setName(next.mode === "edit" ? next.value : "");
+    setCompleted(next.mode === "edit" && closedStatuses.includes(next.value));
+    setError("");
+  }
+  function submit(event: FormEvent) {
     event.preventDefault();
-    const rawValue = optionType === "type" ? newType : newStatus;
-    const value = rawValue.trim();
-    const existing = optionType === "type" ? types : statuses;
-    if (!value || value.length > 60) {
-      setError("Enter a value between 1 and 60 characters.");
-      return;
-    }
-    if (existing.some((option) => option.toLocaleLowerCase() === value.toLocaleLowerCase())) {
-      setError("That option already exists.");
-      return;
-    }
-    if (optionType === "type") {
-      onChange([...customTypes, value], customStatuses, closedStatuses);
-      setNewType("");
+    if (!dialog) return;
+    const value = name.trim();
+    if (!value || value.length > 60) { setError("Enter a name between 1 and 60 characters."); return; }
+    const editing = dialog.mode === "edit" ? dialog.value : null;
+    if (reserved.some((option) => option.toLocaleLowerCase() === value.toLocaleLowerCase() && option !== editing)) { setError("That name already exists."); return; }
+    if (editing === null) {
+      if (activeTab === "type") onChange([...customTypes, value], customStatuses, closedStatuses);
+      else if (activeTab === "status") onChange(customTypes, [...customStatuses, value], completed ? [...closedStatuses, value] : closedStatuses);
+      else { if (customAreas.length >= 40) { setError("You can add up to 40 custom areas."); return; } onAreasChange([...customAreas, value]); }
     } else {
-      onChange(customTypes, [...customStatuses, value], newStatusClosed ? [...closedStatuses, value] : closedStatuses);
-      setNewStatus("");
-      setNewStatusClosed(false);
+      if (value !== editing) onRename(activeTab, editing, value);
+      if (activeTab === "status") {
+        const nextClosed = closedStatuses.filter((option) => option !== editing);
+        // The rename above updates the list; closed flags are re-applied here against the new name.
+        onChange(customTypes, customStatuses.map((option) => option === editing ? value : option), completed ? [...nextClosed, value] : nextClosed);
+      }
     }
-    setError("");
+    setDialog(null);
   }
-
-  function addArea(event: FormEvent) {
-    event.preventDefault();
-    const value = newArea.trim();
-    if (!value || value.length > 60) { setError("Enter an area between 1 and 60 characters."); return; }
-    if ([...BUILT_IN_ISSUE_AREAS, "Other", ...customAreas].some((option) => option.toLocaleLowerCase() === value.toLocaleLowerCase())) { setError("That area already exists."); return; }
-    if (customAreas.length >= 40) { setError("You can add up to 40 custom areas."); return; }
-    onAreasChange([...customAreas, value]);
-    setNewArea("");
-    setError("");
+  function remove(value: string) {
+    if (activeTab === "type") onChange(customTypes.filter((option) => option !== value), customStatuses, closedStatuses);
+    else if (activeTab === "status") onChange(customTypes, customStatuses.filter((option) => option !== value), closedStatuses.filter((option) => option !== value));
+    else onAreasChange(customAreas.filter((option) => option !== value));
   }
-
-  function removeArea(area: string) {
-    onAreasChange(customAreas.filter((option) => option !== area));
-  }
-
-  function removeType(type: string) {
-    onChange(customTypes.filter((option) => option !== type), customStatuses, closedStatuses);
-  }
-
-  function removeStatus(status: string) {
-    onChange(customTypes, customStatuses.filter((option) => option !== status), closedStatuses.filter((option) => option !== status));
-  }
-
-  function toggleClosedStatus(status: string, closed: boolean) {
-    onChange(customTypes, customStatuses, closed
-      ? [...closedStatuses, status]
-      : closedStatuses.filter((option) => option !== status));
-  }
+  const tabs: [IssueOptionKind, string][] = [["type", "Record types"], ["status", "Statuses"], ["area", "Areas"]];
 
   return <Card className="issue-options-settings">
+    <div className="issue-options-head">
       <p>Built-in options stay available. Custom options are shared with your cloud data.</p>
-      <div className="document-view-switch" role="tablist" aria-label="Issue option categories">
-        <Button type="button" role="tab" id="issue-types-tab" aria-controls="issue-types-panel" aria-selected={activeTab === "types"} variant={activeTab === "types" ? "primary" : "outline"} onClick={() => setActiveTab("types")}>Record types</Button>
-        <Button type="button" role="tab" id="issue-statuses-tab" aria-controls="issue-statuses-panel" aria-selected={activeTab === "statuses"} variant={activeTab === "statuses" ? "primary" : "outline"} onClick={() => setActiveTab("statuses")}>Statuses</Button>
-        <Button type="button" role="tab" id="issue-areas-tab" aria-controls="issue-areas-panel" aria-selected={activeTab === "areas"} variant={activeTab === "areas" ? "primary" : "outline"} onClick={() => setActiveTab("areas")}>Areas</Button>
-      </div>
-      {activeTab === "areas" ? <div id="issue-areas-panel" role="tabpanel" aria-labelledby="issue-areas-tab">
-          <form onSubmit={addArea}>
-            <Field label="Add an area"><Input maxLength={60} value={newArea} onChange={(event) => setNewArea(event.target.value)} placeholder="e.g. Community, Travel, Side business" /></Field>
-            <Button type="submit" size="sm"><Plus size={14} /> Add area</Button>
-          </form>
-          <div className="issue-option-list">{[...BUILT_IN_ISSUE_AREAS, ...customAreas].map((area) => {
-            const isCustom = customAreas.includes(area);
-            const inUse = records.some((record) => record.area === "Other" && record.customArea === area) ||
-              archivedRecords.some((archived) => archived.snapshot.issueRecords?.some((record) => record.area === "Other" && record.customArea === area));
-            return <div key={area} className="issue-option-item"><Badge>{area}</Badge>{isCustom && <button className="icon-button" type="button" aria-label={`Remove area ${area}`} title={inUse ? "This area is used by a record" : "Remove area"} disabled={inUse} onClick={() => removeArea(area)}><Trash2 size={13} /></button>}</div>;
-          })}</div>
-        </div> : activeTab === "types" ? <div id="issue-types-panel" role="tabpanel" aria-labelledby="issue-types-tab">
-          <form onSubmit={(event) => addOption("type", event)}>
-            <Field label="Add a record type"><Input maxLength={60} value={newType} onChange={(event) => setNewType(event.target.value)} placeholder="e.g. Inspection" /></Field>
-            <Button type="submit" size="sm"><Plus size={14} /> Add type</Button>
-          </form>
-          <div className="issue-option-list">{types.map((type) => {
-            const isCustom = customTypes.includes(type);
-            const inUse = records.some((record) => record.kind === type) ||
-              archivedRecords.some((archived) => archived.snapshot.issueRecords?.some((record) => record.kind === type));
-            return <div key={type} className="issue-option-item"><Badge>{type}</Badge>{isCustom && <button className="icon-button" type="button" aria-label={`Remove type ${type}`} title={inUse ? "This type is used by a record" : "Remove type"} disabled={inUse} onClick={() => removeType(type)}><Trash2 size={13} /></button>}</div>;
-          })}</div>
-        </div> : <div id="issue-statuses-panel" role="tabpanel" aria-labelledby="issue-statuses-tab">
-          <form onSubmit={(event) => addOption("status", event)}>
-            <Field label="Add a status"><Input maxLength={60} value={newStatus} onChange={(event) => setNewStatus(event.target.value)} placeholder="e.g. On hold" /></Field>
-            <label><input type="checkbox" checked={newStatusClosed} onChange={(event) => setNewStatusClosed(event.target.checked)} /> Treat as completed</label>
-            <Button type="submit" size="sm"><Plus size={14} /> Add status</Button>
-          </form>
-          <div className="issue-option-list">{statuses.map((status) => {
-            const isCustom = customStatuses.includes(status);
-            const isDefaultClosed = DEFAULT_ISSUE_CLOSED_STATUSES.some((closedStatus) => closedStatus === status);
-            const isClosed = isDefaultClosed || closedStatuses.includes(status);
-            const inUse = records.some((record) => record.status === status) ||
-              archivedRecords.some((archived) => archived.snapshot.issueRecords?.some((record) => record.status === status));
-            return <div key={status} className="issue-option-item">
-              <Badge>{status}</Badge>
-              {isCustom && <label><input type="checkbox" checked={isClosed} onChange={(event) => toggleClosedStatus(status, event.target.checked)} /> Completed</label>}
-              {isCustom && <button className="icon-button" type="button" aria-label={`Remove status ${status}`} title={inUse ? "This status is used by a record" : "Remove status"} disabled={inUse} onClick={() => removeStatus(status)}><Trash2 size={13} /></button>}
-            </div>;
-          })}</div>
-        </div>}
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
-    </Card>;
+      <Button type="button" size="sm" onClick={() => openDialog({ mode: "add" })}><Plus size={14} /> Add {noun}</Button>
+    </div>
+    <div className="document-view-switch" role="tablist" aria-label="Issue option categories">
+      {tabs.map(([key, label]) => <Button key={key} type="button" role="tab" aria-selected={activeTab === key} variant={activeTab === key ? "primary" : "outline"} onClick={() => setActiveTab(key)}>{label}<Badge>{(key === "type" ? DEFAULT_ISSUE_KINDS.length + customTypes.length : key === "status" ? DEFAULT_ISSUE_STATUSES.length + customStatuses.length : BUILT_IN_ISSUE_AREAS.length + customAreas.length)}</Badge></Button>)}
+    </div>
+    <table className="data-table mobile-card-table issue-options-table">
+      <thead><tr><th>Name</th><th>Source</th>{activeTab === "status" && <th>Completed</th>}<th>Used by</th><th><span className="sr-only">Actions</span></th></tr></thead>
+      <tbody>{all.map((value) => {
+        const isCustom = customs.includes(value);
+        const used = usage(value);
+        const isClosed = activeTab === "status" && (DEFAULT_ISSUE_CLOSED_STATUSES.some((entry) => entry === value) || closedStatuses.includes(value));
+        return <tr key={value}>
+          <td data-label="Name"><strong>{value}</strong></td>
+          <td data-label="Source"><Badge tone={isCustom ? "blue" : "neutral"}>{isCustom ? "Custom" : "Built-in"}</Badge></td>
+          {activeTab === "status" && <td data-label="Completed">{isClosed ? "Yes" : "No"}</td>}
+          <td data-label="Used by">{used ? `${used} ${used === 1 ? "record" : "records"}` : "—"}</td>
+          <td data-label="Actions">{isCustom ? <div className="table-actions">
+            <button className="icon-button" type="button" aria-label={`Edit ${value}`} title="Edit" onClick={() => openDialog({ mode: "edit", value })}><Pencil size={13} /></button>
+            <button className="icon-button" type="button" aria-label={`Remove ${value}`} title={used ? "Used by a record, so it cannot be removed" : "Remove"} disabled={used > 0} onClick={() => remove(value)}><Trash2 size={13} /></button>
+          </div> : <span className="issue-options-locked">Built-in</span>}</td>
+        </tr>;
+      })}</tbody>
+    </table>
+    {dialog && <Modal title={`${dialog.mode === "add" ? "Add" : "Edit"} ${noun}`} className="issue-option-modal" onClose={() => setDialog(null)}>
+      <form onSubmit={submit}>
+        <Field label="Name"><Input autoFocus required maxLength={60} value={name} onChange={(event) => setName(event.target.value)} placeholder={activeTab === "type" ? "e.g. Inspection" : activeTab === "status" ? "e.g. On hold" : "e.g. Community, Travel"} /></Field>
+        {activeTab === "status" && <label className="issue-option-check"><input type="checkbox" checked={completed} onChange={(event) => setCompleted(event.target.checked)} /> Treat as completed</label>}
+        {dialog.mode === "edit" && usage(dialog.value) > 0 && <p className="issue-option-note">Renaming also updates the {usage(dialog.value)} {usage(dialog.value) === 1 ? "record" : "records"} that use it.</p>}
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        <div className="modal-actions"><Button type="button" variant="outline" onClick={() => setDialog(null)}>Cancel</Button><Button type="submit">{dialog.mode === "add" ? `Add ${noun}` : "Save changes"}</Button></div>
+      </form>
+    </Modal>}
+  </Card>;
 }
 
-function IssuesMaintenancePage({ records, customTypes, customStatuses, closedStatuses, customAreas, onAreasChange, archivedRecords, onOptionsChange, onSave, onDelete }: {
+function IssuesMaintenancePage({ records, customTypes, customStatuses, closedStatuses, customAreas, onAreasChange, onRenameOption, archivedRecords, onOptionsChange, onSave, onDelete }: {
   records: IssueRecord[];
   customAreas: string[];
   onAreasChange: (areas: string[]) => void;
+  onRenameOption: (kind: IssueOptionKind, from: string, to: string) => void;
   customTypes: string[];
   customStatuses: string[];
   closedStatuses: string[];
@@ -16010,6 +15987,7 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
       closedStatuses={closedStatuses}
       customAreas={customAreas}
       onAreasChange={onAreasChange}
+      onRename={onRenameOption}
       records={records}
       archivedRecords={archivedRecords}
       onChange={onOptionsChange}
@@ -21855,6 +21833,18 @@ export default function App() {
       closedStatuses={data.issueClosedStatuses ?? []}
       customAreas={data.preferences?.issueAreas ?? []}
       onAreasChange={(areas) => updatePreferences((current) => ({ ...current, issueAreas: areas }))}
+      onRenameOption={(kind, from, to) => {
+        update((previous) => ({
+          ...previous,
+          issueRecords: (previous.issueRecords ?? []).map((record) => kind === "type" ? (record.kind === from ? { ...record, kind: to } : record)
+            : kind === "status" ? (record.status === from ? { ...record, status: to } : record)
+            : (record.area === "Other" && record.customArea === from ? { ...record, customArea: to } : record)),
+          issueRecordTypes: kind === "type" ? (previous.issueRecordTypes ?? []).map((option) => option === from ? to : option) : previous.issueRecordTypes,
+          issueRecordStatuses: kind === "status" ? (previous.issueRecordStatuses ?? []).map((option) => option === from ? to : option) : previous.issueRecordStatuses,
+          issueClosedStatuses: kind === "status" ? (previous.issueClosedStatuses ?? []).map((option) => option === from ? to : option) : previous.issueClosedStatuses,
+        }));
+        if (kind === "area") updatePreferences((current) => ({ ...current, issueAreas: (current.issueAreas ?? []).map((option) => option === from ? to : option) }));
+      }}
       archivedRecords={data.archivedRecords ?? []}
       onOptionsChange={(types, statuses, closed) => update((previous) => ({
         ...previous,
