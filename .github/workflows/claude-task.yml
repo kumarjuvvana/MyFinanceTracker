@@ -1,0 +1,23 @@
+name: claude-task
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.claude-task/**']
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node .claude-task/task.mjs > .claude-task/output.txt 2>&1 || true
+      - run: npm ci && npm run build >> .claude-task/output.txt 2>&1 && echo BUILD_OK >> .claude-task/output.txt || echo BUILD_FAILED >> .claude-task/output.txt
+      - run: |
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add -A
+          git commit -m "chore: claude task result" || true
+          git push
