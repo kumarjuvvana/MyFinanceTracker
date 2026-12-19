@@ -1,21 +1,71 @@
 import fs from 'node:fs';
 
-const ui = fs.readFileSync('src/components/ui.tsx', 'utf8').split('\n');
-console.log('----- ui.tsx 1-8, 74-79, 205-212');
-for (const [a, b] of [[1, 8], [74, 79], [205, 212]]) {
-  for (let i = a; i <= b; i++) console.log(`${i}: ${(ui[i - 1] ?? '').slice(0, 500)}`);
+const file = 'src/App.tsx';
+let src = fs.readFileSync(file, 'utf8');
+let failed = false;
+
+function replaceOnce(from, to, label) {
+  const count = src.split(from).length - 1;
+  if (count !== 1) {
+    console.log(`PATCH_FAIL ${label}: expected 1 match, found ${count}`);
+    failed = true;
+    return;
+  }
+  src = src.replace(from, () => to);
+  console.log(`patched ${label}`);
 }
 
-const css = fs.readFileSync('src/styles.css', 'utf8').split('\n');
-console.log('----- css :root vars (first 60 custom props)');
-let n = 0;
-css.forEach((l, i) => {
-  if (n < 60 && /^\s*--[a-z0-9-]+\s*:/i.test(l)) { console.log(`${i + 1}: ${l.trim().slice(0, 120)}`); n++; }
-});
-console.log('----- css select/input rules');
-css.forEach((l, i) => {
-  if (/^(\.input|input|select|\.select|\.field|\.btn|\.filter-toolbar select)[^{]*\{/.test(l.trim()) || /select\s*[,{]/.test(l) && l.length < 160) console.log(`${i + 1}: ${l.trim().slice(0, 160)}`);
-});
-const sel = css.findIndex((l) => /^select\b|,\s*select\b|^\.select\b/.test(l.trim()));
-console.log('first select rule line', sel + 1);
-for (let i = Math.max(0, sel); i < Math.min(css.length, sel + 14); i++) console.log(`${i + 1}: ${css[i].slice(0, 160)}`);
+replaceOnce(
+  'import { ACCENT_COLORS,',
+  'import { MultiSelect, parseMultiFilter } from "./components/MultiSelect";\nimport { ACCENT_COLORS,',
+  'import'
+);
+replaceOnce(
+  'const [categoryFilter, setCategoryFilter] = useState(() => savedView.categoryFilter ?? "All categories");',
+  'const [categoryFilter, setCategoryFilter] = useState<string[]>(() => parseMultiFilter(savedView.categoryFilter, "All categories"));',
+  'category state'
+);
+replaceOnce(
+  'const [statusFilter, setStatusFilter] = useState(() => savedView.statusFilter ?? "All reminders");',
+  'const [statusFilter, setStatusFilter] = useState<string[]>(() => parseMultiFilter(savedView.statusFilter, "All reminders"));',
+  'status state'
+);
+replaceOnce(
+  '.filter((reminder) => categoryFilter === "All categories" || (reminder.category || "General") === categoryFilter)',
+  '.filter((reminder) => categoryFilter.length === 0 || categoryFilter.includes(reminder.category || "General"))',
+  'category filter logic'
+);
+replaceOnce(
+  '.filter((reminder) => statusFilter === "All reminders" || (statusFilter === "Completed" ? reminder.completed : !reminder.completed))',
+  '.filter((reminder) => statusFilter.length === 0 || statusFilter.includes(reminder.completed ? "Completed" : "Pending"))',
+  'status filter logic'
+);
+replaceOnce(
+  'Number(statusFilter !== "All reminders") + Number(categoryFilter !== "All categories")',
+  'Number(statusFilter.length > 0) + Number(categoryFilter.length > 0)',
+  'active filter count'
+);
+replaceOnce('setCategoryFilter("All categories");', 'setCategoryFilter([]);', 'clear category');
+replaceOnce('setStatusFilter("All reminders");', 'setStatusFilter([]);', 'clear status');
+replaceOnce(
+  '<Field label="Status"><Select aria-label="Filter reminders by status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(0); }}><option>All reminders</option><option>Pending</option><option>Completed</option></Select></Field>',
+  '<Field label="Status"><MultiSelect ariaLabel="Filter reminders by status" allLabel="All reminders" options={["Pending", "Completed"]} value={statusFilter} onChange={(next) => { setStatusFilter(next); setPage(0); }} /></Field>',
+  'status UI'
+);
+replaceOnce(
+  '<Field label="Category"><Select aria-label="Filter reminders by category" value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(0); }}><option>All categories</option>{categories.map((entry) => <option key={entry}>{entry}</option>)}</Select></Field>',
+  '<Field label="Category"><MultiSelect ariaLabel="Filter reminders by category" allLabel="All categories" options={categories} value={categoryFilter} onChange={(next) => { setCategoryFilter(next); setPage(0); }} /></Field>',
+  'category UI'
+);
+replaceOnce(
+  'settings={{ search, categoryFilter, statusFilter, sortOrder, groupBy, dateFrom, dateTo, pageSize: String(pageSize) }}',
+  'settings={{ search, categoryFilter: categoryFilter.length ? categoryFilter.join("||") : "All categories", statusFilter: statusFilter.length ? statusFilter.join("||") : "All reminders", sortOrder, groupBy, dateFrom, dateTo, pageSize: String(pageSize) }}',
+  'saved view settings'
+);
+
+if (failed) {
+  console.log('PATCH_ABORTED (App.tsx left unchanged)');
+} else {
+  fs.writeFileSync(file, src);
+  console.log('PATCH_OK');
+}
