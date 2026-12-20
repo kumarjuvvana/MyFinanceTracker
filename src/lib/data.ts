@@ -436,7 +436,7 @@ export function validateData(value: unknown): value is TrackerData {
           /^[a-z0-9-]{1,80}$/.test(screen) && isRecord(settings) &&
           Object.entries(settings).length <= 40 &&
           Object.entries(settings).every(([key, setting]) =>
-            /^[a-zA-Z0-9-]{1,80}$/.test(key) && typeof setting === "string" && setting.length <= 2048)))) &&
+            /^[a-zA-Z0-9.-]{1,80}$/.test(key) && typeof setting === "string" && setting.length <= 2048)))) &&
       (preferences.externalApps === undefined || (Array.isArray(preferences.externalApps) &&
         preferences.externalApps.length <= MAX_EXTERNAL_APPS &&
         preferences.externalApps.every((app) =>
