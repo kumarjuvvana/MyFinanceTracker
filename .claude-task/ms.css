@@ -1,0 +1,33 @@
+/* Multi-select dropdown (compact, responsive) */
+.ms-root{position:relative;min-width:0}
+.ms-trigger{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;cursor:pointer;min-width:0}
+.ms-trigger[aria-expanded=true]{border-color:#85a78a;box-shadow:0 0 0 3px #e9f1e9}
+.ms-summary{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-summary.is-placeholder{opacity:.85}
+.ms-count{flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:grid;place-items:center;font-size:10.5px;font-weight:700;background:var(--primary-color,#155f3d);color:#fff}
+.ms-chevron{flex:none;opacity:.7}
+.ms-trigger[aria-expanded=true] .ms-chevron{transform:rotate(180deg)}
+.ms-panel{position:fixed;z-index:1000;display:flex;flex-direction:column;box-sizing:border-box;border:1px solid var(--border-color,#e1e8e2);border-radius:10px;background:var(--card-background,#fff);color:var(--text-primary,#303830);box-shadow:0 10px 28px var(--shadow-color,rgba(20,32,24,.18));overflow:hidden;font-size:12px}
+.ms-head{flex:none;display:grid;gap:5px;padding:6px 8px;border-bottom:1px solid var(--border-color,#e1e8e2)}
+.ms-search-wrap{position:relative;display:block}
+.ms-search-wrap>svg{position:absolute;left:8px;top:50%;transform:translateY(-50%);opacity:.6;pointer-events:none}
+.ms-search{height:28px;padding:0 8px 0 25px;font-size:12px}
+.ms-bar{display:flex;align-items:center;gap:4px;min-height:20px}
+.ms-status{margin-right:auto;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ms-link{border:0;background:transparent;padding:2px 6px;border-radius:5px;font-size:11px;font-weight:700;color:var(--primary-color,#155f3d);cursor:pointer;white-space:nowrap}
+.ms-link:hover:not(:disabled){background:var(--hover-background,#edf4ef)}
+.ms-link:disabled{opacity:.35;cursor:default}
+.ms-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:3px}
+.ms-option{display:flex;align-items:center;gap:8px;width:100%;min-height:28px;padding:3px 8px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.ms-option:hover,.ms-option:focus-visible{background:var(--hover-background,#edf4ef);outline:none}
+.ms-option[aria-selected=true]{background:var(--hover-background,#edf4ef);font-weight:600}
+.ms-option-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-box{flex:none;display:grid;place-items:center;width:15px;height:15px;border-radius:4px;border:1px solid var(--border-color,#b9c5bc);color:#fff}
+.ms-box.is-on{background:var(--primary-color,#155f3d);border-color:var(--primary-color,#155f3d)}
+.ms-empty{padding:10px;font-size:12px;opacity:.7}
+.ms-sheet-backdrop{position:fixed;inset:0;z-index:999;background:#0a120d66}
+.ms-panel.ms-sheet{left:0;right:0;bottom:0;top:auto;width:auto;border-radius:14px 14px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom,0)}
+.ms-sheet-title{display:flex;align-items:center;justify-content:space-between;font-size:13px}
+.ms-sheet .ms-option{min-height:40px;font-size:13.5px}
+.ms-sheet .ms-link{padding:6px 10px;font-size:12px}
+.ms-sheet .ms-search{height:36px;font-size:14px}
