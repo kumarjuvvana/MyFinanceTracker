@@ -1,0 +1,317 @@
+## files mentioning "Sync Bank Balances" or "Account credentials"
+src/App.tsx 47 219,424,7631,7743,7760,7782,8014,8037,8066,8570,8587,8602,8605,8614,8724,8727,8728,8837,8855,8871,9066,19234,19256,19345,19349
+src/components/BankAnalytics.tsx 1 80
+src/lib/credentialVault.ts 1 37
+src/lib/data.ts 1 1200
+src/types.ts 5 30,58,237,251,1181
+TARGET src/App.tsx
+TARGET LINES 23069
+----- src/App.tsx 19328-19388
+19328:       setLastSync(summary);
+19329:       setSyncReport(result.unmatched.length
+19330:         ? `Updated ${result.updatedCount} ${result.updatedCount === 1 ? "account" : "accounts"}. ${result.unmatched.length} unmatched or excluded: ${result.unmatched.map((entry) => `${entry.bank} · ${entry.name} (${entry.last4}): ${entry.reason}`).join(" ")}`
+19331:         : `Updated ${result.updatedCount} ${result.updatedCount === 1 ? "account" : "accounts"}.`);
+19332:       try {
+19333:         localStorage.setItem("bank-balance-sync", JSON.stringify(summary));
+19334:       } catch {
+19335:         setError("Bank balances synced, but this browser could not save the Last Synced badge.");
+19336:       }
+19337:     } catch (caught) {
+19338:       setError(caught instanceof Error ? caught.message : "Could not sync bank balances.");
+19339:     } finally {
+19340:       setSyncing(false);
+19341:     }
+19342:   }
+19343: 
+19344:   return <>
+19345:     <PageHeading eyebrow="Finance" title="Bank accounts" subtitle="Quick-reference details for your bank accounts." action={<Button onClick={() => setEditor(null)}><Plus size={15} />Add bank account</Button>} />
+19346:     <div className="toolbar" style={{ justifyContent: "flex-start", marginBottom: 16 }}>
+19347:       <Button type="button" variant="outline" disabled={syncing} onClick={() => void syncBalances()}>
+19348:         {syncing ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />}
+19349:         {syncing ? "Syncing bank balances..." : "Sync Bank Balances"}
+19350:       </Button>
+19351:       <Badge tone={lastSync ? "green" : "neutral"}>
+19352:         {lastSync
+19353:           ? <>Last Synced <time dateTime={lastSync.syncedAt}>{new Date(lastSync.syncedAt).toLocaleString()}</time> · {lastSync.updatedCount} updated</>
+19354:           : "Last Synced: never"}
+19355:       </Badge>
+19356:     </div>
+19357:     <nav className="student-profile-tabs" aria-label="Finance account sections">
+19358:       <Button variant={section === "accounts" ? "primary" : "outline"} aria-pressed={section === "accounts"} onClick={() => setSection("accounts")}><Landmark size={14} />Bank accounts</Button>
+19359:       <Button variant={section === "analytics" ? "primary" : "outline"} aria-pressed={section === "analytics"} onClick={() => setSection("analytics")}><BarChart3 size={14} />Analytics</Button>
+19360:       <Button variant="outline" onClick={() => onNavigate("Account credentials")}><KeyRound size={14} />Account credentials</Button>
+19361:     </nav>
+19362:     {section === "analytics" && <BankAnalytics accounts={accounts} />}
+19363:     {section === "accounts" && <>
+19364:     <div className="alert"><Landmark size={15} style={{ flex: "none", marginTop: 1 }} /><span>These details, dated balance snapshots, and imported transaction details are stored in a readable Supabase table and included in JSON backups. Anyone with database/service-role access can read them. Account numbers are masked on screen by default. Never store PINs, passwords, one-time codes, or recovery codes.</span></div>
+19365:     {error && <div className="alert alert-error" role="alert">{error}</div>}
+19366:     {syncReport && <div className="alert" role="status">{syncReport}</div>}
+19367:     <div className="asset-total-list">
+19368:       <Card className="asset-total-card">
+19369:         <div><span>Savings total · INR</span><strong>{formatInr(savingsTotal)}</strong></div>
+19370:         <div><span>Savings accounts</span><strong>{savingsAccounts.length}</strong></div>
+19371:         <div><span>Balance snapshots</span><strong>{savingsSnapshots.length} of {savingsAccounts.length}</strong></div>
+19372:       </Card>
+19373:       <Card className="asset-total-card">
+19374:         <div><span>Credit-card outstanding · INR</span><strong>{formatInr(creditCardTotal)}</strong></div>
+19375:         <div><span>Credit cards</span><strong>{creditCardAccounts.length}</strong></div>
+19376:         <div><span>Outstanding snapshots</span><strong>{creditCardSnapshots.length} of {creditCardAccounts.length}</strong></div>
+19377:       </Card>
+19378:       {otherBalanceAccounts.length > 0 && <Card className="asset-total-card">
+19379:         <div><span>Other reported balances · INR</span><strong>{formatInr(otherBalanceTotal)}</strong></div>
+19380:         <div><span>Other accounts with a balance</span><strong>{otherBalanceAccounts.length}</strong></div>
+19381:         <div><span>Account types</span><strong>{[...new Set(otherBalanceAccounts.map((account) => account.accountType))].join(", ")}</strong></div>
+19382:       </Card>}
+19383:     </div>
+19384:     <div className="toolbar filter-toolbar shopping-filter-toolbar">
+19385:       <div className="search-wrap"><Search size={15} /><Input aria-label="Search bank accounts" placeholder="Search bank, account holder, branch, code..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+19386:       <div className="shopping-quick-filters">
+19387:         <Field label="Bank"><MultiSelect ariaLabel="Filter bank accounts by bank" allLabel="All banks" options={banks} value={bankFilter} onChange={setBankFilter} /></Field>
+19388:         <Field label="Account type"><MultiSelect ariaLabel="Filter bank accounts by type" allLabel="All account types" options={accountTypes} value={accountTypeFilter} onChange={setAccountTypeFilter} /></Field>
+----- lines with <table / mobile-card-table / bank-account classes
+1401:       return <Card className="table-card"><table className="data-table mobile-card-table">
+1402:         <thead><tr><th>Date</th><th>Title</th><th>Category</th><th>Person</th><th>Note</th><th><span className="sr-only">Actions</span></th></tr></thead>
+1409:           <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`View details for ${entry.title}`} title="View details & copy" onClick={() => setViewer(entry)}><Eye size={14} /></button><button className="icon-butt
+1415:       return <Card className="important-date-card" key={entry.id}><div className="important-date-card-main"><div className="important-date-card-title"><strong>{entry.title}</strong><span>{[categoryNames.get(entry.categoryId), feeling?.name, entry.person && `Fo
+1760:     ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Date</th><th>Store</th><th>Items</th><th>Total</th><th>Notes</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{records.map((trip) => {
+1973:     ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Item</th><th>Date</th><th>Store</th><th>Quantity</th><th>Price paid</th><th>Unit price</th><th>Actions</th></tr></thead><tbody>{records.map((purchase) => <tr key=
+2398:       <Card><div className="card-head"><div><h2 className="section-title">Category trend</h2><p className="section-description">Monthly recorded payments within the selected filters · {selectedCurrency}</p></div></div>{categoryTrendRows.length && months.length
+2406:       <Card><div className="card-head"><div><h2 className="section-title">Trip spending</h2><p className="section-description">Local MyFinanceTracker purchases with a saved trip · {currency}</p></div><Badge>{tripRows.length} trips</Badge></div>{tripRows.length
+2407:       <Card><div className="card-head"><div><h2 className="section-title">Item purchase patterns</h2><p className="section-description">Local purchase items only · {currency}</p></div><Badge>{itemRows.length} items</Badge></div>{itemRows.length ? <div classNam
+2664:           <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Month</th><th>Currency</th><th>Total</th></tr></thead><tbody>{monthlyRows.map((row) => <tr key={`${row.currency}:${row.month}`}><td data-label=
+2670:       <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr>{definition.fields.map((field) => <th key={field}>{fieldLabel(field)}</th>)}</tr></thead><tbody>{visibleRecords.map((record, index) => <tr key={String(
+2812:       <Card><div className="card-head"><div><h2 className="section-title">Credits vs debits</h2><p className="section-description">Recorded bank transaction directions, shown separately for each account.</p></div></div>{summaries.length ? <div className="shopp
+2815:     <Card style={{ marginTop: 16 }}><div className="card-head"><div><h2 className="section-title">Monthly movement by account</h2><p className="section-description">Credits, debits, and their difference in each account’s unrecorded source currency.</p></div></
+2921:     <Card><div className="card-head"><div><h2 className="section-title">Paid amounts by account</h2><p className="section-description">Recurring type, paid history, and unpaid due records remain separate.</p></div></div>{summaries.length ? <div className="shop
+2923:       <Card><div className="card-head"><div><h2 className="section-title">Paid spending by category</h2><p className="section-description">Amounts are grouped by account currency; the same category in different currencies stays separate.</p></div></div>{catego
+2924:       <Card><div className="card-head"><div><h2 className="section-title">Monthly paid trend</h2><p className="section-description">Monthly payment totals stay separated by account and currency.</p></div></div>{monthlyRows.length ? <div className="shopping-rep
+3110:   return <Card className="table-card"><table className="data-table mobile-card-table">
+3111:     <thead><tr>{headers.map((header) => <th key={header}>{header}</th>)}</tr></thead>
+3341:         {groupedRows.length ? <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>{groupBy === "institution" ? "Institution" : "Holding type"}</th><th>Currency</th><th>Positions</th><th>Recorded current va
+3386:     <Card style={{ marginTop: 16 }}><div className="card-head"><div><h2 className="section-title">Holdings and recorded value differences</h2><p className="section-description">No value is inferred when required quantity, price, or valuation data is missing.</
+3387:     <Card style={{ marginTop: 16 }}><div className="card-head"><div><h2 className="section-title">Recorded price and NAV history</h2><p className="section-description">Per-unit quotes and NAVs are displayed as recorded, not treated as total portfolio value.</p
+3731:       <div className="asset-intel-table-wrap"><table className="data-table asset-intel-table">
+3732:         <thead><tr>{ASSET_REGISTER_COLUMNS.filter((column) => visibleColumns[column.id]).map((column) =>
+3900:       {filteredHistory.length ? <><div className="asset-intel-table-wrap"><table className="data-table asset-intel-table asset-intel-history-table"><thead><tr><th>Date</th><th>Asset</th><th>Category</th><th className="is-numeric">Recorded value</th><th>Currenc
+3903:       {filtered.filter((record) => record.isLiability).length ? <div className="asset-intel-table-wrap"><table className="data-table asset-intel-table asset-intel-liability-table"><thead><tr><th>Loan</th><th>Lender</th><th>Currency</th><th className="is-numeri
+4211:     <table className="data-table mobile-card-table"><thead><tr><th>Date</th><th>Item</th><th>Store</th><th>Quantity</th><th>Price</th></tr></thead><tbody>{recentPurchases.map((purchase) => <tr key={purchase.id}>
+4362:       <div className="shopping-report-table-wrap" style={{ marginTop: 16 }}><table className="data-table mobile-card-table"><thead><tr><th>Scenario</th><th>Status</th><th>Coverage and next step</th></tr></thead><tbody>{readinessRows.map((row) => <tr key={row.s
+4385:       <div className={`shopping-report-table-wrap${showAllInstruments ? " fc-table-scroll" : ""}`}><table className="data-table mobile-card-table"><thead><tr><th>Instrument</th><th>First saved price</th><th>Latest saved price</th><th>Change</th><th>Completed m
+4397:         <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Month</th><th>Projected recorded spend</th><th>Planning range</th></tr></thead><tbody>{spending.projection.projected.map((point) => <tr key={poin
+4410:       <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Instrument</th><th>Type</th><th>Currency</th><th>Latest recorded units</th><th>Latest projected price</th><th>3-month price scenario</th></tr></the
+4415:       {coverageRows.length > 0 ? <div className="shopping-report-table-wrap" style={{ marginTop: 12 }}><table className="data-table mobile-card-table"><thead><tr><th>Subscription</th><th>Billing</th><th>Status</th><th>Latest recorded period</th><th>Last amount
+4425:       {upcomingDue.length ? <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Due date</th><th>Account</th><th>Provider</th><th>Amount</th><th>Currency</th></tr></thead><tbody>{upcomingDue.sort((left, ri
+5116:     <div className="table-actions"><button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={onView}><Eye size={14} /></button><button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.title
+5285:       return <Card className="table-card"><table className="data-table mobile-card-table">
+5286:         <thead><tr><th>Date</th><th>Title</th><th>Category</th><th>Status</th><th>Details & links</th><th><span className="sr-only">Actions</span></th></tr></thead>
+5295:             <button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={() => setViewerId(reminder.id)}><Eye size={14} /></button><button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.titl
+5509:         ? <div className="master-table-scroll"><table className="data-table mobile-card-table"><thead><tr><th>Product</th><th>Category</th><th>Unit</th><th>Estimated price</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{visibleProduct
+5516:         ? <div className="master-table-scroll"><table className="data-table mobile-card-table"><thead><tr><th>Store</th><th>Location</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{visibleStoresPage.map((store) => <tr key={store.id}><
+5523:         ? <div className="master-table-scroll"><table className="data-table mobile-card-table"><thead><tr><th>Category</th><th>Reminders</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{visibleReminderCategoriesPage.map((entry) => { co
+5588:       ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Label</th><th>Archived</th><th>Record types</th><th>Records</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{dateRecords.map((record) =
+6655:       {stockHistoryRows.length ? <div className="stock-history-table-wrap"><table className="stock-history-table"><thead><tr><th>Updated</th><th>Stock</th><th>Broker</th><th>Price</th><th>Previous close</th><th>Market state</th></tr></thead><tbody>{stockHistor
+7535:         {history.length ? <Card className="table-card"><table className="data-table mobile-card-table">
+7536:           <thead><tr><th>Asset type</th><th>Asset / scheme</th><th>Price date</th><th>Price</th><th>Source</th><th>Recorded</th></tr></thead>
+8741:       <Card className="table-card asset-manager-table-card"><table className="data-table mobile-card-table">
+8742:         <thead><tr><th>Vehicle</th><th>Registration</th><th>Purchase value</th><th>Current value</th><th>Valuation date</th><th><span className="sr-only">Actions</span></th></tr></thead>
+8798:       <Card className="table-card asset-manager-table-card"><table className="data-table mobile-card-table">
+8799:         <thead><tr><th>Holding</th><th>Quantity</th><th>Average buy price</th><th>Latest price</th><th>Current value</th><th>Price date</th></tr></thead>
+8839:       <Card className="table-card asset-manager-table-card"><table className="data-table mobile-card-table">
+8840:         <thead><tr><th>Bank</th><th>Account type</th><th>Account</th><th>Branch</th><th>Available balance</th><th>Balance date</th></tr></thead>
+8938:       <Card className="table-card asset-manager-table-card"><table className="data-table mobile-card-table">
+8939:         <thead><tr><th>Asset</th><th>Type / institution</th><th>Invested value</th><th>Current value / balance</th><th>As of</th><th><span className="sr-only">Actions</span></th></tr></thead>
+9946:         <table className="data-table education-assignments-table">
+9947:           <thead><tr><th>Date</th><th>Subject</th><th>Assignment</th><th>Details / notes</th><th>Complete</th><th>Actions</th></tr></thead>
+10246:             <table className="data-table education-results-table" style={{ minWidth: `${180 + examAssessmentColumns.length * 130}px` }}>
+10247:               <thead><tr><th scope="col">Subject</th>{examAssessmentColumns.map((assessment) => <th scope="col" key={assessment.key}><span>{assessment.name}</span><small>{assessment.type}</small></th>)}</tr></thead>
+10909:       <div className="student-plan-matrix-scroll"><table className="data-table student-plan-matrix">
+10910:         <thead><tr><th>Academic year</th>{selectedFeeTypes.map((feeType) => <th key={feeType}>{feeType}</th>)}<th>Year total</th></tr></thead>
+11195:         {subjects.length ? <div className="student-report-table-wrap"><table className="student-report-table">
+11196:           <thead><tr><th>Subject</th><th>Total marks obtained</th><th>Total max marks</th><th>Percentage</th></tr></thead>
+11218:           <div className="student-report-table-wrap"><table className="student-report-table">
+11219:             <thead><tr><th>Month</th><th>Days present</th><th>Total working days</th><th>Percentage</th></tr></thead>
+11658:       return <Card className="table-card"><table className="data-table mobile-card-table">
+11659:         <thead><tr><th>Title</th><th>Topic</th><th>Level</th><th>Status</th><th>Started</th><th>Completed</th><th><span className="sr-only">Actions</span></th></tr></thead>
+11798:       return <Card className="table-card"><table className="data-table mobile-card-table">
+11799:         <thead><tr><th>Title</th><th>Category</th><th>Type</th><th>Tool</th><th>Description</th><th><span className="sr-only">Actions</span></th></tr></thead>
+12328:       return <div className="table-card"><table className="data-table mobile-card-table">
+12329:         <thead><tr><th>Habit</th><th>Progress</th><th>Started</th><th>Check-in</th><th><span className="sr-only">Actions</span></th></tr></thead>
+12354:       return <Card className="table-card"><table className="data-table mobile-card-table">
+12355:         <thead><tr><th>Date / timestamps</th><th>Mood</th><th>What went well / improvement</th><th>Gratitude / notes</th><th>Habits practiced</th><th><span className="sr-only">Actions</span></th></tr></thead>
+12830:       <div className="table-card"><table className="data-table mobile-card-table">
+12831:         <thead><tr><th>Session</th><th>Activity</th><th>Duration / count</th><th>Intensity</th><th>Completion & wellbeing</th><th>Notes / discomfort</th><th>Actions</th></tr></thead>
+12965:         <div className="exercise-report-table-wrap"><table><thead><tr><th>Period</th><th>Sessions</th><th>Active days</th><th>Duration</th><th>Walking</th><th>Push-ups</th><th>Deep knee bends</th><th>Completed</th></tr></thead><tbody>
+12969:         <h2>Recorded exercise sessions</h2><div className="exercise-report-table-wrap"><table><thead><tr><th>Date</th><th>Activity</th><th>Duration</th><th>Repetitions</th><th>Status</th><th>Energy</th><th>Body condition</th><th>Notes / discomfort</th></tr></t
+13364:         {sqlResult.fields.length > 0 && <div className="database-sql-result-table"><table><thead><tr>{sqlResult.fields.map((field) => <th key={field}>{field}</th>)}</tr></thead><tbody>{sqlResult.rows.map((row, index) => <tr key={index}>{sqlResult.fields.map((f
+13491:       return <Card className="table-card"><table className="data-table mobile-card-table">
+13492:         <thead><tr><th>Date</th><th>Course</th><th>Format</th><th>Topic / learning</th><th><span className="sr-only">Actions</span></th></tr></thead>
+13917:           ? <div className="table-card electricity-record-table"><table className="data-table">
+13918:             <thead><tr><th>Date</th><th>Reading</th><th>Usage</th><th>Bill</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+14151:       {view === "table" ? <Card className="table-card"><table className="data-table mobile-card-table">
+14152:         <thead><tr><th>Service</th><th>Transaction</th><th>Date / due</th><th>Amount / status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+15386:       visibleItems.length ? view === "table" ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Item</th><th>Measures and stock</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{pageItems.map((
+16241:     if (recipeView === "table") return <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Recipe</th><th>Meal type</th><th>Cuisine</th><th>Servings</th><th><span className="sr-only">Actions</span></th></tr></thead><tbod
+16254:     if (logView === "table") return <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Date</th><th>Dishes</th><th>Occasion</th><th>Rating</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{entrie
+16317:         visibleUsage.length ? usageView === "table" ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Date</th><th>Kitchen item</th><th>Dish</th><th>Quantity used</th><th><span className="sr-only">Actions</span></th>
+16525:     <table className="data-table mobile-card-table issue-options-table">
+16526:       <thead><tr><th>Name</th><th>Source</th>{activeTab === "status" && <th>Completed</th>}<th>Used by</th><th><span className="sr-only">Actions</span></th></tr></thead>
+16622:       return <Card className="table-card"><table className="data-table mobile-card-table issues-table">
+16623:         <thead><tr><th>Title</th><th>Area</th><th>Type</th><th>Priority</th><th>Status</th><th>Reported</th><th>Due</th><th><span className="sr-only">Actions</span></th></tr></thead>
+16979:       ? <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Record</th><th>Summary</th><th>Details</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{entries.map(renderEntry)}</tbody></table></Card
+17962:       {view === "table" ? <Card className="table-card"><table className="data-table mobile-card-table">
+17963:         <thead><tr>{isReordering && <th>Position</th>}<th>Name</th><th>Relationship</th><th>Birth year / age</th><th>Marriage date</th><th>Residence</th><th>Contact</th><th>Education / work</th><th><span className="sr-only">Actions</span></th></tr></thead>
+18131:       return <Card className="table-card"><table className="data-table mobile-card-table">
+18132:         <thead><tr><th>Title</th><th>Type</th><th>Holder</th><th>Number</th><th>Due / renewal</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+18577:               {aadhaarVisible ? <EyeOff size={13} /> : <Eye size={13} />}{aadhaarVisible ? "Hide" : "Show"}
+18905:       return <div className="document-table-wrap"><table className="document-table"><thead><tr>
+18958:           <Eye size={14} />{attachments.length === 1 ? "View file" : "View files"}
+19151:         <div className="field-wrap"><label className="field-label" htmlFor="credential-password">Password</label><div className="credential-secret-field"><Input id="credential-password" aria-label="Account password" type={showPassword ? "text" : "password"} ma
+19234:         <div className="field-wrap"><label className="field-label" htmlFor="direct-bank-account-number">Account number</label><div className="credential-secret-field"><Input id="direct-bank-account-number" required maxLength={100} autoComplete="off" type={show
+19256:   const savedView = useSavedScreenView("bank-accounts");
+19394:       <RecordViewToggle value={view} onChange={setView} label="Bank accounts" screen="bank-accounts" settings={{ search, bankFilter: bankFilter.length ? bankFilter.join("||") : "All banks", accountTypeFilter: accountTypeFilter.length ? accountTypeFilter.join("
+19397:     {filteredAccounts.length ? <div className="bank-account-groups">{groupedAccounts.map((group) => <section className="bank-account-group" key={group.key}>
+19399:       {view === "table" ? <Card className="table-card"><table className="data-table mobile-card-table">
+19400:         <thead><tr><th>Bank</th><th>Holder</th><th>Type</th><th>Account number</th><th>Balance</th><th>Branch</th><th><span className="sr-only">Actions</span></th></tr></thead>
+19403:           <td data-label="Account number"><span>{visibleAccountNumbers.has(account.id) ? account.accountNumber : `•••• •••• ${account.accountNumber.slice(-4)}`}</span><button type="button" className="icon-button" aria-label={visibleAccountNumbers.has(account.i
+19427:         <div className="credential-bank-number"><span>Account number</span><div><strong>{visibleAccountNumbers.has(account.id) ? account.accountNumber : `•••• •••• ${account.accountNumber.slice(-4)}`}</strong><button type="button" className="icon-button" aria-
+19452:     {editor !== undefined && <DirectBankAccountModal key={editor?.id ?? "new-direct-bank-account"} initial={editor} onClose={() => setEditor(undefined)} onSave={onSave} />}
+19481:     record.kind !== "bank-account" &&
+19550:         <div className="credential-password-row"><span>Password</span><code>{visiblePasswords.has(record.id) ? record.password || "Not saved" : record.password ? "••••••••••••" : "Not saved"}</code><button type="button" className="icon-button" aria-label={visi
+19557:     return <Card className="table-card credential-table-card"><table className="data-table mobile-card-table credential-table">
+19558:       <thead><tr><th>Provider</th><th>Category</th><th>Username</th><th>Password</th><th>Website</th><th>Actions</th></tr></thead>
+19563:         <td data-label="Password"><div className="credential-table-password"><code>{visiblePasswords.has(record.id) ? record.password || "Not saved" : record.password ? "••••••••••••" : "Not saved"}</code><button type="button" className="icon-button" aria-labe
+19577:       const credentials = unlocked.records.filter((record) => record.kind !== "bank-account");
+19578:       const banks = unlocked.records.filter((record) => record.kind === "bank-account").map((record) => ({
+19668:         kind: "bank-account",
+19700:         <div className="field-wrap"><label className="field-label" htmlFor="bank-account-number">Account number</label><div className="credential-secret-field"><Input id="bank-account-number" required maxLength={100} autoComplete="off" type={showAccountNumber 
+19809:     const legacy = unlocked.records.filter((record) => record.kind === "bank-account");
+19810:     const remaining = unlocked.records.filter((record) => record.kind !== "bank-account");
+19871:     ? record.kind === "bank-account" && [
+19875:     : record.kind !== "bank-account" && [
+19880:   const legacyBankAccountCount = unlocked.records.filter((record) => record.kind === "bank-account").length;
+19892:         <div className="credential-bank-number"><span>Account number</span><div><strong>{visiblePasswords.has(record.id) ? record.accountNumber : record.accountNumber ? `•••• •••• ${record.accountNumber.slice(-4)}` : "Not recorded"}</strong><button type="butto
+19902:       {record.password && <div className="credential-password-row"><span>Password</span><code>{visiblePasswords.has(record.id) ? record.password : "••••••••••••"}</code><button className="icon-button" type="button" aria-label={visiblePasswords.has(record.id) ?
+19908:     {!records.length && <Card><EmptyState icon={bankAccounts ? <Landmark size={18} /> : <KeyRound size={18} />} title={unlocked.records.some((record) => bankAccounts ? record.kind === "bank-account" : record.kind !== "bank-account") ? `No matching ${bankAccoun
+19909:     {editor !== undefined && (bankAccounts ? <BankAccountModal key={editor?.id ?? "new-bank-account"} initial={editor} onClose={() => setEditor(undefined)} onSave={async (record) => {
+20033:     <SettingsDisclosure title="Screen descriptions" description="Show or hide page subtitles and built-in help notes" icon={<Eye size={17} />}><Card className="settings-card"><label className="dashboard-widget-option"><input type="checkbox" checked={showScreen
+20695:         <Field className="full" label="Supabase PostgreSQL connection URI"><div className="credential-secret-field"><Input type={showSupabaseConnectionString ? "text" : "password"} autoComplete="new-password" maxLength={2000} required placeholder="postgresql:/
+----- css bank rules
+186: .bank-imported-transactions{display:grid;gap:8px;margin-top:16px}
+187: .bank-imported-transactions h3{margin:0;font-size:13px}
+188: .bank-imported-transactions>div{display:flex;justify-content:space-between;gap:14px;font-size:13px}
+189: .bank-imported-transactions span{overflow-wrap:anywhere}
+190: .bank-transaction-debit{color:#a74e43}
+191: .bank-transaction-credit{color:#527957}
+3100: .bank-account-groups,.subscription-groups,.habit-checkin-groups{display:grid;gap:12px}
+3101: .bank-account-group,.subscription-group,.habit-checkin-group{display:grid;gap:8px;min-width:0}
+3102: .bank-account-group>.credential-list,.subscription-group>.subscription-list{min-width:0}
+4321: .bank-an{--an-credit:#257de0;--an-spend:#f47230;--an-grid:#e4e9e1;--an-ink2:#6b776e;display:grid;gap:16px}
+4322: .app-shell.dark .bank-an{--an-credit:#338ced;--an-spend:#e76624;--an-grid:#303b32;--an-ink2:#9aa79c}
+4323: .bank-an-card{border-radius:18px;padding:20px 22px;border-color:color-mix(in srgb,var(--user-accent,#356a4a) 22%,var(--line,#e4e9e1))}
+4324: .app-shell.dark .bank-an-card{background:#1a2230;border-color:#2c3a52}
+4325: .bank-an-title{margin:0 0 4px;font:700 18px Manrope,sans-serif}
+4326: .bank-an-hint{margin:0 0 12px;font-size:12px;color:var(--an-ink2)}
+4327: .bank-an-note{margin:10px 0 0;font-size:11px}
+4328: .bank-an-chips,.bank-an-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+4329: .bank-an-row{margin-top:12px}
+4330: .bank-an-lab{min-width:84px;font-size:12px;font-weight:600;color:var(--an-ink2)}
+4331: .bank-an-chip{font:inherit;font-size:13px;font-weight:600;padding:8px 14px;border-radius:10px;border:1px solid var(--an-grid);background:transparent;color:inherit;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+4332: .bank-an-chip.is-small{font-size:12px;padding:6px 11px}
+4333: .bank-an-chip:hover:not(:disabled){border-color:var(--an-credit);background:color-mix(in srgb,var(--an-credit) 10%,transparent)}
+4334: .bank-an-chip.is-active{background:var(--an-credit);border-color:var(--an-credit);color:#fff}
+4335: .bank-an-chip:disabled{opacity:.45;cursor:not-allowed}
+4336: .bank-an-chip:focus-visible{outline:2px solid var(--an-credit);outline-offset:2px}
+4337: .bank-an-fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+4338: .bank-an-fgrid .bank-an-wide{grid-column:1/-1;max-width:50%}
+4339: .bank-an-reset{margin-left:auto}
+4340: .bank-an-active{margin:12px 0 0;font-size:11px;color:var(--an-ink2)}
+4341: .bank-an-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+4342: .bank-an-tile{display:grid;gap:3px;padding:14px 16px;border-radius:14px}
+4343: .bank-an-tile span{font-size:12px;color:var(--an-ink2)}
+4344: .bank-an-tile strong{font:700 22px Manrope,sans-serif;font-variant-numeric:tabular-nums}
+4345: .bank-an-credit-text{color:var(--an-credit)}.bank-an-spend-text{color:var(--an-spend)}.bank-an-negative{color:#dc3c3d}
+4346: .bank-an-chart-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px}
+4347: .bank-an-toggles{display:flex;gap:14px}
+4348: .bank-an-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--an-ink2);cursor:pointer}
+4349: .bank-an-legend{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:2px 0 8px;font-size:12px;color:var(--an-ink2)}
+4350: .bank-an-legend span{display:inline-flex;align-items:center;gap:6px}
+4351: .bank-an-dot{display:inline-block;width:10px;height:10px;border-radius:3px}
+4352: .bank-an-dot.bank-an-credit,.bank-an-bar.bank-an-credit{fill:var(--an-credit);background:var(--an-credit)}
+4353: .bank-an-dot.bank-an-spend,.bank-an-bar.bank-an-spend{fill:var(--an-spend);background:var(--an-spend)}
+4354: .bank-an-chart{width:100%;height:auto;display:block}
+4355: .bank-an-chart text{font-family:inherit}
+4356: .bank-an-grid{stroke:var(--an-grid);stroke-width:1}
+4357: .bank-an-axis{stroke:var(--an-ink2);stroke-opacity:.5;stroke-width:1}
+4358: .bank-an-tick{fill:var(--an-ink2);font-size:11px}
+4359: .bank-an-value{fill:currentColor;font-size:10px;font-weight:600}
+4360: .bank-an-hit{fill:transparent}.bank-an-hit.is-active{fill:color-mix(in srgb,var(--an-credit) 8%,transparent)}
+4361: .bank-an-chart g:focus{outline:none}.bank-an-chart g:focus-visible .bank-an-hit{stroke:var(--an-credit);stroke-width:1.5}
+4362: .bank-an-table-wrap{margin-top:12px;overflow-x:auto}
+4363: .bank-an-num{text-align:right;font-variant-numeric:tabular-nums}
+4364: @media(max-width:900px){.bank-an-fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.bank-an-fgrid .bank-an-wide{max-width:none}}
+4365: @media(max-width:520px){.bank-an-card{padding:16px}.bank-an-lab{min-width:100%}.bank-an-reset{margin-left:0}}
+4366: .bank-an-share{display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);gap:24px;align-items:center}
+4367: .bank-an-donut{width:100%;max-width:280px;height:auto;margin:0 auto}
+4368: .bank-an-slice{stroke:var(--surface,#fff);stroke-width:2;transition:opacity .15s ease,transform .15s ease;cursor:pointer}
+4369: .app-shell.dark .bank-an-slice{stroke:#1a2230}
+4370: .bank-an-slice.is-dim{opacity:.35}
+4371: .bank-an-donut-label{fill:var(--an-ink2);font-size:12px}
+4372: .bank-an-donut-value{fill:currentColor;font:700 22px Manrope,sans-serif}
+4373: .bank-an-share-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+4374: .bank-an-share-list li{display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;font-size:13px;border:1px solid transparent}
+4375: .bank-an-share-list li.is-active{background:color-mix(in srgb,var(--an-credit) 10%,transparent);border-color:color-mix(in srgb,var(--an-credit) 35%,transparent)}
+4376: .bank-an-share-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+4377: .bank-an-share-pct{color:var(--an-ink2);font-variant-numeric:tabular-nums}
+4378: .bank-an-share-list strong{font-variant-numeric:tabular-nums;min-width:84px;text-align:right}
+4379: @media(max-width:700px){.bank-an-share{grid-template-columns:1fr}}
+4380: .bank-an-seg{display:inline-flex;flex-wrap:wrap;gap:0;margin:0 0 12px;border:1px solid var(--an-grid);border-radius:999px;overflow:hidden}
+4381: .bank-an-seg button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12px;font-weight:600;padding:7px 14px;border:0;background:transparent;color:inherit;cursor:pointer}
+4382: .bank-an-seg button.is-active{background:var(--an-credit);color:#fff}
+4383: .bank-an-unlock{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-bottom:12px}
+4384: .bank-an-unlock .field-wrap,.bank-an-unlock>label{flex:1 1 260px;max-width:420px}
+4385: .bank-an-source-ok{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px;font-size:12px;color:var(--an-ink2)}
+4386: .bank-an-cell{fill:var(--an-grid);fill-opacity:.35}
+4387: .bank-an-cell-fill{fill:var(--an-credit)}
+4388: .bank-an-cell-text{fill:currentColor;font-size:10px;font-weight:600}
+4389: .bank-an-cell-text.is-light{fill:#fff}
+4813: .asset-an-controls .bank-an-hint{max-width:980px;line-height:1.55}
+5005:   .reports-hub-page .report-actions,.reports-hub-page .asset-intel-heading-actions,.reports-hub-page .bank-an-chip,.reports-hub-page .modern-pager,.reports-hub-page .report-pagination,.reports-hub-page .filter-drawer-trigger,.reports-hub-page .saved-view-contr
+5008:   .reports-hub-page .card,.reports-hub-page .bank-an-card{break-inside:avoid;margin-bottom:10px;background:#fff!important;color:#111!important}
+5038:   .reports-hub-page .card,.reports-hub-page .bank-an-card{break-inside:auto!important}
+5162: .bank-an-saved{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 4px;padding:10px 12px;border:1px dashed color-mix(in srgb,var(--user-accent,#356a4a) 35%,var(--line,#e4e9e1));border-radius:12px}
+5163: .bank-an-lock{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer}
+5164: .bank-an-select,.bank-an-name{height:34px;border-radius:10px;border:1px solid var(--line,#e4e9e1);background:var(--surface,#fff);color:inherit;padding:0 10px;font-size:12px;min-width:0}
+5165: .bank-an-name{width:170px}
+5166: .bank-an-seg button:disabled{opacity:.45;cursor:not-allowed}
+
+> daily-shopping-tracker@1.0.0 build
+> tsc -b && vite build
+
+[36mvite v6.4.5 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 2263 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                                    [39m[1m[2m    0.86 kB[22m[1m[22m[2m │ gzip:   0.45 kB[22m
+[2mdist/[22m[2massets/[22m[32mpdf.worker.min-yatZIOMy.mjs            [39m[1m[2m1,375.84 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[35mindex-CgdyXGAb.css                     [39m[1m[2m  510.35 kB[22m[1m[22m[2m │ gzip:  82.15 kB[22m
+[2mdist/[22m[2massets/[22m[36mpdf.worker.min-ocdtAcA3.js             [39m[1m[2m    0.07 kB[22m[1m[22m[2m │ gzip:   0.09 kB[22m
+[2mdist/[22m[2massets/[22m[36m_commonjs-dynamic-modules-TDtrdbi3.js  [39m[1m[2m    0.24 kB[22m[1m[22m[2m │ gzip:   0.19 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-CqhkiHel.js                      [39m[1m[2m   15.73 kB[22m[1m[22m[2m │ gzip:   6.78 kB[22m
+[2mdist/[22m[2massets/[22m[36mjspdf.plugin.autotable-C84yQAbb.js     [39m[1m[2m   31.52 kB[22m[1m[22m[2m │ gzip:  10.06 kB[22m
+[2mdist/[22m[2massets/[22m[36mpurify.es-BKvm9NlY.js                  [39m[1m[2m   31.55 kB[22m[1m[22m[2m │ gzip:  12.23 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex.es-CQhNW_YB.js                   [39m[1m[2m  169.72 kB[22m[1m[22m[2m │ gzip:  57.54 kB[22m
+[2mdist/[22m[2massets/[22m[36mhtml2canvas.esm-QH1iLAAe.js            [39m[1m[2m  202.38 kB[22m[1m[22m[2m │ gzip:  48.04 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-Etyaxj-8.js                      [39m[1m[2m  310.90 kB[22m[1m[22m[2m │ gzip:  99.63 kB[22m
+[2mdist/[22m[2massets/[22m[36mpdf-CcZYcL52.js                        [39m[1m[2m  365.12 kB[22m[1m[22m[2m │ gzip: 107.61 kB[22m
+[2mdist/[22m[2massets/[22m[36mjspdf.es.min-D2jazTm_.js               [39m[1m[2m  390.84 kB[22m[1m[22m[2m │ gzip: 128.84 kB[22m
+[2mdist/[22m[2massets/[22m[36mxlsx-D9UGuzH6.js                       [39m[1m[33m  500.05 kB[39m[22m[2m │ gzip: 163.12 kB[22m
+[2mdist/[22m[2massets/[22m[36mexceljs.min-DvVGkR22.js                [39m[1m[33m  940.03 kB[39m[22m[2m │ gzip: 271.24 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-D-UpEkgU.js                      [39m[1m[33m2,014.07 kB[39m[22m[2m │ gzip: 503.06 kB[22m
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 16.69s[39m
+BUILD_OK
