@@ -76,10 +76,14 @@ export async function loadAssetPriceData(): Promise<TrackerData> {
     !("data" in rows[0]) || typeof rows[0].data !== "object" || rows[0].data === null) {
     throw new Error("Supabase did not return the saved asset records.");
   }
-  if (!validateData(rows[0].data)) {
+  // Price updates only read stocks and assets. Issue records are unrelated, and their custom types and
+  // statuses are not part of the stored snapshot, so they must never block scheduled price updates.
+  const priceData: Record<string, unknown> = { ...(rows[0].data as Record<string, unknown>) };
+  delete priceData.issueRecords;
+  if (!validateData(priceData)) {
     throw new Error("The shared asset records in Supabase are invalid; no prices were updated.");
   }
-  return normalizeTrackerData(rows[0].data);
+  return normalizeTrackerData(priceData);
 }
 
 export async function loadPriceSettings(): Promise<SettingsRow[]> {
