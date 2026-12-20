@@ -5413,3 +5413,27 @@ button.fleet-bar-row:disabled{cursor:default}
 .student-marks-entry>div:first-child strong{font-size:11px}
 .student-marks-section .education-empty{margin:0;padding:10px 12px;border-radius:9px;background:color-mix(in srgb,currentColor 5%,transparent);font-size:11px}
 @media(max-width:760px){.student-marks-controls>.search-wrap{grid-column:1/-1}.student-marks-year-grid{grid-template-columns:1fr}}
+
+/* Student Marks tab: filters, stats, toggle */
+.student-marks-controls>.search-wrap{grid-column:1/-1}
+.student-marks-controls{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.student-marks-year-filter select,.student-marks-year-filter .select{text-overflow:ellipsis}
+.student-marks-toggle{display:flex;align-items:center;gap:9px;font-size:12px;cursor:pointer;width:fit-content}
+.student-marks-toggle>input{accent-color:var(--user-accent,#4b7953)}
+.student-marks-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
+.student-marks-stats>.card{display:grid;gap:5px;padding:14px;border-top:3px solid #cfe3d1}
+.student-marks-stats span{font-size:11px;font-weight:600;color:#8b9388}
+.student-marks-stats strong{font:700 22px/1.1 Manrope,sans-serif}
+.app-shell.dark .student-marks-stats>.card{border-top-color:#3f5a45}
+.app-shell.dark .student-marks-stats span{color:#a7b0a7}
+.student-marks-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+
+/* Education plan estimate: dark theme readability */
+:is(.app-shell.dark,.app-shell.design-modern-dark) .student-plan-summary,
+:is(.app-shell.dark,.app-shell.design-modern-dark) .student-plan-matrices .student-plan-matrix-section{background:#262f28;border-color:#343d35;color:#e3e8e2}
+:is(.app-shell.dark,.app-shell.design-modern-dark) .student-plan-summary>span{color:#a7b0a7}
+:is(.app-shell.dark,.app-shell.design-modern-dark) .student-plan-summary>strong{color:#a8d1ad}
+:is(.app-shell.dark,.app-shell.design-modern-dark) .student-plan-matrix-section h3{color:#e3e8e2}
+:is(.app-shell.dark,.app-shell.design-modern-dark) .student-plan-matrix tbody td{color:#d3dbd2;background:transparent;border-color:#343d35}
+:is(.app-shell.dark,.app-shell.design-modern-dark) .student-plan-matrix tbody tr:hover td{background:#2d3830}
+.student-plan-matrix tbody td:last-child,.student-plan-matrix tfoot th:last-child{font-weight:700}
