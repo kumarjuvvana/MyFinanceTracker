@@ -5392,3 +5392,24 @@ button.fleet-bar-row:disabled{cursor:default}
 .family-tree-person:hover{border-color:color-mix(in srgb,var(--user-accent,#4b7953) 45%,transparent)}
 .family-list>.family-card{transition:transform .15s,box-shadow .15s}
 .family-list>.family-card:hover{transform:translateY(-1px);box-shadow:0 8px 22px #18261812}
+
+/* Student Marks & Attendance view polish */
+.student-marks-attendance-toolbar{display:grid;grid-template-columns:1fr;align-items:start;gap:12px}
+.student-marks-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end;gap:10px;justify-content:stretch}
+.student-marks-controls>.search-wrap{max-width:none;min-width:0;grid-column:span 2}
+.student-marks-controls>.field-wrap,.student-marks-controls>.field-wrap.student-marks-year-filter{min-width:0;flex:none}
+.student-marks-year-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.student-marks-year-card{grid-template-columns:1fr;gap:0;padding:16px;border-top:3px solid #cfe3d1}
+.app-shell.dark .student-marks-year-card{border-top-color:#3f5a45}
+.student-marks-year-heading{margin-bottom:12px}
+.student-marks-year-heading h3{font-size:15px}
+.student-marks-section{align-content:start;justify-items:stretch;gap:10px;padding:12px 0;border-top:1px dashed color-mix(in srgb,currentColor 14%,transparent)}
+.student-marks-year-heading+.student-marks-section{border-top:0;padding-top:0}
+.student-marks-section h4{font-size:12px;font-weight:700;padding:0}
+.student-marks-section .record-group-actions{justify-content:flex-end;margin:0}
+.student-marks-section .record-date-groups{gap:8px}
+.student-marks-entry-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.student-marks-entry{padding:9px 10px;border-radius:9px}
+.student-marks-entry>div:first-child strong{font-size:11px}
+.student-marks-section .education-empty{margin:0;padding:10px 12px;border-radius:9px;background:color-mix(in srgb,currentColor 5%,transparent);font-size:11px}
+@media(max-width:760px){.student-marks-controls>.search-wrap{grid-column:1/-1}.student-marks-year-grid{grid-template-columns:1fr}}
