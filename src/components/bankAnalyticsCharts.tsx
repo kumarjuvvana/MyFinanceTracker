@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 export const inr = (value: number, symbol = "₹") => `${value < 0 ? "-" : ""}${symbol}${Math.round(Math.abs(value)).toLocaleString("en-IN")}`;
 
@@ -31,6 +31,47 @@ function niceRange(min: number, max: number, ticks = 5) {
   return { min: start, max: end, ticks: values };
 }
 
+
+interface TipRow { color: string; name: string; value: string }
+
+function ChartFrame({ tip, children }: { tip: ReactNode | null; children: ReactNode }) {
+  const [pos, setPos] = useState<{ x: number; y: number; flip: boolean; up: boolean }>({ x: 0, y: 0, flip: false, up: false });
+  return <div className="an-chart-wrap"
+    onMouseMove={(event) => {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      setPos({ x, y, flip: x > rect.width * 0.6, up: y > rect.height * 0.65 });
+    }}>
+    {children}
+    {tip && <div className="an-tip" role="tooltip" style={{ left: pos.x + (pos.flip ? -14 : 14), top: pos.y + (pos.up ? -10 : 14), transform: `translate(${pos.flip ? "-100%" : "0"}, ${pos.up ? "-100%" : "0"})` }}>{tip}</div>}
+  </div>;
+}
+
+function TipBody({ title, rows, footer }: { title: string; rows: TipRow[]; footer?: { text: string; tone: "up" | "down" | "flat" } }) {
+  return <>
+    <div className="an-tip-title">{title}</div>
+    {rows.map((row) => <div className="an-tip-row" key={row.name}><i style={{ background: row.color }} /><span>{row.name}</span><strong>{row.value}</strong></div>)}
+    {footer && <div className={`an-tip-foot is-${footer.tone}`}>{footer.text}</div>}
+  </>;
+}
+
+function seriesTip(categories: string[], series: ChartSeries[], index: number, symbol: string) {
+  const rows = series.map((entry) => ({ color: entry.color, name: entry.name, value: inr(entry.values[index] ?? 0, symbol) }));
+  let footer: { text: string; tone: "up" | "down" | "flat" } | undefined;
+  if (series.length === 2) {
+    const base = series[0].values[index] ?? 0;
+    const diff = (series[1].values[index] ?? 0) - base;
+    const pct = base !== 0 ? ` (${diff >= 0 ? "+" : ""}${((diff / Math.abs(base)) * 100).toFixed(1)}%)` : "";
+    footer = { text: `${series[1].name} vs ${series[0].name}: ${diff >= 0 ? "+" : "-"}${inr(Math.abs(diff), symbol)}${pct}`, tone: diff > 0 ? "up" : diff < 0 ? "down" : "flat" };
+  } else if (index > 0 && series.length === 1) {
+    const prev = series[0].values[index - 1] ?? 0;
+    const diff = (series[0].values[index] ?? 0) - prev;
+    footer = { text: `vs previous: ${diff >= 0 ? "+" : "-"}${inr(Math.abs(diff), symbol)}${prev !== 0 ? ` (${diff >= 0 ? "+" : ""}${((diff / Math.abs(prev)) * 100).toFixed(1)}%)` : ""}`, tone: diff > 0 ? "up" : diff < 0 ? "down" : "flat" };
+  }
+  return <TipBody title={categories[index]} rows={rows} footer={footer} />;
+}
+
 const W = 760;
 const trunc = (text: string, length: number) => (text.length > length ? `${text.slice(0, length - 1)}…` : text);
 
@@ -52,13 +93,12 @@ export function ColumnChart({ categories, series, showValues, label, tooltip, he
   const group = Math.min(band * 0.72, 40 * series.length + 12);
   const barWidth = Math.max(4, group / series.length - 3);
   const every = labelEvery(categories.length, pw, Math.max(...categories.map((c) => c.length), 1));
-  return <svg className="bank-an-chart" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label}>
+  return <ChartFrame tip={hover !== null ? seriesTip(categories, series, hover, symbol) : null}><svg className="bank-an-chart" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label}>
     {scale.ticks.map((tick) => <g key={tick}><line className="bank-an-grid" x1={m.left} x2={W - m.right} y1={y(tick)} y2={y(tick)} /><text className="bank-an-tick" x={m.left - 8} y={y(tick) + 4} textAnchor="end">{shortAmount(tick, symbol)}</text></g>)}
     {categories.map((category, index) => {
       const center = m.left + band * index + band / 2;
       const start = center - group / 2;
       return <g key={`${category}-${index}`} tabIndex={0} role="group" aria-label={tooltip(index).replace(/\n/g, ", ")} onMouseEnter={() => setHover(index)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(index)} onBlur={() => setHover(null)}>
-        <title>{tooltip(index)}</title>
         <rect className={`bank-an-hit${hover === index ? " is-active" : ""}`} x={m.left + band * index} y={m.top} width={band} height={ph} />
         {series.map((entry, si) => {
           const value = entry.values[index] ?? 0;
@@ -74,7 +114,7 @@ export function ColumnChart({ categories, series, showValues, label, tooltip, he
       </g>;
     })}
     <line className="bank-an-axis" x1={m.left} x2={W - m.right} y1={y(0)} y2={y(0)} />
-  </svg>;
+  </svg></ChartFrame>;
 }
 
 export function LineChart({ categories, series, label, tooltip, symbol = "₹" }: { categories: string[]; series: ChartSeries[]; label: string; tooltip: (index: number) => string; symbol?: string }) {
@@ -89,19 +129,18 @@ export function LineChart({ categories, series, label, tooltip, symbol = "₹" }
   const x = (index: number) => m.left + (categories.length === 1 ? pw / 2 : (pw * index) / (categories.length - 1));
   const every = labelEvery(categories.length, pw, Math.max(...categories.map((c) => c.length), 1));
   const step = pw / Math.max(categories.length - 1, 1);
-  return <svg className="bank-an-chart" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label}>
+  return <ChartFrame tip={hover !== null ? seriesTip(categories, series, hover, symbol) : null}><svg className="bank-an-chart" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label}>
     {scale.ticks.map((tick) => <g key={tick}><line className="bank-an-grid" x1={m.left} x2={W - m.right} y1={y(tick)} y2={y(tick)} /><text className="bank-an-tick" x={m.left - 8} y={y(tick) + 4} textAnchor="end">{shortAmount(tick, symbol)}</text></g>)}
     {series.map((entry) => <g key={entry.name}>
       <path d={entry.values.map((value, index) => `${index ? "L" : "M"}${x(index)} ${y(value)}`).join("")} fill="none" stroke={entry.color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
       {categories.length <= 36 && entry.values.map((value, index) => <circle key={index} cx={x(index)} cy={y(value)} r={hover === index ? 5 : 3} fill={entry.color} />)}
     </g>)}
     {categories.map((category, index) => <g key={`${category}-${index}`} tabIndex={0} role="group" aria-label={tooltip(index).replace(/\n/g, ", ")} onMouseEnter={() => setHover(index)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(index)} onBlur={() => setHover(null)}>
-      <title>{tooltip(index)}</title>
       <rect className={`bank-an-hit${hover === index ? " is-active" : ""}`} x={x(index) - step / 2} y={m.top} width={Math.max(step, 6)} height={ph} />
       {index % every === 0 && <text className="bank-an-tick" x={x(index)} y={height - 12} textAnchor="middle">{category}</text>}
     </g>)}
     <line className="bank-an-axis" x1={m.left} x2={W - m.right} y1={y(0)} y2={y(0)} />
-  </svg>;
+  </svg></ChartFrame>;
 }
 
 export function HBarChart({ items, color, label, total, symbol = "₹" }: { items: { label: string; value: number }[]; color: string; label: string; total: number; symbol?: string }) {
@@ -110,18 +149,21 @@ export function HBarChart({ items, color, label, total, symbol = "₹" }: { item
   const right = 120;
   const height = items.length * rowHeight + 16;
   const max = Math.max(...items.map((item) => item.value), 1);
-  return <svg className="bank-an-chart" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label}>
+  const [hover, setHover] = useState<number | null>(null);
+  const hovered = hover !== null ? items[hover] : null;
+  const share = hovered && total > 0 ? (hovered.value / total) * 100 : 0;
+  return <ChartFrame tip={hovered ? <><TipBody title={hovered.label} rows={[{ color, name: "Value", value: inr(hovered.value, symbol) }, { color, name: "Share of total", value: `${share.toFixed(1)}%` }, ...(hover !== null && hover > 0 ? [{ color: "#9aa0a6", name: "vs previous row", value: `${((hovered.value / Math.max(items[hover - 1].value, 1)) * 100).toFixed(0)}%` }] : [])]} /><div className="an-tip-meter"><i style={{ width: `${Math.min(100, (hovered.value / max) * 100)}%`, background: color }} /></div></> : null}><svg className="bank-an-chart" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label}>
     {items.map((item, index) => {
       const yPos = 8 + index * rowHeight;
       const width = Math.max(2, ((W - left - right) * item.value) / max);
-      return <g key={`${item.label}-${index}`}>
-        <title>{`${item.label}: ${inr(item.value, symbol)} (${total > 0 ? ((item.value / total) * 100).toFixed(1) : "0"}%)`}</title>
+      return <g key={`${item.label}-${index}`} onMouseEnter={() => setHover(index)} onMouseLeave={() => setHover(null)}>
+        <rect x={0} y={yPos} width={W} height={rowHeight} fill={hover === index ? "currentColor" : "transparent"} opacity={hover === index ? 0.07 : 1} />
         <text className="bank-an-tick" x={left - 10} y={yPos + 16} textAnchor="end">{trunc(item.label, 30)}</text>
         <rect x={left} y={yPos + 3} width={width} height={rowHeight - 10} rx={5} fill={color} />
         <text className="bank-an-value" x={left + width + 6} y={yPos + 17}>{shortAmount(item.value, symbol)}</text>
       </g>;
     })}
-  </svg>;
+  </svg></ChartFrame>;
 }
 
 export function StackedAreaChart({ categories, series, label, tooltip }: { categories: string[]; series: ChartSeries[]; label: string; tooltip: (index: number) => string }) {
@@ -149,7 +191,6 @@ export function StackedAreaChart({ categories, series, label, tooltip }: { categ
     {scale.ticks.map((tick) => <g key={tick}><line className="bank-an-grid" x1={m.left} x2={W - m.right} y1={y(tick)} y2={y(tick)} /><text className="bank-an-tick" x={m.left - 8} y={y(tick) + 4} textAnchor="end">{shortAmount(tick)}</text></g>)}
     {layers.map(({ entry, d }) => <path key={entry.name} d={d} fill={entry.color} fillOpacity={0.82} stroke={entry.color} strokeWidth={1}><title>{entry.name}</title></path>)}
     {categories.map((category, index) => <g key={`${category}-${index}`} tabIndex={0} role="group" aria-label={tooltip(index).replace(/\n/g, ", ")} onMouseEnter={() => setHover(index)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(index)} onBlur={() => setHover(null)}>
-      <title>{tooltip(index)}</title>
       <rect className={`bank-an-hit${hover === index ? " is-active" : ""}`} x={x(index) - step / 2} y={m.top} width={Math.max(step, 6)} height={ph} />
       {index % every === 0 && <text className="bank-an-tick" x={x(index)} y={height - 12} textAnchor="middle">{category}</text>}
     </g>)}

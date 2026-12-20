@@ -3130,8 +3130,9 @@ function InvestmentReports({ data, initialFilters, onSaveView, onOpenPage }: {
   const automatedHistory = useAutomatedAssetPriceHistory();
   const positions = buildInvestmentPositions(data, automatedHistory.records);
   const allHistory = mergeAutomatedAssetHistory(data, buildAssetHistory(data), automatedHistory.records);
-  const [assetType, setAssetType] = useState(() => initialFilters?.assetType ?? "All types");
-  const [currency, setCurrency] = useState(() => initialFilters?.currency ?? "All currencies");
+  const [assetTypes, setAssetTypes] = useState<string[]>(() => parseMultiFilter(initialFilters?.assetType, "All types"));
+  const [currencies, setCurrencies] = useState<string[]>(() => parseMultiFilter(initialFilters?.currency, "All currencies"));
+  const [institutions, setInstitutions] = useState<string[]>(() => parseMultiFilter(initialFilters?.institution, "All institutions"));
   const [search, setSearch] = useState(() => initialFilters?.search ?? "");
   const [from, setFrom] = useState(() => initialFilters?.from ?? "");
   const [to, setTo] = useState(() => initialFilters?.to ?? "");
@@ -3143,19 +3144,22 @@ function InvestmentReports({ data, initialFilters, onSaveView, onOpenPage }: {
   const [positionPageSize, setPositionPageSize] = useState(10);
   const [historyPageSize, setHistoryPageSize] = useState(10);
   const preferredCurrency = useContext(CurrencyContext);
+  const institutionOptions = [...new Set(positions.map((position) => position.institution).filter(Boolean))].sort();
   const typeOptions = [...new Set(positions.map((position) => position.assetType))].sort();
   const currencyOptions = [...new Set(positions.map((position) => position.currency))].sort();
   const matchesPositionFilters = (position: InvestmentPosition) =>
-    (assetType === "All types" || position.assetType === assetType) &&
-    (currency === "All currencies" || position.currency === currency) &&
+    (!assetTypes.length || assetTypes.includes(position.assetType)) &&
+    (!currencies.length || currencies.includes(position.currency)) &&
+    (!institutions.length || institutions.includes(position.institution)) &&
     (!search || `${position.name} ${position.institution} ${position.assetType}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
   const filteredPositions = positions.filter((position) =>
     matchesPositionFilters(position) && (!from && !to || isWithinReportDateRange(position.valueDate, from, to)));
   const readinessPositions = positions.filter(matchesPositionFilters);
   const readiness = summarizeInvestmentDataReadiness(readinessPositions, data);
   const filteredHistory = allHistory.filter((point) =>
-    (assetType === "All types" || point.assetType === assetType) &&
-    (currency === "All currencies" || point.currency === currency) &&
+    (!assetTypes.length || assetTypes.includes(point.assetType)) &&
+    (!currencies.length || currencies.includes(point.currency)) &&
+    (!institutions.length || positions.some((position) => institutions.includes(position.institution) && position.name === point.name)) &&
     (!search || `${point.name} ${point.assetType}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) &&
     (!from && !to || isWithinReportDateRange(point.date, from, to)));
   const groupedRows = buildInvestmentAllocationRows(filteredPositions, groupBy);
@@ -3205,7 +3209,7 @@ function InvestmentReports({ data, initialFilters, onSaveView, onOpenPage }: {
     });
     return { dates, series };
   })();
-  const savedFilters = { assetType, currency, search, from, to, groupBy, allocationCurrency: selectedAllocationCurrency };
+  const savedFilters = { assetType: assetTypes.length ? assetTypes.join("||") : "All types", currency: currencies.length ? currencies.join("||") : "All currencies", institution: institutions.length ? institutions.join("||") : "All institutions", search, from, to, groupBy, allocationCurrency: selectedAllocationCurrency };
   const exportRows = filteredPositions.map((position) => ({
     type: position.assetType,
     holding: position.name,
@@ -3236,8 +3240,9 @@ function InvestmentReports({ data, initialFilters, onSaveView, onOpenPage }: {
     <p className="reports-hub-caveat">Recorded differences are current value minus entered cost, not verified investment returns. Holdings can be incomplete or stale; currencies are kept separate and no exchange-rate conversion or return annualization is performed.</p>
     <div className="toolbar filter-toolbar shopping-filter-toolbar report-filter-toolbar">
       <div className="shopping-quick-filters report-quick-filters">
-        <Field label="Holding type"><Select value={assetType} onChange={(event) => { setAssetType(event.target.value); setPositionPage(0); setHistoryPage(0); }}><option>All types</option>{typeOptions.map((option) => <option key={option}>{option}</option>)}</Select></Field>
-        <Field label="Currency"><Select value={currency} onChange={(event) => { setCurrency(event.target.value); setPositionPage(0); setHistoryPage(0); }}><option>All currencies</option>{currencyOptions.map((option) => <option key={option}>{option}</option>)}</Select></Field>
+        <Field label="Holding type"><MultiSelect ariaLabel="Filter by holding type" allLabel="All types" options={typeOptions} value={assetTypes} onChange={(next) => { setAssetTypes(next); setPositionPage(0); setHistoryPage(0); }} /></Field>
+        <Field label="Currency"><MultiSelect ariaLabel="Filter by currency" allLabel="All currencies" options={currencyOptions} value={currencies} onChange={(next) => { setCurrencies(next); setPositionPage(0); setHistoryPage(0); }} /></Field>
+        <Field label="Institution"><MultiSelect ariaLabel="Filter by institution" allLabel="All institutions" options={institutionOptions} value={institutions} onChange={(next) => { setInstitutions(next); setPositionPage(0); setHistoryPage(0); }} /></Field>
         <Field label="Group totals by"><Select value={groupBy} onChange={(event) => setGroupBy(event.target.value === "institution" ? "institution" : "type")}><option value="type">Holding type</option><option value="institution">Institution</option></Select></Field>
         <Field label="Search holdings"><Input value={search} onChange={(event) => { setSearch(event.target.value); setPositionPage(0); setHistoryPage(0); }} placeholder="Name or institution" /></Field>
       </div>
