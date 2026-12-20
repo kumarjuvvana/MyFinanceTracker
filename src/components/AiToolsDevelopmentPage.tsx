@@ -107,8 +107,46 @@ const blankReset = (tool: AiToolRecord): AiResetSchedule => ({
   enabled: true, notes: "", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
 });
 
+// Keys live inside the existing custom_fields JSON column under a reserved name, so no database change is needed.
+const KEYS_FIELD = "__keys";
+const KEYS_MAX_LENGTH = 1000;
+
+function toolKeys(fields: Record<string, string>): string[] {
+  return (fields[KEYS_FIELD] ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+function withoutKeys(fields: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(fields).filter(([key]) => key !== KEYS_FIELD));
+}
+
+function withKeys(fields: Record<string, string>, keysText: string): Record<string, string> {
+  const next = withoutKeys(fields);
+  const keys = keysText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join("\n").slice(0, KEYS_MAX_LENGTH);
+  if (keys) next[KEYS_FIELD] = keys;
+  return next;
+}
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  async function copy() {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(value);
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
+    window.setTimeout(() => setState("idle"), 1600);
+  }
+  return <button type="button" className={`icon-button ai-registry-copy-value${state === "copied" ? " is-copied" : ""}`}
+    aria-label={`Copy ${label}`} title={state === "copied" ? "Copied" : state === "failed" ? "Copy failed — clipboard unavailable" : `Copy ${label}`}
+    onClick={(event) => { event.stopPropagation(); void copy(); }}>
+    {state === "copied" ? <Check size={13} /> : state === "failed" ? <X size={13} /> : <Copy size={13} />}
+  </button>;
+}
+
 function customFieldsText(fields: Record<string, string>) {
-  return Object.entries(fields).map(([key, value]) => `${key}=${value}`).join("\n");
+  return Object.entries(withoutKeys(fields)).map(([key, value]) => `${key}=${value}`).join("\n");
 }
 
 function parseCustomFields(value: string): Record<string, string> {
@@ -741,6 +779,7 @@ export function AiToolsDevelopmentPage() {
           <thead><tr>
             <SortHeader label="Provider / account" sort={toolSort === "provider-az" ? "ascending" : toolSort === "provider-za" ? "descending" : "none"}
               onClick={() => toggleToolSort("provider-az", "provider-za")} />
+            <th>Keys</th>
             <SortHeader label="Plan" sort={toolSort === "plan-az" ? "ascending" : toolSort === "plan-za" ? "descending" : "none"}
               onClick={() => toggleToolSort("plan-az", "plan-za")} />
             <SortHeader label="Consumed" sort={toolSort === "consumed-low" ? "ascending" : toolSort === "consumed-high" ? "descending" : "none"}
@@ -756,7 +795,7 @@ export function AiToolsDevelopmentPage() {
           </tr></thead>
           {groupedVisibleTools.map((group) => <tbody key={group.label || "all-tools"}>
             {groupBy !== "none" && <tr className="ai-registry-group-heading">
-              <th colSpan={hideLimitRemaining ? 7 : 8} scope="rowgroup">{group.label}<span>{group.items.length}</span></th>
+              <th colSpan={hideLimitRemaining ? 8 : 9} scope="rowgroup">{group.label}<span>{group.items.length}</span></th>
             </tr>}
             {group.items.map((tool) => {
               const latest = latestUsageByTool.get(tool.id);
@@ -764,7 +803,15 @@ export function AiToolsDevelopmentPage() {
               const countdown = reset ? resetCountdown(reset, clockNow) : null;
               const editingReset = inlineResetToolId === tool.id && inlineResetDraft;
               return <tr key={tool.id}>
-                <td data-label="Provider / account"><button type="button" className="ai-registry-table-link" onClick={() => setDetails({ kind: "tool", id: tool.id })}>{tool.provider}</button><small className="ai-registry-account-id">{tool.accountIdentifier || "Account not set"}</small></td>
+                <td data-label="Provider / account"><button type="button" className="ai-registry-table-link" onClick={() => setDetails({ kind: "tool", id: tool.id })}>{tool.provider}</button><small className="ai-registry-account-id ai-registry-copyable">
+                  <span title={tool.accountIdentifier || undefined}>{tool.accountIdentifier || "Account not set"}</span>
+                  {tool.accountIdentifier && <CopyButton value={tool.accountIdentifier} label={`account identifier for ${tool.provider}`} />}
+                </small></td>
+                <td data-label="Keys">{toolKeys(tool.customFields).length
+                  ? <div className="ai-registry-keys-list">{toolKeys(tool.customFields).map((key, index) => <div className="ai-registry-copyable" key={`${index}-${key}`}>
+                    <code title={key}>{key}</code><CopyButton value={key} label={`key ${index + 1} for ${tool.provider}`} />
+                  </div>)}</div>
+                  : <span className="ai-registry-keys-empty">—</span>}</td>
                 <td data-label="Plan">{tool.plan || "—"}</td>
                 <td data-label="Consumed">{latest?.consumedAmount ?? tool.consumedAmount ?? "—"} <small>{latest?.source === "api-verified" ? "API verified" : latest ? "Manual" : ""}</small></td>
                 {!hideLimitRemaining && <td data-label="Limit / remaining">{latest?.limitAmount ?? tool.usageLimit ?? "—"} / {latest?.remainingAmount ?? tool.remainingAmount ?? "—"}</td>}
@@ -923,8 +970,10 @@ function CustomFields({ value, onChange }: { value: string; onChange: (value: st
   </Field>;
 }
 
-function SecretNotice() {
-  return <p className="ai-registry-secret-notice"><CircleHelp size={13} />Do not save API keys, passwords, access tokens, or database credentials in notes or custom fields.</p>;
+function SecretNotice({ hasKeysField = false }: { hasKeysField?: boolean }) {
+  return <p className="ai-registry-secret-notice"><CircleHelp size={13} />{hasKeysField
+    ? "Use the Keys field for API keys. Do not save passwords, access tokens, or database credentials in notes or custom fields."
+    : "Do not save API keys, passwords, access tokens, or database credentials in notes or custom fields."}</p>;
 }
 
 function ToolEditor({ initial, isCopy = false, saving, onClose, onSave }: {
@@ -932,12 +981,13 @@ function ToolEditor({ initial, isCopy = false, saving, onClose, onSave }: {
 }) {
   const [record, setRecord] = useState<AiToolRecord>(() => initial ? { ...initial } : blankTool());
   const [customText, setCustomText] = useState(() => customFieldsText(initial?.customFields ?? {}));
+  const [keysText, setKeysText] = useState(() => toolKeys(initial?.customFields ?? {}).join("\n"));
   function field<K extends keyof AiToolRecord>(key: K, value: AiToolRecord[K]) {
     setRecord((current) => ({ ...current, [key]: value }));
   }
   function submit(event: FormEvent) {
     event.preventDefault();
-    onSave({ ...record, customFields: parseCustomFields(customText) });
+    onSave({ ...record, customFields: withKeys(parseCustomFields(customText), keysText) });
   }
   return <Modal title={`${isCopy ? "Copy AI tool" : initial ? "Edit AI tool" : "Add AI tool"}${initial?.accountIdentifier ? ` · ${initial.accountIdentifier}` : ""}`} wide className="ai-registry-modal" onClose={onClose}>
     <form className="form-grid ai-registry-form" onSubmit={submit}>
@@ -945,6 +995,11 @@ function ToolEditor({ initial, isCopy = false, saving, onClose, onSave }: {
       <Field label="Plan"><Input maxLength={100} value={record.plan} onChange={(event) => field("plan", event.target.value)} /></Field>
       <details className="ai-registry-advanced full" open><summary>Advanced details</summary><div className="form-grid">
         <Field label="Account identifier"><Input maxLength={200} value={record.accountIdentifier} onChange={(event) => field("accountIdentifier", event.target.value)} /></Field>
+        <Field label="Keys (one per line)">
+          <textarea className="field textarea ai-registry-keys-input" rows={2} maxLength={KEYS_MAX_LENGTH} spellCheck={false} autoComplete="off"
+            value={keysText} onChange={(event) => setKeysText(event.target.value)} placeholder="API key, token…" />
+          <p className="ai-registry-field-hint">Shown in the grid with a copy button. Stored as plain text.</p>
+        </Field>
         <Field label="Billing amount"><Input type="number" min="0" step="0.01" value={record.billingAmount ?? ""} onChange={(event) => field("billingAmount", event.target.value === "" ? null : Number(event.target.value))} /></Field>
         <Field label="Billing cycle"><Input maxLength={50} value={record.billingCycle} onChange={(event) => field("billingCycle", event.target.value)} placeholder="Monthly, annual…" /></Field>
         <Field label="Usage limit"><Input type="number" min="0" step="0.01" value={record.usageLimit ?? ""} onChange={(event) => field("usageLimit", event.target.value === "" ? null : Number(event.target.value))} /></Field>
@@ -956,7 +1011,7 @@ function ToolEditor({ initial, isCopy = false, saving, onClose, onSave }: {
         <Field label="Timezone"><Input maxLength={100} value={displayTimeZone(record.timezone)} onChange={(event) => field("timezone", storedTimeZone(event.target.value))} /></Field>
         <Field label="Subscription renewal"><Input type="date" value={record.renewalDate ?? ""} onChange={(event) => field("renewalDate", event.target.value || null)} /></Field>
         <Field className="full" label="Notes"><textarea className="field textarea" rows={3} maxLength={5000} value={record.notes} onChange={(event) => field("notes", event.target.value)} /></Field>
-        <CustomFields value={customText} onChange={setCustomText} /><SecretNotice />
+        <CustomFields value={customText} onChange={setCustomText} /><SecretNotice hasKeysField />
       </div></details>
       <div className="modal-actions full"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save AI tool"}</Button></div>
     </form>
@@ -1089,8 +1144,8 @@ function RecordDetails({ reference, data, onEdit, onOpenRecord, onDelete }: {
         ["Reset", [tool.resetType, tool.resetDate
           ? formatResetDateTime(tool.resetDate, tool.resetTime)
           : tool.resetTime ? formatResetTime(tool.resetTime) : "", displayTimeZone(tool.timezone)].filter(Boolean).join(" · ")],
-        ["Renewal", tool.renewalDate ?? ""], ["Notes", tool.notes],
-        ["Custom fields", Object.entries(tool.customFields).map(([key, value]) => `${key}: ${value}`).join("\n")]];
+        ["Renewal", tool.renewalDate ?? ""], ["Keys", toolKeys(tool.customFields).join("\n")], ["Notes", tool.notes],
+        ["Custom fields", Object.entries(withoutKeys(tool.customFields)).map(([key, value]) => `${key}: ${value}`).join("\n")]];
       links = data.projectAiToolLinks.filter((link) => link.aiToolId === tool.id)
         .map((link) => data.projects.find((project) => project.id === link.projectId))
         .filter((project): project is DevProject => Boolean(project))

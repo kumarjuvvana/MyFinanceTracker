@@ -132,6 +132,23 @@
 .ai-registry-countdown progress{width:100%}
 .ai-registry-inline-reset{flex-wrap:wrap}
 .app-shell.dark .ai-registry-table-card .data-table td small.ai-registry-account-id{color:#f1f5ef}
+/* Copyable values (account identifier, keys) */
+.ai-registry-copyable{display:flex;align-items:center;gap:4px;min-width:0}
+.ai-registry-table-card .data-table td small.ai-registry-account-id.ai-registry-copyable{display:flex}
+.ai-registry-copyable>span,.ai-registry-copyable>code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-registry-keys-list{display:grid;gap:3px;max-width:240px}
+.ai-registry-keys-list code{max-width:190px;padding:2px 6px;border-radius:6px;background:#eef2ec;color:#2f3a2f;font:600 11px ui-monospace,SFMono-Regular,Consolas,monospace}
+.ai-registry-copy-value{flex:none;width:22px!important;height:22px!important;color:#6b786d}
+.ai-registry-copy-value:hover{color:#155f3d}
+.ai-registry-copy-value.is-copied{color:#1a8a56}
+.ai-registry-keys-empty{color:#98a199}
+.ai-registry-field-hint{margin:3px 0 0;color:#8a928a;font-size:10px;line-height:1.4}
+.ai-registry-keys-input{min-height:44px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px}
+.app-shell.dark .ai-registry-keys-list code{background:#2a3530;color:#e3ece5}
+.app-shell.dark .ai-registry-copy-value{color:#a9b8ad}
+.app-shell.dark .ai-registry-copy-value:hover{color:#27c784}
+.app-shell.dark .ai-registry-copy-value.is-copied{color:#35d493}
+.app-shell.dark .ai-registry-field-hint{color:#9aa79d}
 @media(max-width:900px){.ai-registry-table-card{overflow-x:auto}}
 
 /* ---- Add / edit popups: wide horizontal layout ---- */
