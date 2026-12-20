@@ -259,10 +259,12 @@ export function FilterDrawer({ children, activeCount = 0, label = "Filters", clo
       <aside className="filter-drawer" role="dialog" aria-modal="true" aria-label={label} onChangeCapture={(event) => {
         if (!closeOnChange) return;
         const target = event.target;
+        if (target instanceof Element && target.closest("[data-multiselect]")) return;
         if (!(target instanceof HTMLElement && target.closest(".date-input-mobile"))) setOpen(false);
       }} onClickCapture={(event) => {
         if (!closeOnButtonClick) return;
         const target = event.target;
+        if (target instanceof Element && target.closest("[data-multiselect]")) return;
         if (target instanceof HTMLButtonElement) setOpen(false);
       }}>
         <div className="filter-drawer-head"><h2>{label}</h2><button className="icon-button" type="button" aria-label="Close filters" onClick={() => setOpen(false)}><X size={17} /></button></div>
