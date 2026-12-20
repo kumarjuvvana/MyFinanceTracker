@@ -2010,10 +2010,11 @@ function summarizeShoppingItems(purchases: readonly Purchase[]): ShoppingItemPat
 
 type SaveReportView = (name: string, filters: Record<string, string>) => Promise<void>;
 
-function ReportExportActions({ label, rows, summary }: {
+function ReportExportActions({ label, rows, summary, csvOnly }: {
   label: string;
   rows: readonly object[];
   summary: string;
+  csvOnly?: string;
 }) {
   const [message, setMessage] = useState("");
 
@@ -2047,6 +2048,11 @@ function ReportExportActions({ label, rows, summary }: {
       setMessage(caught instanceof Error ? `Could not copy the report summary: ${caught.message}` : "Could not copy the report summary.");
     }
   }
+
+  if (csvOnly) return <div className="report-actions">
+    <Button type="button" size="sm" variant="outline" onClick={downloadCsv}><Download size={13} /> {csvOnly}</Button>
+    {message && <span className="report-action-message" role="status">{message}</span>}
+  </div>;
 
   return <div className="report-actions">
     <Button type="button" size="sm" variant="outline" onClick={downloadCsv}><Download size={13} /> Export CSV</Button>
@@ -3225,7 +3231,7 @@ function InvestmentReports({ data, initialFilters, onSaveView, onOpenPage }: {
     </div>
     <div className="report-actions-row">
       <ReportExportActions label="investment-portfolio-report" rows={exportRows} summary={`${filteredPositions.length} recorded investment positions; current values and invested amounts are grouped by currency and are not converted.`} />
-      <ReportExportActions label="investment-price-history" rows={historyExportRows} summary={`${filteredHistory.length} filtered recorded market/NAV history points; each is a per-unit observation.`} />
+      <ReportExportActions csvOnly="Export history CSV" label="investment-price-history" rows={historyExportRows} summary={`${filteredHistory.length} filtered recorded market/NAV history points; each is a per-unit observation.`} />
       <SavedViewControls filters={savedFilters} onSave={onSaveView} />
     </div>
     {automatedHistory.error && <p className="alert alert-error" role="alert">Automated price history could not be loaded: {automatedHistory.error} Stored in-app snapshots are still shown.</p>}
@@ -3717,7 +3723,7 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
     </div>
     <div className="report-actions-row">
       <ReportExportActions label="asset-manager-report" rows={exportRows} summary={`${filtered.length} asset and liability records; ${missingValuations} missing current values; ${staleValuations} missing dates or older than 365 days. Totals remain separated by currency.`} />
-      <ReportExportActions label="asset-valuation-history" rows={historyExportRows} summary={`${filteredHistory.length} filtered dated asset valuation/history records.`} />
+      <ReportExportActions csvOnly="Export history CSV" label="asset-valuation-history" rows={historyExportRows} summary={`${filteredHistory.length} filtered dated asset valuation/history records.`} />
       <SavedViewControls filters={savedFilters} onSave={onSaveView} />
     </div>
     {automatedHistory.error && <p className="alert alert-error" role="alert">Automated price history could not be loaded: {automatedHistory.error} Stored in-app snapshots are still shown.</p>}

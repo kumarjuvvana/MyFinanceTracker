@@ -5000,3 +5000,14 @@ button.fleet-bar-row:disabled{cursor:default}
 .reports-hub-page .asset-intel-heading .page-head .eyebrow{order:2;margin:0;font-size:10px;letter-spacing:1.4px;opacity:.85}
 .reports-hub-page .asset-intel-heading .page-head .page-title{order:1;margin:0;font:700 20px Manrope,sans-serif;letter-spacing:-.2px}
 .reports-hub-page .asset-intel-heading .page-head .page-subtitle{display:none}
+
+/* Reports: print the full content */
+@media print{
+  .reports-hub-page .report-actions,.reports-hub-page .asset-intel-heading-actions,.reports-hub-page .bank-an-chip,.reports-hub-page .modern-pager,.reports-hub-page .report-pagination,.reports-hub-page .filter-drawer-trigger,.reports-hub-page .saved-view-controls,.reports-hub-page .asset-intel-tabs,.reports-hub-page [role=tablist]{display:none!important}
+  .reports-hub-page *{max-height:none!important;overflow:visible!important}
+  .reports-hub-page .report-grid,.reports-hub-page .investment-chart-grid{display:block!important}
+  .reports-hub-page .card,.reports-hub-page .bank-an-card{break-inside:avoid;margin-bottom:10px;background:#fff!important;color:#111!important}
+  .reports-hub-page *{color:#111!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .reports-hub-page svg text{fill:#111!important}
+  .reports-hub-page table{width:100%!important;min-width:0!important}
+}
