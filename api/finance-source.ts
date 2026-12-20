@@ -42,7 +42,8 @@ const DATASETS = {
     userId: "p.user_id",
     select: `p.id::text as id, p.user_id::text as "userId", p.date::text as date,
              p.amount::text as amount, p.currency, p.category, p.payee, p.trader_name as "traderName",
-             p.method, p.type, p.status, p.account, p.quantity::text as quantity, p.unit`,
+             p.method, p.type, p.status, p.account, p.quantity::text as quantity, p.unit,
+             coalesce(to_jsonb(p)->>'notes', to_jsonb(p)->>'description', to_jsonb(p)->>'memo', to_jsonb(p)->>'item_name', to_jsonb(p)->>'items', '') as notes`,
     order: "p.date desc, p.id",
   },
   incomes: {
@@ -282,6 +283,45 @@ export default async function financeSourceHandler(request: ApiRequest, response
         if (result.rowCount !== 1) { await writeClient.query("rollback"); transactionOpen = false; respond(response, 404, { error: "Shopping item was not found in the external database." }); return; }
         await writeClient.query("commit"); transactionOpen = false;
         respond(response, 200, { item: result.rows[0] }); return;
+      }
+      if (action === "createPayment" || action === "updatePayment") {
+        const paymentId = typeof input.paymentId === "string" ? input.paymentId.trim() : "";
+        const date = typeof input.date === "string" ? input.date : "";
+        const traderName = typeof input.traderName === "string" ? input.traderName.trim().slice(0, 120) : "";
+        const category = typeof input.category === "string" ? input.category.trim().slice(0, 100) : "";
+        const amount = Number(input.amount);
+        const notes = typeof input.notes === "string" ? input.notes.trim().slice(0, 5000) : "";
+        const method = typeof input.method === "string" ? input.method.trim().slice(0, 60) : "";
+        const account = typeof input.account === "string" ? input.account.trim().slice(0, 120) : "";
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !traderName || !category || !Number.isFinite(amount) || amount < 0 ||
+            (action === "updatePayment" && !/^[0-9a-f-]{36}$|^\d{1,18}$/i.test(paymentId))) {
+          await writeClient.query("rollback"); transactionOpen = false;
+          respond(response, 400, { error: "Enter a valid date, shop, category and non-negative amount." }); return;
+        }
+        const columnRows = await writeClient.query("select column_name from information_schema.columns where table_schema = 'public' and table_name = 'payments'");
+        const has = new Set(columnRows.rows.map((row: { column_name: string }) => row.column_name));
+        const notesColumn = ["notes", "description", "memo"].find((name) => has.has(name));
+        const fields: [string, unknown][] = [["date", date], ["amount", amount], ["category", category], ["trader_name", traderName], ["method", method || null], ["account", account || null]];
+        if (notesColumn) fields.push([notesColumn, notes || null]);
+        const usable = fields.filter(([name]) => has.has(name));
+        if (action === "updatePayment") {
+          const setSql = usable.map(([name], index) => `"${name}" = $${index + 3}`).join(", ");
+          const result = await writeClient.query(
+            `update public.payments set ${setSql} where id::text = $1 and user_id = $2::uuid returning id::text as id`,
+            [paymentId, sourceUserId(), ...usable.map(([, value]) => value)],
+          );
+          if (result.rowCount !== 1) { await writeClient.query("rollback"); transactionOpen = false; respond(response, 404, { error: "Payment was not found in the external database." }); return; }
+          await writeClient.query("commit"); transactionOpen = false;
+          respond(response, 200, { payment: result.rows[0] }); return;
+        }
+        const template = await writeClient.query("select type, status, payee from public.payments where user_id = $1::uuid and lower(status) = 'paid' order by date desc limit 1", [sourceUserId()]);
+        const row = template.rows[0] as { type?: string; status?: string } | undefined;
+        const extras: [string, unknown][] = [["user_id", sourceUserId()], ["currency", "INR"], ["payee", traderName], ["type", row?.type ?? "expense"], ["status", row?.status ?? "paid"]];
+        const all = [...usable, ...extras.filter(([name]) => has.has(name))];
+        const insertSql = `insert into public.payments (${all.map(([name]) => `"${name}"`).join(", ")}) values (${all.map(([name], index) => name === "user_id" ? `$${index + 1}::uuid` : name === "date" ? `$${index + 1}::date` : `$${index + 1}`).join(", ")}) returning id::text as id`;
+        const result = await writeClient.query(insertSql, all.map(([, value]) => value));
+        await writeClient.query("commit"); transactionOpen = false;
+        respond(response, 200, { payment: result.rows[0] }); return;
       }
       if (!["price-create", "price-update", "price-archive", "price-restore", "price-delete"].includes(action)) {
         await writeClient.query("rollback"); transactionOpen = false;
