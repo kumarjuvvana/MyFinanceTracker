@@ -98,8 +98,15 @@ function priceDashboardQuery(request: ApiRequest, host: string): PriceDashboardQ
   };
 }
 
-async function runManualUpdates() {
-  const enabled = (await loadPriceSettings()).filter((setting) => setting.enabled);
+function requestedAssetTypes(request: ApiRequest): AutomatedPriceAssetType[] | undefined {
+  const body = requestBody(request);
+  if (typeof body !== "object" || body === null || !("assetTypes" in body) || !Array.isArray(body.assetTypes)) return undefined;
+  return body.assetTypes.filter(isSupportedAssetType);
+}
+
+async function runManualUpdates(assetTypes?: AutomatedPriceAssetType[]) {
+  const enabled = (await loadPriceSettings()).filter((setting) =>
+    setting.enabled && (!assetTypes || assetTypes.includes(setting.asset_type)));
   const results: Array<{ assetType: AutomatedPriceAssetType; status: string; updatedCount: number; details: string[] }> = [];
   for (const setting of enabled) {
     const run = await startPriceRun(setting.asset_type, "manual", null);
@@ -161,7 +168,7 @@ export default async function assetPricesHandler(request: ApiRequest, response: 
 
   if (request.method === "POST") {
     try {
-      respond(response, 200, await runManualUpdates());
+      respond(response, 200, await runManualUpdates(requestedAssetTypes(request)));
     } catch (caught) {
       console.error("Manual asset price update failed:", caught);
       respond(response, 500, { error: caught instanceof Error ? caught.message : "The manual price update failed." });
