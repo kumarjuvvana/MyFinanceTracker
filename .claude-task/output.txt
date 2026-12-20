@@ -1,0 +1,81 @@
+TOTAL 23043
+## stock group row classes: 6 -> 6731,6732,6736,6740,6741,7512
+## Group by label: 28 -> 612,1434,1775,1983,2384,3794,5324,5582,6675,7499,7531,8598,11654,11788,12381,12462,12958,13494,13697,13881,16011,16278,16677,16988,17865,18145,19363,19584
+## stock groupBy state: 15 -> 6022,6465,6466,6467,6468,6472,6508,6518,6675,6697,6715,6731,6732,6736,6741
+## Portfolio holdings title: 1 -> 6669
+## holdings table class: 0 -> 
+----- App.tsx 6664-6674
+6664:       </Card>
+6665:       <Card><div className="card-head"><div><h2 className="section-title">{editingId ? "Edit tracked stock" : "Add a stock"}</h2><p className="section-description">Use the exchange-listed code (without .NS or .BO).</p></div></div>
+6666:       <form className="form-grid stock-form" onSubmit={submitStock}><Field label="Stock code"><Input maxLength={30} placeholder="e.g. RELIANCE" value={symbol} onChange={(event) => { setSymbol(event.target.value); setError(""); }} /></Field><Field label="Exchange"><Select value={exchange} onChange={(
+6667:       </Card>
+6668:     </div>}
+6669:     {stockTab === "stocks" && <Card className="stock-table-card"><div className="card-head" ref={stockFitRef}><div><h2 className="section-title">Portfolio holdings</h2><p className="section-description">Showing {filteredStocks.length ? (currentStockPage - 1) * effectiveStockPageSize + 1 : 0}–{Math.m
+6670:       <div className="toolbar filter-toolbar shopping-filter-toolbar">
+6671:         <div className="search-wrap"><Search size={15} /><Input aria-label="Search stocks" placeholder="Search code, name, or broker" value={stockSearch} onChange={(event) => setStockSearch(event.target.value)} /></div>
+6672:         <div className="shopping-quick-filters">
+6673:           <Field label="Broker"><MultiSelect ariaLabel="Filter stocks by broker" allLabel="All brokers" options={["No broker", ...brokers]} value={stockBrokerFilter} onChange={setStockBrokerFilter} /></Field>
+6674:           <Field label="Exchange"><MultiSelect ariaLabel="Filter stocks by exchange" allLabel="All exchanges" options={["NSE", "BSE"]} value={stockExchangeFilter} onChange={setStockExchangeFilter} /></Field>
+----- css group rules
+337: .stock-list-header-grouped{margin-left:29px;width:calc(100% - 29px)}
+346: .stock-group+.stock-group{border-top:1px solid #eef0ec}
+347: .stock-group-heading{display:flex;align-items:center;gap:8px;width:100%;padding:11px 8px;border:0;background:transparent;color:#4e5e4f;text-align:left;cursor:pointer}
+348: .stock-group-heading strong{font-size:12px}
+349: .stock-group-heading span{margin-left:auto;color:#899087;font-size:10px}
+350: .stock-broker-group-heading{flex-wrap:wrap}
+351: .stock-broker-group-heading>.stock-broker-group-totals{display:flex;align-items:center;gap:clamp(12px,2vw,28px);margin-left:auto}
+352: .stock-broker-group-totals>span{display:grid;gap:3px;margin:0;color:#374238;text-align:right}
+353: .stock-broker-group-totals small{font-size:8px;font-weight:600;letter-spacing:.35px;text-transform:uppercase;color:#92998f}
+354: .stock-broker-group-totals strong{font-size:10px;white-space:nowrap}
+355: .stock-broker-group-totals>.positive strong{color:#40834e}
+356: .stock-broker-group-totals>.negative strong{color:#b3483d}
+357: .stock-group-heading>.stock-group-count{margin-left:8px;white-space:nowrap}
+358: .stock-group-chevron{flex:none;transition:transform .15s}
+359: .stock-group-chevron.expanded{transform:rotate(90deg)}
+360: .stock-group-tree{margin-left:15px;padding-left:13px;border-left:1px solid #dfe6dc}
+362: .stock-group-tree .stock-row:first-child{border-top:0}
+430: .stock-performer-group h3{margin:0 0 8px;color:#566257;font-size:11px}
+501: .app-shell.dark .stock-group-heading{color:#d5dfd5}
+502: .app-shell.dark .stock-group-heading span{color:#a7b0a7}
+503: .app-shell.dark .stock-broker-group-totals>span{color:#e3e8e2}
+504: .app-shell.dark .stock-broker-group-totals>.positive strong{color:#a8d1ad}
+505: .app-shell.dark .stock-broker-group-totals>.negative strong{color:#f0aaa0}
+506: .app-shell.dark .stock-group-tree{border-color:#343d35}
+523: .app-shell.dark .stock-group+.stock-group{border-color:#343d35}
+527: @media(max-width:600px){.stock-heading-actions{flex-wrap:wrap;justify-content:flex-start}.stock-list-header{display:none}.stock-list{--stock-grid-gap:5px;min-width:0}.stock-row-summary{grid-template-columns:minmax(0,1fr) auto 18px!important;gap:5px}.stock-row-
+538: .stock-kpi-grid .stock-kpi-card.positive>strong,.stock-current strong.positive,.stock-value>strong.positive,.stock-metric>strong.positive,.stock-broker-group-totals>.positive strong{color:#15803D}
+539: .stock-kpi-grid .stock-kpi-card.negative>strong,.stock-current strong.negative,.stock-value>strong.negative,.stock-metric>strong.negative,.stock-broker-group-totals>.negative strong{color:#DC2626}
+543: .app-shell.dark .stock-kpi-grid .stock-kpi-card.positive>strong,.app-shell.dark .stock-current strong.positive,.app-shell.dark .stock-value>strong.positive,.app-shell.dark .stock-metric>strong.positive,.app-shell.dark .stock-broker-group-totals>.positive stron
+544: .app-shell.dark .stock-kpi-grid .stock-kpi-card.negative>strong,.app-shell.dark .stock-current strong.negative,.app-shell.dark .stock-value>strong.negative,.app-shell.dark .stock-metric>strong.negative,.app-shell.dark .stock-broker-group-totals>.negative stron
+
+> daily-shopping-tracker@1.0.0 build
+> tsc -b && vite build
+
+[36mvite v6.4.5 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 2263 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                                    [39m[1m[2m    0.86 kB[22m[1m[22m[2m │ gzip:   0.45 kB[22m
+[2mdist/[22m[2massets/[22m[32mpdf.worker.min-yatZIOMy.mjs            [39m[1m[2m1,375.84 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[35mindex-D0cPadGS.css                     [39m[1m[2m  508.49 kB[22m[1m[22m[2m │ gzip:  81.87 kB[22m
+[2mdist/[22m[2massets/[22m[36mpdf.worker.min-ocdtAcA3.js             [39m[1m[2m    0.07 kB[22m[1m[22m[2m │ gzip:   0.09 kB[22m
+[2mdist/[22m[2massets/[22m[36m_commonjs-dynamic-modules-TDtrdbi3.js  [39m[1m[2m    0.24 kB[22m[1m[22m[2m │ gzip:   0.19 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-DTHhxY6l.js                      [39m[1m[2m   15.73 kB[22m[1m[22m[2m │ gzip:   6.79 kB[22m
+[2mdist/[22m[2massets/[22m[36mjspdf.plugin.autotable-C84yQAbb.js     [39m[1m[2m   31.52 kB[22m[1m[22m[2m │ gzip:  10.06 kB[22m
+[2mdist/[22m[2massets/[22m[36mpurify.es-BKvm9NlY.js                  [39m[1m[2m   31.55 kB[22m[1m[22m[2m │ gzip:  12.23 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex.es-0cSg_KnC.js                   [39m[1m[2m  169.72 kB[22m[1m[22m[2m │ gzip:  57.55 kB[22m
+[2mdist/[22m[2massets/[22m[36mhtml2canvas.esm-QH1iLAAe.js            [39m[1m[2m  202.38 kB[22m[1m[22m[2m │ gzip:  48.04 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-CjA53q5I.js                      [39m[1m[2m  310.90 kB[22m[1m[22m[2m │ gzip:  99.63 kB[22m
+[2mdist/[22m[2massets/[22m[36mpdf-CcZYcL52.js                        [39m[1m[2m  365.12 kB[22m[1m[22m[2m │ gzip: 107.61 kB[22m
+[2mdist/[22m[2massets/[22m[36mjspdf.es.min-pRTW9pRt.js               [39m[1m[2m  390.84 kB[22m[1m[22m[2m │ gzip: 128.84 kB[22m
+[2mdist/[22m[2massets/[22m[36mxlsx-D9UGuzH6.js                       [39m[1m[33m  500.05 kB[39m[22m[2m │ gzip: 163.12 kB[22m
+[2mdist/[22m[2massets/[22m[36mexceljs.min-BYPIMnDn.js                [39m[1m[33m  940.03 kB[39m[22m[2m │ gzip: 271.24 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-C07hkjgz.js                      [39m[1m[33m2,013.07 kB[39m[22m[2m │ gzip: 502.70 kB[22m
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 16.77s[39m
+BUILD_OK
