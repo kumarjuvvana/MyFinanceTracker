@@ -121,7 +121,7 @@ function withoutKeys(fields: Record<string, string>): Record<string, string> {
 
 function withKeys(fields: Record<string, string>, keysText: string): Record<string, string> {
   const next = withoutKeys(fields);
-  const keys = keysText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join("\n").slice(0, KEYS_MAX_LENGTH);
+  const keys = keysText.split(/[\r\n,]+/).map((line) => line.trim()).filter(Boolean).join("\n").slice(0, KEYS_MAX_LENGTH);
   if (keys) next[KEYS_FIELD] = keys;
   return next;
 }
@@ -981,7 +981,7 @@ function ToolEditor({ initial, isCopy = false, saving, onClose, onSave }: {
 }) {
   const [record, setRecord] = useState<AiToolRecord>(() => initial ? { ...initial } : blankTool());
   const [customText, setCustomText] = useState(() => customFieldsText(initial?.customFields ?? {}));
-  const [keysText, setKeysText] = useState(() => toolKeys(initial?.customFields ?? {}).join("\n"));
+  const [keysText, setKeysText] = useState(() => toolKeys(initial?.customFields ?? {}).join(", "));
   function field<K extends keyof AiToolRecord>(key: K, value: AiToolRecord[K]) {
     setRecord((current) => ({ ...current, [key]: value }));
   }
@@ -995,11 +995,8 @@ function ToolEditor({ initial, isCopy = false, saving, onClose, onSave }: {
       <Field label="Plan"><Input maxLength={100} value={record.plan} onChange={(event) => field("plan", event.target.value)} /></Field>
       <details className="ai-registry-advanced full" open><summary>Advanced details</summary><div className="form-grid">
         <Field label="Account identifier"><Input maxLength={200} value={record.accountIdentifier} onChange={(event) => field("accountIdentifier", event.target.value)} /></Field>
-        <Field label="Keys (one per line)">
-          <textarea className="field textarea ai-registry-keys-input" rows={2} maxLength={KEYS_MAX_LENGTH} spellCheck={false} autoComplete="off"
-            value={keysText} onChange={(event) => setKeysText(event.target.value)} placeholder="API key, token…" />
-          <p className="ai-registry-field-hint">Shown in the grid with a copy button. Stored as plain text.</p>
-        </Field>
+        <Field label="Keys (comma separated)"><Input maxLength={KEYS_MAX_LENGTH} spellCheck={false} autoComplete="off" title="Shown in the grid with a copy button. Stored as plain text."
+          value={keysText} onChange={(event) => setKeysText(event.target.value)} placeholder="API key, token…" /></Field>
         <Field label="Billing amount"><Input type="number" min="0" step="0.01" value={record.billingAmount ?? ""} onChange={(event) => field("billingAmount", event.target.value === "" ? null : Number(event.target.value))} /></Field>
         <Field label="Billing cycle"><Input maxLength={50} value={record.billingCycle} onChange={(event) => field("billingCycle", event.target.value)} placeholder="Monthly, annual…" /></Field>
         <Field label="Usage limit"><Input type="number" min="0" step="0.01" value={record.usageLimit ?? ""} onChange={(event) => field("usageLimit", event.target.value === "" ? null : Number(event.target.value))} /></Field>
