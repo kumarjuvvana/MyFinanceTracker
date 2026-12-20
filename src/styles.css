@@ -5011,3 +5011,35 @@ button.fleet-bar-row:disabled{cursor:default}
   .reports-hub-page svg text{fill:#111!important}
   .reports-hub-page table{width:100%!important;min-width:0!important}
 }
+
+/* Reports: inline save-view controls */
+.reports-hub-page .saved-view-controls{display:inline-flex;flex-wrap:nowrap;align-items:center;gap:8px}
+.reports-hub-page .saved-view-controls>.field-wrap{display:flex;flex-direction:row;align-items:center;gap:8px;min-width:0;margin:0}
+.reports-hub-page .saved-view-controls>.field-wrap>span,.reports-hub-page .saved-view-controls>.field-wrap>label{white-space:nowrap;margin:0;font-size:11px}
+.reports-hub-page .saved-view-controls input{width:190px;min-width:0;height:34px}
+.reports-hub-page .saved-view-controls .button{height:34px;white-space:nowrap}
+.reports-hub-page .report-actions-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;margin:8px 0 12px}
+@media(max-width:700px){.reports-hub-page .saved-view-controls{flex-wrap:wrap;width:100%}.reports-hub-page .saved-view-controls input{width:100%}}
+
+/* Reports: stylish KPI, summary and quality cards */
+.reports-hub-page .asset-intel-kpi,.reports-hub-page .stat-card,.reports-hub-page .asset-intel-quality-card{position:relative;overflow:hidden;border-radius:16px;padding:14px 16px;transition:transform .15s ease,box-shadow .15s ease}
+.reports-hub-page .asset-intel-kpi::before,.reports-hub-page .stat-card::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--user-accent,#4a8b5a);opacity:.85}
+.reports-hub-page .asset-intel-kpi-review::before{background:#d9822b}
+.reports-hub-page .asset-intel-kpi:hover,.reports-hub-page .stat-card:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgb(31 42 33 / 12%)}
+.reports-hub-page .asset-intel-kpi>span{text-transform:uppercase;letter-spacing:.8px;font-size:10px;font-weight:700}
+.reports-hub-page .asset-intel-kpi strong{font:800 22px Manrope,sans-serif;letter-spacing:-.3px}
+.reports-hub-page .asset-intel-kpis{gap:10px;margin:10px 0}
+.reports-hub-page .asset-intel-quality-grid>.card,.reports-hub-page .asset-intel-quality>.card{border-left:4px solid #d9822b}
+
+/* Print: let the browser paginate the whole page instead of clipping to one screen */
+@media print{
+  html,body{height:auto!important;overflow:visible!important;background:#fff!important}
+  #root,.app-shell,.app-shell.dark,.main-area,.main-content{display:block!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;position:static!important}
+  .sidebar,.topbar,.mobile-nav,.app-footer{display:none!important}
+  .reports-hub-page .card,.reports-hub-page .bank-an-card{break-inside:auto!important}
+  .reports-hub-page tr,.reports-hub-page .asset-intel-kpi,.reports-hub-page .investment-chart-card{break-inside:avoid}
+  .reports-hub-page .asset-intel-kpis{display:grid!important;grid-template-columns:repeat(2,1fr)!important}
+  .reports-hub-page .asset-intel-kpi::before{display:none}
+  .reports-hub-page .shopping-report-table-wrap{overflow:visible!important}
+  .reports-hub-page .asset-intel-heading,.reports-hub-page .page-head{display:block!important}
+}
