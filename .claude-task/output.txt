@@ -1,27 +1,111 @@
-TOTAL 23043
-## stock group row classes: 6 -> 6731,6732,6736,6740,6741,7512
-## Group by label: 28 -> 612,1434,1775,1983,2384,3794,5324,5582,6675,7499,7531,8598,11654,11788,12381,12462,12958,13494,13697,13881,16011,16278,16677,16988,17865,18145,19363,19584
-## stock groupBy state: 15 -> 6022,6465,6466,6467,6468,6472,6508,6518,6675,6697,6715,6731,6732,6736,6741
-## Portfolio holdings title: 1 -> 6669
-## holdings table class: 0 -> 
------ App.tsx 6664-6674
-6664:       </Card>
-6665:       <Card><div className="card-head"><div><h2 className="section-title">{editingId ? "Edit tracked stock" : "Add a stock"}</h2><p className="section-description">Use the exchange-listed code (without .NS or .BO).</p></div></div>
-6666:       <form className="form-grid stock-form" onSubmit={submitStock}><Field label="Stock code"><Input maxLength={30} placeholder="e.g. RELIANCE" value={symbol} onChange={(event) => { setSymbol(event.target.value); setError(""); }} /></Field><Field label="Exchange"><Select value={exchange} onChange={(
-6667:       </Card>
-6668:     </div>}
-6669:     {stockTab === "stocks" && <Card className="stock-table-card"><div className="card-head" ref={stockFitRef}><div><h2 className="section-title">Portfolio holdings</h2><p className="section-description">Showing {filteredStocks.length ? (currentStockPage - 1) * effectiveStockPageSize + 1 : 0}–{Math.m
-6670:       <div className="toolbar filter-toolbar shopping-filter-toolbar">
-6671:         <div className="search-wrap"><Search size={15} /><Input aria-label="Search stocks" placeholder="Search code, name, or broker" value={stockSearch} onChange={(event) => setStockSearch(event.target.value)} /></div>
-6672:         <div className="shopping-quick-filters">
-6673:           <Field label="Broker"><MultiSelect ariaLabel="Filter stocks by broker" allLabel="All brokers" options={["No broker", ...brokers]} value={stockBrokerFilter} onChange={setStockBrokerFilter} /></Field>
-6674:           <Field label="Exchange"><MultiSelect ariaLabel="Filter stocks by exchange" allLabel="All exchanges" options={["NSE", "BSE"]} value={stockExchangeFilter} onChange={setStockExchangeFilter} /></Field>
------ css group rules
+----- App.tsx 6455-6475
+6455:     const comparison = aText.localeCompare(bText, undefined, { sensitivity: "base" });
+6456:     return (comparison || a.symbol.localeCompare(b.symbol)) * (stockSortOrder === "asc" ? 1 : -1);
+6457:   });
+6458:   const effectiveStockPageSize = stockPageSize > 0 ? stockPageSize : Math.max(1, filteredStocks.length);
+6459:   const stockPageCount = Math.max(1, Math.ceil(filteredStocks.length / effectiveStockPageSize));
+6460:   const currentStockPage = Math.min(stockPage, stockPageCount);
+6461:   const pagedStocks = filteredStocks.slice((currentStockPage - 1) * effectiveStockPageSize, currentStockPage * effectiveStockPageSize);
+6462:   const stockGroups = (() => {
+6463:     const groups = new Map<string, { key: string; label: string; stocks: TrackedStock[] }>();
+6464:     for (const stock of pagedStocks) {
+6465:       const label = stockGroupBy === "broker" ? stock.broker || "No broker"
+6466:         : stockGroupBy === "exchange" ? stock.exchange : "";
+6467:       const key = stockGroupBy === "none" ? "all-stocks" : `${stockGroupBy}:${label}`;
+6468:       const group = groups.get(key) ?? { key, label: stockGroupBy === "none" ? "All stocks" : label, stocks: [] };
+6469:       group.stocks.push(stock);
+6470:       groups.set(key, group);
+6471:     }
+6472:     return stockGroupBy === "none" ? [...groups.values()] : [...groups.values()].sort((a, b) => a.label.localeCompare(b.label));
+6473:   })();
+6474:   const activeStockFilters = stockSearch.trim() || stockBrokerFilter.length > 0 || stockExchangeFilter.length > 0 ||
+6475:     stockHoldingFilter !== "all" || stockQuoteFilter !== "all" || stockPerformanceFilter !== "all";
+----- App.tsx 6695-6760
+6695:           sortBy: stockSortBy,
+6696:           sortOrder: stockSortOrder,
+6697:           groupBy: stockGroupBy,
+6698:           pageSize: stockPageSize > 0 ? String(stockPageSize) : "all",
+6699:           density: stockDensity,
+6700:           "column.exchange": String(stockColumns.exchange),
+6701:           "column.broker": String(stockColumns.broker),
+6702:           "column.quantity": String(stockColumns.quantity),
+6703:           "column.averagePrice": String(stockColumns.averagePrice),
+6704:           "column.price": String(stockColumns.price),
+6705:           "column.invested": String(stockColumns.invested),
+6706:           "column.value": String(stockColumns.value),
+6707:           "column.dayChange": String(stockColumns.dayChange),
+6708:           "column.dayReturn": String(stockColumns.dayReturn),
+6709:           "column.profitLoss": String(stockColumns.profitLoss),
+6710:           "column.return": String(stockColumns.return),
+6711:           "column.updated": String(stockColumns.updated),
+6712:         }} label="stock filters, sorting, and grouping" />
+6713:         <Badge>{filteredStocks.length} holdings</Badge>
+6714:       </div>
+6715:       {stocks.length ? filteredStocks.length ? <div className={`stock-list stock-density-${stockDensity}`} style={stockListStyle}><div className={`stock-list-header${stockGroupBy !== "none" ? " stock-list-header-grouped" : ""}`}><span className="stock-header-text">{stockSortHeading("Stock", "symbol")}</span>{visibleStockColumnOptions.map(({ key, label }) => <span className={key === "exchange" ? "stock-header-center" : key === "broker" || key === "updated" ? "stock-header-text" : "stock-header-number"} key={key}>{stockSortHeading(label, key)}</span>)}<span className="stock-header-center">Actions</span><span /></div>{stockGroups.map((group) => {
+6716:         const collapsed = collapsedStockGroups.has(group.key);
+6717:         const groupTotals = group.stocks.reduce((totals, stock) => {
+6718:           const latest = latestQuotes.get(stock.id);
+6719:           const quantity = stock.quantity ?? 0;
+6720:           const averageBuyPrice = stock.averageBuyPrice ?? null;
+6721:           if (!latest || latest.currency !== "INR" || averageBuyPrice === null || averageBuyPrice <= 0 || quantity <= 0) return totals;
+6722:           const invested = averageBuyPrice * quantity;
+6723:           const currentValue = latest.price * quantity;
+6724:           return {
+6725:             invested: totals.invested + invested,
+6726:             currentValue: totals.currentValue + currentValue,
+6727:             profitLoss: totals.profitLoss + currentValue - invested,
+6728:             positions: totals.positions + 1,
+6729:           };
+6730:         }, { invested: 0, currentValue: 0, profitLoss: 0, positions: 0 });
+6731:         return <div className={`stock-group ${stockGroupBy === "none" ? "stock-group-ungrouped" : ""}`} key={group.key}>
+6732:           {stockGroupBy !== "none" && <button className="stock-group-heading" type="button" aria-expanded={!collapsed} onClick={() => setCollapsedStockGroups((current) => {
+6733:             const next = new Set(current);
+6734:             if (next.has(group.key)) next.delete(group.key); else next.add(group.key);
+6735:             return next;
+6736:           })}><ChevronRight size={15} className={`stock-group-chevron ${collapsed ? "" : "expanded"}`} /><strong>{group.label}</strong>{stockGroupBy === "broker" && <span className="stock-broker-group-totals" title={`${groupTotals.positions} of ${group.stocks.length} positions have average price, volume, and an INR quote`}>
+6737:             <span><small>Invested</small><strong>{groupTotals.positions ? formatQuote(groupTotals.invested, "INR") : "—"}</strong></span>
+6738:             <span><small>Current</small><strong>{groupTotals.positions ? formatQuote(groupTotals.currentValue, "INR") : "—"}</strong></span>
+6739:             <span className={groupTotals.profitLoss >= 0 ? "positive" : "negative"}><small>P/L</small><strong>{groupTotals.positions ? `${groupTotals.profitLoss >= 0 ? "+" : ""}${formatQuote(groupTotals.profitLoss, "INR")}` : "—"}</strong></span>
+6740:           </span>}<span className="stock-group-count">{group.stocks.length} {group.stocks.length === 1 ? "stock" : "stocks"}</span></button>}
+6741:           {!collapsed && <div className={`stock-group-children ${stockGroupBy !== "none" ? "stock-group-tree" : ""}`}>{group.stocks.map((stock) => {
+6742:         const latest = latestQuotes.get(stock.id);
+6743:         const history = sortedHistory(stock.id);
+6744:         const investedAmount = stock.averageBuyPrice != null && stock.quantity != null ? stock.averageBuyPrice * stock.quantity : null;
+6745:         const currentValue = latest && stock.quantity != null ? latest.price * stock.quantity : null;
+6746:         const profitLoss = currentValue !== null && investedAmount !== null ? currentValue - investedAmount : null;
+6747:         const comparablePosition = latest?.currency === "INR" && investedAmount !== null && investedAmount > 0 && profitLoss !== null;
+6748:         const performanceClass = comparablePosition && profitLoss !== null
+6749:           ? profitLoss > 0 ? "positive" : profitLoss < 0 ? "negative" : "neutral"
+6750:           : "";
+6751:         const returnPercentage = comparablePosition && investedAmount && profitLoss !== null ? profitLoss / investedAmount * 100 : null;
+6752:         const validPreviousClose = latest?.currency === "INR" && latest.marketState !== "MANUAL" && isCurrentIndianMarketDay(latest.timestamp) &&
+6753:           latest.previousClose !== null && latest.previousClose > 0 && Number.isFinite(latest.previousClose) && (stock.quantity ?? 0) > 0;
+6754:         const dayChange = validPreviousClose && latest ? (latest.price - latest.previousClose!) * (stock.quantity ?? 0) : null;
+6755:         const dayChangePercentage = validPreviousClose && latest && latest.previousClose
+6756:           ? (latest.price - latest.previousClose) / latest.previousClose * 100
+6757:           : null;
+6758:         return <details className="stock-row stock-row-details" key={stock.id}>
+6759:           <summary className="stock-summary stock-row-summary compact-summary">
+6760:             <div className="stock-identity"><span className="stock-code">{stock.symbol}</span><span className="stock-name">{stock.name}</span></div>
+----- App.tsx 7505-7516
+7505:             <span>Page {historyPage + 1} of {historyPageCount}</span>
+7506:             <Button type="button" size="sm" variant="outline" disabled={refreshing || historyPage + 1 >= historyPageCount} onClick={() => setHistoryPage((page) => page + 1)}>Next</Button>
+7507:           </div>
+7508:         </div>
+7509:         {history.length ? <Card className="table-card"><table className="data-table mobile-card-table">
+7510:           <thead><tr><th>Asset type</th><th>Asset / scheme</th><th>Price date</th><th>Price</th><th>Source</th><th>Recorded</th></tr></thead>
+7511:           {historyGroups.map(([group, records]) => <tbody key={group || "ungrouped"}>
+7512:             {historyGroupBy !== "none" && <tr className="asset-price-group-row"><th colSpan={6}>{group} <span>({records.length})</span></th></tr>}
+7513:             {records.map((record) => <tr key={record.id}>
+7514:               <td data-label="Asset type">{record.asset_type}</td>
+7515:               <td data-label="Asset / scheme"><div className="table-primary">{record.asset_name}</div><div className="table-secondary">{record.instrument_name}</div></td>
+7516:               <td data-label="Price date">{record.price_date}</td>
+----- css lines mentioning stock-list/stock-row/stock-grid
+333: .stock-table-card{overflow:hidden}
+335: .stock-list{--stock-grid-columns:minmax(180px,1.3fr) 58px minmax(90px,.8fr) 68px minmax(100px,.8fr) minmax(82px,.7fr) minmax(110px,.9fr) minmax(110px,.9fr) minmax(110px,.9fr) minmax(110px,.9fr) 82px minmax(110px,.9fr) minmax(112px,1fr) 120px 18px;--stock-grid-gap:8px;display:grid;max-height:min(72vh,820px);overflow:auto;overscroll-behavior:contain}
+336: .stock-list-header{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:var(--stock-grid-columns);align-items:center;gap:var(--stock-grid-gap);min-width:0;padding:8px 0;color:#92998f;background:var(--surface,#fff);font-size:9px;font-weight:700;letter-spacing:.7px;text-transform:uppercase}
 337: .stock-list-header-grouped{margin-left:29px;width:calc(100% - 29px)}
-346: .stock-group+.stock-group{border-top:1px solid #eef0ec}
-347: .stock-group-heading{display:flex;align-items:center;gap:8px;width:100%;padding:11px 8px;border:0;background:transparent;color:#4e5e4f;text-align:left;cursor:pointer}
-348: .stock-group-heading strong{font-size:12px}
-349: .stock-group-heading span{margin-left:auto;color:#899087;font-size:10px}
+338: .stock-list-header>span:nth-last-child(2){text-align:center}
 350: .stock-broker-group-heading{flex-wrap:wrap}
 351: .stock-broker-group-heading>.stock-broker-group-totals{display:flex;align-items:center;gap:clamp(12px,2vw,28px);margin-left:auto}
 352: .stock-broker-group-totals>span{display:grid;gap:3px;margin:0;color:#374238;text-align:right}
@@ -29,24 +113,36 @@ TOTAL 23043
 354: .stock-broker-group-totals strong{font-size:10px;white-space:nowrap}
 355: .stock-broker-group-totals>.positive strong{color:#40834e}
 356: .stock-broker-group-totals>.negative strong{color:#b3483d}
-357: .stock-group-heading>.stock-group-count{margin-left:8px;white-space:nowrap}
-358: .stock-group-chevron{flex:none;transition:transform .15s}
-359: .stock-group-chevron.expanded{transform:rotate(90deg)}
-360: .stock-group-tree{margin-left:15px;padding-left:13px;border-left:1px solid #dfe6dc}
+361: .stock-row{border-top:1px solid #eef0ec;padding:0}
 362: .stock-group-tree .stock-row:first-child{border-top:0}
-430: .stock-performer-group h3{margin:0 0 8px;color:#566257;font-size:11px}
-501: .app-shell.dark .stock-group-heading{color:#d5dfd5}
-502: .app-shell.dark .stock-group-heading span{color:#a7b0a7}
+363: .stock-row-summary{min-width:0;padding:7px 0}
+364: .stock-row-summary>.stock-identity,.stock-row-summary>.stock-current,.stock-row-summary>.stock-position,.stock-row-summary>.stock-metric,.stock-row-summary>.stock-value{min-width:0}
+365: .stock-row-summary .stock-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+366: .stock-row-summary .stock-current{gap:1px}
+367: .stock-row-summary .stock-current strong{font-size:12px}
+368: .stock-row-summary .stock-current small,.stock-row-summary .stock-position>small,.stock-row-summary .stock-position>span{font-size:9px}
+369: .stock-row-summary .stock-position{gap:1px}
+370: .stock-row-summary .stock-position>strong{font-size:10px}
+381: .stock-row-summary>.table-actions{flex:none;justify-content:center}
+382: .stock-row-summary>.stock-identity{display:grid;align-content:center;gap:2px;min-width:180px}
+404: .stock-density-compact .stock-row-summary{padding-top:5px;padding-bottom:5px}
+405: .stock-density-comfortable .stock-row-summary{padding-top:12px;padding-bottom:12px}
+458: .stock-row-expanded{padding:0 12px 8px}
+491: .app-shell.dark .stock-row,.app-shell.dark .stock-history-row,.app-shell.dark .stock-broker-list,.app-shell.dark .stock-pagination,.app-shell.dark .stock-performer-row{border-color:#343d35}
 503: .app-shell.dark .stock-broker-group-totals>span{color:#e3e8e2}
 504: .app-shell.dark .stock-broker-group-totals>.positive strong{color:#a8d1ad}
 505: .app-shell.dark .stock-broker-group-totals>.negative strong{color:#f0aaa0}
-506: .app-shell.dark .stock-group-tree{border-color:#343d35}
-523: .app-shell.dark .stock-group+.stock-group{border-color:#343d35}
-527: @media(max-width:600px){.stock-heading-actions{flex-wrap:wrap;justify-content:flex-start}.stock-list-header{display:none}.stock-list{--stock-grid-gap:5px;min-width:0}.stock-row-summary{grid-template-columns:minmax(0,1fr) auto 18px!important;gap:5px}.stock-row-
+524: .app-shell.dark.theme-slate .stock-row,.app-shell.dark.theme-slate .stock-history-row,.app-shell.dark.theme-slate .stock-broker-list{border-color:#3a4655}
+525: .app-shell.dark.theme-midnight .stock-row,.app-shell.dark.theme-midnight .stock-history-row,.app-shell.dark.theme-midnight .stock-broker-list{border-color:#3a394d}
+527: @media(max-width:600px){.stock-heading-actions{flex-wrap:wrap;justify-content:flex-start}.stock-list-header{display:none}.stock-list{--stock-grid-gap:5px;min-width:0}.stock-row-summary{grid-template-columns:minmax(0,1fr) auto 18px!important;gap:5px}.stock-row-summary>.stock-identity{grid-column:1;grid-row:1;min-width:0}.stock-row-summary>.stock-col-price{grid-column:1;grid-row:2;text-align:left}.stock-row-summary>.stock-col-exchange,.stock-row-summary>.stock-col-broker,.stock-row-summary>.stock-col-quantity,.stock-row-summary>.stock-col-averagePrice,.stock-row-summary>.stock-col-invested,.stock-row-summary>.stock-col-value,.stock-row-summary>.stock-col-profitLoss,.stock-row-summary>.stock-co
 538: .stock-kpi-grid .stock-kpi-card.positive>strong,.stock-current strong.positive,.stock-value>strong.positive,.stock-metric>strong.positive,.stock-broker-group-totals>.positive strong{color:#15803D}
 539: .stock-kpi-grid .stock-kpi-card.negative>strong,.stock-current strong.negative,.stock-value>strong.negative,.stock-metric>strong.negative,.stock-broker-group-totals>.negative strong{color:#DC2626}
-543: .app-shell.dark .stock-kpi-grid .stock-kpi-card.positive>strong,.app-shell.dark .stock-current strong.positive,.app-shell.dark .stock-value>strong.positive,.app-shell.dark .stock-metric>strong.positive,.app-shell.dark .stock-broker-group-totals>.positive stron
-544: .app-shell.dark .stock-kpi-grid .stock-kpi-card.negative>strong,.app-shell.dark .stock-current strong.negative,.app-shell.dark .stock-value>strong.negative,.app-shell.dark .stock-metric>strong.negative,.app-shell.dark .stock-broker-group-totals>.negative stron
+543: .app-shell.dark .stock-kpi-grid .stock-kpi-card.positive>strong,.app-shell.dark .stock-current strong.positive,.app-shell.dark .stock-value>strong.positive,.app-shell.dark .stock-metric>strong.positive,.app-shell.dark .stock-broker-group-totals>.positive strong{color:#4ADE80}
+544: .app-shell.dark .stock-kpi-grid .stock-kpi-card.negative>strong,.app-shell.dark .stock-current strong.negative,.app-shell.dark .stock-value>strong.negative,.app-shell.dark .stock-metric>strong.negative,.app-shell.dark .stock-broker-group-totals>.negative strong{color:#F87171}
+2963: .stock-row-details>.stock-row-summary{display:grid;grid-template-columns:var(--stock-grid-columns);gap:var(--stock-grid-gap)}
+5265: .stock-list{overflow-x:hidden}
+5266: .stock-list-header>span,.stock-row-summary>span{min-width:0}
+5267: .stock-row-summary>.stock-cell-number,.stock-list-header>.stock-header-number{white-space:nowrap}
 
 > daily-shopping-tracker@1.0.0 build
 > tsc -b && vite build
@@ -77,5 +173,5 @@ computing gzip size...
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
-[32m✓ built in 16.77s[39m
+[32m✓ built in 13.49s[39m
 BUILD_OK
