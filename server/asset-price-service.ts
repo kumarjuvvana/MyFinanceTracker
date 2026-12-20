@@ -66,6 +66,26 @@ async function supabaseRequest(path: string, init?: RequestInit): Promise<Respon
   return response;
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// Price updates only read stocks and assets. This validates just those two sections.
+function priceInputsOnly(raw: Record<string, unknown>): TrackerData | null {
+  const { stocks, assets } = raw;
+  const stocksOk = stocks === undefined || (Array.isArray(stocks) && stocks.every((stock) =>
+    isPlainRecord(stock) && typeof stock.id === "string" && typeof stock.name === "string" &&
+    typeof stock.symbol === "string" && typeof stock.exchange === "string"));
+  const assetsOk = assets === undefined || (Array.isArray(assets) && assets.every((asset) =>
+    isPlainRecord(asset) && typeof asset.id === "string" && typeof asset.name === "string" &&
+    typeof asset.type === "string" && typeof asset.reference === "string" && typeof asset.institution === "string" &&
+    (asset.npsSchemes === undefined || (Array.isArray(asset.npsSchemes) && asset.npsSchemes.every((scheme) =>
+      isPlainRecord(scheme) && typeof scheme.schemeName === "string" &&
+      (scheme.schemeId === undefined || typeof scheme.schemeId === "string"))))));
+  if (!stocksOk || !assetsOk) return null;
+  return { stocks: stocks ?? [], assets: assets ?? [] } as unknown as TrackerData;
+}
+
 export async function loadAssetPriceData(): Promise<TrackerData> {
   const response = await supabaseRequest("rpc/load_daybook_data_with_account_credentials", {
     method: "POST",
@@ -78,12 +98,18 @@ export async function loadAssetPriceData(): Promise<TrackerData> {
   }
   // Price updates only read stocks and assets. Issue records are unrelated, and their custom types and
   // statuses are not part of the stored snapshot, so they must never block scheduled price updates.
-  const priceData: Record<string, unknown> = { ...(rows[0].data as Record<string, unknown>) };
+  const rawData = rows[0].data as Record<string, unknown>;
+  const priceData: Record<string, unknown> = { ...rawData };
   delete priceData.issueRecords;
-  if (!validateData(priceData)) {
+  if (validateData(priceData)) return normalizeTrackerData(priceData);
+  // The full snapshot failed validation (for example a newer module saved data this job does not know).
+  // Fall back to checking only the stocks and assets that price updates actually read.
+  const priceInputs = priceInputsOnly(rawData);
+  if (!priceInputs) {
     throw new Error("The shared asset records in Supabase are invalid; no prices were updated.");
   }
-  return normalizeTrackerData(priceData);
+  console.warn("Asset price update: full data snapshot failed validation; using validated stocks and assets only.");
+  return priceInputs;
 }
 
 export async function loadPriceSettings(): Promise<SettingsRow[]> {
@@ -183,6 +209,19 @@ async function loadPage<T>(path: string): Promise<{ rows: T[]; total: number }> 
   };
 }
 
+async function loadLatestRuns(): Promise<unknown[]> {
+  const rows = await Promise.all(ASSET_TYPES.map(async (assetType) => {
+    try {
+      const response = await supabaseRequest(`asset_price_update_runs?select=*&asset_type=eq.${encodeURIComponent(assetType)}&order=started_at.desc&limit=1`);
+      const result: unknown = await response.json();
+      return Array.isArray(result) && result.length ? result[0] as unknown : null;
+    } catch {
+      return null;
+    }
+  }));
+  return rows.filter((row) => row !== null);
+}
+
 export async function loadPriceDashboardData(query: PriceDashboardQuery) {
   const [settings, historyResponse, runsResponse] = await Promise.all([
     loadPriceSettings(),
@@ -222,6 +261,7 @@ export async function loadPriceDashboardData(query: PriceDashboardQuery) {
     historyTotal: historyResponse.total,
     runs: runsResponse.rows,
     runsTotal: runsResponse.total,
+    latestRuns: await loadLatestRuns(),
   };
 }
 

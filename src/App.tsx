@@ -6988,11 +6988,24 @@ function isAssetPriceUpdateRun(value: unknown): value is AssetPriceUpdateRun {
     Array.isArray(value.details) && value.details.every((detail) => typeof detail === "string");
 }
 
+// The weekly cron in vercel.json is "30 17 * * 5" (Friday 17:30 UTC = 23:00 India time).
+function nextWeeklyPriceRun(now = new Date()): Date {
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 17, 30));
+  next.setUTCDate(next.getUTCDate() + ((5 - next.getUTCDay() + 7) % 7));
+  if (next.getTime() <= now.getTime()) next.setUTCDate(next.getUTCDate() + 7);
+  return next;
+}
+
+function formatNextPriceRun(value: Date): string {
+  return value.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) + " IST";
+}
+
 function AssetPriceAutomation({ assets, stocks }: { assets: AssetRecord[]; stocks: TrackedStock[] }) {
   const [schedules, setSchedules] = useState<AssetPriceSchedule[]>([]);
   const [history, setHistory] = useState<AssetPriceHistoryRecord[]>([]);
   const [historyTotal, setHistoryTotal] = useState(0);
   const [runs, setRuns] = useState<AssetPriceUpdateRun[]>([]);
+  const [latestRuns, setLatestRuns] = useState<AssetPriceUpdateRun[]>([]);
   const [runsTotal, setRunsTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -7069,6 +7082,7 @@ function AssetPriceAutomation({ assets, stocks }: { assets: AssetRecord[]; stock
     setHistoryTotal(payload.historyTotal);
     setRuns(Array.isArray(payload.runs) ? payload.runs.filter(isAssetPriceUpdateRun) : []);
     setRunsTotal(payload.runsTotal);
+    setLatestRuns(Array.isArray(payload.latestRuns) ? payload.latestRuns.filter(isAssetPriceUpdateRun) : []);
   }
 
   useEffect(() => {
@@ -7123,7 +7137,7 @@ function AssetPriceAutomation({ assets, stocks }: { assets: AssetRecord[]; stock
     }
   }
 
-  async function runNow() {
+  async function runNow(assetTypes?: AssetPriceSchedule["assetType"][]) {
     setRunning(true);
     setError("");
     setNotice("");
@@ -7131,7 +7145,7 @@ function AssetPriceAutomation({ assets, stocks }: { assets: AssetRecord[]; stock
       const response = await fetch("/api/asset-prices", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "run-now" }),
+        body: JSON.stringify(assetTypes ? { action: "run-now", assetTypes } : { action: "run-now" }),
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
@@ -7185,6 +7199,10 @@ function AssetPriceAutomation({ assets, stocks }: { assets: AssetRecord[]; stock
     }
     return [...groups.entries()];
   })();
+  const needsAttention = latestRuns.filter((run) => (run.status === "failed" || run.status === "partial") &&
+    schedules.some((schedule) => schedule.assetType === run.asset_type && schedule.enabled));
+  const latestRunFor = (assetType: AssetPriceSchedule["assetType"]) => latestRuns.find((run) => run.asset_type === assetType);
+  const nextPriceRun = schedules.some((schedule) => schedule.enabled) ? nextWeeklyPriceRun() : null;
   const historyPageCount = Math.max(1, Math.ceil(historyTotal / historyPageSize));
   const runPageCount = Math.max(1, Math.ceil(runsTotal / runPageSize));
   const paginationLabel = (total: number, page: number, size: number) =>
@@ -7201,6 +7219,11 @@ function AssetPriceAutomation({ assets, stocks }: { assets: AssetRecord[]; stock
       </Button>
     </div>
     <div className="alert"><Clock3 size={15} /><span>Enabled types run weekly on Friday at about 23:00 India time. Hobby Cron timing can vary by up to 59 minutes. The provider’s latest available market/NAV date is saved.</span></div>
+    <div className="asset-price-next-run"><Clock3 size={13} /><span>{nextPriceRun ? <>Next scheduled run: <strong>{formatNextPriceRun(nextPriceRun)}</strong></> : "No asset types are enabled, so nothing is scheduled."}</span></div>
+    {needsAttention.length > 0 && <div className="alert alert-error asset-price-attention" role="alert">
+      <div><strong>{needsAttention.some((run) => run.status === "failed") ? "Latest price update failed" : "Latest price update was partial"}</strong> for {needsAttention.map((run) => run.asset_type).join(", ")}. {needsAttention[0].details[0] ?? ""}</div>
+      <Button type="button" size="sm" variant="outline" disabled={running || loading} onClick={() => void runNow(needsAttention.map((run) => run.asset_type))}>Retry failed types</Button>
+    </div>}
     {error && <div className="alert alert-error" role="alert">{error}</div>}
     {notice && <div className="alert alert-success" role="status">{notice}</div>}
     {loading ? <Card><p className="section-description">Loading schedule settings...</p></Card> : <>
@@ -7215,7 +7238,7 @@ function AssetPriceAutomation({ assets, stocks }: { assets: AssetRecord[]; stock
             : schedule.assetType === "Mutual fund"
               ? "Latest published scheme NAVs from AMFI; holdings need a valid ISIN."
               : "Latest published scheme NAVs from NPS Trust; schemes must match unambiguously."}</p>
-          <p className="section-description">Last run: {formatDateTime(schedule.lastRunAt)}</p>
+          <p className="section-description">Last run: {formatDateTime(schedule.lastRunAt)}{latestRunFor(schedule.assetType) && <> · <span className={"asset-price-run-status " + latestRunFor(schedule.assetType)?.status}>{latestRunFor(schedule.assetType)?.status}</span></>}</p>
         </Card>)}
       </div>
       <Card className="asset-price-unsupported">
@@ -7280,7 +7303,8 @@ function AssetPriceAutomation({ assets, stocks }: { assets: AssetRecord[]; stock
             <div><strong>{run.asset_type}</strong><span>{run.run_kind === "scheduled" ? "Scheduled" : "Manual"} · {formatDateTime(run.started_at)}</span></div>
             <span className={`asset-price-run-status ${run.status}`}>{run.status}</span>
             <span>{run.updated_count} updated · {run.failure_count} failed</span>
-            {run.details.length > 0 && <ul>{run.details.map((detail) => <li key={`${run.id}:${detail}`}>{detail}</li>)}</ul>}
+            {run.details.length > 0 && <details className="asset-price-run-details"><summary>{run.details.length} message{run.details.length === 1 ? "" : "s"}</summary><ul>{run.details.map((detail) => <li key={run.id + ":" + detail}>{detail}</li>)}</ul></details>}
+            {(run.status === "failed" || run.status === "partial") && <Button type="button" size="sm" variant="outline" className="asset-price-run-retry" disabled={running || loading} onClick={() => void runNow([run.asset_type])}>Retry {run.asset_type}</Button>}
           </Card>)}
         </div>)}</div> : <Card><EmptyState icon={<Clock3 size={18} />} title={runsTotal ? "No matching job runs" : "No job runs yet"} description={runsTotal ? "Try changing the search or filters." : "Run enabled types now or wait for the next scheduled time."} /></Card>}
       </section>
