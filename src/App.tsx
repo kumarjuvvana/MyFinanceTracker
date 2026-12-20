@@ -3414,7 +3414,7 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
   const [activeTab, setActiveTab] = useState<AssetCoverageTab>("overview");
   const [assetType, setAssetType] = useState(() => initialFilters?.assetType ?? "All types");
   const [currency, setCurrency] = useState(() => initialFilters?.currency ?? "All currencies");
-  const [institution, setInstitution] = useState(() => initialFilters?.institution ?? "All institutions");
+  const [institutions, setInstitutions] = useState<string[]>(() => parseMultiFilter(initialFilters?.institution, "All institutions"));
   const [search, setSearch] = useState(() => initialFilters?.search ?? "");
   const [from, setFrom] = useState(() => initialFilters?.from ?? "");
   const [to, setTo] = useState(() => initialFilters?.to ?? "");
@@ -3449,7 +3449,7 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
   const matchesFilters = (record: AssetManagerRecord) =>
     (assetType === "All types" || record.assetType === assetType) &&
     (currency === "All currencies" || record.currency === currency) &&
-    (institution === "All institutions" || record.institution === institution) &&
+    (!institutions.length || institutions.includes(record.institution)) &&
     (!search || `${record.name} ${record.institution} ${record.assetType}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) &&
     (!from && !to || isWithinReportDateRange(record.valueDate, from, to));
   const filteredScope = records.filter(matchesFilters);
@@ -3459,7 +3459,7 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
     kindFilter !== "liabilities" &&
     (assetType === "All types" || point.assetType === assetType) &&
     (currency === "All currencies" || point.currency === currency) &&
-    (institution === "All institutions" || records.some((record) => record.institution === institution && record.name === point.name)) &&
+    (!institutions.length || records.some((record) => institutions.includes(record.institution) && record.name === point.name)) &&
     (!search || `${point.name} ${point.assetType}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) &&
     (!from && !to || isWithinReportDateRange(point.date, from, to)));
   const missingValuations = filtered.filter((record) => record.currentValue === null).length;
@@ -3487,7 +3487,7 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
   ];
   const recordsNeedingReview = new Set(qualityIssues.flatMap((issue) => issue.records.map((record) => record.id))).size;
   const summaryCurrencies = [...new Set(filtered.map((record) => record.currency).filter((value) => value && value !== "Not recorded"))].sort();
-  const metricRows = (source: AssetManagerRecord[], getAmount: (record: AssetManagerRecord) => number | null) =>
+  const metricRows = (source: AssetManagerRecord[], getAmount: (record: AssetManagerRecord) => number | null, partialOk = false) =>
     summaryCurrencies.map((metricCurrency) => {
       const entries = source.filter((record) => record.currency === metricCurrency);
       const valued = entries.filter((record) => getAmount(record) !== null);
@@ -3496,15 +3496,15 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
         value: valued.reduce((total, record) => total + (getAmount(record) ?? 0), 0),
         count: entries.length,
         covered: valued.length,
-        complete: entries.length > 0 && valued.length === entries.length,
+        complete: partialOk ? valued.length > 0 : entries.length > 0 && valued.length === entries.length,
       };
     });
   const assetRecords = filtered.filter((record) => !record.isLiability);
   const liabilityRecords = filtered.filter((record) => record.isLiability);
   const assetsByCurrency = metricRows(assetRecords, (record) => record.currentValue);
   const liabilitiesByCurrency = metricRows(liabilityRecords, (record) => record.currentValue);
-  const investedByCurrency = metricRows(assetRecords, (record) => record.investedValue);
-  const profitByCurrency = metricRows(assetRecords, assetRecordProfit);
+  const investedByCurrency = metricRows(assetRecords, (record) => record.investedValue, true);
+  const profitByCurrency = metricRows(assetRecords, assetRecordProfit, true);
   const netWorthByCurrency = summaryCurrencies.map((metricCurrency) => {
     const assetRows = assetRecords.filter((record) => record.currency === metricCurrency);
     const liabilityRows = liabilityRecords.filter((record) => record.currency === metricCurrency);
@@ -3515,12 +3515,13 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
   });
   const knownCurrencyCoverage = filtered.filter((record) => !record.currency || record.currency === "Not recorded").length;
   const netWorthScopeComplete = kindFilter === "all" && assetType === "All types" &&
-    institution === "All institutions" && !search.trim() && !from && !to &&
+    !institutions.length && !search.trim() && !from && !to &&
     (currency !== "All currencies" || knownCurrencyCoverage === 0);
   const renderMetricValues = (rows: ReturnType<typeof metricRows>) => rows.length
     ? <div className="asset-intel-metric-values">{rows.map((row) => <div className="asset-intel-metric-value" key={row.currency}>
       <span>{row.currency}</span><strong>{row.complete ? reportCurrencyAmount(row.value, row.currency) : "Incomplete"}</strong>
       {!row.complete && <small>{row.covered} of {row.count} records valued</small>}
+      {row.complete && row.covered < row.count && <small>From {row.covered} of {row.count} records; others have no amount recorded</small>}
     </div>)}</div>
     : <strong className="asset-intel-unavailable">No recorded values</strong>;
   const exportRows = filtered.map((record) => ({
@@ -3545,7 +3546,7 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
     unit: point.unit,
     source: point.source,
   }));
-  const savedFilters = { assetType, currency, institution, search, from, to, groupBy, kind: kindFilter };
+  const savedFilters = { assetType, currency, institution: institutions.length ? institutions.join("||") : "All institutions", search, from, to, groupBy, kind: kindFilter };
   const sortValue = (record: AssetManagerRecord, key: AssetRegisterColumn): string | number | null => {
     if (key === "name") return record.name;
     if (key === "category") return record.assetType;
@@ -3590,7 +3591,7 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
   const allocationMap = new Map<string, { type: string; currency: string; value: number }>();
   for (const record of assetRecords) {
     if (record.currentValue === null || record.currentValue <= 0 || !record.currency || record.currency === "Not recorded") continue;
-    const allocationName = groupBy === "institution" ? record.institution : record.assetType;
+    const allocationName = groupBy === "institution" ? record.institution : groupBy === "currency" ? record.currency : groupBy === "type-institution" ? `${record.assetType} · ${record.institution}` : record.assetType;
     const key = `${allocationName}\u0000${record.currency}`;
     const row = allocationMap.get(key) ?? { type: allocationName, currency: record.currency, value: 0 };
     row.value += record.currentValue;
@@ -3609,7 +3610,7 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
     automatedSeries.filter((series) =>
       (assetType === "All types" || series.assetType === selectedAutomatedType) &&
       (currency === "All currencies" || series.currency === currency) &&
-      (institution === "All institutions" || records.some((record) => record.institution === institution && record.name === series.assetName)) &&
+      (!institutions.length || records.some((record) => institutions.includes(record.institution) && record.name === series.assetName)) &&
       (!search || `${series.assetName} ${series.instrumentName}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()))),
     data,
     from,
@@ -3640,7 +3641,7 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
     setActiveTab("register");
     setAssetType(record.assetType);
     setCurrency(record.currency);
-    setInstitution(record.institution);
+    setInstitutions([record.institution]);
     setKindFilter(record.isLiability ? "liabilities" : "assets");
     setSearch(record.name);
     setFrom("");
@@ -3731,9 +3732,9 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
         <Field label="Asset / liability"><Select value={kindFilter} onChange={(event) => { setKindFilter(event.target.value); setPage(0); setHistoryPage(0); }}><option value="all">Assets & liabilities</option><option value="assets">Assets</option><option value="liabilities">Liabilities</option></Select></Field>
         <Field label="Search"><Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); setHistoryPage(0); }} placeholder="Asset or institution" /></Field>
       </div>
-      <FilterDrawer label="More filters" activeCount={[Boolean(from), Boolean(to), groupBy !== "type", institution !== "All institutions"].filter(Boolean).length}>
-        <Field label="Group by"><Select value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="type">Asset type</option><option value="institution">Institution</option></Select></Field>
-        <Field label="Institution"><Select value={institution} onChange={(event) => { setInstitution(event.target.value); setPage(0); setHistoryPage(0); }}><option>All institutions</option>{institutionOptions.map((option) => <option key={option}>{option}</option>)}</Select></Field>
+      <FilterDrawer label="More filters" activeCount={[Boolean(from), Boolean(to), groupBy !== "type", institutions.length > 0].filter(Boolean).length}>
+        <Field label="Group by"><Select value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="type">Asset type</option><option value="institution">Institution</option><option value="currency">Currency</option><option value="type-institution">Asset type + institution</option></Select></Field>
+        <Field label="Institution"><MultiSelect ariaLabel="Filter by institution" allLabel="All institutions" options={institutionOptions} value={institutions} onChange={(next) => { setInstitutions(next); setPage(0); setHistoryPage(0); }} /></Field>
         <Field label="From date"><DateInput className="filter-date" value={from} onValueChange={(value) => { setFrom(value); setPage(0); setHistoryPage(0); }} max={to || undefined} /></Field>
         <Field label="To date"><DateInput className="filter-date" value={to} onValueChange={(value) => { setTo(value); setPage(0); setHistoryPage(0); }} min={from || undefined} /></Field>
       </FilterDrawer>
@@ -3751,7 +3752,7 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
       <div className="asset-intel-kpis">
         <Card className="asset-intel-kpi"><span>Total assets</span>{renderMetricValues(assetsByCurrency)}<small>Known currencies · {assetRecords.length} records</small></Card>
         <Card className="asset-intel-kpi"><span>Total liabilities</span>{renderMetricValues(liabilitiesByCurrency)}<small>Outstanding balances by currency</small></Card>
-        <Card className="asset-intel-kpi"><span>Net worth</span>{netWorthScopeComplete ? renderMetricValues(netWorthByCurrency) : <strong className="asset-intel-unavailable">Unavailable</strong>}<small>{!netWorthScopeComplete && kindFilter !== "all" ? "Include assets and liabilities to calculate" : !netWorthScopeComplete && (assetType !== "All types" || institution !== "All institutions" || search.trim() || from || to) ? "Clear asset, institution, search and date filters for total net worth" : !netWorthScopeComplete && knownCurrencyCoverage ? `${knownCurrencyCoverage} record(s) have no currency` : "Only complete, currency-compatible totals"}</small></Card>
+        <Card className="asset-intel-kpi"><span>Net worth</span>{netWorthScopeComplete ? renderMetricValues(netWorthByCurrency) : <strong className="asset-intel-unavailable">Unavailable</strong>}<small>{!netWorthScopeComplete && kindFilter !== "all" ? "Include assets and liabilities to calculate" : !netWorthScopeComplete && (assetType !== "All types" || institutions.length > 0 || search.trim() || from || to) ? "Clear asset, institution, search and date filters for total net worth" : !netWorthScopeComplete && knownCurrencyCoverage ? `${knownCurrencyCoverage} record(s) have no currency` : "Only complete, currency-compatible totals"}</small></Card>
         <Card className="asset-intel-kpi"><span>Total invested</span>{renderMetricValues(investedByCurrency)}<small>Recorded cost basis / contributions</small></Card>
         <Card className="asset-intel-kpi"><span>Portfolio P&amp;L</span>{renderMetricValues(profitByCurrency)}<small>Current value minus invested value</small></Card>
         <Card className="asset-intel-kpi"><span>Current portfolio value</span>{renderMetricValues(assetsByCurrency)}<small>Recorded values, by currency</small></Card>
@@ -3760,7 +3761,7 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
       {knownCurrencyCoverage > 0 && <p className="asset-intel-note"><Badge tone="amber">{knownCurrencyCoverage} unknown-currency record(s)</Badge> are excluded from currency totals.</p>}
       <div className="asset-intel-overview-grid">
         <Card className="asset-intel-panel">
-          <div className="asset-intel-panel-head"><div><h2 className="section-title">Portfolio allocation</h2><p className="section-description">Recorded asset values grouped by {groupBy === "institution" ? "institution" : "category"}; currencies remain separate.</p></div></div>
+          <div className="asset-intel-panel-head"><div><h2 className="section-title">Portfolio allocation</h2><p className="section-description">Recorded asset values grouped by {groupBy === "institution" ? "institution" : groupBy === "currency" ? "currency" : groupBy === "type-institution" ? "category and institution" : "category"}; currencies remain separate.</p></div></div>
           {allocationByCurrency.size ? <div className="asset-intel-allocation-grid">{[...allocationByCurrency.entries()].map(([allocationCurrency, rows]) => {
             const sorted = [...rows].sort((left, right) => right.value - left.value);
             const total = sorted.reduce((sum, row) => sum + row.value, 0);
@@ -3819,7 +3820,7 @@ function AssetManagerReports({ data, initialFilters, onSaveView, onOpenPage }: {
       </Card>
     </>}
     {activeTab === "breakdown" && <>
-      <div className="asset-intel-section-heading"><div><h2>Asset breakdown</h2><p>{groupBy === "institution" ? "Institution" : "Category"} allocation from recorded values, grouped by currency.</p></div><Badge>{allocationMap.size} groups</Badge></div>
+      <div className="asset-intel-section-heading"><div><h2>Asset breakdown</h2><p>{groupBy === "institution" ? "Institution" : groupBy === "currency" ? "Currency" : groupBy === "type-institution" ? "Category + institution" : "Category"} allocation from recorded values, grouped by currency.</p></div><Badge>{allocationMap.size} groups</Badge></div>
       {[...allocationByCurrency.entries()].map(([allocationCurrency, rows]) => {
         const sorted = [...rows].sort((left, right) => right.value - left.value);
         const max = Math.max(...sorted.map((row) => row.value), 1);
