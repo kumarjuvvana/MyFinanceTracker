@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { stockColumnsHiddenToFit, type StockColumnKey } from "./lib/stockColumnFit";
 import {
   Archive, ArrowDown, ArrowDownToLine, ArrowLeftRight, ArrowUp, Award, Bell, BarChart3, BookOpen, Briefcase, CalendarDays, Car, Check, CheckCircle2, Dumbbell, History, PieChart,
   ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock3, Database, Download,
@@ -6022,7 +6023,11 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
     savedScreenSetting(savedStockView, "groupBy", "none", ["none", "broker", "exchange"]));
   const [stockPerformanceFilter, setStockPerformanceFilter] = useState(() =>
     savedScreenSetting(savedStockView, "performanceFilter", "all", ["all", "profit", "loss", "unavailable"]));
-  const [stockPageSize, setStockPageSize] = useState(() => Number(savedScreenSetting(savedStockView, "pageSize", "25", ["25", "50", "100"])));
+  // 0 means "All": the holdings list shows every stock unless a page size was chosen and saved.
+  const [stockPageSize, setStockPageSize] = useState(() => {
+    const savedPageSize = savedScreenSetting(savedStockView, "pageSize", "all", ["25", "50", "100", "all"]);
+    return savedPageSize === "all" ? 0 : Number(savedPageSize);
+  });
   const [stockPage, setStockPage] = useState(1);
   const [stockDensity, setStockDensity] = useState(() => savedScreenSetting(savedStockView, "density", "compact", ["compact", "comfortable"]));
   const [stockColumns, setStockColumns] = useState(() => ({
@@ -6039,6 +6044,25 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
     return: savedScreenSetting(savedStockView, "column.return", "true", ["true", "false"]) === "true",
     updated: savedScreenSetting(savedStockView, "column.updated", "true", ["true", "false"]) === "true",
   }));
+  // Measure the holdings card so columns that do not fit can be hidden instead of scrolling sideways.
+  const stockFitRef = useRef<HTMLDivElement>(null);
+  const [stockFit, setStockFit] = useState({ width: 0, mobile: false });
+  useEffect(() => {
+    const element = stockFitRef.current;
+    if (!element) return;
+    const measure = () => {
+      const next = { width: Math.round(element.clientWidth), mobile: window.matchMedia("(max-width: 600px)").matches };
+      setStockFit((current) => current.width === next.width && current.mobile === next.mobile ? current : next);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [stockTab]);
   const [collapsedStockGroups, setCollapsedStockGroups] = useState<Set<string>>(() => new Set());
   const importInputRef = useRef<HTMLInputElement>(null);
 
@@ -6431,9 +6455,10 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
     const comparison = aText.localeCompare(bText, undefined, { sensitivity: "base" });
     return (comparison || a.symbol.localeCompare(b.symbol)) * (stockSortOrder === "asc" ? 1 : -1);
   });
-  const stockPageCount = Math.max(1, Math.ceil(filteredStocks.length / stockPageSize));
+  const effectiveStockPageSize = stockPageSize > 0 ? stockPageSize : Math.max(1, filteredStocks.length);
+  const stockPageCount = Math.max(1, Math.ceil(filteredStocks.length / effectiveStockPageSize));
   const currentStockPage = Math.min(stockPage, stockPageCount);
-  const pagedStocks = filteredStocks.slice((currentStockPage - 1) * stockPageSize, currentStockPage * stockPageSize);
+  const pagedStocks = filteredStocks.slice((currentStockPage - 1) * effectiveStockPageSize, currentStockPage * effectiveStockPageSize);
   const stockGroups = (() => {
     const groups = new Map<string, { key: string; label: string; stocks: TrackedStock[] }>();
     for (const stock of pagedStocks) {
@@ -6448,7 +6473,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
   })();
   const activeStockFilters = stockSearch.trim() || stockBrokerFilter.length > 0 || stockExchangeFilter.length > 0 ||
     stockHoldingFilter !== "all" || stockQuoteFilter !== "all" || stockPerformanceFilter !== "all";
-  const stockColumnOptions: { key: keyof typeof stockColumns; label: string }[] = [
+  const stockColumnOptions: { key: StockColumnKey; label: string }[] = [
     { key: "exchange", label: "Exchange" },
     { key: "broker", label: "Broker" },
     { key: "quantity", label: "Quantity" },
@@ -6476,11 +6501,18 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
     return: "78px",
     updated: "minmax(112px,1fr)",
   };
+  // Hide the least important columns when the card is too narrow, so the table never scrolls sideways.
+  // The phone layout (<= 600px) is a stacked card per stock and keeps every enabled column.
+  const autoHiddenStockColumns = stockFit.mobile ? new Set<StockColumnKey>() : stockColumnsHiddenToFit(
+    stockColumnOptions.filter(({ key }) => stockColumns[key]).map(({ key }) => key),
+    stockFit.width - 16 - (stockGroupBy !== "none" ? 29 : 0),
+  );
+  const visibleStockColumnOptions = stockColumnOptions.filter(({ key }) => stockColumns[key] && !autoHiddenStockColumns.has(key));
   const stockGridColumns = [
     "minmax(180px,1.3fr)",
-    ...stockColumnOptions.filter(({ key }) => stockColumns[key]).map(({ key }) => stockColumnWidths[key]),
+    ...visibleStockColumnOptions.map(({ key }) => stockColumnWidths[key]),
     "120px",
-    "18px",
+    "20px",
   ].join(" ");
   const stockListStyle = { "--stock-grid-columns": stockGridColumns } as CSSProperties;
   useEffect(() => setStockPage(1), [stockSearch, stockBrokerFilter, stockExchangeFilter, stockHoldingFilter, stockQuoteFilter, stockPerformanceFilter, stockSortBy, stockSortOrder, stockGroupBy]);
@@ -6634,7 +6666,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
       <form className="form-grid stock-form" onSubmit={submitStock}><Field label="Stock code"><Input maxLength={30} placeholder="e.g. RELIANCE" value={symbol} onChange={(event) => { setSymbol(event.target.value); setError(""); }} /></Field><Field label="Exchange"><Select value={exchange} onChange={(event) => setExchange(event.target.value as StockExchange)}><option value="NSE">NSE</option><option value="BSE">BSE</option></Select></Field><Field className="full" label="Display name"><Input maxLength={100} placeholder="e.g. Reliance Industries" value={name} onChange={(event) => setName(event.target.value)} /></Field><Field className="full" label="Broker label (optional)"><Select value={broker} onChange={(event) => setBroker(event.target.value)}><option value="">No broker</option>{brokers.map((entry) => <option key={entry} value={entry}>{entry}</option>)}</Select></Field><Field label="Average buy price per share (INR)"><Input type="number" min="0.01" step="0.01" placeholder="Optional" value={averageBuyPrice} onChange={(event) => setAverageBuyPrice(event.target.value)} /></Field><Field label="Shares owned"><Input type="number" min="0" step="1" placeholder="Optional" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></Field><div className="full stock-form-actions"><Button type="submit"><Plus size={14} />{editingId ? "Save stock" : "Add stock"}</Button>{editingId && <Button type="button" variant="outline" onClick={resetStockForm}>Cancel</Button>}</div></form>
       </Card>
     </div>}
-    {stockTab === "stocks" && <Card className="stock-table-card"><div className="card-head"><div><h2 className="section-title">Portfolio holdings</h2><p className="section-description">Showing {filteredStocks.length ? (currentStockPage - 1) * stockPageSize + 1 : 0}–{Math.min(currentStockPage * stockPageSize, filteredStocks.length)} of {filteredStocks.length} filtered stocks · {stocks.length} total</p></div><div className="stock-heading-actions"><Button variant="outline" onClick={() => void exportStockPortfolio("csv")} disabled={!filteredStocks.length}><Download size={14} />Export CSV</Button><Button variant="outline" onClick={() => void exportStockPortfolio("xlsx")} disabled={!filteredStocks.length}><Download size={14} />Export Excel</Button><span className={`stock-refresh-status status-${refreshStatus}`} title={displayedRefreshTime ? `Last refreshed ${new Date(displayedRefreshTime).toLocaleString()}` : "No refresh yet"}><span className="stock-refresh-status-dot" />{busy && <LoaderCircle size={12} className="spin" />}{refreshStatusLabel}</span><Button variant="outline" onClick={() => refreshStocks()} disabled={busy || stocks.length === 0}><RefreshCw size={14} className={busy ? "spin" : ""} />Refresh all</Button></div></div>
+    {stockTab === "stocks" && <Card className="stock-table-card"><div className="card-head" ref={stockFitRef}><div><h2 className="section-title">Portfolio holdings</h2><p className="section-description">Showing {filteredStocks.length ? (currentStockPage - 1) * effectiveStockPageSize + 1 : 0}–{Math.min(currentStockPage * effectiveStockPageSize, filteredStocks.length)} of {filteredStocks.length} filtered stocks · {stocks.length} total{autoHiddenStockColumns.size > 0 && ` · ${autoHiddenStockColumns.size} column${autoHiddenStockColumns.size === 1 ? "" : "s"} hidden to fit (see Columns)`}</p></div><div className="stock-heading-actions"><Button variant="outline" onClick={() => void exportStockPortfolio("csv")} disabled={!filteredStocks.length}><Download size={14} />Export CSV</Button><Button variant="outline" onClick={() => void exportStockPortfolio("xlsx")} disabled={!filteredStocks.length}><Download size={14} />Export Excel</Button><span className={`stock-refresh-status status-${refreshStatus}`} title={displayedRefreshTime ? `Last refreshed ${new Date(displayedRefreshTime).toLocaleString()}` : "No refresh yet"}><span className="stock-refresh-status-dot" />{busy && <LoaderCircle size={12} className="spin" />}{refreshStatusLabel}</span><Button variant="outline" onClick={() => refreshStocks()} disabled={busy || stocks.length === 0}><RefreshCw size={14} className={busy ? "spin" : ""} />Refresh all</Button></div></div>
       <div className="toolbar filter-toolbar shopping-filter-toolbar">
         <div className="search-wrap"><Search size={15} /><Input aria-label="Search stocks" placeholder="Search code, name, or broker" value={stockSearch} onChange={(event) => setStockSearch(event.target.value)} /></div>
         <div className="shopping-quick-filters">
@@ -6650,9 +6682,9 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
           <Field label="Order"><Select value={stockSortOrder} onChange={(event) => setStockSortOrder(event.target.value as typeof stockSortOrder)}><option value="asc">Ascending</option><option value="desc">Descending</option></Select></Field>
           {activeStockFilters && <Button className="stock-clear-filters" type="button" variant="outline" size="sm" onClick={() => { setStockSearch(""); setStockBrokerFilter([]); setStockExchangeFilter([]); setStockHoldingFilter("all"); setStockQuoteFilter("all"); setStockPerformanceFilter("all"); }}>Clear filters</Button>}
         </FilterDrawer>
-        <details className="stock-columns-menu"><summary>Columns</summary><div>{stockColumnOptions.map(({ key, label }) => <label key={key}><input type="checkbox" checked={stockColumns[key]} onChange={(event) => setStockColumns((columns) => ({ ...columns, [key]: event.target.checked }))} />{label}</label>)}</div></details>
+        <details className="stock-columns-menu"><summary>Columns</summary><div>{stockColumnOptions.map(({ key, label }) => <label key={key}><input type="checkbox" checked={stockColumns[key]} onChange={(event) => setStockColumns((columns) => ({ ...columns, [key]: event.target.checked }))} />{label}{stockColumns[key] && autoHiddenStockColumns.has(key) && <small>hidden to fit</small>}</label>)}</div></details>
         <Field label="Density"><Select aria-label="Holdings row density" value={stockDensity} onChange={(event) => setStockDensity(event.target.value as typeof stockDensity)}><option value="compact">Compact</option><option value="comfortable">Comfortable</option></Select></Field>
-        <Field label="Rows"><Select aria-label="Rows per page" value={stockPageSize} onChange={(event) => { setStockPageSize(Number(event.target.value)); setStockPage(1); }}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></Select></Field>
+        <Field label="Rows"><Select aria-label="Rows per page" value={stockPageSize} onChange={(event) => { setStockPageSize(Number(event.target.value)); setStockPage(1); }}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option><option value={0}>All</option></Select></Field>
         <SaveScreenViewButton screen="stocks" settings={{
           search: stockSearch,
           brokerFilter: stockBrokerFilter.length ? stockBrokerFilter.join("||") : "all",
@@ -6663,7 +6695,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
           sortBy: stockSortBy,
           sortOrder: stockSortOrder,
           groupBy: stockGroupBy,
-          pageSize: String(stockPageSize),
+          pageSize: stockPageSize > 0 ? String(stockPageSize) : "all",
           density: stockDensity,
           "column.exchange": String(stockColumns.exchange),
           "column.broker": String(stockColumns.broker),
@@ -6680,7 +6712,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
         }} label="stock filters, sorting, and grouping" />
         <Badge>{filteredStocks.length} holdings</Badge>
       </div>
-      {stocks.length ? filteredStocks.length ? <div className={`stock-list stock-density-${stockDensity}`} style={stockListStyle}><div className={`stock-list-header${stockGroupBy !== "none" ? " stock-list-header-grouped" : ""}`}><span className="stock-header-text">{stockSortHeading("Stock", "symbol")}</span>{stockColumnOptions.filter(({ key }) => stockColumns[key]).map(({ key, label }) => <span className={key === "exchange" ? "stock-header-center" : key === "broker" || key === "updated" ? "stock-header-text" : "stock-header-number"} key={key}>{stockSortHeading(label, key)}</span>)}<span className="stock-header-center">Actions</span><span /></div>{stockGroups.map((group) => {
+      {stocks.length ? filteredStocks.length ? <div className={`stock-list stock-density-${stockDensity}`} style={stockListStyle}><div className={`stock-list-header${stockGroupBy !== "none" ? " stock-list-header-grouped" : ""}`}><span className="stock-header-text">{stockSortHeading("Stock", "symbol")}</span>{visibleStockColumnOptions.map(({ key, label }) => <span className={key === "exchange" ? "stock-header-center" : key === "broker" || key === "updated" ? "stock-header-text" : "stock-header-number"} key={key}>{stockSortHeading(label, key)}</span>)}<span className="stock-header-center">Actions</span><span /></div>{stockGroups.map((group) => {
         const collapsed = collapsedStockGroups.has(group.key);
         const groupTotals = group.stocks.reduce((totals, stock) => {
           const latest = latestQuotes.get(stock.id);
@@ -6726,7 +6758,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
         return <details className="stock-row stock-row-details" key={stock.id}>
           <summary className="stock-summary stock-row-summary compact-summary">
             <div className="stock-identity"><span className="stock-code">{stock.symbol}</span><span className="stock-name">{stock.name}</span></div>
-            {stockColumnOptions.filter(({ key }) => stockColumns[key]).map(({ key }) => {
+            {visibleStockColumnOptions.map(({ key }) => {
               switch (key) {
                 case "exchange":
                   return <span className="stock-col-exchange" key={key}><span className="stock-exchange">{stock.exchange}</span></span>;
@@ -6793,7 +6825,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
       })}</div>}
         </div>;
       })}</div> : <EmptyState icon={<Filter size={18} />} title="No stocks match these filters" description="Try changing your search or filters to see more stocks." /> : <EmptyState icon={<TrendingUp size={18} />} title="No stocks tracked yet" description="Add an NSE or BSE code above, then refresh it to save its current price." />}
-      {filteredStocks.length > stockPageSize && <div className="stock-pagination"><span>Page {currentStockPage} of {stockPageCount}</span><div><Button size="sm" variant="outline" disabled={currentStockPage <= 1} onClick={() => setStockPage((page) => Math.max(1, page - 1))}><ChevronLeft size={14} />Previous</Button><Button size="sm" variant="outline" disabled={currentStockPage >= stockPageCount} onClick={() => setStockPage((page) => Math.min(stockPageCount, page + 1))}>Next<ChevronRight size={14} /></Button></div></div>}
+      {filteredStocks.length > effectiveStockPageSize && <div className="stock-pagination"><span>Page {currentStockPage} of {stockPageCount}</span><div><Button size="sm" variant="outline" disabled={currentStockPage <= 1} onClick={() => setStockPage((page) => Math.max(1, page - 1))}><ChevronLeft size={14} />Previous</Button><Button size="sm" variant="outline" disabled={currentStockPage >= stockPageCount} onClick={() => setStockPage((page) => Math.min(stockPageCount, page + 1))}>Next<ChevronRight size={14} /></Button></div></div>}
     </Card>}
     {manualQuoteDraft && <Modal title={`Enter price for ${stocks.find((stock) => stock.id === manualQuoteDraft.stockId)?.symbol ?? "stock"}`} onClose={() => { setManualQuoteDraft(null); setManualQuoteError(""); }}>
       <form className="form-grid" onSubmit={saveManualQuote}>
