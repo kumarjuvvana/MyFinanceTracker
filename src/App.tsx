@@ -5,6 +5,7 @@ import {
   Copy, Eye, EyeOff, ExternalLink, FileDown, FileJson2, FileText, Filter, GraduationCap, KeyRound, Landmark, LayoutDashboard, Leaf, ListChecks, LockKeyhole, Mail, MapPin, Maximize2, Menu, Minimize2, Palette, Pencil, PlayCircle,
   ImagePlus, LoaderCircle, Moon, Music2, Plus, Search, Settings2, ShoppingBag, ShoppingBasket, ShoppingCart, Sparkles, ListTree, GripVertical,
   RefreshCw, RotateCcw, ScanText, Star, Sun, Trash2, TrendingUp, Upload, Wallet, Wrench, X, Zap, Heart, CookingPot, Utensils, UsersRound, HardDrive,
+  FileSpreadsheet,
 } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
@@ -12,6 +13,7 @@ import { ExternalMasterData } from "./components/ExternalMasterData";
 import { PaginationControls } from "./components/PaginationControls";
 import { KeyDataModal } from "./components/KeyDataModal";
 import { BankAnalytics } from "./components/BankAnalytics";
+import { downloadReportPdf, downloadReportXlsx, humanizeColumn } from "./lib/reportExport";
 import { ColumnChart, HBarChart, LineChart, PALETTE } from "./components/bankAnalyticsCharts";
 import { copyToClipboard } from "./lib/keyData";
 import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPage";
@@ -2019,7 +2021,7 @@ function ReportExportActions({ label, rows, summary, csvOnly }: {
   const [message, setMessage] = useState("");
 
   function downloadCsv() {
-    const csv = exportCsvRows(rows);
+    const csv = exportCsvRows(rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [humanizeColumn(key), value]))));
     if (!csv) {
       setMessage("There are no filtered records to export.");
       return;
@@ -2054,9 +2056,25 @@ function ReportExportActions({ label, rows, summary, csvOnly }: {
     {message && <span className="report-action-message" role="status">{message}</span>}
   </div>;
 
+  async function runExport(kind: "xlsx" | "pdf") {
+    if (!rows.length) {
+      setMessage("There are no filtered records to export.");
+      return;
+    }
+    setMessage(kind === "xlsx" ? "Preparing Excel file..." : "Preparing PDF...");
+    try {
+      if (kind === "xlsx") await downloadReportXlsx(label, rows, summary);
+      else await downloadReportPdf(label, rows, summary);
+      setMessage(kind === "xlsx" ? "Excel file downloaded." : "PDF downloaded.");
+    } catch (caught) {
+      setMessage(caught instanceof Error ? `Export failed: ${caught.message}` : "Export failed.");
+    }
+  }
+
   return <div className="report-actions">
-    <Button type="button" size="sm" variant="outline" onClick={downloadCsv}><Download size={13} /> Export CSV</Button>
-    <Button type="button" size="sm" variant="outline" onClick={() => window.print()}><FileText size={13} /> Print</Button>
+    <Button type="button" size="sm" variant="outline" onClick={downloadCsv}><Download size={13} /> CSV</Button>
+    <Button type="button" size="sm" variant="outline" onClick={() => void runExport("xlsx")}><FileSpreadsheet size={13} /> Excel</Button>
+    <Button type="button" size="sm" variant="outline" onClick={() => void runExport("pdf")}><FileText size={13} /> PDF</Button>
     <Button type="button" size="sm" variant="outline" onClick={() => void copySummary()}><Copy size={13} /> Copy summary</Button>
     {message && <span className="report-action-message" role="status">{message}</span>}
   </div>;

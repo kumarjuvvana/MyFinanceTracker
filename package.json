@@ -21,6 +21,9 @@
   "dependencies": {
     "@e965/xlsx": "^0.20.3",
     "dompurify": "^3.5.0",
+    "exceljs": "^4.4.0",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.468.0",
     "mammoth": "^1.13.0",
     "pdfjs-dist": "^4.10.38",
