@@ -1,6 +1,7 @@
-import { useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Activity, Bell, Boxes, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Cloud, Code2, Copy, Database, ExternalLink, GitBranch, Layers3, Pencil, PencilLine, Plus, Search, Trash2, WandSparkles, X } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, ScreenViewPreferencesContext, Select, useSavedScreenView } from "./ui";
+import { MultiSelect, parseMultiFilter } from "./MultiSelect";
 import {
   emptyAiToolsRegistry,
   type AiResetSchedule,
@@ -29,6 +30,7 @@ type AiToolsViewSettings = {
   resourceSort: ResourceSort;
   groupBy: ToolGroupBy;
   hideLimitRemaining: string;
+  providerFilter: string;
 };
 type EditorState =
   | { kind: "tool"; record: AiToolRecord | null; isCopy?: boolean }
@@ -257,6 +259,7 @@ export function AiToolsDevelopmentPage() {
   const [groupBy, setGroupBy] = useState<ToolGroupBy>(() =>
     TOOL_GROUP_OPTIONS.find((option) => option.value === savedView.groupBy)?.value ?? "none");
   const [hideLimitRemaining, setHideLimitRemaining] = useState(savedView.hideLimitRemaining === "true");
+  const [providerFilter, setProviderFilter] = useState<string[]>(() => parseMultiFilter(savedView.providerFilter, "all"));
   const [expandedTools, setExpandedTools] = useState<Set<string>>(new Set());
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [details, setDetails] = useState<RecordRef | null>(null);
@@ -279,6 +282,7 @@ export function AiToolsDevelopmentPage() {
     if (savedResourceSort) setResourceSort(savedResourceSort.value);
     if (savedGroupBy) setGroupBy(savedGroupBy.value);
     if (savedView.hideLimitRemaining !== undefined) setHideLimitRemaining(savedView.hideLimitRemaining === "true");
+    if (savedView.providerFilter !== undefined && !providerFilterTouched.current) setProviderFilter(parseMultiFilter(savedView.providerFilter, "all"));
   }, [savedView]);
 
   useEffect(() => {
@@ -293,12 +297,28 @@ export function AiToolsDevelopmentPage() {
       resourceSort,
       groupBy,
       hideLimitRemaining: hideLimitRemaining ? "true" : "false",
+      providerFilter: providerFilter.length ? providerFilter.join("||") : "all",
       ...patch,
     };
     setError("");
     void saveScreenView("ai-tools-development", settings).catch((caught: unknown) => {
       setError(caught instanceof Error ? caught.message : "Could not save this screen's view preferences.");
     });
+  }
+
+  // The provider dropdown stays open while several providers are ticked, so save once the selection settles
+  // and keep a late-arriving saved view from overwriting a selection the user has already changed.
+  const latestSaveViewSettings = useRef(saveViewSettings);
+  latestSaveViewSettings.current = saveViewSettings;
+  const providerFilterTouched = useRef(false);
+  const providerSaveTimer = useRef<number | undefined>(undefined);
+  function changeProviderFilter(next: string[]) {
+    providerFilterTouched.current = true;
+    setProviderFilter(next);
+    window.clearTimeout(providerSaveTimer.current);
+    providerSaveTimer.current = window.setTimeout(() => {
+      latestSaveViewSettings.current({ providerFilter: next.length ? next.join("||") : "all" });
+    }, 600);
   }
 
   async function reload() {
@@ -341,7 +361,11 @@ export function AiToolsDevelopmentPage() {
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const matches = (values: Array<string | null | undefined>) =>
     !normalizedSearch || values.some((value) => value?.toLocaleLowerCase().includes(normalizedSearch));
-  const visibleTools = useMemo(() => data.aiTools.filter((tool) =>
+  const providerOptions = useMemo<string[]>(() => [...new Set<string>(data.aiTools.map((tool) => tool.provider).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b)), [data.aiTools]);
+  // A saved selection may name providers that were since renamed or deleted; ignore those so the grid never ends up empty by accident.
+  const activeProviders = useMemo(() => providerFilter.filter((name) => providerOptions.includes(name)), [providerFilter, providerOptions]);
+  const visibleTools = useMemo(() => data.aiTools.filter((tool) => (activeProviders.length === 0 || activeProviders.includes(tool.provider)) && (
     matches([tool.provider, tool.plan, tool.accountIdentifier, tool.notes]) ||
     data.projectAiToolLinks.filter((link) => link.aiToolId === tool.id).some((link) => {
       const project = data.projects.find((item) => item.id === link.projectId);
@@ -352,7 +376,7 @@ export function AiToolsDevelopmentPage() {
         return resource ? matches([resource.resourceType, resource.provider, resource.projectName,
           resource.account, resource.repositoryUrl, resource.deploymentUrl, resource.environment]) : false;
       });
-    })), [data.aiTools, data.projects, data.resources, data.projectAiToolLinks, data.projectResourceLinks, normalizedSearch]);
+    }))), [data.aiTools, data.projects, data.resources, data.projectAiToolLinks, data.projectResourceLinks, normalizedSearch, activeProviders]);
   const latestUsageByTool = useMemo(() => {
     const latest = new Map<string, AiUsageRecord>();
     for (const entry of data.usage) {
@@ -679,6 +703,8 @@ export function AiToolsDevelopmentPage() {
         <Field label="Sort by"><Select value={activeSortValue} onChange={(event) => changeSort(event.target.value)}>
           {activeSortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </Select></Field>
+        {(tab === "Overview" || tab === "AI Tools & Usage") && <Field label="Providers"><MultiSelect ariaLabel="Filter by provider" allLabel="All providers"
+          options={providerOptions} value={activeProviders} onChange={changeProviderFilter} /></Field>}
         {tab === "AI Tools & Usage" && <>
           <Field label="Group by"><Select value={groupBy} onChange={(event) => {
             const option = TOOL_GROUP_OPTIONS.find((item) => item.value === event.target.value);
@@ -694,7 +720,7 @@ export function AiToolsDevelopmentPage() {
             saveViewSettings({ hideLimitRemaining: event.target.checked ? "true" : "false" });
           }} />Hide Limit / remaining</label>
         </>}
-        <span>{data.aiTools.length} providers · {data.projects.length} projects · {data.resources.length} resources</span>
+        <span>{activeProviders.length ? `${sortedVisibleTools.length} of ${data.aiTools.length}` : data.aiTools.length} providers · {data.projects.length} projects · {data.resources.length} resources</span>
       </div>
     </div>
 
