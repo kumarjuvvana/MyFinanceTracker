@@ -1,0 +1,47 @@
+----- data.ts lines mentioning view/screen settings
+433:       (preferences.savedScreenViews === undefined || (isRecord(preferences.savedScreenViews) &&
+434:         Object.entries(preferences.savedScreenViews).length <= 60 &&
+435:         Object.entries(preferences.savedScreenViews).every(([screen, settings]) =>
+----- ui.tsx useSavedScreenView / RecordViewToggle
+18: type ScreenViewSettings = NonNullable<TrackerPreferences["savedScreenViews"]>[string];
+19: const EMPTY_SCREEN_VIEW_SETTINGS: ScreenViewSettings = {};
+22:   views: NonNullable<TrackerPreferences["savedScreenViews"]>;
+23:   save: (screen: string, settings: ScreenViewSettings) => Promise<void>;
+29: export function useSavedScreenView(screen: string): ScreenViewSettings {
+35:   settings: ScreenViewSettings;
+59: export function RecordViewToggle({ value, onChange, label, screen, settings }: {
+64:   settings?: ScreenViewSettings;
+----- types.ts
+1378:   savedScreenViews?: Record<string, Record<string, string>>;
+
+> daily-shopping-tracker@1.0.0 build
+> tsc -b && vite build
+
+[36mvite v6.4.5 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 2263 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                                    [39m[1m[2m    0.86 kB[22m[1m[22m[2m │ gzip:   0.45 kB[22m
+[2mdist/[22m[2massets/[22m[32mpdf.worker.min-yatZIOMy.mjs            [39m[1m[2m1,375.84 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[35mindex-CgdyXGAb.css                     [39m[1m[2m  510.35 kB[22m[1m[22m[2m │ gzip:  82.15 kB[22m
+[2mdist/[22m[2massets/[22m[36mpdf.worker.min-ocdtAcA3.js             [39m[1m[2m    0.07 kB[22m[1m[22m[2m │ gzip:   0.09 kB[22m
+[2mdist/[22m[2massets/[22m[36m_commonjs-dynamic-modules-TDtrdbi3.js  [39m[1m[2m    0.24 kB[22m[1m[22m[2m │ gzip:   0.19 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-DlwZmoOm.js                      [39m[1m[2m   15.73 kB[22m[1m[22m[2m │ gzip:   6.78 kB[22m
+[2mdist/[22m[2massets/[22m[36mjspdf.plugin.autotable-C84yQAbb.js     [39m[1m[2m   31.52 kB[22m[1m[22m[2m │ gzip:  10.06 kB[22m
+[2mdist/[22m[2massets/[22m[36mpurify.es-BKvm9NlY.js                  [39m[1m[2m   31.55 kB[22m[1m[22m[2m │ gzip:  12.23 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex.es-3BolryN-.js                   [39m[1m[2m  169.72 kB[22m[1m[22m[2m │ gzip:  57.54 kB[22m
+[2mdist/[22m[2massets/[22m[36mhtml2canvas.esm-QH1iLAAe.js            [39m[1m[2m  202.38 kB[22m[1m[22m[2m │ gzip:  48.04 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-C8B-8_Ha.js                      [39m[1m[2m  310.90 kB[22m[1m[22m[2m │ gzip:  99.63 kB[22m
+[2mdist/[22m[2massets/[22m[36mpdf-CcZYcL52.js                        [39m[1m[2m  365.12 kB[22m[1m[22m[2m │ gzip: 107.61 kB[22m
+[2mdist/[22m[2massets/[22m[36mjspdf.es.min-KnlkGz6n.js               [39m[1m[2m  390.84 kB[22m[1m[22m[2m │ gzip: 128.84 kB[22m
+[2mdist/[22m[2massets/[22m[36mxlsx-D9UGuzH6.js                       [39m[1m[33m  500.05 kB[39m[22m[2m │ gzip: 163.12 kB[22m
+[2mdist/[22m[2massets/[22m[36mexceljs.min-OOv8Cr70.js                [39m[1m[33m  940.03 kB[39m[22m[2m │ gzip: 271.24 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-DiGrlJt8.js                      [39m[1m[33m2,014.07 kB[39m[22m[2m │ gzip: 503.06 kB[22m
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 11.70s[39m
+BUILD_OK
