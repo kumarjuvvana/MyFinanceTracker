@@ -5372,3 +5372,23 @@ button.fleet-bar-row:disabled{cursor:default}
 .exercise-entry-row{padding:14px;margin-bottom:10px;border:1px solid #e6eae4;border-radius:12px;background:color-mix(in srgb,#f4f6f2 55%,transparent)}
 .app-shell.dark .exercise-entry-row{border-color:#343d35;background:#262f28}
 @media(max-width:760px){.exercise-entry-row{padding:12px}}
+
+/* Family view polish: connection status, remember option, summary tiles, toolbar */
+.document-modules-profile-bar{margin-bottom:14px}
+.family-connection-pill{padding:5px 11px;border-radius:999px;border:1px solid color-mix(in srgb,#2f8f4e 35%,transparent);background:color-mix(in srgb,#2f8f4e 10%,transparent);color:#2f6f45;font-weight:600}
+.family-connection-pill>i{width:7px;height:7px;border-radius:50%;background:#2f9e57;box-shadow:0 0 0 3px color-mix(in srgb,#2f9e57 25%,transparent)}
+.app-shell.dark .family-connection-pill{color:#a8d1ad}
+.family-remember-option{display:flex;align-items:flex-start;gap:10px;font-size:12px;cursor:pointer}
+.family-remember-option>input{margin-top:3px;accent-color:var(--user-accent,#4b7953)}
+.family-remember-option small{display:block;margin-top:2px;font-size:10px;color:#8b9388;font-weight:400}
+.app-shell.dark .family-remember-option small{color:#a7b0a7}
+.family-summary>.card{border-top:3px solid #cfe3d1;transition:transform .15s,box-shadow .15s}
+.family-summary>.card:hover{transform:translateY(-1px);box-shadow:0 8px 22px #18261812}
+.app-shell.dark .family-summary>.card{border-top-color:#3f5a45}
+.family-summary strong{font-size:22px;line-height:1.1}
+.family-summary span{font-size:11px;font-weight:600;letter-spacing:.02em}
+.family-tree-controls{padding:4px 0}
+.family-tree-person{transition:border-color .15s,background .15s}
+.family-tree-person:hover{border-color:color-mix(in srgb,var(--user-accent,#4b7953) 45%,transparent)}
+.family-list>.family-card{transition:transform .15s,box-shadow .15s}
+.family-list>.family-card:hover{transform:translateY(-1px);box-shadow:0 8px 22px #18261812}
