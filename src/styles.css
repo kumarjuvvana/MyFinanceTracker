@@ -5061,3 +5061,27 @@ button.fleet-bar-row:disabled{cursor:default}
 .an-tip-meter{height:5px;margin-top:7px;border-radius:5px;background:rgb(128 138 148 / 25%);overflow:hidden}
 .an-tip-meter i{display:block;height:100%;border-radius:5px}
 .reports-hub-page .report-quick-filters{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+
+/* Asset Manager > Price automation: compact controls */
+.asset-price-compact{gap:10px}
+.asset-price-compact .field{height:30px;padding-block:0;font-size:12px;border-radius:7px}
+.asset-price-compact .field:focus{box-shadow:0 0 0 3px var(--user-accent-soft,rgba(86,129,93,.18))}
+.asset-price-compact .field-wrap{gap:3px}
+.asset-price-compact .field-label{font-size:10.5px}
+.asset-price-compact .search-wrap svg{width:13px;height:13px}
+.asset-price-compact .button{height:30px;padding:0 11px;font-size:12px;border-radius:7px;gap:6px}
+.asset-price-compact .button-sm{height:26px;padding:0 9px;font-size:11px}
+.asset-price-compact .asset-price-filter-toolbar{gap:7px}
+.asset-price-compact .asset-price-pagination{gap:7px}
+.asset-price-compact .asset-price-pagination>div{gap:6px}
+.asset-price-compact .asset-price-pagination .field-wrap{width:64px}
+.asset-price-compact .asset-price-history-section{gap:7px}
+.asset-price-compact .asset-price-schedule-list{gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.asset-price-compact .asset-price-schedule-card,.asset-price-compact .asset-price-unsupported,.asset-price-compact .asset-price-run-card{padding:9px 11px}
+.asset-price-compact .asset-price-schedule-card{gap:5px}
+.asset-price-compact .asset-price-run-list{gap:6px}
+.asset-price-compact .asset-price-run-card{gap:3px 10px}
+.asset-price-compact .asset-price-schedule-title input[type=checkbox],.asset-price-compact .asset-price-unsupported input[type=checkbox]{width:14px;height:14px}
+.asset-price-compact .alert{padding:7px 10px;font-size:11.5px}
+@media(min-width:901px){.asset-price-compact .asset-price-filter-toolbar{grid-template-columns:minmax(190px,2fr) repeat(4,minmax(105px,1fr))}}
+@media(min-width:601px){.asset-price-compact .data-table th,.asset-price-compact .data-table td{padding-top:6px;padding-bottom:6px;font-size:11.5px}}

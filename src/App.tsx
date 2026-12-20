@@ -7007,14 +7007,14 @@ function AssetPriceAutomation({ assets, stocks }: { assets: AssetRecord[]; stock
   const [historyTo, setHistoryTo] = useState("");
   const [historyGroupBy, setHistoryGroupBy] = useState("asset_type");
   const [historyPage, setHistoryPage] = useState(0);
-  const [historyPageSize, setHistoryPageSize] = useState(25);
+  const [historyPageSize, setHistoryPageSize] = useState(15);
   const [runSearch, setRunSearch] = useState("");
   const [runAssetType, setRunAssetType] = useState("");
   const [runStatus, setRunStatus] = useState("");
   const [runKind, setRunKind] = useState("");
   const [runGroupBy, setRunGroupBy] = useState("asset_type");
   const [runPage, setRunPage] = useState(0);
-  const [runPageSize, setRunPageSize] = useState(10);
+  const [runPageSize, setRunPageSize] = useState(15);
 
   function dashboardQuery(): URLSearchParams {
     return new URLSearchParams({
@@ -7190,13 +7190,13 @@ function AssetPriceAutomation({ assets, stocks }: { assets: AssetRecord[]; stock
   const paginationLabel = (total: number, page: number, size: number) =>
     total ? `Rows ${page * size + 1}–${Math.min((page + 1) * size, total)} of ${total}` : "0 records";
 
-  return <div className="asset-price-automation">
+  return <div className="asset-price-automation asset-price-compact">
     <div className="asset-price-automation-heading">
       <div>
         <h2 className="section-title">Weekly price updates</h2>
         <p className="section-description">Choose which provider-backed asset classes to update automatically once a week.</p>
       </div>
-      <Button type="button" variant="outline" onClick={() => void runNow()} disabled={loading || running || !schedules.some((schedule) => schedule.enabled)}>
+      <Button type="button" size="sm" variant="outline" onClick={() => void runNow()} disabled={loading || running || !schedules.some((schedule) => schedule.enabled)}>
         <RefreshCw size={14} className={running ? "spin" : ""} />{running ? "Updating..." : "Run enabled types now"}
       </Button>
     </div>
@@ -7223,7 +7223,7 @@ function AssetPriceAutomation({ assets, stocks }: { assets: AssetRecord[]; stock
         <p className="section-description">These asset types stay excluded because the app has no reliable price provider for them. They will not receive automated history entries.</p>
         <div>{UNSUPPORTED_ASSET_PRICE_TYPES.map((type) => <label key={type}><input type="checkbox" disabled checked={false} readOnly />{type}</label>)}</div>
       </Card>
-      <div className="asset-price-actions"><Button type="button" onClick={() => void saveSchedules()} disabled={saving || !schedules.length}>{saving ? "Saving..." : "Save price schedules"}</Button></div>
+      <div className="asset-price-actions"><Button type="button" size="sm" onClick={() => void saveSchedules()} disabled={saving || !schedules.length}>{saving ? "Saving..." : "Save price schedules"}</Button></div>
       <section className="asset-price-history-section">
         <h2 className="section-title"><History size={16} /> Automated price history</h2>
         <div className="asset-price-filter-toolbar">
@@ -7236,7 +7236,7 @@ function AssetPriceAutomation({ assets, stocks }: { assets: AssetRecord[]; stock
         </div>
         <div className="asset-price-pagination">
           <span aria-live="polite">{paginationLabel(historyTotal, historyPage, historyPageSize)}{refreshing ? " · Updating..." : ""}</span>
-          <div><Field label="Rows"><Select aria-label="Price history rows per page" value={String(historyPageSize)} onChange={(event) => { setHistoryPageSize(Number(event.target.value)); setHistoryPage(0); }}><option value="25">25</option><option value="50">50</option><option value="100">100</option></Select></Field>
+          <div><Field label="Rows"><Select aria-label="Price history rows per page" value={String(historyPageSize)} onChange={(event) => { setHistoryPageSize(Number(event.target.value)); setHistoryPage(0); }}><option value="15">15</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></Select></Field>
             <Button type="button" size="sm" variant="outline" disabled={refreshing || historyPage === 0} onClick={() => setHistoryPage((page) => page - 1)}>Previous</Button>
             <span>Page {historyPage + 1} of {historyPageCount}</span>
             <Button type="button" size="sm" variant="outline" disabled={refreshing || historyPage + 1 >= historyPageCount} onClick={() => setHistoryPage((page) => page + 1)}>Next</Button>
@@ -7268,7 +7268,7 @@ function AssetPriceAutomation({ assets, stocks }: { assets: AssetRecord[]; stock
         </div>
         <div className="asset-price-pagination">
           <span aria-live="polite">{paginationLabel(runsTotal, runPage, runPageSize)}{refreshing ? " · Updating..." : ""}</span>
-          <div><Field label="Rows"><Select aria-label="Job history rows per page" value={String(runPageSize)} onChange={(event) => { setRunPageSize(Number(event.target.value)); setRunPage(0); }}><option value="10">10</option><option value="25">25</option><option value="50">50</option></Select></Field>
+          <div><Field label="Rows"><Select aria-label="Job history rows per page" value={String(runPageSize)} onChange={(event) => { setRunPageSize(Number(event.target.value)); setRunPage(0); }}><option value="15">15</option><option value="25">25</option><option value="50">50</option></Select></Field>
             <Button type="button" size="sm" variant="outline" disabled={refreshing || runPage === 0} onClick={() => setRunPage((page) => page - 1)}>Previous</Button>
             <span>Page {runPage + 1} of {runPageCount}</span>
             <Button type="button" size="sm" variant="outline" disabled={refreshing || runPage + 1 >= runPageCount} onClick={() => setRunPage((page) => page + 1)}>Next</Button>
