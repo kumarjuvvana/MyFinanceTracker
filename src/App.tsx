@@ -16488,10 +16488,10 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [editor, setEditor] = useState<IssueRecord | null | undefined>(undefined);
   const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [areaFilter, setAreaFilter] = useState(() => savedView.areaFilter ?? "All areas");
-  const [statusFilter, setStatusFilter] = useState(() => savedView.statusFilter ?? "All statuses");
-  const [kindFilter, setKindFilter] = useState(() => savedView.kindFilter ?? "All types");
-  const [priorityFilter, setPriorityFilter] = useState(() => savedView.priorityFilter ?? "All priorities");
+  const [areaFilter, setAreaFilter] = useState<string[]>(() => parseMultiFilter(savedView.areaFilter, "All areas").map((entry) => entry.startsWith("custom:") ? entry.slice(7) : entry));
+  const [statusFilter, setStatusFilter] = useState<string[]>(() => parseMultiFilter(savedView.statusFilter, "All statuses"));
+  const [kindFilter, setKindFilter] = useState<string[]>(() => parseMultiFilter(savedView.kindFilter, "All types"));
+  const [priorityFilter, setPriorityFilter] = useState<string[]>(() => parseMultiFilter(savedView.priorityFilter, "All priorities"));
   const [dateFrom, setDateFrom] = useState(() => savedView.dateFrom ?? "");
   const [dateTo, setDateTo] = useState(() => savedView.dateTo ?? "");
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "date", ["date", "status", "area", "type", "none"]));
@@ -16504,10 +16504,10 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
   const urgentCount = records.filter((record) => record.priority === "Urgent" && !isClosedStatus(record.status)).length;
   const maintenanceCount = records.filter((record) => record.kind === "Repair" || record.kind === "Maintenance").length;
   const visibleRecords = [...records].filter((record) =>
-    (areaFilter === "All areas" || (areaFilter.startsWith("custom:") ? record.area === "Other" && record.customArea === areaFilter.slice(7) : record.area === areaFilter)) &&
-    (statusFilter === "All statuses" || record.status === statusFilter) &&
-    (kindFilter === "All types" || record.kind === kindFilter) &&
-    (priorityFilter === "All priorities" || record.priority === priorityFilter) &&
+    (areaFilter.length === 0 || areaFilter.includes(record.area) || (record.area === "Other" && Boolean(record.customArea) && areaFilter.includes(record.customArea))) &&
+    (statusFilter.length === 0 || statusFilter.includes(record.status)) &&
+    (kindFilter.length === 0 || kindFilter.includes(record.kind)) &&
+    (priorityFilter.length === 0 || priorityFilter.includes(record.priority)) &&
     (!dateFrom || record.dateReported >= dateFrom) &&
     (!dateTo || record.dateReported <= dateTo) &&
     (!query || [
@@ -16610,15 +16610,15 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
       <Card><span>Urgent and unresolved</span><strong>{urgentCount}</strong></Card>
       <Card><span>Repairs / maintenance</span><strong>{maintenanceCount}</strong></Card>
     </div>
-    <div className="toolbar filter-toolbar issues-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search issues and repairs" placeholder="Search title, asset, provider, or notes..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[areaFilter !== "All areas", statusFilter !== "All statuses", kindFilter !== "All types", priorityFilter !== "All priorities", dateFrom, dateTo].filter(Boolean).length}>
-      <Field label="Area"><Select aria-label="Filter by area" value={areaFilter} onChange={(event) => setAreaFilter(event.target.value)}><option value="All areas">All areas</option>{BUILT_IN_ISSUE_AREAS.map((entry) => <option key={entry} value={entry}>{entry}</option>)}{customAreas.map((entry) => <option key={entry} value={`custom:${entry}`}>{entry}</option>)}<option value="Other">Other</option></Select></Field>
-      <Field label="Status"><Select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All statuses</option>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></Field>
-      <Field label="Record type"><Select aria-label="Filter by issue type" value={kindFilter} onChange={(event) => setKindFilter(event.target.value)}><option>All types</option>{issueTypes.map((type) => <option key={type}>{type}</option>)}</Select></Field>
-      <Field label="Priority"><Select aria-label="Filter by priority" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}><option>All priorities</option><option>Urgent</option><option>High</option><option>Medium</option><option>Low</option></Select></Field>
+    <div className="toolbar filter-toolbar issues-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search issues and repairs" placeholder="Search title, asset, provider, or notes..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[areaFilter.length > 0, statusFilter.length > 0, kindFilter.length > 0, priorityFilter.length > 0, dateFrom, dateTo].filter(Boolean).length}>
+      <Field label="Area"><MultiSelect ariaLabel="Filter by area" allLabel="All areas" options={[...new Set([...BUILT_IN_ISSUE_AREAS, ...customAreas, "Other"])]} value={areaFilter} onChange={setAreaFilter} /></Field>
+      <Field label="Status"><MultiSelect ariaLabel="Filter by status" allLabel="All statuses" options={issueStatuses} value={statusFilter} onChange={setStatusFilter} /></Field>
+      <Field label="Record type"><MultiSelect ariaLabel="Filter by issue type" allLabel="All types" options={issueTypes} value={kindFilter} onChange={setKindFilter} /></Field>
+      <Field label="Priority"><MultiSelect ariaLabel="Filter by priority" allLabel="All priorities" options={["Urgent", "High", "Medium", "Low"]} value={priorityFilter} onChange={setPriorityFilter} /></Field>
       <Field label="Reported from"><DateInput aria-label="Filter issues reported from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field>
       <Field label="Reported to"><DateInput aria-label="Filter issues reported to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
-      {[areaFilter !== "All areas", statusFilter !== "All statuses", kindFilter !== "All types", priorityFilter !== "All priorities", dateFrom, dateTo].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setAreaFilter("All areas"); setStatusFilter("All statuses"); setKindFilter("All types"); setPriorityFilter("All priorities"); setDateFrom(""); setDateTo(""); }}>Clear filters</Button>}
-    </FilterDrawer><div className="issues-quick-filters"><Field label="Area"><Select aria-label="Quick filter by area" value={areaFilter} onChange={(event) => setAreaFilter(event.target.value)}><option value="All areas">All areas</option>{BUILT_IN_ISSUE_AREAS.map((entry) => <option key={entry} value={entry}>{entry}</option>)}{customAreas.map((entry) => <option key={entry} value={`custom:${entry}`}>{entry}</option>)}<option value="Other">Other</option></Select></Field><Field label="Status"><Select aria-label="Quick filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All statuses</option>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></Field><Field className="issues-group-control" label="Group by"><Select aria-label="Group issues and maintenance records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Reported date</option><option value="status">Status</option><option value="area">Area</option><option value="type">Record type</option><option value="none">No grouping</option></Select></Field></div><RecordViewToggle value={view} onChange={setView} label="Issues and maintenance" screen="issues-maintenance" settings={{ search, areaFilter, statusFilter, kindFilter, priorityFilter, dateFrom, dateTo, groupBy }} /><Badge>{visibleRecords.length} {visibleRecords.length === 1 ? "record" : "records"}</Badge></div>
+      {[areaFilter.length > 0, statusFilter.length > 0, kindFilter.length > 0, priorityFilter.length > 0, dateFrom, dateTo].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setAreaFilter([]); setStatusFilter([]); setKindFilter([]); setPriorityFilter([]); setDateFrom(""); setDateTo(""); }}>Clear filters</Button>}
+    </FilterDrawer><div className="issues-quick-filters"><Field label="Area"><MultiSelect ariaLabel="Quick filter by area" allLabel="All areas" options={[...new Set([...BUILT_IN_ISSUE_AREAS, ...customAreas, "Other"])]} value={areaFilter} onChange={setAreaFilter} /></Field><Field label="Status"><MultiSelect ariaLabel="Quick filter by status" allLabel="All statuses" options={issueStatuses} value={statusFilter} onChange={setStatusFilter} /></Field><Field className="issues-group-control" label="Group by"><Select aria-label="Group issues and maintenance records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Reported date</option><option value="status">Status</option><option value="area">Area</option><option value="type">Record type</option><option value="none">No grouping</option></Select></Field></div><RecordViewToggle value={view} onChange={setView} label="Issues and maintenance" screen="issues-maintenance" settings={{ search, areaFilter: areaFilter.length ? areaFilter.join("||") : "All areas", statusFilter: statusFilter.length ? statusFilter.join("||") : "All statuses", kindFilter: kindFilter.length ? kindFilter.join("||") : "All types", priorityFilter: priorityFilter.length ? priorityFilter.join("||") : "All priorities", dateFrom, dateTo, groupBy }} /><Badge>{visibleRecords.length} {visibleRecords.length === 1 ? "record" : "records"}</Badge></div>
     {visibleRecords.length ? groupBy === "none" ? renderIssueCards(visibleRecords) : groupBy === "date"
       ? <DateGroupedRecords items={visibleRecords} getDate={(record) => record.dateReported} title={(date) => `Reported · ${dateLabel(date)}`}>{renderIssueCards}</DateGroupedRecords>
       : <div className="issue-record-groups">{issueGroups.map((group) => <section key={group.title}><h2 className="shopping-record-group-title">{group.title}<span>{group.records.length}</span></h2>{renderIssueCards(group.records)}</section>)}</div>
@@ -17387,11 +17387,11 @@ function FamilyRelationshipsModal({ members, relationships, focusPersonId, onClo
 type FamilyGroupBy = "relationship" | "residence" | "sex" | "ageGroup" | "none";
 type FamilySortBy = "manual" | "name-asc" | "name-desc" | "age-desc" | "age-asc" | "relationship";
 type FamilyDensity = "comfortable" | "compact";
-type FamilyAdvancedFilters = { sex: string; ageMin: string; ageMax: string; place: string; contact: string };
+type FamilyAdvancedFilters = { sex: string[]; ageMin: string; ageMax: string; place: string; contact: string };
 const FAMILY_GROUP_OPTIONS: readonly FamilyGroupBy[] = ["relationship", "residence", "sex", "ageGroup", "none"];
 const FAMILY_SORT_OPTIONS: readonly FamilySortBy[] = ["name-asc", "name-desc", "age-desc", "age-asc", "relationship", "manual"];
 const FAMILY_DENSITY_OPTIONS: readonly FamilyDensity[] = ["comfortable", "compact"];
-const FAMILY_NO_ADVANCED_FILTERS: FamilyAdvancedFilters = { sex: "All", ageMin: "", ageMax: "", place: "", contact: "any" };
+const FAMILY_NO_ADVANCED_FILTERS: FamilyAdvancedFilters = { sex: [], ageMin: "", ageMax: "", place: "", contact: "any" };
 const FAMILY_AGE_GROUPS = ["Children (0-12)", "Teens (13-19)", "Adults (20-59)", "Seniors (60+)", "Age unknown"] as const;
 
 function familyAgeNumber(member: Pick<FamilyMember, "dateOfBirth" | "birthYear">, currentDate: string): number | null {
@@ -17437,7 +17437,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const [sortBy, setSortBy] = useState<FamilySortBy>(() => savedScreenSetting<FamilySortBy>(savedView, "sortBy", "name-asc", FAMILY_SORT_OPTIONS));
   const [density, setDensity] = useState<FamilyDensity>(() => savedScreenSetting<FamilyDensity>(savedView, "density", "compact", FAMILY_DENSITY_OPTIONS));
   const [advanced, setAdvanced] = useState<FamilyAdvancedFilters>(() => ({
-    sex: savedView.sexFilter ?? "All",
+    sex: parseMultiFilter(savedView.sexFilter, "All"),
     ageMin: savedView.ageMin ?? "",
     ageMax: savedView.ageMax ?? "",
     place: savedView.placeFilter ?? "",
@@ -17490,11 +17490,11 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const ageMinValue = advanced.ageMin.trim() === "" ? null : Number(advanced.ageMin);
   const ageMaxValue = advanced.ageMax.trim() === "" ? null : Number(advanced.ageMax);
   const advancedFilterCount = [
-    advanced.sex !== "All", ageMinValue !== null || ageMaxValue !== null, placeQuery !== "", advanced.contact !== "any",
+    advanced.sex.length > 0, ageMinValue !== null || ageMaxValue !== null, placeQuery !== "", advanced.contact !== "any",
   ].filter(Boolean).length;
   const filtersActive = query !== "" || relationshipFilter.length > 0 || advancedFilterCount > 0;
   const passesAdvancedFilters = (member: FamilyMember) => {
-    if (advanced.sex !== "All" && familySexLabel(member) !== advanced.sex) return false;
+    if (advanced.sex.length > 0 && !advanced.sex.includes(familySexLabel(member))) return false;
     if (ageMinValue !== null || ageMaxValue !== null) {
       const age = familyAgeNumber(member, currentDate);
       if (age === null) return false;
@@ -17538,7 +17538,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const filterChips: { key: string; label: string; clear: () => void }[] = [
     ...(query ? [{ key: "search", label: `Search: ${search.trim()}`, clear: () => setSearch("") }] : []),
     ...relationshipFilter.map((filter) => ({ key: `relationship-${filter}`, label: `Relationship: ${filter}`, clear: () => setRelationshipFilter((current) => current.filter((entry) => entry !== filter)) })),
-    ...(advanced.sex !== "All" ? [{ key: "sex", label: `Sex: ${advanced.sex}`, clear: () => setAdvanced((current) => ({ ...current, sex: "All" })) }] : []),
+    ...(advanced.sex.length > 0 ? [{ key: "sex", label: `Sex: ${advanced.sex.join(", ")}`, clear: () => setAdvanced((current) => ({ ...current, sex: [] })) }] : []),
     ...(ageMinValue !== null || ageMaxValue !== null ? [{ key: "age", label: `Age: ${advanced.ageMin.trim() || "0"}–${advanced.ageMax.trim() || "any"}`, clear: () => setAdvanced((current) => ({ ...current, ageMin: "", ageMax: "" })) }] : []),
     ...(placeQuery ? [{ key: "place", label: `Place: ${advanced.place.trim()}`, clear: () => setAdvanced((current) => ({ ...current, place: "" })) }] : []),
     ...(advanced.contact !== "any" ? [{ key: "contact", label: advanced.contact === "has" ? "Has phone or email" : "No phone or email", clear: () => setAdvanced((current) => ({ ...current, contact: "any" })) }] : []),
@@ -17799,7 +17799,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
         <div className="search-wrap"><Search size={15} /><Input aria-label="Search family members" placeholder="Search name, relationship, place, education, or work..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
         <FilterDrawer activeCount={relationshipFilter.length + advancedFilterCount} closeOnChange={false} closeOnButtonClick={false}>
           <Field label="Relationship"><MultiSelect ariaLabel="Filter family members by relationship" allLabel="All relationships" options={relationshipFilters} value={relationshipFilter} onChange={setRelationshipFilter} /></Field>
-          <Field label="Sex"><Select aria-label="Filter family members by sex" value={advanced.sex} onChange={(event) => setAdvanced((current) => ({ ...current, sex: event.target.value }))}><option value="All">All</option><option>Male</option><option>Female</option><option>Other</option><option>Not specified</option></Select></Field>
+          <Field label="Sex"><MultiSelect ariaLabel="Filter family members by sex" allLabel="All sexes" options={["Male", "Female", "Other", "Not specified"]} value={advanced.sex} onChange={(next) => setAdvanced((current) => ({ ...current, sex: next }))} /></Field>
           <Field label="Minimum age"><Input aria-label="Minimum age" type="number" min={0} max={130} inputMode="numeric" placeholder="Any" value={advanced.ageMin} onChange={(event) => setAdvanced((current) => ({ ...current, ageMin: event.target.value }))} /></Field>
           <Field label="Maximum age"><Input aria-label="Maximum age" type="number" min={0} max={130} inputMode="numeric" placeholder="Any" value={advanced.ageMax} onChange={(event) => setAdvanced((current) => ({ ...current, ageMax: event.target.value }))} /></Field>
           <Field label="Birthplace or residence contains"><Input aria-label="Place contains" placeholder="e.g. Hyderabad" value={advanced.place} onChange={(event) => setAdvanced((current) => ({ ...current, place: event.target.value }))} /></Field>
@@ -17826,7 +17826,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
           <Button type="button" size="sm" variant="outline" disabled={members.length < 2} onClick={startReordering}>Reorder positions</Button>
           <Button type="button" size="sm" variant={density === "compact" ? "primary" : "outline"} aria-pressed={density === "compact"} title="Toggle compact rows" onClick={() => setDensity((current) => current === "compact" ? "comfortable" : "compact")}>Compact rows</Button>
           <Button type="button" size="sm" variant="outline" disabled={visibleMembers.length === 0} title="Download the members currently shown as CSV" onClick={exportVisibleMembers}><Download size={13} />Export CSV</Button>
-          <SaveScreenViewButton screen="family" settings={{ search, relationshipFilter: relationshipFilter.length ? relationshipFilter.join("||") : "All relationships", groupBy, sortBy, density, sexFilter: advanced.sex, ageMin: advanced.ageMin, ageMax: advanced.ageMax, placeFilter: advanced.place, contactFilter: advanced.contact, rootPersonId: focusPersonId, view }} label="Family filters, root person, and display" />
+          <SaveScreenViewButton screen="family" settings={{ search, relationshipFilter: relationshipFilter.length ? relationshipFilter.join("||") : "All relationships", groupBy, sortBy, density, sexFilter: advanced.sex.length ? advanced.sex.join("||") : "All", ageMin: advanced.ageMin, ageMax: advanced.ageMax, placeFilter: advanced.place, contactFilter: advanced.contact, rootPersonId: focusPersonId, view }} label="Family filters, root person, and display" />
           </span>
         </>}
       </div>
@@ -18002,16 +18002,16 @@ function PersonalRecordsPage({ records, archivedRecords, categories, onSave, onD
   const [showArchived, setShowArchived] = useState(() => savedView.showArchived === "true");
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [operationError, setOperationError] = useState("");
-  const [typeFilter, setTypeFilter] = useState(() => savedView.typeFilter ?? "All records");
-  const [holderFilter, setHolderFilter] = useState(() => savedView.holderFilter ?? "All people");
+  const [typeFilter, setTypeFilter] = useState<string[]>(() => parseMultiFilter(savedView.typeFilter, "All records"));
+  const [holderFilter, setHolderFilter] = useState<string[]>(() => parseMultiFilter(savedView.holderFilter, "All people"));
   const [dateFrom, setDateFrom] = useState(() => savedView.dateFrom ?? "");
   const [dateTo, setDateTo] = useState(() => savedView.dateTo ?? "");
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "due", ["due", "month", "type", "none"]));
   const [sortBy, setSortBy] = useState(() => savedScreenSetting(savedView, "sortBy", "due-soon", ["due-soon", "due-latest", "title"]));
   const sourceRecords = showArchived ? archivedRecords : records;
   const visibleRecords = sourceRecords
-    .filter((record) => typeFilter === "All records" || record.type === typeFilter)
-    .filter((record) => holderFilter === "All people" || record.holder === holderFilter)
+    .filter((record) => typeFilter.length === 0 || typeFilter.includes(record.type))
+    .filter((record) => holderFilter.length === 0 || holderFilter.includes(record.holder))
     .filter((record) => (!dateFrom && !dateTo) || Boolean(record.dueDate && (!dateFrom || record.dueDate >= dateFrom) && (!dateTo || record.dueDate <= dateTo)))
     .filter((record) => `${record.title} ${record.holder} ${record.recordNumber} ${record.issuer} ${record.notes}`
       .toLowerCase().includes(search.toLowerCase()))
@@ -18086,7 +18086,7 @@ function PersonalRecordsPage({ records, archivedRecords, categories, onSave, onD
     <div className="alert"><FileText size={15} style={{ flex: "none", marginTop: 1 }} /><span>These records are stored in the assigned mydocumentsmanager database as readable text. Database administrators with service-role access can read them. Use the Documents screen to attach files in the existing private storage bucket; files are access-controlled, not end-to-end encrypted.</span></div>
     <nav className="document-subnav" aria-label="Personal document sections"><Button type="button" variant={!showArchived ? "primary" : "outline"} aria-pressed={!showArchived} onClick={() => setShowArchived(false)}>Active records ({records.length})</Button><Button type="button" variant={showArchived ? "primary" : "outline"} aria-pressed={showArchived} onClick={() => setShowArchived(true)}>Archived ({archivedRecords.length})</Button></nav>
     {(expiredCount > 0 || dueSoonCount > 0) && <div className="personal-due-summary" role="status"><Bell size={16} /><span>{expiredCount > 0 ? `${expiredCount} past due` : ""}{expiredCount > 0 && dueSoonCount > 0 ? " · " : ""}{dueSoonCount > 0 ? `${dueSoonCount} due soon` : ""}. Review the dates below.</span></div>}
-    <div className="toolbar filter-toolbar personal-document-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search personal records" placeholder="Search title, holder, number..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={(typeFilter === "All records" ? 0 : 1) + (holderFilter === "All people" ? 0 : 1) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0) + (sortBy !== "due-soon" ? 1 : 0)}><Field label="Record type"><Select aria-label="Filter personal records" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option>All records</option><option>Identity</option><option>Insurance</option><option>License</option><option>Certificate</option><option>Other</option></Select></Field><Field label="Person"><Select aria-label="Filter personal records by person" value={holderFilter} onChange={(event) => setHolderFilter(event.target.value)}><option>All people</option>{[...new Set(sourceRecords.map((record) => record.holder.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((holder) => <option key={holder}>{holder}</option>)}</Select></Field><Field label="Due from"><DateInput aria-label="Due from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field><Field label="Due to"><DateInput aria-label="Due to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field><Field label="Sort by"><Select aria-label="Sort personal records" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="due-soon">Due date (soonest)</option><option value="due-latest">Due date (latest)</option><option value="title">Title (A–Z)</option></Select></Field><Button type="button" size="sm" variant="outline" onClick={() => { setTypeFilter("All records"); setHolderFilter("All people"); setDateFrom(""); setDateTo(""); setSortBy("due-soon"); }}>Clear filters</Button></FilterDrawer><Field className="personal-document-group-control" label="Group by"><Select aria-label="Group personal records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="due">Due date</option><option value="month">Due month</option><option value="type">Record type</option><option value="none">No grouping</option></Select></Field><RecordViewToggle value={view} onChange={setView} label="Personal records" screen="personal-documents" settings={{ search, showArchived: String(showArchived), typeFilter, holderFilter, dateFrom, dateTo, groupBy, sortBy }} /><Badge>{visibleRecords.length} {visibleRecords.length === 1 ? "record" : "records"}</Badge></div>
+    <div className="toolbar filter-toolbar personal-document-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search personal records" placeholder="Search title, holder, number..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={(typeFilter.length > 0 ? 1 : 0) + (holderFilter.length > 0 ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0) + (sortBy !== "due-soon" ? 1 : 0)}><Field label="Record type"><MultiSelect ariaLabel="Filter personal records" allLabel="All records" options={["Identity", "Insurance", "License", "Certificate", "Other"]} value={typeFilter} onChange={setTypeFilter} /></Field><Field label="Person"><MultiSelect ariaLabel="Filter personal records by person" allLabel="All people" options={[...new Set(sourceRecords.map((record) => record.holder.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b))} value={holderFilter} onChange={setHolderFilter} /></Field><Field label="Due from"><DateInput aria-label="Due from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field><Field label="Due to"><DateInput aria-label="Due to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field><Field label="Sort by"><Select aria-label="Sort personal records" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="due-soon">Due date (soonest)</option><option value="due-latest">Due date (latest)</option><option value="title">Title (A–Z)</option></Select></Field><Button type="button" size="sm" variant="outline" onClick={() => { setTypeFilter([]); setHolderFilter([]); setDateFrom(""); setDateTo(""); setSortBy("due-soon"); }}>Clear filters</Button></FilterDrawer><Field className="personal-document-group-control" label="Group by"><Select aria-label="Group personal records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="due">Due date</option><option value="month">Due month</option><option value="type">Record type</option><option value="none">No grouping</option></Select></Field><RecordViewToggle value={view} onChange={setView} label="Personal records" screen="personal-documents" settings={{ search, showArchived: String(showArchived), typeFilter: typeFilter.length ? typeFilter.join("||") : "All records", holderFilter: holderFilter.length ? holderFilter.join("||") : "All people", dateFrom, dateTo, groupBy, sortBy }} /><Badge>{visibleRecords.length} {visibleRecords.length === 1 ? "record" : "records"}</Badge></div>
     {operationError && <div className="alert alert-error" role="alert">{operationError}</div>}
     {visibleRecords.length ? groupBy === "type"
       ? [...new Set(visibleRecords.map((record) => record.type))].sort((a, b) => a.localeCompare(b)).map((type) => <section key={type}><h2 className="shopping-record-group-title">{type}<span>{visibleRecords.filter((record) => record.type === type).length}</span></h2>{renderPersonalRecords(visibleRecords.filter((record) => record.type === type))}</section>)
@@ -18576,10 +18576,10 @@ function DocumentManager({ documents, categories, totalStoredBytes, onSave, onSa
   const [viewer, setViewer] = useState<{ document: DocumentAttachment; attachment?: DocumentFileAttachment; source?: string } | null>(null);
   const [categoryEditor, setCategoryEditor] = useState(false);
   const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [personFilter, setPersonFilter] = useState(() => savedView.personFilter ?? "All people");
-  const [typeFilter, setTypeFilter] = useState(() => savedView.typeFilter ?? "All file types");
-  const [documentTypeFilter, setDocumentTypeFilter] = useState(() => savedView.documentTypeFilter ?? "All document types");
-  const [categoryFilter, setCategoryFilter] = useState(() => savedView.categoryFilter ?? "All categories");
+  const [personFilter, setPersonFilter] = useState<string[]>(() => parseMultiFilter(savedView.personFilter, "All people"));
+  const [typeFilter, setTypeFilter] = useState<string[]>(() => parseMultiFilter(savedView.typeFilter, "All file types"));
+  const [documentTypeFilter, setDocumentTypeFilter] = useState<string[]>(() => parseMultiFilter(savedView.documentTypeFilter, "All document types"));
+  const [categoryFilter, setCategoryFilter] = useState<string[]>(() => parseMultiFilter(savedView.categoryFilter, "All categories"));
   const [dateFrom, setDateFrom] = useState(() => savedView.dateFrom ?? "");
   const [dateTo, setDateTo] = useState(() => savedView.dateTo ?? "");
   const [issueFrom, setIssueFrom] = useState(() => savedView.issueFrom ?? "");
@@ -18698,10 +18698,10 @@ function DocumentManager({ documents, categories, totalStoredBytes, onSave, onSa
   const maxFileSizeBytes = maxFileSizeMb ? Number(maxFileSizeMb) * 1024 * 1024 : null;
   const visible = viewDocuments.filter((document) =>
     `${document.title} ${document.personName} ${getDocumentAttachments(document).map((attachment) => attachment.fileName).join(" ")} ${document.externalLink ?? ""} ${document.notes} ${document.referenceNumber ?? ""} ${document.issuingAuthority ?? ""} ${document.documentType ?? ""} ${(document.tags ?? []).join(" ")} ${categories.find((category) => category.id === document.categoryId)?.name ?? ""}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
-    (personFilter === "All people" || document.personName === personFilter) &&
-    (typeFilter === "All file types" || documentCategories(document).includes(typeFilter)) &&
-    (documentTypeFilter === "All document types" || document.documentType === documentTypeFilter) &&
-    (categoryFilter === "All categories" || document.categoryId === categoryFilter) &&
+    (personFilter.length === 0 || personFilter.includes(document.personName ?? "")) &&
+    (typeFilter.length === 0 || documentCategories(document).some((type) => typeFilter.includes(type))) &&
+    (documentTypeFilter.length === 0 || documentTypeFilter.includes(document.documentType ?? "")) &&
+    (categoryFilter.length === 0 || categoryFilter.includes(document.categoryId ?? "") || categories.some((category) => category.id === document.categoryId && categoryFilter.includes(category.name))) &&
     (!dateFrom || document.uploadedAt.slice(0, 10) >= dateFrom) && (!dateTo || document.uploadedAt.slice(0, 10) <= dateTo) &&
     (!issueFrom || Boolean(document.issueDate && document.issueDate >= issueFrom)) &&
     (!issueTo || Boolean(document.issueDate && document.issueDate <= issueTo)) &&
@@ -18924,11 +18924,11 @@ function DocumentManager({ documents, categories, totalStoredBytes, onSave, onSa
       <div className="document-category-grid">{categoriesView.map(({ category, count, bytes }) => <Card className="document-category-card" key={category.id}><div className="document-category-color" style={{ backgroundColor: category.color }} /><div><h3>{category.name}</h3><p>{category.description || "No description"}</p><small>{count} {count === 1 ? "document" : "documents"} · {formatFileSize(bytes)}</small></div></Card>)}</div>
     </> : <>
     <div className="toolbar filter-toolbar personal-document-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search documents" placeholder="Search names, people, category, number, file, notes, tags..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></div>
-      <FilterDrawer label="Document filters" activeCount={(personFilter === "All people" ? 0 : 1) + (typeFilter === "All file types" ? 0 : 1) + (documentTypeFilter === "All document types" ? 0 : 1) + (categoryFilter === "All categories" ? 0 : 1) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0) + (issueFrom ? 1 : 0) + (issueTo ? 1 : 0) + (dueFrom ? 1 : 0) + (dueTo ? 1 : 0) + (minFileSizeMb ? 1 : 0) + (maxFileSizeMb ? 1 : 0) + (sortBy !== "newest" ? 1 : 0)}>
-        <Field label="Person"><Select aria-label="Filter documents by person" value={personFilter} onChange={(event) => setPersonFilter(event.target.value)}><option>All people</option>{[...new Set(viewDocuments.map((document) => document.personName.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((person) => <option key={person}>{person}</option>)}</Select></Field>
-        <Field label="Category"><Select aria-label="Filter documents by category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option>All categories</option>{categories.map((category) => <option value={category.id} key={category.id}>{category.name}</option>)}</Select></Field>
-        <Field label="File format"><Select aria-label="Filter documents by file format" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option>All file types</option>{documentTypes.map((type) => <option key={type}>{type}</option>)}</Select></Field>
-        <Field label="Document type"><Select aria-label="Filter documents by document type" value={documentTypeFilter} onChange={(event) => setDocumentTypeFilter(event.target.value)}><option>All document types</option>{metadataDocumentTypes.map((type) => <option key={type}>{type}</option>)}</Select></Field>
+      <FilterDrawer label="Document filters" activeCount={(personFilter.length > 0 ? 1 : 0) + (typeFilter.length > 0 ? 1 : 0) + (documentTypeFilter.length > 0 ? 1 : 0) + (categoryFilter.length > 0 ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0) + (issueFrom ? 1 : 0) + (issueTo ? 1 : 0) + (dueFrom ? 1 : 0) + (dueTo ? 1 : 0) + (minFileSizeMb ? 1 : 0) + (maxFileSizeMb ? 1 : 0) + (sortBy !== "newest" ? 1 : 0)}>
+        <Field label="Person"><MultiSelect ariaLabel="Filter documents by person" allLabel="All people" options={[...new Set(viewDocuments.map((document) => document.personName.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b))} value={personFilter} onChange={setPersonFilter} /></Field>
+        <Field label="Category"><MultiSelect ariaLabel="Filter documents by category" allLabel="All categories" options={categories.map((category) => category.name)} value={categoryFilter} onChange={setCategoryFilter} /></Field>
+        <Field label="File format"><MultiSelect ariaLabel="Filter documents by file format" allLabel="All file types" options={documentTypes} value={typeFilter} onChange={setTypeFilter} /></Field>
+        <Field label="Document type"><MultiSelect ariaLabel="Filter documents by document type" allLabel="All document types" options={metadataDocumentTypes} value={documentTypeFilter} onChange={setDocumentTypeFilter} /></Field>
         <Field label="Added from"><DateInput aria-label="Documents added from" value={dateFrom} onValueChange={(value) => { setDateFrom(value); setPage(0); }} max={dateTo || undefined} /></Field>
         <Field label="Added to"><DateInput aria-label="Documents added to" value={dateTo} onValueChange={(value) => { setDateTo(value); setPage(0); }} min={dateFrom || undefined} /></Field>
         <Field label="Issued from"><DateInput aria-label="Documents issued from" value={issueFrom} onValueChange={(value) => { setIssueFrom(value); setPage(0); }} max={issueTo || undefined} /></Field>
@@ -18938,9 +18938,9 @@ function DocumentManager({ documents, categories, totalStoredBytes, onSave, onSa
         <Field label="Minimum size (MB)"><Input aria-label="Minimum document file size in megabytes" type="number" min="0" step="0.1" value={minFileSizeMb} onChange={(event) => { setMinFileSizeMb(event.target.value); setPage(0); }} /></Field>
         <Field label="Maximum size (MB)"><Input aria-label="Maximum document file size in megabytes" type="number" min="0" step="0.1" value={maxFileSizeMb} onChange={(event) => { setMaxFileSizeMb(event.target.value); setPage(0); }} /></Field>
         <Field label="Sort by"><Select aria-label="Sort documents" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="newest">Date added (newest)</option><option value="oldest">Date added (oldest)</option><option value="title">Name (A–Z)</option><option value="due">Due date</option><option value="size">File size</option><option value="category">Category</option></Select></Field>
-        <Button type="button" size="sm" variant="outline" onClick={() => { setPersonFilter("All people"); setTypeFilter("All file types"); setDocumentTypeFilter("All document types"); setCategoryFilter("All categories"); setDateFrom(""); setDateTo(""); setIssueFrom(""); setIssueTo(""); setDueFrom(""); setDueTo(""); setMinFileSizeMb(""); setMaxFileSizeMb(""); setSortBy("newest"); setPage(0); }}>Clear filters</Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => { setPersonFilter([]); setTypeFilter([]); setDocumentTypeFilter([]); setCategoryFilter([]); setDateFrom(""); setDateTo(""); setIssueFrom(""); setIssueTo(""); setDueFrom(""); setDueTo(""); setMinFileSizeMb(""); setMaxFileSizeMb(""); setSortBy("newest"); setPage(0); }}>Clear filters</Button>
       </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label="Documents" screen="documents" settings={{ search, personFilter, typeFilter, documentTypeFilter, categoryFilter, dateFrom, dateTo, issueFrom, issueTo, dueFrom, dueTo, minFileSizeMb, maxFileSizeMb, section, sortBy }} />
+      <RecordViewToggle value={view} onChange={setView} label="Documents" screen="documents" settings={{ search, personFilter: personFilter.length ? personFilter.join("||") : "All people", typeFilter: typeFilter.length ? typeFilter.join("||") : "All file types", documentTypeFilter: documentTypeFilter.length ? documentTypeFilter.join("||") : "All document types", categoryFilter: categoryFilter.length ? categoryFilter.join("||") : "All categories", dateFrom, dateTo, issueFrom, issueTo, dueFrom, dueTo, minFileSizeMb, maxFileSizeMb, section, sortBy }} />
       <Button type="button" variant="outline" onClick={exportCurrentReport}><Download size={14} />Export CSV</Button>
       <Badge>{visible.length} {visible.length === 1 ? "document" : "documents"}</Badge>
     </div>
@@ -19174,8 +19174,8 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
   const savedView = useSavedScreenView("bank-accounts");
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [bankFilter, setBankFilter] = useState(() => savedView.bankFilter ?? "All banks");
-  const [accountTypeFilter, setAccountTypeFilter] = useState(() => savedView.accountTypeFilter ?? "All account types");
+  const [bankFilter, setBankFilter] = useState<string[]>(() => parseMultiFilter(savedView.bankFilter, "All banks"));
+  const [accountTypeFilter, setAccountTypeFilter] = useState<string[]>(() => parseMultiFilter(savedView.accountTypeFilter, "All account types"));
   const [balanceFilter, setBalanceFilter] = useState(() => savedView.balanceFilter ?? "All balances");
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "bank", ["bank", "accountType", "none"]));
   const [visibleAccountNumbers, setVisibleAccountNumbers] = useState<Set<string>>(new Set());
@@ -19204,8 +19204,8 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
   const banks = [...new Set(accounts.map((account) => account.bankName))].sort((a, b) => a.localeCompare(b));
   const accountTypes = [...new Set(accounts.map((account) => account.accountType))].sort((a, b) => a.localeCompare(b));
   const filteredAccounts = accounts.filter((account) =>
-    (bankFilter === "All banks" || account.bankName === bankFilter) &&
-    (accountTypeFilter === "All account types" || account.accountType === accountTypeFilter) &&
+    (bankFilter.length === 0 || bankFilter.includes(account.bankName)) &&
+    (accountTypeFilter.length === 0 || accountTypeFilter.includes(account.accountType)) &&
     (balanceFilter === "All balances" || (balanceFilter === "Balance recorded"
       ? account.currentBalance != null || account.currentOutstanding != null
       : account.currentBalance == null && account.currentOutstanding == null)) && [
@@ -19302,14 +19302,14 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
     <div className="toolbar filter-toolbar shopping-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search bank accounts" placeholder="Search bank, account holder, branch, code..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
       <div className="shopping-quick-filters">
-        <Field label="Bank"><Select aria-label="Filter bank accounts by bank" value={bankFilter} onChange={(event) => setBankFilter(event.target.value)}><option>All banks</option>{banks.map((name) => <option key={name}>{name}</option>)}</Select></Field>
-        <Field label="Account type"><Select aria-label="Filter bank accounts by type" value={accountTypeFilter} onChange={(event) => setAccountTypeFilter(event.target.value)}><option>All account types</option>{accountTypes.map((type) => <option key={type}>{type}</option>)}</Select></Field>
+        <Field label="Bank"><MultiSelect ariaLabel="Filter bank accounts by bank" allLabel="All banks" options={banks} value={bankFilter} onChange={setBankFilter} /></Field>
+        <Field label="Account type"><MultiSelect ariaLabel="Filter bank accounts by type" allLabel="All account types" options={accountTypes} value={accountTypeFilter} onChange={setAccountTypeFilter} /></Field>
         <Field label="Group by"><Select aria-label="Group bank accounts" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="bank">Bank</option><option value="accountType">Account type</option><option value="none">No grouping</option></Select></Field>
       </div>
       <FilterDrawer label="Apply filters" activeCount={balanceFilter === "All balances" ? 0 : 1}>
         <Field label="Balance"><Select aria-label="Filter accounts by balance status" value={balanceFilter} onChange={(event) => setBalanceFilter(event.target.value)}><option>All balances</option><option>Balance recorded</option><option>No balance recorded</option></Select></Field>
       </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label="Bank accounts" screen="bank-accounts" settings={{ search, bankFilter, accountTypeFilter, balanceFilter, groupBy }} />
+      <RecordViewToggle value={view} onChange={setView} label="Bank accounts" screen="bank-accounts" settings={{ search, bankFilter: bankFilter.length ? bankFilter.join("||") : "All banks", accountTypeFilter: accountTypeFilter.length ? accountTypeFilter.join("||") : "All account types", balanceFilter, groupBy }} />
       <Badge>{filteredAccounts.length} {filteredAccounts.length === 1 ? "bank account" : "bank accounts"}</Badge>
     </div>
     {filteredAccounts.length ? <div className="bank-account-groups">{groupedAccounts.map((group) => <section className="bank-account-group" key={group.key}>
