@@ -1,0 +1,37 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index a969f57..33407ff 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -10972,0 +10973 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
++  const [onlyWithRecords, setOnlyWithRecords] = useState(false);
+@@ -11010,0 +11012,15 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
++  const scoreOf = (record: (typeof yearRecords)[number]) => {
++    const scored = (record.exams ?? []).filter((exam) => exam.marksObtained !== null && exam.maximumMarks !== null && exam.maximumMarks > 0);
++    return scored.length ? scored.reduce((sum, exam) => sum + (exam.marksObtained as number) / (exam.maximumMarks as number) * 100, 0) / scored.length : null;
++  };
++  const presenceOf = (record: (typeof yearRecords)[number]) => {
++    const months = record.monthlyAttendance ?? [];
++    const working = months.reduce((sum, entry) => sum + entry.workingDays, 0);
++    return working > 0 ? months.reduce((sum, entry) => sum + entry.daysPresent, 0) / working * 100 : null;
++  };
++  const yearScores = yearRecords.map(scoreOf).filter((value): value is number => value !== null);
++  const averageScore = yearScores.length ? yearScores.reduce((sum, value) => sum + value, 0) / yearScores.length : null;
++  const allMonths = yearRecords.flatMap((record) => record.monthlyAttendance ?? []);
++  const allWorking = allMonths.reduce((sum, entry) => sum + entry.workingDays, 0);
++  const overallPresence = allWorking > 0 ? allMonths.reduce((sum, entry) => sum + entry.daysPresent, 0) / allWorking * 100 : null;
++  const examCount = yearRecords.reduce((total, record) => total + (record.exams?.length ?? 0), 0);
+@@ -11029,0 +11046,7 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
++        <label className="student-marks-toggle"><input type="checkbox" checked={onlyWithRecords} onChange={(event) => setOnlyWithRecords(event.target.checked)} /><span>Hide academic years with no marks or attendance</span></label>
++      </div>
++      <div className="student-marks-stats">
++        <Card><span>Academic years</span><strong>{yearRecords.length}</strong></Card>
++        <Card><span>Exam results</span><strong>{examCount}</strong></Card>
++        <Card><span>Average score</span><strong>{averageScore === null ? "—" : `${averageScore.toFixed(1)}%`}</strong></Card>
++        <Card><span>Attendance</span><strong>{overallPresence === null ? "—" : `${overallPresence.toFixed(1)}%`}</strong></Card>
+@@ -11067,0 +11091,3 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
++        if (onlyWithRecords && !hasMarks && !monthlyAttendance.length && !dailyAttendance.length) return null;
++        const cardScore = scoreOf(record);
++        const cardPresence = presenceOf(record);
+@@ -11069 +11095 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
+-          <div className="student-marks-year-heading"><h3>{record.academicYear}</h3><span>{[record.institution, record.gradeCourse].filter(Boolean).join(" · ")}</span></div>
++          <div className="student-marks-year-heading"><h3>{record.academicYear}</h3><span>{[record.institution, record.gradeCourse].filter(Boolean).join(" · ")}</span>{(cardScore !== null || cardPresence !== null) && <div className="student-marks-badges">{cardScore !== null && <Badge tone={cardScore >= 75 ? "green" : cardScore >= 50 ? "blue" : "amber"}>Score {cardScore.toFixed(1)}%</Badge>}{cardPresence !== null && <Badge tone={cardPresence >= 90 ? "green" : cardPresence >= 75 ? "blue" : "amber"}>Attendance {cardPresence.toFixed(1)}%</Badge>}</div>}</div>
