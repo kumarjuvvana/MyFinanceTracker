@@ -5158,3 +5158,10 @@ button.fleet-bar-row:disabled{cursor:default}
 .nav-report-subitem.active::before{background:var(--user-accent,#4b9b6b);width:11px;height:2px;left:-13px}
 .nav-report-toggle{border-radius:8px}
 .side-note{border-radius:14px}
+
+/* Bank analytics saved configurations */
+.bank-an-saved{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 4px;padding:10px 12px;border:1px dashed color-mix(in srgb,var(--user-accent,#356a4a) 35%,var(--line,#e4e9e1));border-radius:12px}
+.bank-an-lock{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer}
+.bank-an-select,.bank-an-name{height:34px;border-radius:10px;border:1px solid var(--line,#e4e9e1);background:var(--surface,#fff);color:inherit;padding:0 10px;font-size:12px;min-width:0}
+.bank-an-name{width:170px}
+.bank-an-seg button:disabled{opacity:.45;cursor:not-allowed}

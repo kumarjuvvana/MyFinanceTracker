@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { BarChart3, Database, LoaderCircle, RotateCcw } from "lucide-react";
+import { BarChart3, Database, Lock, LoaderCircle, RotateCcw, Save, Trash2 } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, Field, Input } from "./ui";
 import { reportDateKey } from "../lib/reportAnalytics";
 import { loadSavedProfileBankAnalytics, type BankScannerAnalytics } from "../lib/databaseApi";
@@ -284,20 +284,53 @@ function buildReport(id: string, rows: AnalyticsRow[], showValues: boolean): Rep
   }
 }
 
+interface AnalyticsConfig {
+  source: "app" | "scanner"; preset: string; from: string; to: string; minAmount: string; maxAmount: string; search: string;
+  banks: string[]; kinds: ("credit" | "debit")[]; showValues: boolean; showTable: boolean;
+}
+interface AnalyticsStore { defaultConfig?: AnalyticsConfig; lockSource: boolean; saved: { id: string; name: string; config: AnalyticsConfig }[] }
+
+const STORE_KEY = "mft.bankAnalytics.v1";
+/** Scanner data stays loaded while the app is open, so switching screens does not ask for the passphrase again. */
+let scannerSessionCache: BankScannerAnalytics | null = null;
+
+function readStore(): AnalyticsStore {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(STORE_KEY) ?? "null") as Partial<AnalyticsStore> | null;
+    if (parsed && typeof parsed === "object") return { defaultConfig: parsed.defaultConfig, lockSource: Boolean(parsed.lockSource), saved: Array.isArray(parsed.saved) ? parsed.saved : [] };
+  } catch { /* storage unavailable or corrupt */ }
+  return { lockSource: false, saved: [] };
+}
+function writeStore(store: AnalyticsStore) {
+  try { window.localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch { /* ignore */ }
+}
+
 export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
-  const [preset, setPreset] = useState("credits-vs-spending-year");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [minAmount, setMinAmount] = useState("");
-  const [maxAmount, setMaxAmount] = useState("");
-  const [search, setSearch] = useState("");
-  const [banks, setBanks] = useState<Set<string>>(new Set());
-  const [kinds, setKinds] = useState<Set<"credit" | "debit">>(new Set());
-  const [showValues, setShowValues] = useState(true);
-  const [showTable, setShowTable] = useState(false);
-  const [source, setSource] = useState<"app" | "scanner">("app");
+  const [store, setStore] = useState<AnalyticsStore>(readStore);
+  const start = store.defaultConfig;
+  const [preset, setPreset] = useState(start?.preset ?? "credits-vs-spending-year");
+  const [from, setFrom] = useState(start?.from ?? "");
+  const [to, setTo] = useState(start?.to ?? "");
+  const [minAmount, setMinAmount] = useState(start?.minAmount ?? "");
+  const [maxAmount, setMaxAmount] = useState(start?.maxAmount ?? "");
+  const [search, setSearch] = useState(start?.search ?? "");
+  const [banks, setBanks] = useState<Set<string>>(new Set(start?.banks ?? []));
+  const [kinds, setKinds] = useState<Set<"credit" | "debit">>(new Set(start?.kinds ?? []));
+  const [showValues, setShowValues] = useState(start?.showValues ?? true);
+  const [showTable, setShowTable] = useState(start?.showTable ?? false);
+  const [source, setSourceState] = useState<"app" | "scanner">(start?.source ?? "scanner");
+  const [viewName, setViewName] = useState("");
+  const [viewMessage, setViewMessage] = useState("");
   const [passphrase, setPassphrase] = useState("");
-  const [scanner, setScanner] = useState<BankScannerAnalytics | null>(null);
+  const [scanner, setScannerState] = useState<BankScannerAnalytics | null>(scannerSessionCache);
+  const setScanner = (value: BankScannerAnalytics | null) => { scannerSessionCache = value; setScannerState(value); };
+  const setSource = (value: "app" | "scanner") => { if (!store.lockSource) setSourceState(value); };
+  const currentConfig = (): AnalyticsConfig => ({ source, preset, from, to, minAmount, maxAmount, search, banks: [...banks], kinds: [...kinds], showValues, showTable });
+  function applyConfig(config: AnalyticsConfig) {
+    setSourceState(config.source); setPreset(config.preset); setFrom(config.from); setTo(config.to); setMinAmount(config.minAmount); setMaxAmount(config.maxAmount);
+    setSearch(config.search); setBanks(new Set(config.banks)); setKinds(new Set(config.kinds)); setShowValues(config.showValues); setShowTable(config.showTable);
+  }
+  function commit(next: AnalyticsStore, message: string) { setStore(next); writeStore(next); setViewMessage(message); }
   const [scannerBusy, setScannerBusy] = useState(false);
   const [scannerError, setScannerError] = useState("");
 
@@ -371,8 +404,8 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
     <Card className="bank-an-card">
       <h2 className="bank-an-title">Data and filters</h2>
       <div className="bank-an-seg" role="group" aria-label="Data source">
-        <button type="button" className={source === "app" ? "is-active" : ""} aria-pressed={source === "app"} onClick={() => setSource("app")}>This app: imported transactions</button>
-        <button type="button" className={source === "scanner" ? "is-active" : ""} aria-pressed={source === "scanner"} onClick={() => setSource("scanner")}><Database size={13} />Gmail-BanksAccounts-Scanner</button>
+        <button type="button" disabled={store.lockSource && source !== "app"} className={source === "app" ? "is-active" : ""} aria-pressed={source === "app"} onClick={() => setSource("app")}>This app: imported transactions</button>
+        <button type="button" disabled={store.lockSource && source !== "scanner"} className={source === "scanner" ? "is-active" : ""} aria-pressed={source === "scanner"} onClick={() => setSource("scanner")}><Database size={13} />Gmail-BanksAccounts-Scanner</button>
       </div>
       {source === "app" ? <p className="bank-an-hint">Uses the transactions imported from Gmail on each bank account. Credits are money in; spending is debits.</p> : <>
         <p className="bank-an-hint">Read-only monthly totals from the saved <strong>Gmail-BanksAccounts-Scanner</strong> database profile (INR only; card bill payments are left out so card spend is not counted twice). Amount and search filters need individual transactions, so they are off here.</p>
@@ -383,6 +416,22 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
           </form>}
         {scannerError && <div className="alert alert-error" role="alert">{scannerError}</div>}
       </>}
+      <div className="bank-an-saved" role="group" aria-label="Saved configurations">
+        <label className="bank-an-lock"><input type="checkbox" checked={store.lockSource} onChange={(event) => commit({ ...store, lockSource: event.target.checked, defaultConfig: event.target.checked ? { ...(store.defaultConfig ?? currentConfig()), source } : store.defaultConfig }, event.target.checked ? `Data source locked to ${source === "scanner" ? "Gmail-BanksAccounts-Scanner" : "this app"}.` : "Data source unlocked.")} /><Lock size={12} /> Lock data source</label>
+        <Button type="button" size="sm" variant="outline" onClick={() => commit({ ...store, defaultConfig: currentConfig() }, "Saved as your default view; it opens automatically.")}><Save size={13} /> Set as default</Button>
+        <select className="bank-an-select" aria-label="Saved views" value="" onChange={(event) => { const found = store.saved.find((entry) => entry.id === event.target.value); if (found) { applyConfig(store.lockSource ? { ...found.config, source } : found.config); setViewMessage(`Applied “${found.name}”.`); } }}>
+          <option value="">{store.saved.length ? "Apply a saved view…" : "No saved views yet"}</option>
+          {store.saved.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+        </select>
+        <input className="bank-an-name" placeholder="Name this view" maxLength={60} aria-label="Saved view name" value={viewName} onChange={(event) => setViewName(event.target.value)} />
+        <Button type="button" size="sm" variant="outline" disabled={!viewName.trim()} onClick={() => { const name = viewName.trim(); const others = store.saved.filter((entry) => entry.name.toLowerCase() !== name.toLowerCase()); commit({ ...store, saved: [...others, { id: `${Date.now()}`, name, config: currentConfig() }] }, `Saved “${name}”.`); setViewName(""); }}><Save size={13} /> Save view</Button>
+        {store.saved.length > 0 && <select className="bank-an-select" aria-label="Delete a saved view" value="" onChange={(event) => { const found = store.saved.find((entry) => entry.id === event.target.value); if (found) commit({ ...store, saved: store.saved.filter((entry) => entry.id !== found.id) }, `Deleted “${found.name}”.`); }}>
+          <option value="">Delete a view…</option>
+          {store.saved.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+        </select>}
+        {store.defaultConfig && <Button type="button" size="sm" variant="ghost" onClick={() => commit({ ...store, defaultConfig: undefined, lockSource: false }, "Default view cleared; Scanner is the starting source.")}><Trash2 size={13} /> Clear default</Button>}
+        {viewMessage && <span className="bank-an-hint" role="status">{viewMessage}</span>}
+      </div>
       <div className="bank-an-fgrid">
         <Field label="From"><DateInput className="filter-date" aria-label="Analytics from date" value={from} onValueChange={setFrom} max={to || undefined} /></Field>
         <Field label="To"><DateInput className="filter-date" aria-label="Analytics to date" value={to} onValueChange={setTo} min={from || undefined} /></Field>
