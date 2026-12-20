@@ -5300,3 +5300,24 @@ button.fleet-bar-row:disabled{cursor:default}
   .stock-group-heading.stock-group-heading-grid .stock-group-cell:empty{display:none}
   .stock-group-heading.stock-group-heading-grid .stock-group-cell::before{content:attr(data-label) ": ";font-weight:600;font-size:9px;text-transform:uppercase;letter-spacing:.3px;color:#92998f}
 }
+
+/* Bank accounts screen */
+.bank-accounts-table-card .data-table{min-width:760px}
+.bank-accounts-table th.bank-col-balance,.bank-accounts-table td.bank-col-balance{text-align:right}
+.bank-accounts-table td{vertical-align:middle}
+.bank-accounts-table tbody tr:hover td{background:color-mix(in srgb,var(--accent,#4b7953) 6%,transparent)}
+.bank-account-number{display:flex;align-items:center;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bank-balance{display:grid;gap:3px;justify-items:end}
+.bank-balance strong{font:700 13px Manrope,sans-serif;color:#2f6b3c;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bank-balance span{font-size:10px;color:#8a9288;white-space:nowrap}
+.bank-balance.is-owed strong{color:#b3483d}
+.bank-balance-empty{color:#98a096;font-size:11px;white-space:nowrap}
+.bank-group-totals{margin-left:auto;font:500 11px "DM Sans",sans-serif;color:#7a857b}
+.bank-group-totals em{font-style:normal;color:#b3483d}
+.bank-net-card strong.positive{color:#40834e}.bank-net-card strong.negative,.asset-total-card strong.negative{color:#b3483d}
+.shopping-record-group-title{width:100%}
+.app-shell.dark .bank-balance strong{color:#a8d1ad}.app-shell.dark .bank-balance.is-owed strong{color:#f0aaa0}
+.app-shell.dark .bank-balance span,.app-shell.dark .bank-balance-empty,.app-shell.dark .bank-group-totals{color:#a7b0a7}
+.app-shell.dark .bank-group-totals em,.app-shell.dark .bank-net-card strong.negative,.app-shell.dark .asset-total-card strong.negative{color:#f0aaa0}
+.app-shell.dark .bank-net-card strong.positive{color:#a8d1ad}
+@media(max-width:760px){.bank-balance{justify-items:start}.bank-accounts-table th.bank-col-balance,.bank-accounts-table td.bank-col-balance{text-align:left}.bank-group-totals{flex:1 0 100%;margin-left:0}}

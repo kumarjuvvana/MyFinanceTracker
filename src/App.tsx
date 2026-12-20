@@ -19260,6 +19260,9 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
   const [accountTypeFilter, setAccountTypeFilter] = useState<string[]>(() => parseMultiFilter(savedView.accountTypeFilter, "All account types"));
   const [balanceFilter, setBalanceFilter] = useState(() => savedView.balanceFilter ?? "All balances");
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "bank", ["bank", "accountType", "none"]));
+  const [sortBy, setSortBy] = useState(() => savedScreenSetting(savedView, "sortBy", "bank", ["bank", "balance-high", "balance-low", "updated", "holder"]));
+  const [pageSize, setPageSize] = useState(() => savedPageSize(savedView, 25));
+  const [page, setPage] = useState(0);
   const [visibleAccountNumbers, setVisibleAccountNumbers] = useState<Set<string>>(new Set());
   const [editor, setEditor] = useState<BankAccount | null | undefined>(undefined);
   const [section, setSection] = useState<"accounts" | "analytics">("accounts");
@@ -19294,15 +19297,37 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
     account.bankName, account.accountHolder, account.accountType, account.accountNumber,
     account.routingCode, account.branch, account.website, account.customerService, account.notes,
   ].some((value) => value.toLocaleLowerCase().includes(query)));
+  const balanceOf = (account: BankAccount) => account.currentOutstanding ?? account.currentBalance;
+  const sortedAccounts = [...filteredAccounts].sort((left, right) => {
+    if (sortBy === "balance-high" || sortBy === "balance-low") {
+      const a = balanceOf(left);
+      const b = balanceOf(right);
+      if (a == null && b == null) return left.bankName.localeCompare(right.bankName);
+      if (a == null) return 1;
+      if (b == null) return -1;
+      return (sortBy === "balance-high" ? b - a : a - b) || left.bankName.localeCompare(right.bankName);
+    }
+    if (sortBy === "updated") return (right.balanceAsOfDate ?? "").localeCompare(left.balanceAsOfDate ?? "") || left.bankName.localeCompare(right.bankName);
+    if (sortBy === "holder") return left.accountHolder.localeCompare(right.accountHolder) || left.bankName.localeCompare(right.bankName);
+    return left.bankName.localeCompare(right.bankName) || left.accountType.localeCompare(right.accountType);
+  });
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(sortedAccounts.length / pageSize) - 1));
+  const pagedAccounts = pageRecords(sortedAccounts, currentPage, pageSize);
+  const groupKeyOf = (account: BankAccount) => groupBy === "bank" ? account.bankName : account.accountType;
   const groupedAccounts = groupBy === "none"
-    ? [{ key: "all", title: "", accounts: filteredAccounts }]
-    : [...new Set(filteredAccounts.map((account) => groupBy === "bank" ? account.bankName : account.accountType))]
-      .sort((a, b) => a.localeCompare(b))
-      .map((title) => ({
-        key: title,
-        title,
-        accounts: filteredAccounts.filter((account) => (groupBy === "bank" ? account.bankName : account.accountType) === title),
-      }));
+    ? [{ key: "all", title: "", accounts: pagedAccounts, assets: 0, owed: 0 }]
+    : [...new Set(pagedAccounts.map(groupKeyOf))]
+      .sort((a, b) => sortBy === "bank" || sortBy === "holder" ? a.localeCompare(b) : 0)
+      .map((title) => {
+        const everyone = filteredAccounts.filter((account) => groupKeyOf(account) === title);
+        return {
+          key: title,
+          title,
+          accounts: pagedAccounts.filter((account) => groupKeyOf(account) === title),
+          assets: everyone.reduce((total, account) => total + (account.currentOutstanding == null ? account.currentBalance ?? 0 : 0), 0),
+          owed: everyone.reduce((total, account) => total + (account.currentOutstanding ?? 0), 0),
+        };
+      });
   const isCreditCard = (account: BankAccount) =>
     account.currentOutstanding != null || /\bcredit[\s_-]*cards?\b/i.test(account.accountType);
   const isSavings = (account: BankAccount) => !isCreditCard(account) && /\bsavings?\b/i.test(account.accountType);
@@ -19317,6 +19342,18 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
   const otherBalanceTotal = otherBalanceAccounts.reduce((total, account) => total + (account.currentBalance ?? 0), 0);
   const formatInr = (amount: number) =>
     new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(amount);
+  const reportedAssets = savingsTotal + otherBalanceTotal;
+  const netPosition = reportedAssets - creditCardTotal;
+  const renderBalance = (account: BankAccount) => account.currentOutstanding != null
+    ? <div className="bank-balance is-owed"><strong>{formatInr(account.currentOutstanding)}</strong><span>Outstanding{account.balanceAsOfDate ? ` · ${dateLabel(account.balanceAsOfDate)}` : ""}</span></div>
+    : account.currentBalance == null
+      ? <span className="bank-balance-empty">Not recorded</span>
+      : <div className="bank-balance"><strong>{formatInr(account.currentBalance)}</strong><span>{account.balanceAsOfDate ? `As of ${dateLabel(account.balanceAsOfDate)}` : "Available"}</span></div>;
+  const toggleAccountNumber = (accountId: string) => setVisibleAccountNumbers((visible) => {
+    const next = new Set(visible);
+    if (next.has(accountId)) next.delete(accountId); else next.add(accountId);
+    return next;
+  });
 
   async function syncBalances() {
     setSyncing(true);
@@ -19350,8 +19387,8 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
       </Button>
       <Badge tone={lastSync ? "green" : "neutral"}>
         {lastSync
-          ? <>Last Synced <time dateTime={lastSync.syncedAt}>{new Date(lastSync.syncedAt).toLocaleString()}</time> · {lastSync.updatedCount} updated</>
-          : "Last Synced: never"}
+          ? <span>Last synced: <time dateTime={lastSync.syncedAt}>{new Date(lastSync.syncedAt).toLocaleString()}</time> · {lastSync.updatedCount} updated</span>
+          : "Last synced: never"}
       </Badge>
     </div>
     <nav className="student-profile-tabs" aria-label="Finance account sections">
@@ -19365,13 +19402,18 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
     {error && <div className="alert alert-error" role="alert">{error}</div>}
     {syncReport && <div className="alert" role="status">{syncReport}</div>}
     <div className="asset-total-list">
+      <Card className="asset-total-card bank-net-card">
+        <div><span>Net position · INR</span><strong className={netPosition < 0 ? "negative" : "positive"}>{formatInr(netPosition)}</strong></div>
+        <div><span>Reported balances</span><strong>{formatInr(reportedAssets)}</strong></div>
+        <div><span>Card outstanding</span><strong className={creditCardTotal > 0 ? "negative" : undefined}>{formatInr(creditCardTotal)}</strong></div>
+      </Card>
       <Card className="asset-total-card">
         <div><span>Savings total · INR</span><strong>{formatInr(savingsTotal)}</strong></div>
         <div><span>Savings accounts</span><strong>{savingsAccounts.length}</strong></div>
         <div><span>Balance snapshots</span><strong>{savingsSnapshots.length} of {savingsAccounts.length}</strong></div>
       </Card>
       <Card className="asset-total-card">
-        <div><span>Credit-card outstanding · INR</span><strong>{formatInr(creditCardTotal)}</strong></div>
+        <div><span>Credit-card outstanding · INR</span><strong className={creditCardTotal > 0 ? "negative" : undefined}>{formatInr(creditCardTotal)}</strong></div>
         <div><span>Credit cards</span><strong>{creditCardAccounts.length}</strong></div>
         <div><span>Outstanding snapshots</span><strong>{creditCardSnapshots.length} of {creditCardAccounts.length}</strong></div>
       </Card>
@@ -19382,28 +19424,29 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
       </Card>}
     </div>
     <div className="toolbar filter-toolbar shopping-filter-toolbar">
-      <div className="search-wrap"><Search size={15} /><Input aria-label="Search bank accounts" placeholder="Search bank, account holder, branch, code..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+      <div className="search-wrap"><Search size={15} /><Input aria-label="Search bank accounts" placeholder="Search bank, account holder, branch, code..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></div>
       <div className="shopping-quick-filters">
-        <Field label="Bank"><MultiSelect ariaLabel="Filter bank accounts by bank" allLabel="All banks" options={banks} value={bankFilter} onChange={setBankFilter} /></Field>
-        <Field label="Account type"><MultiSelect ariaLabel="Filter bank accounts by type" allLabel="All account types" options={accountTypes} value={accountTypeFilter} onChange={setAccountTypeFilter} /></Field>
-        <Field label="Group by"><Select aria-label="Group bank accounts" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="bank">Bank</option><option value="accountType">Account type</option><option value="none">No grouping</option></Select></Field>
+        <Field label="Bank"><MultiSelect ariaLabel="Filter bank accounts by bank" allLabel="All banks" options={banks} value={bankFilter} onChange={(next) => { setBankFilter(next); setPage(0); }} /></Field>
+        <Field label="Account type"><MultiSelect ariaLabel="Filter bank accounts by type" allLabel="All account types" options={accountTypes} value={accountTypeFilter} onChange={(next) => { setAccountTypeFilter(next); setPage(0); }} /></Field>
+        <Field label="Sort by"><Select aria-label="Sort bank accounts" value={sortBy} onChange={(event) => { setSortBy(event.target.value); setPage(0); }}><option value="bank">Bank A–Z</option><option value="balance-high">Balance: high to low</option><option value="balance-low">Balance: low to high</option><option value="updated">Recently updated</option><option value="holder">Account holder</option></Select></Field>
+        <Field label="Group by"><Select aria-label="Group bank accounts" value={groupBy} onChange={(event) => { setGroupBy(event.target.value); setPage(0); }}><option value="bank">Bank</option><option value="accountType">Account type</option><option value="none">No grouping</option></Select></Field>
       </div>
       <FilterDrawer label="Apply filters" activeCount={balanceFilter === "All balances" ? 0 : 1}>
-        <Field label="Balance"><Select aria-label="Filter accounts by balance status" value={balanceFilter} onChange={(event) => setBalanceFilter(event.target.value)}><option>All balances</option><option>Balance recorded</option><option>No balance recorded</option></Select></Field>
+        <Field label="Balance"><Select aria-label="Filter accounts by balance status" value={balanceFilter} onChange={(event) => { setBalanceFilter(event.target.value); setPage(0); }}><option>All balances</option><option>Balance recorded</option><option>No balance recorded</option></Select></Field>
       </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label="Bank accounts" screen="bank-accounts" settings={{ search, bankFilter: bankFilter.length ? bankFilter.join("||") : "All banks", accountTypeFilter: accountTypeFilter.length ? accountTypeFilter.join("||") : "All account types", balanceFilter, groupBy }} />
+      <RecordViewToggle value={view} onChange={setView} label="Bank accounts" screen="bank-accounts" settings={{ search, bankFilter: bankFilter.length ? bankFilter.join("||") : "All banks", accountTypeFilter: accountTypeFilter.length ? accountTypeFilter.join("||") : "All account types", balanceFilter, groupBy, sortBy, pageSize: String(pageSize) }} />
       <Badge>{filteredAccounts.length} {filteredAccounts.length === 1 ? "bank account" : "bank accounts"}</Badge>
     </div>
     {filteredAccounts.length ? <div className="bank-account-groups">{groupedAccounts.map((group) => <section className="bank-account-group" key={group.key}>
-      {group.title && <h2 className="shopping-record-group-title">{group.title}<span>{group.accounts.length}</span></h2>}
-      {view === "table" ? <Card className="table-card"><table className="data-table mobile-card-table">
-        <thead><tr><th>Bank</th><th>Holder</th><th>Type</th><th>Account number</th><th>Balance</th><th>Branch</th><th><span className="sr-only">Actions</span></th></tr></thead>
+      {group.title && <h2 className="shopping-record-group-title">{group.title}<span>{group.accounts.length}</span>{(group.assets > 0 || group.owed > 0) && <small className="bank-group-totals">{group.assets > 0 && <>Balance {formatInr(group.assets)}</>}{group.assets > 0 && group.owed > 0 && " · "}{group.owed > 0 && <em>Outstanding {formatInr(group.owed)}</em>}</small>}</h2>}
+      {view === "table" ? <Card className="table-card bank-accounts-table-card"><table className="data-table mobile-card-table bank-accounts-table">
+        <thead><tr><th>Bank</th><th>Holder</th><th>Account number</th><th className="bank-col-balance">Balance</th><th>Branch</th><th><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>{group.accounts.map((account) => <tr key={account.id}>
-          <td data-label="Bank"><strong>{account.bankName}</strong></td><td data-label="Holder">{account.accountHolder}</td><td data-label="Type">{account.accountType}</td>
-          <td data-label="Account number"><span>{visibleAccountNumbers.has(account.id) ? account.accountNumber : `•••• •••• ${account.accountNumber.slice(-4)}`}</span><button type="button" className="icon-button" aria-label={visibleAccountNumbers.has(account.id) ? `Hide ${account.bankName} account number` : `Show ${account.bankName} account number`} onClick={() => setVisibleAccountNumbers((visible) => { const next = new Set(visible); if (next.has(account.id)) next.delete(account.id); else next.add(account.id); return next; })}>{visibleAccountNumbers.has(account.id) ? <EyeOff size={14} /> : <Eye size={14} />}</button></td>
-          <td data-label="Balance">{account.currentOutstanding != null
-            ? `Outstanding ${new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(account.currentOutstanding)}${account.balanceAsOfDate ? ` · ${dateLabel(account.balanceAsOfDate)}` : ""}`
-            : account.currentBalance == null ? "—" : `${new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(account.currentBalance)}${account.balanceAsOfDate ? ` · ${dateLabel(account.balanceAsOfDate)}` : ""}`}</td><td data-label="Branch">{account.branch || "—"}</td>
+          <td data-label="Bank"><div className="table-primary">{account.bankName}</div><div className="table-secondary">{account.accountType}</div></td>
+          <td data-label="Holder">{account.accountHolder}</td>
+          <td data-label="Account number"><div className="bank-account-number"><span>{visibleAccountNumbers.has(account.id) ? account.accountNumber : `•••• ${account.accountNumber.slice(-4)}`}</span><button type="button" className="icon-button" aria-label={visibleAccountNumbers.has(account.id) ? `Hide ${account.bankName} account number` : `Show ${account.bankName} account number`} onClick={() => toggleAccountNumber(account.id)}>{visibleAccountNumbers.has(account.id) ? <EyeOff size={14} /> : <Eye size={14} />}</button></div></td>
+          <td data-label="Balance" className="bank-col-balance">{renderBalance(account)}</td>
+          <td data-label="Branch">{account.branch || "—"}</td>
           <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit ${account.bankName} bank account`} onClick={() => setEditor(account)}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy ${account.bankName} bank account`} onClick={() => { if (window.confirm(`Create a copy of the ${account.bankName} bank account?`)) void onSave({ ...account, id: createId(), bankName: copyLabel(account.bankName, 120) }).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not copy the bank account.")); }}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${account.bankName} bank account`} onClick={() => { if (window.confirm(`Move the ${account.bankName} bank account to the Archive?`)) void onArchive(account).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not archive the bank account.")); }}><Trash2 size={14} /></button></div></td>
         </tr>)}</tbody>
       </table></Card> : <div className={`credential-list${view === "grid" ? " record-grid-layout" : ""}`}>{group.accounts.map((account) => <details className="credential-card compact-details" key={account.id}>
@@ -19447,7 +19490,7 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
       {account.notes && <p className="personal-record-notes"><LinkifiedText>{account.notes}</LinkifiedText></p>}
       </div>
     </details>)}</div>}
-    </section>)}</div> : <Card><EmptyState icon={<Landmark size={18} />} title={accounts.length ? "No matching bank accounts" : "No bank accounts saved"} description={accounts.length ? "Try adjusting the bank, account type, balance, or search filters." : "Add a bank account for quick reference."} /></Card>}
+    </section>)}{sortedAccounts.length > 0 && <PaginationControls page={currentPage} pageSize={pageSize} total={sortedAccounts.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} />}</div> : <Card><EmptyState icon={<Landmark size={18} />} title={accounts.length ? "No matching bank accounts" : "No bank accounts saved"} description={accounts.length ? "Try adjusting the bank, account type, balance, or search filters." : "Add a bank account for quick reference."} /></Card>}
     </>}
     {editor !== undefined && <DirectBankAccountModal key={editor?.id ?? "new-direct-bank-account"} initial={editor} onClose={() => setEditor(undefined)} onSave={onSave} />}
   </>;
