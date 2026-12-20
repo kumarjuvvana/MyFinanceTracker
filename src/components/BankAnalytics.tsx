@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BarChart3, Database, Lock, LoaderCircle, RotateCcw, Save, Trash2 } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, Field, Input } from "./ui";
 import { reportDateKey } from "../lib/reportAnalytics";
@@ -291,6 +291,8 @@ interface AnalyticsConfig {
 interface AnalyticsStore { defaultConfig?: AnalyticsConfig; lockSource: boolean; saved: { id: string; name: string; config: AnalyticsConfig }[] }
 
 const STORE_KEY = "mft.bankAnalytics.v1";
+const PASS_KEY = "mft.bankAnalytics.pass";
+const readPass = () => { try { return window.localStorage.getItem(PASS_KEY) ?? ""; } catch { return ""; } };
 /** Scanner data stays loaded while the app is open, so switching screens does not ask for the passphrase again. */
 let scannerSessionCache: BankScannerAnalytics | null = null;
 
@@ -353,11 +355,14 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
   }, [scanner]);
   const monthlyOnly = source === "scanner";
   const rows = monthlyOnly ? scannerRows : appRows;
-  async function loadScanner() {
+  const [rememberPass, setRememberPass] = useState(() => readPass().length >= 16);
+  const autoTried = useRef(false);
+  async function loadScanner(secret = passphrase) {
     setScannerBusy(true);
     setScannerError("");
     try {
-      setScanner(await loadSavedProfileBankAnalytics(passphrase));
+      setScanner(await loadSavedProfileBankAnalytics(secret));
+      try { if (rememberPass) window.localStorage.setItem(PASS_KEY, secret); else window.localStorage.removeItem(PASS_KEY); } catch { /* ignore */ }
       setPassphrase("");
     } catch (caught) {
       setScannerError(caught instanceof Error ? caught.message : "Could not load the Gmail-BanksAccounts-Scanner data.");
@@ -365,6 +370,14 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
       setScannerBusy(false);
     }
   }
+  useEffect(() => {
+    if (autoTried.current || source !== "scanner" || scanner) return;
+    const saved = readPass();
+    if (saved.length < 16) return;
+    autoTried.current = true;
+    void loadScanner(saved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, scanner]);
   const bankOptions = useMemo(() => {
     const byId = new Map<string, string>();
     rows.forEach((row) => byId.set(row.accountId, row.bank));
@@ -409,9 +422,10 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
       </div>
       {source === "app" ? <p className="bank-an-hint">Uses the transactions imported from Gmail on each bank account. Credits are money in; spending is debits.</p> : <>
         <p className="bank-an-hint">Read-only monthly totals from the saved <strong>Gmail-BanksAccounts-Scanner</strong> database profile (INR only; card bill payments are left out so card spend is not counted twice). Amount and search filters need individual transactions, so they are off here.</p>
-        {scanner ? <div className="bank-an-source-ok"><Badge tone="green">Connected</Badge><span>{scanner.profileName} · {scanner.cube.reduce((sum, entry) => sum + entry.count, 0).toLocaleString("en-IN")} transactions · loaded {new Date(scanner.loadedAt).toLocaleString()}</span><Button type="button" size="sm" variant="outline" onClick={() => setScanner(null)}>Reload</Button></div> :
+        {scanner ? <div className="bank-an-source-ok"><Badge tone="green">Connected</Badge><span>{scanner.profileName} · {scanner.cube.reduce((sum, entry) => sum + entry.count, 0).toLocaleString("en-IN")} transactions · loaded {new Date(scanner.loadedAt).toLocaleString()}</span><Button type="button" size="sm" variant="outline" onClick={() => setScanner(null)}>Reload</Button>{rememberPass && <Button type="button" size="sm" variant="ghost" onClick={() => { setRememberPass(false); try { window.localStorage.removeItem(PASS_KEY); } catch { /* ignore */ } }}>Forget saved passphrase</Button>}</div> :
           <form className="bank-an-unlock" onSubmit={(event) => { event.preventDefault(); void loadScanner(); }}>
             <Field label="Database vault passphrase"><Input type="password" autoComplete="current-password" minLength={16} maxLength={256} required placeholder="Same passphrase as Database connections" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
+            <label className="bank-an-lock"><input type="checkbox" checked={rememberPass} onChange={(event) => { setRememberPass(event.target.checked); if (!event.target.checked) { try { window.localStorage.removeItem(PASS_KEY); } catch { /* ignore */ } } }} /> Remember on this device (loads automatically)</label>
             <Button type="submit" disabled={scannerBusy || passphrase.length < 16}>{scannerBusy ? <LoaderCircle size={14} className="spin" /> : <Database size={14} />}{scannerBusy ? "Loading…" : "Load from Scanner"}</Button>
           </form>}
         {scannerError && <div className="alert alert-error" role="alert">{scannerError}</div>}
