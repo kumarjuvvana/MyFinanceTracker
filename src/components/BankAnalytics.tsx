@@ -26,6 +26,8 @@ function isoDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+const prettyKind = (text: string) => text.replace(/[_-]+/g, " ").trim().replace(/^./, (c) => c.toUpperCase());
+
 function uniqueLabels(entries: { id: string; label: string }[]): Map<string, string> {
   const counts = new Map<string, number>();
   entries.forEach((entry) => counts.set(entry.label, (counts.get(entry.label) ?? 0) + 1));
@@ -337,7 +339,7 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
   const [scannerError, setScannerError] = useState("");
 
   const appRows = useMemo<AnalyticsRow[]>(() => {
-    const labels = uniqueLabels(accounts.map((account) => ({ id: account.id, label: [account.bankName, account.accountType].filter(Boolean).join(" · ") })));
+    const labels = uniqueLabels(accounts.map((account) => ({ id: account.id, label: [account.bankName, prettyKind(account.accountType ?? "")].filter(Boolean).join(" · ") })));
     return accounts.flatMap((account) => (account.importedTransactions ?? []).flatMap((transaction) => {
       const date = reportDateKey(transaction.transactionDate);
       if (!date || !Number.isFinite(transaction.amount)) return [];
@@ -346,7 +348,7 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
   }, [accounts]);
   /** Scanner data arrives as monthly totals: INR only; card bill payments are left out so card spend is not counted twice. */
   const scannerRows = useMemo<AnalyticsRow[]>(() => {
-    const labels = uniqueLabels((scanner?.accounts ?? []).map((account) => ({ id: account.id, label: [account.bank, account.kind].filter(Boolean).join(" · ") })));
+    const labels = uniqueLabels((scanner?.accounts ?? []).map((account) => ({ id: account.id, label: [account.bank, prettyKind(account.kind ?? "")].filter(Boolean).join(" · ") })));
     return (scanner?.cube ?? []).flatMap((entry) => {
       const amount = Number(entry.total);
       if (entry.currency !== "INR" || entry.kind === "card_payment" || !Number.isFinite(amount) || !/^\d{4}-\d{2}$/.test(entry.month)) return [];
@@ -380,7 +382,7 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
   }, [source, scanner]);
   const bankOptions = useMemo(() => {
     const byId = new Map<string, string>();
-    rows.forEach((row) => byId.set(row.accountId, row.bank));
+    rows.forEach((row) => byId.set(row.accountId, row.account));
     return [...byId.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
   }, [rows]);
 
