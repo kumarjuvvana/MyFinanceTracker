@@ -12826,15 +12826,15 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
       .sort((a, b) => b.localeCompare(a))
       .map((date) => ({ date, logs: entries.filter((log) => log.date === date) }));
     return <div className={`exercise-day-list${view === "grid" ? " record-grid-layout" : view === "list" ? " record-list-layout" : ""}`}>{dateGroups.map(({ date, logs: dayLogs }) => <Card className="exercise-day-card" key={date}>
-      <div className="exercise-day-head"><div><h2>{dateLabel(date)}</h2><p>{dayLogs.length} {dayLogs.length === 1 ? "activity" : "activities"} recorded</p></div><div className="table-actions"><Button size="sm" variant="outline" onClick={() => copyDay(date)}><Copy size={13} />Copy day</Button><Button size="sm" variant="outline" onClick={() => editDay(date)}><Pencil size={13} />Edit day</Button></div></div>
+      <div className="exercise-day-head"><div><h2>{dateLabel(date)}</h2><p>{dayLogs.length} {dayLogs.length === 1 ? "activity" : "activities"} recorded{dayLogs.some((log) => log.durationMinutes) ? ` · ${dayLogs.reduce((total, log) => total + (log.durationMinutes ?? 0), 0)} min total` : ""}</p></div><div className="table-actions"><Button size="sm" variant="outline" onClick={() => copyDay(date)}><Copy size={13} />Copy day</Button><Button size="sm" variant="outline" onClick={() => editDay(date)}><Pencil size={13} />Edit day</Button></div></div>
       <div className="table-card"><table className="data-table mobile-card-table">
         <thead><tr><th>Session</th><th>Activity</th><th>Duration / count</th><th>Intensity</th><th>Completion & wellbeing</th><th>Notes / discomfort</th><th>Actions</th></tr></thead>
         <tbody>{dayLogs.map((log) => <tr key={log.id}>
           <td data-label="Session">{log.daypart ?? "Morning"}{log.time ? ` · ${log.time}` : ""}</td>
           <td data-label="Activity"><span className="table-primary">{log.activity}</span></td>
           <td data-label="Duration / count">{[log.durationMinutes !== null ? `${log.durationMinutes} min` : "", log.count != null ? `${log.count} reps / count` : ""].filter(Boolean).join(" · ")}</td>
-          <td data-label="Intensity">{log.intensity}</td>
-          <td data-label="Completion & wellbeing">{log.status === "partial" ? "Partial" : "Completed"}{log.energyLevel ? ` · Energy ${log.energyLevel}/5` : ""}{log.bodyCondition ? ` · ${log.bodyCondition}` : ""}</td>
+          <td data-label="Intensity"><Badge>{log.intensity}</Badge></td>
+          <td data-label="Completion & wellbeing"><Badge tone={log.status === "partial" ? "amber" : "green"}>{log.status === "partial" ? "Partial" : "Completed"}</Badge>{(log.energyLevel || log.bodyCondition) && <div className="table-secondary">{[log.energyLevel ? `Energy ${log.energyLevel}/5` : "", log.bodyCondition ?? ""].filter(Boolean).join(" · ")}</div>}</td>
           <td data-label="Notes / discomfort"><LinkifiedText>{[log.notes, log.discomfortNotes].filter(Boolean).join(" · ") || "—"}</LinkifiedText></td>
           <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Archive ${log.activity} exercise on ${log.date}`} onClick={() => archiveLog(log)}><Archive size={14} /></button></div></td>
         </tr>)}</tbody>
@@ -12883,13 +12883,13 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
       <div className="exercise-target-progress-grid">
         {targetProgress.map((item) => {
           const percent = Math.min(100, Math.round(item.value / item.target * 100));
-          return <div className="exercise-target-progress" key={item.label}>
-            <div><span>{item.label}</span><strong>{item.value} / {item.target} {item.unit}</strong></div>
+          return <div className={`exercise-target-progress${percent >= 100 ? " is-complete" : ""}`} key={item.label}>
+            <div><span>{item.label}</span><strong>{item.value} / {item.target} {item.unit} · {percent}%</strong></div>
             <div className="exercise-target-track" role="progressbar" aria-label={`${item.label} target`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: `${percent}%` }} /></div>
           </div>;
         })}
-        <div className="exercise-target-progress">
-          <div><span>Weekly active days</span><strong>{exerciseAnalytics.thisWeek.activeDays} / {targetsDraft.weeklyActiveDays} days</strong></div>
+        <div className={`exercise-target-progress${weeklyGoalPercent >= 100 ? " is-complete" : ""}`}>
+          <div><span>Weekly active days</span><strong>{exerciseAnalytics.thisWeek.activeDays} / {targetsDraft.weeklyActiveDays} days · {weeklyGoalPercent}%</strong></div>
           <div className="exercise-target-track" role="progressbar" aria-label="Weekly active days target" aria-valuemin={0} aria-valuemax={100} aria-valuenow={weeklyGoalPercent}><span style={{ width: `${weeklyGoalPercent}%` }} /></div>
         </div>
       </div>
@@ -12905,13 +12905,13 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
     {exerciseEntryForm}
     </>}
     {activeTab === "activities" && <>
-    <Card className="mindful-habits-card">
+    <Card className="mindful-habits-card exercise-activities-card">
       <div className="card-head"><div><h2 className="section-title">Exercise activities</h2><p className="section-description">Add or rename activity options. Changes sync to Supabase.</p></div><Dumbbell size={17} /></div>
       <form className="inline-form" onSubmit={addActivity}><Field label="New activity"><Input required maxLength={120} placeholder="e.g. Pull-ups" value={newActivity} onChange={(event) => setNewActivity(event.target.value)} /></Field><Button type="submit"><Plus size={14} />Add activity</Button></form>
       <div className="mindful-habit-list">{activities.map((activity) => <div className="mindful-habit-row" key={activity}>
         {editingActivity === activity
           ? <form className="inline-form" onSubmit={(event) => { event.preventDefault(); renameActivity(activity); }}><Input aria-label={`Rename ${activity}`} required maxLength={120} value={activityDraft} onChange={(event) => setActivityDraft(event.target.value)} /><Button size="sm" type="submit">Save</Button><Button size="sm" type="button" variant="outline" onClick={() => setEditingActivity(null)}>Cancel</Button></form>
-          : <><strong>{activity}</strong><div className="table-actions"><button className="icon-button" aria-label={`Rename ${activity}`} onClick={() => { setEditingActivity(activity); setActivityDraft(activity); setActivityError(""); }}><Pencil size={14} /></button><button className="icon-button" aria-label={`Remove ${activity}`} onClick={() => removeActivity(activity)}><Trash2 size={14} /></button></div></>}
+          : <><span className="exercise-activity-name"><strong>{activity}</strong><small>{(() => { const sessions = logs.filter((log) => log.activity === activity).length; return `${sessions} ${sessions === 1 ? "session" : "sessions"} logged`; })()}</small></span><div className="table-actions"><button className="icon-button" aria-label={`Rename ${activity}`} onClick={() => { setEditingActivity(activity); setActivityDraft(activity); setActivityError(""); }}><Pencil size={14} /></button><button className="icon-button" aria-label={`Remove ${activity}`} onClick={() => removeActivity(activity)}><Trash2 size={14} /></button></div></>}
       </div>)}</div>
       {activityError && <div className="alert alert-error" style={{ marginTop: 12 }} role="alert">{activityError}</div>}
     </Card>
