@@ -83,14 +83,14 @@ function priceDashboardQuery(request: ApiRequest, host: string): PriceDashboardQ
   const url = new URL(request.url ?? "/api/asset-prices", `https://${host || "localhost"}`);
   return {
     historyPage: pageNumber(url.searchParams.get("historyPage"), 0),
-    historyPageSize: pageSize(url.searchParams.get("historyPageSize"), [25, 50, 100], 25),
+    historyPageSize: pageSize(url.searchParams.get("historyPageSize"), [15, 25, 50, 100], 15),
     historySearch: searchValue(url.searchParams.get("historySearch")),
     historyAssetType: filterValue(url.searchParams.get("historyAssetType"), ["Stocks", "Mutual fund", "NPS"]),
     historyProvider: filterValue(url.searchParams.get("historyProvider"), ["Yahoo Finance", "Twelve Data", "AMFI", "NPS Trust"]),
     historyFrom: dateValue(url.searchParams.get("historyFrom")),
     historyTo: dateValue(url.searchParams.get("historyTo")),
     runPage: pageNumber(url.searchParams.get("runPage"), 0),
-    runPageSize: pageSize(url.searchParams.get("runPageSize"), [10, 25, 50], 10),
+    runPageSize: pageSize(url.searchParams.get("runPageSize"), [15, 25, 50], 15),
     runSearch: searchValue(url.searchParams.get("runSearch")),
     runAssetType: filterValue(url.searchParams.get("runAssetType"), ["Stocks", "Mutual fund", "NPS"]),
     runStatus: filterValue(url.searchParams.get("runStatus"), ["running", "succeeded", "partial", "failed"]),

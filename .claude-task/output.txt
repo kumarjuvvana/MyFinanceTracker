@@ -1,221 +1,14 @@
------ App.tsx 7259-7335
-7259:       </section>
-7260:       <section className="asset-price-history-section">
-7261:         <h2 className="section-title"><Clock3 size={16} /> Job history</h2>
-7262:         <div className="asset-price-filter-toolbar asset-price-run-filter-toolbar">
-7263:           <div className="search-wrap"><Search size={15} /><Input aria-label="Search price job history" placeholder="Search asset type, run type, or status..." value={runSearch} onChange={(event) => { setRunSearch(event.target.value); setRunPage(0); }} /></div>
-7264:           <Field label="Asset type"><Select aria-label="Filter job history by asset type" value={runAssetType} onChange={(event) => { setRunAssetType(event.target.value); setRunPage(0); }}><option value="">All types</option><option>Stocks</option><option>Mutual fund</option><option>NPS</option></Select></Field>
-7265:           <Field label="Run type"><Select aria-label="Filter job history by run type" value={runKind} onChange={(event) => { setRunKind(event.target.value); setRunPage(0); }}><option value="">All runs</option><option value="manual">Manual</option><option value="scheduled">Scheduled</option></Select></Field>
-7266:           <Field label="Status"><Select aria-label="Filter job history by status" value={runStatus} onChange={(event) => { setRunStatus(event.target.value); setRunPage(0); }}><option value="">All statuses</option><option value="succeeded">Succeeded</option><option value="partial">Partial</option><option value="failed">Failed</option><option value="running">Running</option></Select></Field>
-7267:           <Field label="Group by"><Select aria-label="Group price job history" value={runGroupBy} onChange={(event) => setRunGroupBy(event.target.value)}><option value="asset_type">Asset type</option><option value="run_kind">Run type</option><option value="status">Status</option><option value="none">No grouping</option></Select></Field>
-7268:         </div>
-7269:         <div className="asset-price-pagination">
-7270:           <span aria-live="polite">{paginationLabel(runsTotal, runPage, runPageSize)}{refreshing ? " · Updating..." : ""}</span>
-7271:           <div><Field label="Rows"><Select aria-label="Job history rows per page" value={String(runPageSize)} onChange={(event) => { setRunPageSize(Number(event.target.value)); setRunPage(0); }}><option value="10">10</option><option value="25">25</option><option value="50">50</option></Select></Field>
-7272:             <Button type="button" size="sm" variant="outline" disabled={refreshing || runPage === 0} onClick={() => setRunPage((page) => page - 1)}>Previous</Button>
-7273:             <span>Page {runPage + 1} of {runPageCount}</span>
-7274:             <Button type="button" size="sm" variant="outline" disabled={refreshing || runPage + 1 >= runPageCount} onClick={() => setRunPage((page) => page + 1)}>Next</Button>
-7275:           </div>
-7276:         </div>
-7277:         {runs.length ? <div className="asset-price-run-list">{runGroups.map(([group, groupRuns]) => <div className="asset-price-run-group" key={group || "ungrouped"}>
-7278:           {runGroupBy !== "none" && <h3>{group} <span>({groupRuns.length})</span></h3>}
-7279:           {groupRuns.map((run) => <Card className="asset-price-run-card" key={run.id}>
-7280:             <div><strong>{run.asset_type}</strong><span>{run.run_kind === "scheduled" ? "Scheduled" : "Manual"} · {formatDateTime(run.started_at)}</span></div>
-7281:             <span className={`asset-price-run-status ${run.status}`}>{run.status}</span>
-7282:             <span>{run.updated_count} updated · {run.failure_count} failed</span>
-7283:             {run.details.length > 0 && <ul>{run.details.map((detail) => <li key={`${run.id}:${detail}`}>{detail}</li>)}</ul>}
-7284:           </Card>)}
-7285:         </div>)}</div> : <Card><EmptyState icon={<Clock3 size={18} />} title={runsTotal ? "No matching job runs" : "No job runs yet"} description={runsTotal ? "Try changing the search or filters." : "Run enabled types now or wait for the next scheduled time."} /></Card>}
-7286:       </section>
-7287:     </>}
-7288:   </div>;
-7289: }
-7290: 
-7291: function AssetManager({ assets, stocks, stockQuotes, bankAccounts, vehicles, savedVisibleTypes, savedHiddenItems, onSave, onDelete, onOpenStocks, onOpenBankAccounts, onSaveVehicle, onSaveVehicleValuation, onOpenVehicles, onSaveVisibleTypes, onRefreshMutualFundNavs, onRefreshNpsNavs, onRefreshGoldValues, onSaveStockQuote }: {
-7292:   assets: AssetRecord[];
-7293:   stocks: TrackedStock[];
-7294:   stockQuotes: StockQuoteSnapshot[];
-7295:   bankAccounts: BankAccount[];
-7296:   vehicles: Vehicle[];
-7297:   savedVisibleTypes: AssetManagerVisibleType[];
-7298:   savedHiddenItems: NonNullable<TrackerPreferences["assetManagerHiddenItems"]>;
-7299:   onSave: (asset: Omit<AssetRecord, "id">, id?: string) => void;
-7300:   onDelete: (asset: AssetRecord) => void;
-7301:   onOpenStocks: () => void;
-7302:   onOpenBankAccounts: () => void;
-7303:   onSaveVehicle: (vehicle: Omit<Vehicle, "id">, id?: string) => void;
-7304:   onSaveVehicleValuation: (vehicleId: string, valuation: VehicleValuation) => void;
-7305:   onOpenVehicles: () => void;
-7306:   onSaveVisibleTypes: (
-7307:     types: AssetManagerVisibleType[],
-7308:     hiddenItems: NonNullable<TrackerPreferences["assetManagerHiddenItems"]>,
-7309:   ) => Promise<void>;
-7310:   onRefreshMutualFundNavs: (updates: Array<{
-7311:     id: string;
-7312:     nav: number;
-7313:     date: string;
-7314:     currentValue?: number;
-7315:     historySnapshot?: MutualFundNavSnapshot;
-7316:   }>) => void;
-7317:   onRefreshNpsNavs: (updates: Array<{
-7318:     assetId: string;
-7319:     schemeIndex: number;
-7320:     schemeId: string;
-7321:     nav: number;
-7322:     date: string;
-7323:     currentValue?: number;
-7324:     historySnapshot?: NpsNavSnapshot;
-7325:   }>) => void;
-7326:   onRefreshGoldValues: (updates: Array<{
-7327:     id: string;
-7328:     currentValue: number;
-7329:     valuationDate: string;
-7330:     valuationUpdatedAt: string;
-7331:     currency: Currency;
-7332:   }>) => void;
-7333:   onSaveStockQuote: (quote: Omit<StockQuoteSnapshot, "id">, trackHistory: boolean) => void;
-7334: }) {
-7335:   const [managerView, setManagerView] = useState<"assets" | "price-automation">("assets");
------ ui.tsx Button/Input/Select/Field/Card
-8: export function Button({ variant = "primary", size = "md", className = "", ...props }: ButtonProps) {
-9:   return <button className={`button button-${variant} button-${size} ${className}`} {...props} />;
-10: }
-11: 
-12: export function Card({ children, className = "", ...props }: HTMLAttributes<HTMLElement>) {
-13:   return <section className={`card ${className}`} {...props}>{children}</section>;
-14: }
-15: 
-16: export type RecordViewMode = "grid" | "list" | "table";
-17: 
-18: type ScreenViewSettings = NonNullable<TrackerPreferences["savedScreenViews"]>[string];
-19: const EMPTY_SCREEN_VIEW_SETTINGS: ScreenViewSettings = {};
-20: 
-21: export const ScreenViewPreferencesContext = createContext<{
-...
-12: export function Card({ children, className = "", ...props }: HTMLAttributes<HTMLElement>) {
-13:   return <section className={`card ${className}`} {...props}>{children}</section>;
-14: }
-15: 
-16: export type RecordViewMode = "grid" | "list" | "table";
-17: 
-18: type ScreenViewSettings = NonNullable<TrackerPreferences["savedScreenViews"]>[string];
-19: const EMPTY_SCREEN_VIEW_SETTINGS: ScreenViewSettings = {};
-20: 
-21: export const ScreenViewPreferencesContext = createContext<{
-22:   views: NonNullable<TrackerPreferences["savedScreenViews"]>;
-23:   save: (screen: string, settings: ScreenViewSettings) => Promise<void>;
-24: }>({
-25:   views: {},
-...
-74: export function Input({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
-75:   return <input className={`field ${className}`} {...props} />;
-76: }
-77: 
-78: type ExternalLinkInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value"> & { value: string };
-79: 
-80: export function ExternalLinkInput({ value, ...props }: ExternalLinkInputProps) {
-81:   const safeLink = isSafeActivityLink(value);
-82:   return <>
-83:     <Input {...props} type="text" inputMode="url" value={value} />
-84:     {safeLink && <a className="external-link-preview" href={activityLinkHref(value)} target="_blank" rel="noopener noreferrer">Open link in new tab</a>}
-85:   </>;
-86: }
-87: 
-...
-205: export function Select({ className = "", ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-206:   return <select className={`field ${className}`} {...props} />;
-207: }
-208: 
-209: export function Field({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
-210:   return <label className={`field-wrap ${className}`}><span className="field-label">{label}</span>{children}</label>;
-211: }
-212: 
-213: export function EmptyState({ title, description, icon }: { title: string; description: string; icon: ReactNode }) {
-214:   return <div className="empty-state"><div className="empty-icon">{icon}</div><p className="empty-title">{title}</p><p className="empty-copy">{description}</p></div>;
-215: }
-216: 
-217: export function Modal({ title, onClose, children, wide = false, inline = false, fullscreen = false, className = "" }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; inline?: boolean; fullscreen?: boolean; className?: string }) {
-218:   const inlineEditorRef = useRef<HTMLElement>(null);
-...
-209: export function Field({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
-210:   return <label className={`field-wrap ${className}`}><span className="field-label">{label}</span>{children}</label>;
-211: }
-212: 
-213: export function EmptyState({ title, description, icon }: { title: string; description: string; icon: ReactNode }) {
-214:   return <div className="empty-state"><div className="empty-icon">{icon}</div><p className="empty-title">{title}</p><p className="empty-copy">{description}</p></div>;
-215: }
-216: 
-217: export function Modal({ title, onClose, children, wide = false, inline = false, fullscreen = false, className = "" }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; inline?: boolean; fullscreen?: boolean; className?: string }) {
-218:   const inlineEditorRef = useRef<HTMLElement>(null);
-219: 
-220:   useEffect(() => {
-221:     if (inline) inlineEditorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-222:   }, [inline]);
-...
------ css: asset-price rules
-1088: .asset-price-automation{display:grid;gap:14px}
-1089: .asset-price-automation-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-1090: .asset-price-automation-heading>div{display:grid;gap:4px}
-1091: .asset-price-automation-heading .section-title,.asset-price-automation-heading .section-description{margin:0}
-1092: .asset-price-schedule-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:11px}
-1093: .asset-price-schedule-card{display:grid;gap:10px}
-1094: .asset-price-schedule-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
-1095: .asset-price-schedule-title label{display:flex;align-items:center;gap:8px;color:var(--text,#303830);font-size:13px}
-1096: .asset-price-schedule-title input{accent-color:var(--user-accent,#56815d)}
-1097: .asset-price-schedule-title>span{color:var(--text-muted,#778077);font-size:10px}
-1098: .asset-price-schedule-card>.section-description{margin:0}
-1099: .asset-price-unsupported{display:grid;gap:9px}
-1100: .asset-price-unsupported .section-title,.asset-price-unsupported .section-description{margin:0}
-1101: .asset-price-unsupported>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:7px}
-1102: .asset-price-unsupported label{display:flex;align-items:center;gap:7px;color:var(--text-muted,#778077);font-size:10px}
-1103: .asset-price-unsupported input{accent-color:var(--user-accent,#56815d)}
-1104: .asset-price-actions{display:flex;justify-content:flex-end}
-1105: .asset-price-history-section{display:grid;gap:9px}
-1106: .asset-price-history-section>.section-title{display:flex;align-items:center;gap:7px;margin:0}
-1107: .asset-price-filter-toolbar{display:grid;grid-template-columns:minmax(210px,2fr) repeat(4,minmax(120px,1fr));align-items:end;gap:9px}
-1108: .asset-price-filter-toolbar>.field-wrap{min-width:0}
-1109: .asset-price-filter-toolbar .search-wrap{min-width:0}
-1110: .asset-price-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-1111: .asset-price-pagination>span,.asset-price-pagination>div>span{font-size:10px;color:var(--text-muted,#778077)}
-1112: .asset-price-pagination>div{display:flex;align-items:end;gap:7px}
-1113: .asset-price-pagination .field-wrap{width:80px}
-1114: .asset-price-group-row th{background:color-mix(in srgb,var(--user-accent,#56815d) 9%,var(--panel,#fff));color:var(--text,#303830);text-align:left}
-1115: .asset-price-group-row th span,.asset-price-run-group h3 span{color:var(--text-muted,#778077);font-size:10px;font-weight:500}
-1116: .asset-price-run-group{display:grid;gap:7px}
-1117: .asset-price-run-group h3{margin:2px 0 0;color:var(--text,#303830);font-size:12px}
-1118: .asset-price-run-list{display:grid;gap:8px}
-1119: .asset-price-run-card{display:grid;grid-template-columns:minmax(100px,1fr) auto auto;align-items:start;gap:7px 12px}
-1120: .asset-price-run-card>div{display:grid;gap:3px}
-1121: .asset-price-run-card>div span,.asset-price-run-card>span{color:var(--text-muted,#778077);font-size:10px}
-1122: .asset-price-run-card .asset-price-run-status{font-weight:700;text-transform:capitalize}
-1123: .asset-price-run-status.succeeded{color:#40834e}
-1124: .asset-price-run-status.partial{color:#9a6a17}
-1125: .asset-price-run-status.failed{color:#b3483d}
-1126: .asset-price-run-card ul{grid-column:1/-1;margin:0;padding-left:17px;color:var(--text-muted,#778077);font-size:10px}
-1127: .app-shell.dark .asset-price-schedule-title label{color:#e3e8e2}
-1128: .app-shell.dark .asset-price-run-status.succeeded{color:#a8d1ad}
-1129: .app-shell.dark .asset-price-run-status.partial{color:#e8c27e}
-1130: .app-shell.dark .asset-price-run-status.failed{color:#f0aaa0}
-1131: @media(max-width:900px){.asset-price-filter-toolbar{grid-template-columns:repeat(3,minmax(0,1fr))}.asset-price-filter-toolbar>.search-wrap{grid-column:1/-1}}
-1132: @media(max-width:600px){.asset-price-filter-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.asset-price-filter-toolbar>.search-wrap{grid-column:1/-1}.asset-price-pagination{align-items:flex-start}.asset-price-pagination>div{flex-wrap:wrap;justify-content:flex-end}.asset-price-run-card{grid-te
-1169: @media(max-width:600px){.asset-price-run-card{grid-template-columns:1fr auto}.asset-price-run-card>span:last-of-type{grid-column:1/-1}}
------ css: base control rules
-8: button,input,select,textarea{font:inherit}
-50: .button{border:1px solid transparent;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:600;transition:.16s;white-space:nowrap}.button-m
-74: .field-wrap{display:grid;gap:7px}.field-label{font-size:11px;color:#5e675f;font-weight:600}.field{width:100%;height:39px;border:1px solid #e4e8e2;border-radius:8px;background:#fff;color:#394139;paddin
-602: .button{border-radius:10px}
-603: .button-md{height:42px;padding:0 17px}
-604: .button-primary{box-shadow:0 5px 13px color-mix(in srgb,var(--user-accent) 20%,transparent)}
-605: .button-primary:hover{transform:translateY(-1px);box-shadow:0 8px 18px color-mix(in srgb,var(--user-accent) 25%,transparent)}
-606: .button-outline{border-color:#dfe6dc;color:#46564a}
-607: .button-outline:hover,.button-ghost:hover{background:#f1f5ee}
-609: .field{height:42px;border-radius:10px;border-color:#dfe6dc;color:#29382d}
-610: .field-label{color:#46564a;font-size:12px}
-611: .field:focus{border-color:var(--user-accent);box-shadow:0 0 0 4px var(--user-accent-soft)}
-4304: .field-copy-button{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;color:var(--user-accent,#356a4a);background:transparent;vertical-align:middle;margin-left:6
-4305: .field-copy-button:hover{background:var(--user-accent-soft,#edf4ee)}
-4306: .field-copy-button.is-copied{background:var(--user-accent,#356a4a);color:#fff}
-css total lines 5064
+patched api history page size
+patched api run page size
+patched history default
+patched run default
+patched history rows options
+patched run rows options
+patched compact root class
+patched run now button size
+patched save button size
+appended compact css
+PATCH_OK
 
 > daily-shopping-tracker@1.0.0 build
 > tsc -b && vite build
@@ -227,24 +20,24 @@ rendering chunks...
 computing gzip size...
 [2mdist/[22m[32mindex.html                                    [39m[1m[2m    0.86 kB[22m[1m[22m[2m │ gzip:   0.45 kB[22m
 [2mdist/[22m[2massets/[22m[32mpdf.worker.min-yatZIOMy.mjs            [39m[1m[2m1,375.84 kB[22m[1m[22m
-[2mdist/[22m[2massets/[22m[35mindex-B8aBtSNq.css                     [39m[1m[2m  486.49 kB[22m[1m[22m[2m │ gzip:  78.06 kB[22m
+[2mdist/[22m[2massets/[22m[35mindex-CO_x6QmJ.css                     [39m[1m[2m  488.27 kB[22m[1m[22m[2m │ gzip:  78.37 kB[22m
 [2mdist/[22m[2massets/[22m[36mpdf.worker.min-ocdtAcA3.js             [39m[1m[2m    0.07 kB[22m[1m[22m[2m │ gzip:   0.09 kB[22m
 [2mdist/[22m[2massets/[22m[36m_commonjs-dynamic-modules-TDtrdbi3.js  [39m[1m[2m    0.24 kB[22m[1m[22m[2m │ gzip:   0.19 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-C8sMl6N2.js                      [39m[1m[2m   15.73 kB[22m[1m[22m[2m │ gzip:   6.78 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-2MwTyAGf.js                      [39m[1m[2m   15.73 kB[22m[1m[22m[2m │ gzip:   6.78 kB[22m
 [2mdist/[22m[2massets/[22m[36mjspdf.plugin.autotable-C84yQAbb.js     [39m[1m[2m   31.52 kB[22m[1m[22m[2m │ gzip:  10.06 kB[22m
 [2mdist/[22m[2massets/[22m[36mpurify.es-BKvm9NlY.js                  [39m[1m[2m   31.55 kB[22m[1m[22m[2m │ gzip:  12.23 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex.es-BYW0wZZp.js                   [39m[1m[2m  169.72 kB[22m[1m[22m[2m │ gzip:  57.54 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex.es-CGTvcR8s.js                   [39m[1m[2m  169.72 kB[22m[1m[22m[2m │ gzip:  57.54 kB[22m
 [2mdist/[22m[2massets/[22m[36mhtml2canvas.esm-QH1iLAAe.js            [39m[1m[2m  202.38 kB[22m[1m[22m[2m │ gzip:  48.04 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-UNDvDKLh.js                      [39m[1m[2m  310.90 kB[22m[1m[22m[2m │ gzip:  99.63 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-DRQiOlAe.js                      [39m[1m[2m  310.90 kB[22m[1m[22m[2m │ gzip:  99.63 kB[22m
 [2mdist/[22m[2massets/[22m[36mpdf-CcZYcL52.js                        [39m[1m[2m  365.12 kB[22m[1m[22m[2m │ gzip: 107.61 kB[22m
-[2mdist/[22m[2massets/[22m[36mjspdf.es.min-D2-wVIaW.js               [39m[1m[2m  390.84 kB[22m[1m[22m[2m │ gzip: 128.84 kB[22m
+[2mdist/[22m[2massets/[22m[36mjspdf.es.min-CBOH_zaz.js               [39m[1m[2m  390.84 kB[22m[1m[22m[2m │ gzip: 128.84 kB[22m
 [2mdist/[22m[2massets/[22m[36mxlsx-D9UGuzH6.js                       [39m[1m[33m  500.05 kB[39m[22m[2m │ gzip: 163.12 kB[22m
-[2mdist/[22m[2massets/[22m[36mexceljs.min-B1YO5ncA.js                [39m[1m[33m  940.03 kB[39m[22m[2m │ gzip: 271.24 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-DWszMDoJ.js                      [39m[1m[33m1,957.89 kB[39m[22m[2m │ gzip: 486.79 kB[22m
+[2mdist/[22m[2massets/[22m[36mexceljs.min-CfU2pZb5.js                [39m[1m[33m  940.03 kB[39m[22m[2m │ gzip: 271.24 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-uxiAYr6l.js                      [39m[1m[33m1,957.97 kB[39m[22m[2m │ gzip: 486.80 kB[22m
 [33m
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
-[32m✓ built in 14.42s[39m
+[32m✓ built in 14.81s[39m
 BUILD_OK
