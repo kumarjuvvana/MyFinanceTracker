@@ -8,13 +8,31 @@ import { loadFamilyDatabaseData, saveFamilyDatabaseData, type FamilyDatabaseData
 const FAMILY_PROFILE_NAME = "kiran-families-manager";
 const FAMILY_SESSION_PASSPHRASE_KEY = "myfinance-tracker.family-profile-passphrase";
 
+const FAMILY_REMEMBER_KEY = "myfinance-tracker.family-profile-passphrase.remembered";
+
+/** Clears both the tab-session passphrase and the passphrase remembered on this device. */
 export function clearFamilyDatabaseSessionPassphrase(): boolean {
-  try {
-    window.sessionStorage.removeItem(FAMILY_SESSION_PASSPHRASE_KEY);
-    return true;
-  } catch {
-    return false;
+  let cleared = true;
+  for (const storage of ["sessionStorage", "localStorage"] as const) {
+    try {
+      window[storage].removeItem(storage === "sessionStorage" ? FAMILY_SESSION_PASSPHRASE_KEY : FAMILY_REMEMBER_KEY);
+    } catch {
+      cleared = false;
+    }
   }
+  return cleared;
+}
+
+function readSavedFamilyPassphrase(): { value: string | null; remembered: boolean } {
+  try {
+    const session = window.sessionStorage.getItem(FAMILY_SESSION_PASSPHRASE_KEY);
+    if (session) return { value: session, remembered: false };
+  } catch { /* fall through to the device copy */ }
+  try {
+    const device = window.localStorage.getItem(FAMILY_REMEMBER_KEY);
+    if (device) return { value: device, remembered: true };
+  } catch { /* storage unavailable */ }
+  return { value: null, remembered: false };
 }
 
 function isFamilyProfile(profile: DatabaseConnectionProfile): boolean {
@@ -40,13 +58,14 @@ export function FamilyDatabaseGate({
   const [pendingSaves, setPendingSaves] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [rememberDevice, setRememberDevice] = useState(true);
   const resumeAttempted = useRef(false);
   const persistedFamilyDataRef = useRef<FamilyDatabaseData | null>(null);
   const familySaveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const familyConnectionVersionRef = useRef(0);
   const familySaveRevisionRef = useRef(0);
 
-  async function connect(key: string, savedProfiles: DatabaseConnectionProfile[], remember: boolean) {
+  async function connect(key: string, savedProfiles: DatabaseConnectionProfile[], remember: boolean, rememberOnDevice = false) {
     const assigned = savedProfiles.filter(isFamilyProfile);
     if (assigned.length !== 1) {
       throw new Error(assigned.length === 0
@@ -62,8 +81,10 @@ export function FamilyDatabaseGate({
     if (remember) {
       try {
         window.sessionStorage.setItem(FAMILY_SESSION_PASSPHRASE_KEY, key);
+        if (rememberOnDevice) window.localStorage.setItem(FAMILY_REMEMBER_KEY, key);
+        else window.localStorage.removeItem(FAMILY_REMEMBER_KEY);
       } catch {
-        setNotice("Connected, but this browser could not remember the passphrase for this tab session.");
+        setNotice("Connected, but this browser could not remember the passphrase.");
       }
     }
     setProfileId(profile.id);
@@ -85,14 +106,10 @@ export function FamilyDatabaseGate({
   useEffect(() => {
     if (vaultLoading || !vault || resumeAttempted.current) return;
     resumeAttempted.current = true;
-    let savedPassphrase: string | null;
-    try {
-      savedPassphrase = window.sessionStorage.getItem(FAMILY_SESSION_PASSPHRASE_KEY);
-    } catch {
-      setError("Browser session storage is unavailable. Enter the database vault passphrase to connect.");
-      return;
-    }
+    const saved = readSavedFamilyPassphrase();
+    const savedPassphrase = saved.value;
     if (!savedPassphrase) return;
+    setRememberDevice(saved.remembered);
     setLoading(true);
     setPassphrase(savedPassphrase);
     void decryptDatabaseConnectionProfiles(vault, savedPassphrase)
@@ -113,8 +130,7 @@ export function FamilyDatabaseGate({
     try {
       if (!vault) throw new Error("No saved database connection vault was found.");
       const savedProfiles = await decryptDatabaseConnectionProfiles(vault, passphrase);
-      await connect(passphrase, savedProfiles, true);
-      setNotice("Connected to kiran-families-manager. Family members and relationships are loaded from that database.");
+      await connect(passphrase, savedProfiles, true, rememberDevice);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not connect to the Family database.");
     } finally {
@@ -179,7 +195,7 @@ export function FamilyDatabaseGate({
   if (data) {
     return <div className="document-modules-profile">
       <div className="document-modules-profile-bar">
-        <span><Database size={14} /> Connected to {FAMILY_PROFILE_NAME}</span>
+        <span className="family-connection-pill"><i aria-hidden="true" /><Database size={13} /> Connected to {FAMILY_PROFILE_NAME}</span>
         {pendingSaves > 0 && <span role="status">Saving Family changes...</span>}
         <Button type="button" size="sm" variant="ghost" onClick={lock}><LockKeyhole size={13} /> Lock database</Button>
       </div>
@@ -204,6 +220,10 @@ export function FamilyDatabaseGate({
           <Input type="password" autoComplete="current-password" maxLength={256} required value={passphrase}
             onChange={(event) => setPassphrase(event.target.value)} />
         </Field>
+        <label className="full family-remember-option">
+          <input type="checkbox" checked={rememberDevice} onChange={(event) => setRememberDevice(event.target.checked)} />
+          <span>Keep me connected on this device<small>Skips this step next time. Use “Lock database” or Sign out to forget it.</small></span>
+        </label>
         <div className="full connector-actions">
           <Button type="submit" disabled={!vault || loading}>{loading ? "Connecting..." : "Unlock Family database"}</Button>
         </div>
