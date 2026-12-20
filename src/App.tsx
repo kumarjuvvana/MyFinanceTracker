@@ -12299,19 +12299,19 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
       : `${checked ? "Done" : "Mark done"} · ${dateLabel(trackingDate)}`;
     return <div className="education-entry habit-tracker-row" key={habit.id}>
       <div className="habit-tracker-content">
-        <strong>{habit.title} <Badge>{habit.category ?? "Uncategorized"}</Badge></strong>
-        {habit.description && <span>{habit.description}</span>}
+        <div className="habit-title-line"><strong>{habit.title}</strong><Badge>{habit.category ?? "Uncategorized"}</Badge></div>
+        {habit.description && habit.description.trim().toLocaleLowerCase() !== habit.title.trim().toLocaleLowerCase() && <span className="habit-description">{habit.description}</span>}
         <div className="habit-progress-meta">
           <span>{progress.targetDays ? `${progress.completedCount} / ${progress.targetDays} target days completed` : `Day ${progress.elapsedDays} · ${progress.completedCount} active ${progress.completedCount === 1 ? "day" : "days"}`}</span>
           <span>{progress.cadenceCompleted} / {progress.cadenceExpected} {habit.targetFrequency ?? "daily"} target {progress.cadenceLabel}</span>
           {progress.startDate && <span>Started {dateLabel(progress.startDate)}{progress.targetEndDate ? ` · Target ends ${dateLabel(progress.targetEndDate)}` : ""}</span>}
         </div>
-        <div className="habit-progress-track" role="progressbar" aria-label={`${habit.title} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent}><span style={{ width: `${progress.percent}%` }} /></div>
+        <div className="habit-progress-line"><div className="habit-progress-track" role="progressbar" aria-label={`${habit.title} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent}><span style={{ width: `${progress.percent}%` }} /></div><strong>{progress.percent}%</strong></div>
         {!progress.startDate && <small className="habit-tracker-hint">Edit this habit to set its start date before tracking check-ins.</small>}
-        {targetReached && <small className="habit-tracker-hint">The target duration ended, but this habit stays active. Keep tracking or archive it when you are done.</small>}
+        {targetReached && <small className="habit-tracker-hint is-notice">The target duration ended, but this habit stays active. Keep tracking or archive it when you are done.</small>}
       </div>
       <div className="habit-tracker-actions">
-        <label className="habit-day-check"><input type="checkbox" aria-label={`Mark ${habit.title} complete on ${trackingDate}`} checked={checked} disabled={!canCheck} onChange={() => toggleHabitDate(habit)} /><span>{checkInLabel}</span></label>
+        <label className={`habit-day-check${checked ? " is-done" : ""}`}><input type="checkbox" aria-label={`Mark ${habit.title} complete on ${trackingDate}`} checked={checked} disabled={!canCheck} onChange={() => toggleHabitDate(habit)} /><span>{checkInLabel}</span></label>
         {!checked && canCheck && <Button type="button" size="sm" variant="outline" aria-pressed={partial} onClick={() => toggleHabitPartial(habit)}>{partial ? "Partial · undo" : "Mark partial"}</Button>}
         {!checked && canCheck && <HabitMissedReason key={`${habit.id}:${trackingDate}`} habit={habit} date={trackingDate} onSave={onSaveHabit} />}
         <div className="table-actions">
@@ -12417,10 +12417,10 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
         <form className="inline-form" onSubmit={(event) => void addHabitCategory(event)}><Field label="New custom category"><Input required maxLength={80} placeholder="e.g. Morning routine" value={newCategory} disabled={categorySaving} onChange={(event) => { setNewCategory(event.target.value); setCategoryError(""); setCategoryMessage(""); }} /></Field><Button type="submit" disabled={categorySaving}>{categorySaving ? "Saving…" : "Add category"}</Button></form>
         {categoryError && <div className="alert alert-error" role="alert">{categoryError}</div>}
         {categoryMessage && <div className="alert alert-success" role="status">{categoryMessage}</div>}
-        <div className="mindful-category-chips">{habitCategories.map((category) => <Badge key={category}>{category}</Badge>)}</div>
+        <div className="mindful-category-chips">{habitCategories.map((category) => <Badge key={category}>{category}<b className="mindful-category-count">{habits.filter((habit) => (habit.category ?? "Uncategorized") === category).length}</b></Badge>)}</div>
       </Card>
       <Card className="mindful-habits-card">
-        <div className="toolbar habit-date-toolbar"><Field label="Track habits for"><DateInput required value={trackingDate} onValueChange={setTrackingDate} /></Field><span>Check a habit when you complete it on that date.</span></div>
+        <div className="toolbar habit-date-toolbar"><Field label="Track habits for"><DateInput required value={trackingDate} onValueChange={setTrackingDate} /></Field><div className="habit-date-summary"><Badge tone="green">{visibleHabits.filter((habit) => habitCheckInState(habit, habitProgress(habit)).checked).length} of {visibleHabits.length} done</Badge><span>Check a habit when you complete it on that date.</span></div></div>
         {visibleHabits.length ? habitGroupBy === "none"
           ? renderHabitRows(visibleHabits)
           : <div className="habit-checkin-groups">{habitGroups.map((group) => <section className="habit-checkin-group" key={group.key}><h3 className="shopping-record-group-title">{group.title}<span>{group.habits.length}</span></h3>{renderHabitRows(group.habits)}</section>)}</div>
