@@ -15125,8 +15125,9 @@ function CookingInventoryPage({ items, loading, saving, error, onSave, onDelete,
   </>;
 }
 
-function CookingLogModal({ initial, recipes, inventory, stockSaving, onAddStock, onClose, onSave }: {
+function CookingLogModal({ initial, isCopy = false, recipes, inventory, stockSaving, onAddStock, onClose, onSave }: {
   initial: CookingLog | null;
+  isCopy?: boolean;
   recipes: CookingRecipe[];
   inventory: CookingInventoryItem[];
   stockSaving: boolean;
@@ -15281,7 +15282,8 @@ function CookingLogModal({ initial, recipes, inventory, stockSaving, onAddStock,
     }
   }
 
-  return <Modal title={initial ? "Edit daily cooking log" : "Add daily cooking log"} onClose={onClose} wide className="cooking-log-modal">
+  return <Modal title={isCopy ? "Copy daily cooking log" : initial ? "Edit daily cooking log" : "Add daily cooking log"} onClose={onClose} wide className="cooking-log-modal">
+    {isCopy && <p className="field-hint" style={{ margin: "0 0 12px" }}>This is a copy. Review the date and details, then save to create a new log. The original stays unchanged.</p>}
     <form className="cooking-log-form" onSubmit={submit}><div className="form-grid cooking-log-form-grid">
       <Field label="Date"><DateInput autoFocus required value={date} onValueChange={setDate} /></Field>
       <Field label="Meal / occasion"><Input maxLength={100} placeholder="Breakfast, lunch, snack, family dinner..." value={occasion} onChange={(event) => setOccasion(event.target.value)} /></Field>
@@ -15318,7 +15320,7 @@ function CookingLogModal({ initial, recipes, inventory, stockSaving, onAddStock,
       <Field className="full" label="What I learned"><textarea className="field textarea" rows={3} maxLength={5000} placeholder="What worked, what you would change, or a new technique to remember" value={learning} onChange={(event) => setLearning(event.target.value)} /></Field>
       <Field className="full" label="Daily notes"><textarea className="field textarea" rows={2} maxLength={5000} value={notes} onChange={(event) => setNotes(event.target.value)} /></Field>
     </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
-      <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : initial ? "Save changes" : "Save daily log"}</Button></div>
+      <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : isCopy ? "Save copy" : initial ? "Save changes" : "Save daily log"}</Button></div>
     </form>
   </Modal>;
 }
@@ -15761,6 +15763,18 @@ function CookingPage({ recipes, logs, plans, onSaveRecipe, onDeleteRecipe, onSav
   const savedUsageView = useSavedScreenView("cooking-usage");
   const [recipeEditor, setRecipeEditor] = useState<CookingRecipe | null | undefined>(undefined);
   const [logEditor, setLogEditor] = useState<CookingLog | null | undefined>(undefined);
+  const [logCopyDraft, setLogCopyDraft] = useState<CookingLog | null>(null);
+  function startCookingLogCopy(log: CookingLog) {
+    setLogCopyDraft({
+      ...log,
+      id: "",
+      date: today(),
+      dishes: log.dishes.map((dish) => ({
+        ...dish,
+        actualIngredients: dish.actualIngredients?.map((ingredient) => ({ ...ingredient, id: createId() })),
+      })),
+    });
+  }
   const [activeTab, setActiveTab] = useState<"planner" | "recipes" | "logs" | "stock" | "usage">("planner");
   const [recipeSearch, setRecipeSearch] = useState(() => savedRecipeView.search ?? "");
   const [logSearch, setLogSearch] = useState(() => savedLogView.search ?? "");
@@ -15923,11 +15937,11 @@ function CookingPage({ recipes, logs, plans, onSaveRecipe, onDeleteRecipe, onSav
   function renderCookingLogCards(entries: CookingLog[]) {
     if (logView === "table") return <Card className="table-card"><table className="data-table mobile-card-table"><thead><tr><th>Date</th><th>Dishes</th><th>Occasion</th><th>Rating</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{entries.map((log) => <tr key={log.id}>
       <td>{dateLabel(log.date)}</td><td><div className="table-primary">{log.dishes.map((dish) => dish.name).join(", ")}</div><div className="table-secondary">{log.dishes.length} dishes · {log.dishes.reduce((count, dish) => count + (dish.actualIngredients?.length ?? 0), 0)} actual ingredients</div></td><td>{log.occasion || "—"}</td><td>{log.rating === null ? "—" : `${log.rating}/5`}</td>
-      <td><div className="table-actions"><Button type="button" size="sm" variant="outline" onClick={() => setLogEditor(log)}><Pencil size={13} />Edit</Button><Button type="button" size="sm" variant="outline" onClick={() => { if (window.confirm(`Move the cooking log for ${dateLabel(log.date)} to the archive?`)) void deleteAndRefreshLog(log).catch((caught: unknown) => setInventoryError(caught instanceof Error ? caught.message : "Could not delete this cooking log.")); }}><Archive size={13} />Archive</Button></div></td>
+      <td><div className="table-actions"><Button type="button" size="sm" variant="outline" onClick={() => setLogEditor(log)}><Pencil size={13} />Edit</Button><Button type="button" size="sm" variant="outline" onClick={() => startCookingLogCopy(log)}><Copy size={13} />Copy</Button><Button type="button" size="sm" variant="outline" onClick={() => { if (window.confirm(`Move the cooking log for ${dateLabel(log.date)} to the archive?`)) void deleteAndRefreshLog(log).catch((caught: unknown) => setInventoryError(caught instanceof Error ? caught.message : "Could not delete this cooking log.")); }}><Archive size={13} />Archive</Button></div></td>
     </tr>)}</tbody></table></Card>;
     return <div className={`cooking-list ${logView === "grid" ? "record-grid-layout" : "record-list-layout"}`}>{entries.map((log) => <details className="cooking-card compact-details" key={log.id}>
       <summary className="devotional-card-head compact-summary cooking-log-summary"><div><span className="devotional-date">{dateLabel(log.date)}{log.occasion ? ` · ${log.occasion}` : ""}</span><h3>{log.dishes.map((dish) => dish.name).join(", ")}</h3><span className="devotional-date">{log.dishes.length} dish{log.dishes.length === 1 ? "" : "es"} · {log.dishes.reduce((count, dish) => count + (dish.actualIngredients?.length ?? 0), 0)} actual ingredients</span></div>{log.dishes.some((dish) => dish.actualIngredients !== undefined) && <Badge className="cooking-log-summary-cost">Total actual cost · {formatCurrency(log.dishes.reduce((total, dish) => total + (dish.actualIngredients ?? []).reduce((dishTotal, ingredient) => dishTotal + (ingredient.quantity !== null && ingredient.unitPrice !== null ? ingredient.quantity * ingredient.unitPrice : 0), 0), 0))}</Badge>}</summary>
-      <div className="compact-details-body"><div className="table-actions cooking-record-actions"><Button type="button" size="sm" variant="outline" onClick={() => setLogEditor(log)}><Pencil size={13} />Edit log</Button><Button type="button" size="sm" variant="outline" onClick={() => { const { id, ...copy } = log; void id; void saveAndRefreshLog({ ...copy, dishes: copy.dishes.map((dish, index) => index === 0 ? { ...dish, name: copyLabel(dish.name, 120) } : dish) }).catch((caught: unknown) => setInventoryError(caught instanceof Error ? caught.message : "Could not copy this cooking log.")); }}><Copy size={13} />Copy</Button><Button type="button" size="sm" variant="outline" onClick={() => { if (window.confirm(`Move the cooking log for ${dateLabel(log.date)} to the archive?`)) void deleteAndRefreshLog(log).catch((caught: unknown) => setInventoryError(caught instanceof Error ? caught.message : "Could not delete this cooking log.")); }}><Archive size={13} />Archive</Button></div>
+      <div className="compact-details-body"><div className="table-actions cooking-record-actions"><Button type="button" size="sm" variant="outline" onClick={() => setLogEditor(log)}><Pencil size={13} />Edit log</Button><Button type="button" size="sm" variant="outline" onClick={() => startCookingLogCopy(log)}><Copy size={13} />Copy</Button><Button type="button" size="sm" variant="outline" onClick={() => { if (window.confirm(`Move the cooking log for ${dateLabel(log.date)} to the archive?`)) void deleteAndRefreshLog(log).catch((caught: unknown) => setInventoryError(caught instanceof Error ? caught.message : "Could not delete this cooking log.")); }}><Archive size={13} />Archive</Button></div>
         {log.dishes.some((dish) => dish.actualIngredients !== undefined) && <p><strong>Known actual ingredient cost:</strong> {formatCurrency(log.dishes.reduce((total, dish) => total + (dish.actualIngredients ?? []).reduce((dishTotal, ingredient) => dishTotal + (ingredient.quantity !== null && ingredient.unitPrice !== null ? ingredient.quantity * ingredient.unitPrice : 0), 0), 0))}</p>}
         {log.dishes.some((dish) => (dish.actualIngredients?.length ?? 0) > 0) && <div className="cooking-saved-ingredients"><strong>Actual ingredients</strong>{log.dishes.flatMap((dish) => (dish.actualIngredients ?? []).map((ingredient) =>
           <span key={`${dish.recipeId ?? dish.name}-${ingredient.id}`}>{dish.name}: {ingredient.name}{ingredient.quantity !== null ? ` · ${ingredient.quantity} ${ingredient.unit}` : ""}{ingredient.unitPrice !== null ? ` · ${formatCurrency(ingredient.unitPrice)} / ${ingredient.unit}` : ""}{ingredient.quantity !== null && ingredient.unitPrice !== null ? ` · cost ${formatCurrency(ingredient.quantity * ingredient.unitPrice)}` : ""}{ingredient.measureNote ? ` · No-measure note: ${ingredient.measureNote}` : ""}</span>))}</div>}
@@ -16020,6 +16034,7 @@ function CookingPage({ recipes, logs, plans, onSaveRecipe, onDeleteRecipe, onSav
     </section>}
     {recipeEditor !== undefined && <CookingRecipeModal key={recipeEditor?.id ?? "new-cooking-recipe"} initial={recipeEditor} inventory={inventory} onClose={() => setRecipeEditor(undefined)} onSave={(recipe) => { onSaveRecipe(recipe, recipeEditor?.id); setRecipeEditor(undefined); }} />}
     {logEditor !== undefined && <CookingLogModal key={logEditor?.id ?? "new-cooking-log"} initial={logEditor} recipes={recipes} inventory={inventory} stockSaving={inventorySaving} onAddStock={addCookingStock} onClose={() => setLogEditor(undefined)} onSave={(log) => saveAndRefreshLog(log, logEditor?.id)} />}
+    {logCopyDraft && <CookingLogModal key={`copy-cooking-log-${logCopyDraft.date}`} initial={logCopyDraft} isCopy recipes={recipes} inventory={inventory} stockSaving={inventorySaving} onAddStock={addCookingStock} onClose={() => setLogCopyDraft(null)} onSave={(log) => saveAndRefreshLog(log)} />}
   </>;
 }
 
