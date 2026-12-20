@@ -11,6 +11,7 @@
 ## Rollout and remaining verification
 
 - Confirm the existing automated-price API and its Supabase history table are available in the target deployment; the report shows an explicit error and continues to display in-app snapshots if not.
-- The report reads the latest 100 automated price-history rows; use the existing Price automation page for paginated audit/export of older runs.
+- The Forecasts report loads every page of automated price history (100 rows per request), so monthly trends are not truncated as history grows; the Price automation page remains the place for paginated audit/export of individual runs.
+- Forecasts also shows a Data readiness table (what each scenario still needs and the earliest month it can appear) and a descriptive Price movement summary (first-to-latest saved price per instrument; not a forecast). Instruments with the same name, type and currency held in several accounts are shown once.
 - Live data completeness, external API permissions, valuation freshness, and production rendering require testing in the authenticated deployment; they are not established by a local build.
 - No new schema migration is required.

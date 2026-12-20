@@ -100,7 +100,16 @@ import {
   type AssetPortfolioProfitLoss,
   type AssetPortfolioValuePoint,
 } from "./lib/assetAnalytics";
-import { projectLinearTrend, type MonthlyValue } from "./lib/forecastReport";
+import {
+  collapseDuplicateInstruments,
+  periodLabel,
+  projectLinearTrend,
+  summarizePriceMovement,
+  TREND_MIN_MONTHS,
+  trendReadiness,
+  type MonthlyValue,
+  type TrendReadiness,
+} from "./lib/forecastReport";
 import { createFamilyRelationshipPair, familyRelationshipLabel, inverseFamilyRelationship, resolveFamilyRelationships, suggestRootRelationshipLabel } from "./lib/familyRelationships";
 import type { FamilyEducationDetail, FamilyProfessionalDetail, FamilySex } from "./types";
 
@@ -3885,6 +3894,37 @@ function monthlyInstrumentValues(points: readonly AssetHistoryPoint[]): Array<{
   });
 }
 
+function describeTrendReadiness(readiness: TrendReadiness): { label: string; tone: "green" | "amber" | "neutral"; detail: string } {
+  switch (readiness.status) {
+    case "ready":
+      return { label: "Ready", tone: "green", detail: `${readiness.completedMonths} contiguous completed months recorded.` };
+    case "building":
+      return {
+        label: "Building",
+        tone: "amber",
+        detail: `${readiness.completedMonths} of ${TREND_MIN_MONTHS} completed months recorded. Earliest projection: ${periodLabel(readiness.firstEligiblePeriod ?? "")}, if every month is recorded.`,
+      };
+    case "stale":
+      return {
+        label: "Stalled",
+        tone: "amber",
+        detail: `History stopped after ${periodLabel(readiness.latestPeriod ?? "")}. Record every month to rebuild a projection.`,
+      };
+    case "gap":
+      return {
+        label: "Gap",
+        tone: "amber",
+        detail: "A missing month in the last six completed months blocks the projection until it ages out of that window.",
+      };
+    default:
+      return { label: "No history", tone: "neutral", detail: "No completed month has recorded values yet." };
+  }
+}
+
+function formatPercentChange(value: number): string {
+  return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
+}
+
 function ForecastReports({ data, initialFilters, onSaveView, onSavePreferences }: {
   data: TrackerData;
   initialFilters?: Record<string, string>;
@@ -3900,12 +3940,24 @@ function ForecastReports({ data, initialFilters, onSaveView, onSavePreferences }
   const [goalMessage, setGoalMessage] = useState("");
   const [goalSaving, setGoalSaving] = useState(false);
   const spending = projectLinearTrend(monthlyPurchaseValues(data.purchases).slice(-6), 3);
-  const automatedHistory = useAutomatedAssetPriceHistory();
+  const automatedHistory = useAutomatedAssetPriceHistory(undefined, true);
   const assetHistory = mergeAutomatedAssetHistory(data, buildAssetHistory(data), automatedHistory.records);
-  const instrumentSeries = monthlyInstrumentValues(assetHistory)
-    .filter((series) => currencyFilter === "All currencies" || series.currency === currencyFilter)
+  const currentPeriod = today().slice(0, 7);
+  const filteredInstrumentSeries = collapseDuplicateInstruments(monthlyInstrumentValues(assetHistory)
+    .filter((series) => currencyFilter === "All currencies" || series.currency === currencyFilter));
+  const instrumentSeries = filteredInstrumentSeries
     .map((series) => ({ ...series, trend: projectLinearTrend(series.values.slice(-6), 3) }))
     .filter((series) => series.trend.status === "ready");
+  const priceMovement = summarizePriceMovement(assetHistory
+    .filter((point) => currencyFilter === "All currencies" || point.currency === currencyFilter));
+  const shoppingReadiness = trendReadiness(monthlyPurchaseValues(data.purchases).map((point) => point.period), currentPeriod);
+  const instrumentReadiness = filteredInstrumentSeries
+    .map((series) => trendReadiness(series.values.map((point) => point.period), currentPeriod));
+  const eligibleInstruments = instrumentReadiness.filter((entry) => entry.status === "ready").length;
+  const longestInstrumentHistory = instrumentReadiness.reduce((longest, entry) => Math.max(longest, entry.completedMonths), 0);
+  const earliestInstrumentUnlock = instrumentReadiness
+    .flatMap((entry) => entry.firstEligiblePeriod ? [entry.firstEligiblePeriod] : []).sort()[0] ?? null;
+  const subscriptionsWithoutEntries = (data.subscriptions ?? []).filter((account) => account.transactions.length === 0).length;
   const currencies = [...new Set([
     ...assetHistory.map((point) => point.currency),
     data.preferences?.forecastSavingsGoal?.currency ?? "",
@@ -3937,7 +3989,56 @@ function ForecastReports({ data, initialFilters, onSaveView, onSavePreferences }
     return date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   })();
   const savedFilters = { currency: currencyFilter };
+  const instrumentMonthsLabel = `${longestInstrumentHistory} completed ${longestInstrumentHistory === 1 ? "month" : "months"}`;
+  const instrumentState: { label: string; tone: "green" | "amber" | "neutral"; detail: string } = filteredInstrumentSeries.length === 0
+    ? { label: "No history", tone: "neutral", detail: "No saved quote or NAV history is available for the selected currency." }
+    : {
+      label: eligibleInstruments > 0 ? "Ready" : "Building",
+      tone: eligibleInstruments > 0 ? "green" : "amber",
+      detail: `${eligibleInstruments} of ${filteredInstrumentSeries.length} instruments have enough history; the longest is ${instrumentMonthsLabel}.${eligibleInstruments < filteredInstrumentSeries.length && earliestInstrumentUnlock ? ` Earliest projection for the rest: ${periodLabel(earliestInstrumentUnlock)}, if prices keep being recorded.` : ""}`,
+    };
+  const readinessRows: Array<{ scenario: string; label: string; tone: "green" | "amber" | "neutral" | "blue"; detail: string }> = [
+    { scenario: "Shopping spend trend", ...describeTrendReadiness(shoppingReadiness) },
+    { scenario: "Investment price trends", ...instrumentState },
+    {
+      scenario: "Month budget pace",
+      label: runRate === null ? "Waiting" : "Ready",
+      tone: runRate === null ? "amber" : "green",
+      detail: `${runRate === null ? "Needs a recorded purchase this month and at least three elapsed days." : `Based on ${currentMonthRecords.length} recorded purchase records this month.`} ${monthlyBudget === undefined ? "No monthly budget is saved, so there is nothing to compare against." : "A monthly budget is saved."}`,
+    },
+    {
+      scenario: "Unpaid dues",
+      label: upcomingDue.length > 0 ? "Active" : "None recorded",
+      tone: upcomingDue.length > 0 ? "blue" : "neutral",
+      detail: `${upcomingDue.length} unpaid dated ${upcomingDue.length === 1 ? "entry" : "entries"} in the next 90 days.${subscriptionsWithoutEntries > 0 ? ` ${subscriptionsWithoutEntries} subscription ${subscriptionsWithoutEntries === 1 ? "account has" : "accounts have"} no recorded entries, so nothing is projected for ${subscriptionsWithoutEntries === 1 ? "it" : "them"}.` : ""}`,
+    },
+    {
+      scenario: "Savings goal",
+      label: goal ? "Configured" : "Not set",
+      tone: goal ? "green" : "neutral",
+      detail: goal ? `${goal.name}: straight-line estimate from the saved contribution.` : "Save a goal below to see an estimated target month.",
+    },
+  ];
+  const activeScenarios = [shoppingReadiness.status === "ready", eligibleInstruments > 0, runRate !== null, upcomingDue.length > 0, Boolean(goal)]
+    .filter(Boolean).length;
+  const movementTable = (title: string, rows: typeof priceMovement.gainers) => <div>
+    <h3 className="section-title">{title}</h3>
+    {rows.length ? <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Instrument</th><th>First price</th><th>Latest price</th><th>Change</th></tr></thead><tbody>{rows.map((row) => <tr key={`${row.assetType}:${row.name}:${row.currency}`}>
+      <td data-label="Instrument">{row.name}{row.holdings > 1 ? ` (${row.holdings} holdings)` : ""}<div className="table-secondary">{row.assetType}</div></td>
+      <td data-label="First price">{reportCurrencyAmount(row.firstValue, row.currency)}<div className="table-secondary">{row.firstDate}</div></td>
+      <td data-label="Latest price">{reportCurrencyAmount(row.lastValue, row.currency)}<div className="table-secondary">{row.lastDate}</div></td>
+      <td data-label="Change">{formatPercentChange(row.changePercent)}</td>
+    </tr>)}</tbody></table></div> : <p className="report-empty">None in this window.</p>}
+  </div>;
   const exportRows = [
+    ...priceMovement.byType.map((entry) => ({
+      forecastType: "Price movement summary",
+      instrument: entry.assetType,
+      period: `${priceMovement.windowStart ?? ""} to ${priceMovement.windowEnd ?? ""}`,
+      amount: Number(entry.averageChangePercent.toFixed(2)),
+      currency: "Average percent change",
+      note: `${entry.instruments} instruments (${entry.up} up, ${entry.down} down, ${entry.flat} unchanged); descriptive first-to-latest change, not a forecast.`,
+    })),
     ...(spending.status === "ready" ? spending.projection.projected.map((point) => ({
       forecastType: "Shopping recorded spend trend",
       period: point.period,
@@ -4048,18 +4149,44 @@ function ForecastReports({ data, initialFilters, onSaveView, onSavePreferences }
       <Badge>3-month trend horizon · 90-day recorded dues</Badge>
     </div>
     <div className="report-actions-row">
-      <ReportExportActions label="forecast-report" rows={exportRows} summary={`Three-month trend horizon; ${spending.status === "ready" ? "shopping trend available" : spending.message}; ${instrumentSeries.length} instrument price trends available; ${upcomingDue.length} unpaid due entries are dated within 90 days.`} />
+      <ReportExportActions label="forecast-report" rows={exportRows} summary={`Three-month trend horizon; ${spending.status === "ready" ? "shopping trend available" : spending.message}; ${instrumentSeries.length} instrument price trends available; ${priceMovement.instruments} instruments with recorded price movement; ${upcomingDue.length} unpaid due entries are dated within 90 days.`} />
       <SavedViewControls filters={savedFilters} onSave={onSaveView} />
     </div>
     {automatedHistory.error && <p className="alert alert-error" role="alert">Automated price history could not be loaded: {automatedHistory.error} Stored in-app snapshots are still used.</p>}
     {automatedHistory.loading && <p className="section-description" role="status">Loading automated price history…</p>}
     {!automatedHistory.loading && automatedHistory.total > automatedHistory.records.length &&
-      <p className="shopping-report-budget-note">Forecasts use at most the latest {automatedHistory.records.length} of {automatedHistory.total} automated price-history records.</p>}
+      <p className="shopping-report-budget-note">Forecasts use {automatedHistory.records.length} of {automatedHistory.total} automated price-history records; the rest could not be read.</p>}
+    <Card style={{ marginTop: 16, marginBottom: 16 }}>
+      <div className="card-head"><div><h2 className="section-title">Data readiness</h2><p className="section-description">What each scenario needs before it can be shown, based on the data recorded so far.</p></div><Badge tone={activeScenarios > 0 ? "green" : "neutral"}>{activeScenarios} of {readinessRows.length} active</Badge></div>
+      <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Scenario</th><th>Status</th><th>Coverage and next step</th></tr></thead><tbody>{readinessRows.map((row) => <tr key={row.scenario}>
+        <td data-label="Scenario">{row.scenario}</td>
+        <td data-label="Status"><Badge tone={row.tone}>{row.label}</Badge></td>
+        <td data-label="Coverage and next step">{row.detail}</td>
+      </tr>)}</tbody></table></div>
+    </Card>
     <div className="report-grid">
       <Card><div className="card-head"><div><h2 className="section-title">Recorded shopping spend trend</h2><p className="section-description">Linear trend of up to six completed, contiguous months with recorded purchases; amount currency is not stored per purchase.</p></div><Badge>{spending.status === "ready" ? "Scenario" : "Not enough coverage"}</Badge></div>{spending.status === "ready" ? <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Month</th><th>Projected recorded spend</th><th>Planning range</th></tr></thead><tbody>{spending.projection.projected.map((point) => <tr key={point.period}><td data-label="Month">{point.period}</td><td data-label="Projected recorded spend">{new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(point.value)}</td><td data-label="Planning range">{new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(Math.max(0, point.value - 1.96 * spending.projection.residualError))}–{new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(point.value + 1.96 * spending.projection.residualError)}</td></tr>)}</tbody></table><p className="shopping-report-budget-note">Range uses ±1.96× historical model residual error; it is not a statistical confidence interval. Missing months are not treated as zero.</p></div> : <EmptyState icon={<TrendingUp size={18} />} title="No shopping projection shown" description={spending.message} />}</Card>
       <Card><div className="card-head"><div><h2 className="section-title">Current month budget pace</h2><p className="section-description">Run-rate scenario based on recorded month-to-date purchases, not a future commitment.</p></div><Badge>{monthlyBudget === undefined ? "Budget not set" : "Month to date"}</Badge></div>{runRate === null ? <p className="section-description">At least one recorded purchase and three elapsed days are needed to show a month-end pace. A configured monthly budget is {monthlyBudget === undefined ? "not set" : "available"}.</p> : <><div className="reports-hub-source"><strong>{new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(runRate)}</strong><span>projected month-end spend from {currentMonthRecords.length} recorded purchase records, using a straight daily run rate</span></div>{monthlyBudget !== undefined && <p className="section-description">{runRate > monthlyBudget ? "The current pace is above" : "The current pace is below"} the saved monthly budget by {new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(Math.abs(runRate - monthlyBudget))}.</p>}</>}</Card>
     </div>
-    <Card style={{ marginTop: 16 }}><div className="card-head"><div><h2 className="section-title">Investment price/NAV trend scenarios</h2><p className="section-description">Available only with at least three completed, contiguous months of recorded price history.</p></div><Badge>{instrumentSeries.length} eligible instruments</Badge></div>{instrumentSeries.length ? <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Instrument</th><th>Type</th><th>Currency</th><th>Latest recorded units</th><th>Latest projected price</th><th>3-month price scenario</th></tr></thead><tbody>{instrumentSeries.map((series) => series.trend.status === "ready" && <tr key={series.seriesId}><td data-label="Instrument">{series.name}</td><td data-label="Type">{series.assetType}</td><td data-label="Currency">{series.currency}</td><td data-label="Latest recorded units">{series.units ?? "Not recorded"}</td><td data-label="Latest projected price">{reportCurrencyAmount(series.trend.projection.projected[0]?.value ?? null, series.currency)} / {series.unit}</td><td data-label="3-month price scenario">{reportCurrencyAmount(series.trend.projection.projected[2]?.value ?? null, series.currency)} / {series.unit}</td></tr>)}</tbody></table></div> : <EmptyState icon={<TrendingUp size={18} />} title="No investment trend scenario available" description="Saved quote or NAV history needs at least three contiguous monthly observations. Sparse history is not interpolated." />}</Card>
+    <Card style={{ marginTop: 16 }}><div className="card-head"><div><h2 className="section-title">Investment price/NAV trend scenarios</h2><p className="section-description">Available only with at least three completed, contiguous months of recorded price history.</p></div><Badge>{instrumentSeries.length} eligible instruments</Badge></div>{instrumentSeries.length ? <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Instrument</th><th>Type</th><th>Currency</th><th>Latest recorded units</th><th>Latest projected price</th><th>3-month price scenario</th></tr></thead><tbody>{instrumentSeries.map((series) => series.trend.status === "ready" && <tr key={series.seriesId}><td data-label="Instrument">{series.name}{series.holdings > 1 ? ` (${series.holdings} holdings)` : ""}</td><td data-label="Type">{series.assetType}</td><td data-label="Currency">{series.currency}</td><td data-label="Latest recorded units">{series.units ?? "Not recorded"}</td><td data-label="Latest projected price">{reportCurrencyAmount(series.trend.projection.projected[0]?.value ?? null, series.currency)} / {series.unit}</td><td data-label="3-month price scenario">{reportCurrencyAmount(series.trend.projection.projected[2]?.value ?? null, series.currency)} / {series.unit}</td></tr>)}</tbody></table></div> : <EmptyState icon={<TrendingUp size={18} />} title="No investment trend scenario available" description="Saved quote or NAV history needs at least three contiguous monthly observations. Sparse history is not interpolated." />}</Card>
+    <Card style={{ marginTop: 16 }}>
+      <div className="card-head"><div><h2 className="section-title">Price movement since first record</h2><p className="section-description">Change from the first to the latest saved price of each instrument{priceMovement.windowStart ? `, ${priceMovement.windowStart} to ${priceMovement.windowEnd}` : ""}. Descriptive only: short windows are noisy, and this is not a forecast or advice.</p></div><Badge>{priceMovement.instruments} instruments</Badge></div>
+      {priceMovement.instruments > 0 ? <>
+        <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Type</th><th>Instruments</th><th>Up</th><th>Down</th><th>Unchanged</th><th>Average change</th></tr></thead><tbody>{priceMovement.byType.map((entry) => <tr key={entry.assetType}>
+          <td data-label="Type">{entry.assetType}</td>
+          <td data-label="Instruments">{entry.instruments}</td>
+          <td data-label="Up">{entry.up}</td>
+          <td data-label="Down">{entry.down}</td>
+          <td data-label="Unchanged">{entry.flat}</td>
+          <td data-label="Average change">{formatPercentChange(entry.averageChangePercent)}</td>
+        </tr>)}</tbody></table></div>
+        <div className="report-grid" style={{ marginTop: 16 }}>
+          {movementTable("Largest gains", priceMovement.gainers)}
+          {movementTable("Largest declines", priceMovement.decliners)}
+        </div>
+        <p className="shopping-report-budget-note">Instruments with the same name, type and currency held in more than one account are counted once.</p>
+      </> : <EmptyState icon={<TrendingUp size={18} />} title="No price movement yet" description="Each instrument needs saved prices on at least two different dates." />}
+    </Card>
     <Card style={{ marginTop: 16 }}><div className="card-head"><div><h2 className="section-title">Recorded unpaid subscription dues</h2><p className="section-description">Existing unpaid entries due within the next 90 days; this does not assume future recurring payments.</p></div><Badge>{upcomingDue.length} due entries</Badge></div>{upcomingDue.length ? <div className="shopping-report-table-wrap"><table className="data-table mobile-card-table"><thead><tr><th>Due date</th><th>Account</th><th>Provider</th><th>Amount</th><th>Currency</th></tr></thead><tbody>{upcomingDue.sort((left, right) => left.dueDate.localeCompare(right.dueDate)).map((row) => <tr key={`${row.accountId}:${row.id}`}><td data-label="Due date">{row.dueDate}</td><td data-label="Account">{row.accountName}</td><td data-label="Provider">{row.provider}</td><td data-label="Amount">{reportCurrencyAmount(row.amount, row.currency)}</td><td data-label="Currency">{row.currency}</td></tr>)}</tbody></table></div> : <p className="report-empty">No dated unpaid entries are recorded for the next 90 days.</p>}</Card>
     <Card className="shopping-report-budget" style={{ marginTop: 16 }}>
       <div className="card-head"><div><h2 className="section-title">Savings goal projection</h2><p className="section-description">A straight-line estimate from your manually entered starting balance and monthly contribution; no interest or investment returns are assumed.</p></div><Badge>{goal ? goal.currency : "Not configured"}</Badge></div>
