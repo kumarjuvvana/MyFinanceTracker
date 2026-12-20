@@ -1,0 +1,27 @@
+main c10d63588b45cc6fe89caefccb660e1981f1abb0
+patched service: priceInputsOnly helper
+patched service: tolerant loader
+patched service: loadLatestRuns
+patched service: latestRuns in payload
+patched api: manual retry filter
+patched api: pass requested types
+patched app: next run helpers
+patched app: latestRuns state
+patched app: store latestRuns
+patched app: runNow signature
+patched app: runNow body
+patched app: derived values
+patched app: next run line and failure banner
+patched app: status badge on schedule cards
+patched app: collapsible messages and retry on run cards
+appended css
+PATCH_OK
+BUILD_OK Chunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m [32m✓ built in 14.14s[39m
+changed:
+M api/asset-prices.ts
+ M server/asset-price-service.ts
+ M src/App.tsx
+ M src/styles.css
+To https://github.com/kumarjuvvana/MyFinanceTracker
+   c10d635..1d71591  claude-merge -> main
+MERGE_OK 1d7159131895128b1b683a45674aa75be127f270
