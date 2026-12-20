@@ -1498,6 +1498,7 @@ function ExternalShoppingListPage() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [listPage, setListPage] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "picked">("all");
   const [listPageSize, setListPageSize] = useState(10);
   const [itemPages, setItemPages] = useState<Record<string, number>>({});
   const [itemPageSize, setItemPageSize] = useState(10);
@@ -1572,7 +1573,6 @@ function ExternalShoppingListPage() {
 
   const panelStyle: CSSProperties = { background: "var(--surface, #fff)", border: "1px solid var(--border, #e5e7eb)", borderRadius: 12, padding: 12, minWidth: 0 };
   const mutedStyle: CSSProperties = { color: "var(--muted, #6b7280)", fontSize: 12 };
-  const amountStyle: CSSProperties = { fontSize: 18, fontWeight: 700, letterSpacing: "-.03em", marginTop: 3 };
   const dateLabel = (value: unknown) => {
     const raw = labelValue(value);
     if (!raw) return "Date not set";
@@ -1582,22 +1582,25 @@ function ExternalShoppingListPage() {
 
   return <div className="external-shopping-page" style={{ display: "grid", gap: 10 }}>
     <PageHeading eyebrow="External database · saved checklist · INR" title="Shopping list" subtitle="Your saved shopping lists and their item-level checklist, loaded from the connected MyFinanceTracker database." />
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "stretch" }}>
+    <div className="shop-kpis">
       {[
-        { label: "Planned list budget", value: formatCurrency(lists.reduce((sum, list) => sum + numberValue(list.tentativeAmount), 0)), note: "Sum of parent-list planned amounts" },
-        { label: "Selected items", value: formatCurrency(selectedTotal), note: completedCount + " of " + items.length + " items checked" },
-        { label: "Pending items", value: formatCurrency(pendingTotal), note: (items.length - completedCount) + " items still unchecked" },
-        { label: "Combined item estimate", value: formatCurrency(allItemTotal), note: "Sum of saved item prices from the database" },
-      ].map((stat) => <div key={stat.label} style={{ ...panelStyle, flex: "1 1 160px" }}>
-        <div style={mutedStyle}>{stat.label}</div><div style={amountStyle}>{stat.value}</div><div style={{ ...mutedStyle, marginTop: 5 }}>{stat.note}</div>
+        { icon: <Wallet size={16} />, tone: "plan", label: "Planned list budget", value: formatCurrency(lists.reduce((sum, list) => sum + numberValue(list.tentativeAmount), 0)), note: "Sum of parent-list planned amounts" },
+        { icon: <CheckCircle2 size={16} />, tone: "done", label: "Selected items", value: formatCurrency(selectedTotal), note: completedCount + " of " + items.length + " items checked" },
+        { icon: <Clock3 size={16} />, tone: "pending", label: "Pending items", value: formatCurrency(pendingTotal), note: (items.length - completedCount) + " items still unchecked" },
+        { icon: <ShoppingBasket size={16} />, tone: "total", label: "Combined item estimate", value: formatCurrency(allItemTotal), note: "Sum of saved item prices from the database" },
+      ].map((stat) => <div key={stat.label} className={`shop-kpi is-${stat.tone}`}>
+        <span className="shop-kpi-icon">{stat.icon}</span>
+        <div className="shop-kpi-label">{stat.label}</div><div className="shop-kpi-value">{stat.value}</div><div className="shop-kpi-note">{stat.note}</div>
       </div>)}
     </div>
-    <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-      <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-        <Input aria-label="Search shopping lists and items" placeholder="Search lists or items..." value={search} onChange={(event) => setSearch(event.target.value)} />
+    <div className="shop-toolbar">
+      <div className="shop-search"><Search size={14} /><Input aria-label="Search shopping lists and items" placeholder="Search lists or items..." value={search} onChange={(event) => { setSearch(event.target.value); setListPage(0); }} /></div>
+      <div className="shop-seg" role="group" aria-label="Item status">
+        {([["all", "All"], ["pending", "Pending"], ["picked", "Picked up"]] as const).map(([value, label]) => <button key={value} type="button" className={statusFilter === value ? "is-active" : ""} aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}>{label}</button>)}
       </div>
-      <div style={{ ...mutedStyle, whiteSpace: "nowrap" }}>{filteredLists.length} lists · {items.length} items</div>
-      <div style={{ ...mutedStyle, marginLeft: "auto" }}>Green = selected · muted with strikethrough = picked up</div>
+      <Button type="button" size="sm" variant="outline" onClick={() => setExpanded(Object.fromEntries(pageLists.map((list) => [String(list.id), true])))}>Expand all</Button>
+      <Button type="button" size="sm" variant="outline" onClick={() => setExpanded({})}>Collapse all</Button>
+      <span className="shop-count">{filteredLists.length} lists · {items.length} items</span>
     </div>
     {loading ? <Card><div style={{ padding: 24, textAlign: "center" }}>Loading external shopping lists...</div></Card>
       : error ? <Card><div className="alert alert-error" role="alert">{error}</div></Card>
@@ -1611,9 +1614,10 @@ function ExternalShoppingListPage() {
         const pickedTotal = selected.reduce((sum, item) => sum + numberValue(item.price), 0);
         const remainingTotal = pending.reduce((sum, item) => sum + numberValue(item.price), 0);
         const itemTotal = pickedTotal + remainingTotal;
-        const itemPageCount = Math.max(1, Math.ceil(listItems.length / itemPageSize));
+        const shownItems = statusFilter === "all" ? listItems : statusFilter === "pending" ? pending : selected;
+        const itemPageCount = Math.max(1, Math.ceil(shownItems.length / itemPageSize));
         const currentItemPage = Math.min(itemPages[listId] ?? 0, itemPageCount - 1);
-        const visibleListItems = listItems.slice(currentItemPage * itemPageSize, (currentItemPage + 1) * itemPageSize);
+        const visibleListItems = shownItems.slice(currentItemPage * itemPageSize, (currentItemPage + 1) * itemPageSize);
         const planned = numberValue(list.tentativeAmount);
         const isOpen = expanded[listId] ?? false;
         return <section key={listId} className="external-shopping-panel" style={{ ...panelStyle, display: "grid", gap: 10 }}>
@@ -1631,10 +1635,13 @@ function ExternalShoppingListPage() {
               }
             }}
           >
-            <div style={{ minWidth: 0 }}>
+            <span className="shop-list-icon"><ShoppingCart size={17} /></span>
+            <div style={{ minWidth: 0, flex: "1 1 auto" }}>
               <div style={{ fontSize: 15, fontWeight: 700 }}>{labelValue(list.title, "Untitled shopping list")}</div>
               <div style={{ ...mutedStyle, marginTop: 3 }}>Planned date: {dateLabel(list.date)} · {selected.length}/{listItems.length} picked up</div>
+              <div className="shop-progress" aria-hidden="true"><i style={{ width: `${listItems.length ? (selected.length / listItems.length) * 100 : 0}%` }} /></div>
             </div>
+            <div className="shop-header-total"><strong>{formatCurrency(itemTotal)}</strong><span className={selected.length === listItems.length && listItems.length > 0 ? "is-done" : ""}>{selected.length === listItems.length && listItems.length > 0 ? "Complete" : `${pending.length} pending`}</span></div>
             <ChevronDown size={17} className={"external-shopping-chevron" + (isOpen ? " is-expanded" : "")} />
           </div>
           {isOpen && <>
@@ -1647,8 +1654,8 @@ function ExternalShoppingListPage() {
           <div style={{ height: 7, borderRadius: 99, overflow: "hidden", background: "var(--border, #e5e7eb)" }}><div style={{ height: "100%", width: (listItems.length ? selected.length / listItems.length * 100 : 0) + "%", background: "#16a34a", borderRadius: 99, transition: "width .2s ease" }} /></div>
           </>}
           {isOpen && <div style={{ display: "grid", gap: 8 }}>
-            {listItems.length === 0 ? <div style={{ ...mutedStyle, padding: 12 }}>No items are linked to this list.</div> : <>
-            <PaginationControls page={currentItemPage} pageSize={itemPageSize} total={listItems.length} onPageChange={(next) => setItemPages((current) => ({ ...current, [listId]: next }))} onPageSizeChange={(size) => { setItemPageSize(size); setItemPages((current) => ({ ...current, [listId]: 0 })); }} />
+            {listItems.length === 0 ? <div style={{ ...mutedStyle, padding: 12 }}>No items are linked to this list.</div> : shownItems.length === 0 ? <div style={{ ...mutedStyle, padding: 12 }}>No {statusFilter === "pending" ? "pending" : "picked up"} items in this list.</div> : <>
+            <PaginationControls page={currentItemPage} pageSize={itemPageSize} total={shownItems.length} onPageChange={(next) => setItemPages((current) => ({ ...current, [listId]: next }))} onPageSizeChange={(size) => { setItemPageSize(size); setItemPages((current) => ({ ...current, [listId]: 0 })); }} />
             {visibleListItems.map((item) => {
               const checked = purchasedOverrides[String(item.id)] ?? item.isPurchased === true;
               const quantity = numberValue(item.quantity || 1);
@@ -1666,7 +1673,7 @@ function ExternalShoppingListPage() {
                 </span>
               </label>;
             })}
-            <PaginationControls page={currentItemPage} pageSize={itemPageSize} total={listItems.length} onPageChange={(next) => setItemPages((current) => ({ ...current, [listId]: next }))} onPageSizeChange={(size) => { setItemPageSize(size); setItemPages((current) => ({ ...current, [listId]: 0 })); }} />
+            <PaginationControls page={currentItemPage} pageSize={itemPageSize} total={shownItems.length} onPageChange={(next) => setItemPages((current) => ({ ...current, [listId]: next }))} onPageSizeChange={(size) => { setItemPageSize(size); setItemPages((current) => ({ ...current, [listId]: 0 })); }} />
             </>}
           </div>}
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", borderTop: "1px solid var(--border, #e5e7eb)", paddingTop: 12 }}>
