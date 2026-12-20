@@ -5085,3 +5085,21 @@ button.fleet-bar-row:disabled{cursor:default}
 .asset-price-compact .alert{padding:7px 10px;font-size:11.5px}
 @media(min-width:901px){.asset-price-compact .asset-price-filter-toolbar{grid-template-columns:minmax(190px,2fr) repeat(4,minmax(105px,1fr))}}
 @media(min-width:601px){.asset-price-compact .data-table th,.asset-price-compact .data-table td{padding-top:6px;padding-bottom:6px;font-size:11.5px}}
+
+/* ---- Shared table standard ----
+   Stand-alone table styles (vehicle analytics, fleet, student report, master data, stock history, documents)
+   follow the same header, cell and border treatment as .data-table, including dark and colour themes.
+   Layout behaviour (sticky headers, right-aligned numbers, no-wrap) stays with each table. */
+:is(.va-table,.student-report-table,.rider-fleet-table,.external-master-table,.stock-history-table,.document-table,.fleet-report-table) :is(th,td){border-top:0}
+:is(.va-table,.student-report-table,.rider-fleet-table,.external-master-table,.stock-history-table,.document-table,.fleet-report-table) thead th{height:41px;padding:0 16px;background:#f5f8f3;color:#748176;font-size:9px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;white-space:nowrap;vertical-align:middle;border-bottom:1px solid #eef0ec}
+:is(.va-table,.student-report-table,.rider-fleet-table,.external-master-table,.stock-history-table,.document-table,.fleet-report-table) thead th button{font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;text-align:inherit}
+:is(.va-table,.student-report-table,.rider-fleet-table,.external-master-table,.stock-history-table,.document-table,.fleet-report-table) :is(tbody,tfoot) :is(td,th){padding:12px 16px;font-size:11px;border-bottom:1px solid #edf0eb}
+:is(.va-table,.student-report-table,.rider-fleet-table,.external-master-table,.stock-history-table,.document-table,.fleet-report-table) tbody tr:last-child :is(td,th){border-bottom:0}
+.app-shell:not(.dark) :is(.va-table,.student-report-table,.rider-fleet-table,.external-master-table,.stock-history-table,.document-table,.fleet-report-table) thead th{background:color-mix(in srgb,var(--canvas,#f3f6f1) 75%,var(--panel,#fff));border-color:var(--panel-line,#e4eae2)}
+.app-shell:not(.dark) :is(.va-table,.student-report-table,.rider-fleet-table,.external-master-table,.stock-history-table,.document-table,.fleet-report-table) :is(tbody,tfoot) :is(td,th){border-color:color-mix(in srgb,var(--panel-line,#e4eae2) 78%,transparent)}
+.app-shell.dark :is(.va-table,.student-report-table,.rider-fleet-table,.external-master-table,.stock-history-table,.document-table,.fleet-report-table) thead th{background:#26342a;border-color:#3a4b3e;color:#b1c0b3}
+.app-shell.dark :is(.va-table,.student-report-table,.rider-fleet-table,.external-master-table,.stock-history-table,.document-table,.fleet-report-table) :is(tbody,tfoot) :is(td,th){border-color:#344539}
+.app-shell.dark.theme-slate :is(.va-table,.student-report-table,.rider-fleet-table,.external-master-table,.stock-history-table,.document-table,.fleet-report-table) thead th{background:#2b3645;border-color:#3b4858}
+.app-shell.dark.theme-midnight :is(.va-table,.student-report-table,.rider-fleet-table,.external-master-table,.stock-history-table,.document-table,.fleet-report-table) thead th{background:#29293b;border-color:#3d3c50}
+.app-shell.dark.style-pink :is(.va-table,.student-report-table,.rider-fleet-table,.external-master-table,.stock-history-table,.document-table,.fleet-report-table) thead th{background:#3a2a32;border-color:#57414b;color:#d4c0c8}
+.app-shell.dark.style-pink :is(.va-table,.student-report-table,.rider-fleet-table,.external-master-table,.stock-history-table,.document-table,.fleet-report-table) :is(tbody,tfoot) :is(td,th){border-color:#49353e}
