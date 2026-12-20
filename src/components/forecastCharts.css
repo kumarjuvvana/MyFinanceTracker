@@ -1,0 +1,61 @@
+.fc-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin:0 0 6px;font-size:12px;color:var(--an-ink2)}
+.fc-legend span{display:inline-flex;align-items:center;gap:6px}
+.fc-legend i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.fc-legend strong{color:var(--ink,inherit);font-variant-numeric:tabular-nums}
+.fc-swatch-band{background:#f2a600;opacity:.35}
+
+.fc-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.fc-tile{display:grid;gap:3px;padding:14px 16px;border-radius:14px}
+.fc-tile span{font-size:12px;color:var(--an-ink2)}
+.fc-tile strong{font:700 22px Manrope,sans-serif;font-variant-numeric:tabular-nums}
+.fc-tile small{font-size:11px;color:var(--an-ink2)}
+.fc-tile .is-up{color:#16a34a}.fc-tile .is-down{color:#dc3c3d}
+
+.fc-timeline{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:0}
+.fc-step{position:relative;flex:1 1 92px;min-width:86px;display:grid;justify-items:center;gap:3px;text-align:center;padding:0 4px}
+.fc-step::before{content:"";position:absolute;top:15px;left:calc(-50% + 20px);width:calc(100% - 40px);height:3px;border-radius:2px;background:var(--an-grid)}
+.fc-step:first-child::before{display:none}
+.fc-step.is-recorded::before,.fc-step.is-current::before{background:#16a34a}
+.fc-step.is-unlock::before{background:repeating-linear-gradient(90deg,#f2a600 0 6px,transparent 6px 10px)}
+.fc-step-dot{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:2px solid var(--an-grid);font-size:14px;font-weight:700;color:var(--an-ink2)}
+.fc-step.is-recorded .fc-step-dot{background:#16a34a;border-color:#16a34a;color:#fff}
+.fc-step.is-current .fc-step-dot{border-color:#16a34a;color:#16a34a;box-shadow:0 0 0 4px rgb(22 163 74 / 16%)}
+.fc-step.is-unlock .fc-step-dot{background:#f2a600;border-color:#f2a600;color:#fff}
+.fc-step strong{font-size:13px;font-weight:700}
+.fc-step small{font-size:11px;color:var(--an-ink2)}
+
+.fc-meter{display:inline-flex;align-items:center;gap:3px}
+.fc-meter i{display:inline-block;width:22px;height:8px;border-radius:4px;background:var(--an-grid)}
+.fc-meter.is-green i.is-on{background:#16a34a}
+.fc-meter.is-amber i.is-on{background:#f2a600}
+.fc-meter.is-neutral i.is-on{background:var(--an-ink2)}
+.fc-meter small{margin-left:6px;font-size:11px;color:var(--an-ink2);white-space:nowrap}
+
+.fc-progress{display:grid;gap:6px}
+.fc-progress-track{height:12px;border-radius:8px;background:var(--an-grid);overflow:hidden}
+.fc-progress-track i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#16a34a,#00b894)}
+.fc-progress-caption{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--an-ink2)}
+.fc-progress-caption strong{color:var(--ink,inherit)}
+
+.fc-pace{display:grid;gap:12px;padding-top:22px}
+.fc-pace-track{position:relative;height:18px;border-radius:9px;background:var(--an-grid)}
+.fc-pace-track i{position:absolute;left:0;top:0;height:100%;border-radius:9px}
+.fc-pace-spent{background:var(--an-credit);z-index:2}
+.fc-pace-projected{background:repeating-linear-gradient(135deg,#f2a600 0 6px,#f6c24d 6px 12px);z-index:1}
+.fc-pace-projected.is-over{background:repeating-linear-gradient(135deg,#dc3c3d 0 6px,#e66b6c 6px 12px)}
+.fc-pace-budget{position:absolute;top:-6px;bottom:-6px;width:2px;background:currentColor;z-index:3}
+.fc-pace-budget span{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:700;white-space:nowrap}
+
+.fc-note{margin:8px 0 0;font-size:12px;color:var(--an-ink2);line-height:1.5}
+.fc-compact{display:grid;gap:10px}
+.fc-section-title{margin:0 0 4px;font:700 14px Manrope,sans-serif}
+.fc-cell-stack{display:grid;gap:5px}
+
+@media(max-width:560px){.fc-step{flex-basis:46%}.fc-step::before{display:none}}
+
+.fc-timeline,.fc-meter,.fc-progress,.fc-pace,.fc-tiles,.fc-tile,.fc-compact,.fc-note{--an-credit:#257de0;--an-spend:#f47230;--an-grid:#e4e9e1;--an-ink2:#6b776e}
+.app-shell.dark .fc-timeline,.app-shell.dark .fc-meter,.app-shell.dark .fc-progress,.app-shell.dark .fc-pace,.app-shell.dark .fc-tiles,.app-shell.dark .fc-tile,.app-shell.dark .fc-compact,.app-shell.dark .fc-note{--an-credit:#338ced;--an-spend:#e76624;--an-grid:#303b32;--an-ink2:#9aa79c}
+.fc-note{color:var(--an-ink2)}
+.fc-status-cell{display:grid;gap:4px}
+.fc-table-scroll{max-height:520px;overflow:auto}
+.fc-more{display:flex;justify-content:center;margin-top:12px}
