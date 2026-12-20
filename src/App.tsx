@@ -6728,16 +6728,42 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
             positions: totals.positions + 1,
           };
         }, { invested: 0, currentValue: 0, profitLoss: 0, positions: 0 });
+        const groupQuantity = group.stocks.reduce((sum, stock) => sum + (stock.quantity ?? 0), 0);
+        const groupDay = group.stocks.reduce((totals, stock) => {
+          const latest = latestQuotes.get(stock.id);
+          const quantity = stock.quantity ?? 0;
+          if (!latest || latest.currency !== "INR" || latest.marketState === "MANUAL" || !isCurrentIndianMarketDay(latest.timestamp) ||
+            latest.previousClose === null || !(latest.previousClose > 0) || !Number.isFinite(latest.previousClose) || quantity <= 0) return totals;
+          return { change: totals.change + (latest.price - latest.previousClose) * quantity, previous: totals.previous + latest.previousClose * quantity, count: totals.count + 1 };
+        }, { change: 0, previous: 0, count: 0 });
+        const groupMoney = (value: number) => formatQuote(value, "INR");
+        const groupSigned = (value: number) => `${value >= 0 ? "+" : ""}${groupMoney(value)}`;
+        const groupPercent = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
+        const groupTone = (value: number) => value > 0 ? " positive" : value < 0 ? " negative" : "";
+        const groupCell = (key: string, label: string) => {
+          let text = "";
+          let tone = "";
+          if (key === "quantity") text = groupQuantity ? groupQuantity.toLocaleString("en-IN", { maximumFractionDigits: 4 }) : "";
+          else if (key === "invested" && groupTotals.positions) text = groupMoney(groupTotals.invested);
+          else if (key === "value" && groupTotals.positions) text = groupMoney(groupTotals.currentValue);
+          else if (key === "profitLoss" && groupTotals.positions) { text = groupSigned(groupTotals.profitLoss); tone = groupTone(groupTotals.profitLoss); }
+          else if (key === "return" && groupTotals.invested > 0) { const pct = groupTotals.profitLoss / groupTotals.invested * 100; text = groupPercent(pct); tone = groupTone(pct); }
+          else if (key === "dayChange" && groupDay.count) { text = groupSigned(groupDay.change); tone = groupTone(groupDay.change); }
+          else if (key === "dayReturn" && groupDay.count && groupDay.previous > 0) { const pct = groupDay.change / groupDay.previous * 100; text = groupPercent(pct); tone = groupTone(pct); }
+          if (!text && ["quantity", "invested", "value", "profitLoss", "return", "dayChange", "dayReturn"].includes(key)) text = "—";
+          return <span className={"stock-group-cell" + tone} data-label={label} key={key}>{text}</span>;
+        };
         return <div className={`stock-group ${stockGroupBy === "none" ? "stock-group-ungrouped" : ""}`} key={group.key}>
-          {stockGroupBy !== "none" && <button className="stock-group-heading" type="button" aria-expanded={!collapsed} onClick={() => setCollapsedStockGroups((current) => {
+          {stockGroupBy !== "none" && <button className="stock-group-heading stock-group-heading-grid" type="button" aria-expanded={!collapsed} onClick={() => setCollapsedStockGroups((current) => {
             const next = new Set(current);
             if (next.has(group.key)) next.delete(group.key); else next.add(group.key);
             return next;
-          })}><ChevronRight size={15} className={`stock-group-chevron ${collapsed ? "" : "expanded"}`} /><strong>{group.label}</strong>{stockGroupBy === "broker" && <span className="stock-broker-group-totals" title={`${groupTotals.positions} of ${group.stocks.length} positions have average price, volume, and an INR quote`}>
-            <span><small>Invested</small><strong>{groupTotals.positions ? formatQuote(groupTotals.invested, "INR") : "—"}</strong></span>
-            <span><small>Current</small><strong>{groupTotals.positions ? formatQuote(groupTotals.currentValue, "INR") : "—"}</strong></span>
-            <span className={groupTotals.profitLoss >= 0 ? "positive" : "negative"}><small>P/L</small><strong>{groupTotals.positions ? `${groupTotals.profitLoss >= 0 ? "+" : ""}${formatQuote(groupTotals.profitLoss, "INR")}` : "—"}</strong></span>
-          </span>}<span className="stock-group-count">{group.stocks.length} {group.stocks.length === 1 ? "stock" : "stocks"}</span></button>}
+          })}><ChevronRight size={15} className={`stock-group-chevron ${collapsed ? "" : "expanded"}`} />
+            <span className="stock-group-grid" title={`${groupTotals.positions} of ${group.stocks.length} positions have average price, volume, and an INR quote`}>
+              <span className="stock-group-name"><strong>{group.label}</strong><span className="stock-group-count">{group.stocks.length} {group.stocks.length === 1 ? "stock" : "stocks"}</span></span>
+              {visibleStockColumnOptions.map(({ key, label }) => groupCell(key, label))}
+              <span /><span />
+            </span></button>}
           {!collapsed && <div className={`stock-group-children ${stockGroupBy !== "none" ? "stock-group-tree" : ""}`}>{group.stocks.map((stock) => {
         const latest = latestQuotes.get(stock.id);
         const history = sortedHistory(stock.id);

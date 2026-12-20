@@ -5278,3 +5278,25 @@ button.fleet-bar-row:disabled{cursor:default}
 .asset-price-run-details ul{margin:4px 0 0}
 .asset-price-run-retry{grid-column:1/-1;justify-self:start}
 .asset-price-schedule-card .asset-price-run-status{font-weight:700;text-transform:capitalize;font-size:10px}
+
+/* Stocks: grouped holdings header aligned to the table columns */
+.stock-group-heading.stock-group-heading-grid{padding:9px 0;gap:0;align-items:center;background:rgba(127,140,127,.07);border-radius:8px}
+.stock-group-heading.stock-group-heading-grid span{margin-left:0}
+.stock-group-heading-grid>.stock-group-chevron{flex:none;margin:0 7px}
+.stock-group-grid{flex:1;min-width:0;display:grid;grid-template-columns:var(--stock-grid-columns);gap:var(--stock-grid-gap);align-items:center}
+.stock-group-name{display:flex;align-items:center;gap:8px;min-width:0}
+.stock-group-heading.stock-group-heading-grid .stock-group-name>strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.stock-group-heading.stock-group-heading-grid .stock-group-count{flex:none;padding:1px 8px;border-radius:999px;background:rgba(127,140,127,.16);font-size:10px;font-weight:600;white-space:nowrap}
+.stock-group-heading.stock-group-heading-grid .stock-group-cell{min-width:0;text-align:right;white-space:nowrap;font-size:11px;font-weight:700;color:#374238}
+.stock-group-heading.stock-group-heading-grid .stock-group-cell.positive{color:#15803D}
+.stock-group-heading.stock-group-heading-grid .stock-group-cell.negative{color:#DC2626}
+.app-shell.dark .stock-group-heading.stock-group-heading-grid .stock-group-cell{color:#e3e8e2}
+.app-shell.dark .stock-group-heading.stock-group-heading-grid .stock-group-cell.positive{color:#4ADE80}
+.app-shell.dark .stock-group-heading.stock-group-heading-grid .stock-group-cell.negative{color:#F87171}
+@media(max-width:600px){
+  .stock-group-grid{display:flex;flex-wrap:wrap;gap:4px 14px}
+  .stock-group-name{flex:1 1 100%}
+  .stock-group-grid>span:empty{display:none}
+  .stock-group-heading.stock-group-heading-grid .stock-group-cell:empty{display:none}
+  .stock-group-heading.stock-group-heading-grid .stock-group-cell::before{content:attr(data-label) ": ";font-weight:600;font-size:9px;text-transform:uppercase;letter-spacing:.3px;color:#92998f}
+}
