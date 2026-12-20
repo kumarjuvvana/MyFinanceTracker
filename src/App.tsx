@@ -13794,8 +13794,8 @@ function ElectricityPage({ readings, onSave, onDelete }: {
   const [editor, setEditor] = useState<ElectricityReading | null | undefined>(undefined);
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [statusFilter, setStatusFilter] = useState(() => savedView.statusFilter ?? "All bills");
-  const [meterFilter, setMeterFilter] = useState(() => savedView.meterFilter ?? "All meters");
+  const [statusFilter, setStatusFilter] = useState<string[]>(() => parseMultiFilter(savedView.statusFilter, "All bills"));
+  const [meterFilter, setMeterFilter] = useState<string[]>(() => parseMultiFilter(savedView.meterFilter, "All meters"));
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "date", ["date", "month", "none"]));
   const [dateFrom, setDateFrom] = useState(() => savedView.dateFrom ?? "");
   const [dateTo, setDateTo] = useState(() => savedView.dateTo ?? "");
@@ -13805,8 +13805,8 @@ function ElectricityPage({ readings, onSave, onDelete }: {
     `${entry.meterName.trim().toLocaleLowerCase()}\u0000${entry.location.trim().toLocaleLowerCase()}`;
   const visible = readings.filter((entry) =>
     (!query || [entry.meterName, entry.location, entry.notes].some((value) => value.toLocaleLowerCase().includes(query))) &&
-    (meterFilter === "All meters" || meterKey(entry) === meterFilter) &&
-    (statusFilter === "All bills" || (statusFilter === "Paid" ? entry.paid : !entry.paid)) &&
+    (meterFilter.length === 0 || meterFilter.includes(meterKey(entry)) || meterFilter.includes(entry.meterName + (entry.location ? ` · ${entry.location}` : ""))) &&
+    (statusFilter.length === 0 || statusFilter.includes(entry.paid ? "Paid" : "Unpaid")) &&
     (!dateFrom || entry.readingDate >= dateFrom) && (!dateTo || entry.readingDate <= dateTo));
   const grouped = new Map<string, ElectricityReading[]>();
   for (const entry of visible) grouped.set(meterKey(entry), [...(grouped.get(meterKey(entry)) ?? []), entry]);
@@ -13822,7 +13822,7 @@ function ElectricityPage({ readings, onSave, onDelete }: {
       <Card><span>Readings</span><strong>{readings.length}</strong></Card>
       <Card><span>Unpaid bills</span><strong>{formatCurrency(readings.filter((entry) => !entry.paid).reduce((sum, entry) => sum + (entry.billAmount ?? 0), 0))}</strong></Card>
     </div>
-    <div className="toolbar filter-toolbar electricity-filter-toolbar compact-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search electricity meters" placeholder="Search meter, location, notes..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer label="Electricity filters" activeCount={(statusFilter === "All bills" ? 0 : 1) + (meterFilter === "All meters" ? 0 : 1) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0) + (sortBy !== "reading-newest" ? 1 : 0) + (groupBy !== "date" ? 1 : 0)}><Field label="Meter"><Select aria-label="Filter readings by meter" value={meterFilter} onChange={(event) => setMeterFilter(event.target.value)}><option>All meters</option>{[...new Map(readings.map((entry) => [meterKey(entry), entry])).entries()].sort((a, b) => a[1].meterName.localeCompare(b[1].meterName)).map(([key, entry]) => <option key={key} value={key}>{entry.meterName}{entry.location ? ` · ${entry.location}` : ""}</option>)}</Select></Field><Field label="Bill status"><Select aria-label="Filter electricity bills" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All bills</option><option>Unpaid</option><option>Paid</option></Select></Field><Field label="Reading from"><DateInput aria-label="Readings from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field><Field label="Reading to"><DateInput aria-label="Readings to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field><Field label="Sort by"><Select aria-label="Sort electricity readings" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="reading-newest">Reading date (newest)</option><option value="reading-oldest">Reading date (oldest)</option><option value="meter-name">Meter name</option></Select></Field><Button type="button" size="sm" variant="outline" onClick={() => { setMeterFilter("All meters"); setStatusFilter("All bills"); setDateFrom(""); setDateTo(""); setSortBy("reading-newest"); }}>Clear filters</Button></FilterDrawer><Field className="electricity-group-control" label="Group by"><Select aria-label="Group electricity readings" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Meter / reading date</option><option value="month">Meter / month</option><option value="none">No grouping</option></Select></Field><RecordViewToggle value={view} onChange={setView} label="Electricity readings" screen="electricity" settings={{ search, statusFilter, meterFilter, groupBy, dateFrom, dateTo, sortBy }} /><Badge>{visible.length} {visible.length === 1 ? "reading" : "readings"}</Badge></div>
+    <div className="toolbar filter-toolbar electricity-filter-toolbar compact-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search electricity meters" placeholder="Search meter, location, notes..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer label="Electricity filters" activeCount={(statusFilter.length > 0 ? 1 : 0) + (meterFilter.length > 0 ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0) + (sortBy !== "reading-newest" ? 1 : 0) + (groupBy !== "date" ? 1 : 0)}><Field label="Meter"><MultiSelect ariaLabel="Filter readings by meter" allLabel="All meters" options={[...new Set([...new Map(readings.map((entry) => [meterKey(entry), entry])).entries()].sort((a, b) => a[1].meterName.localeCompare(b[1].meterName)).map(([, entry]) => entry.meterName + (entry.location ? ` · ${entry.location}` : "")))]} value={meterFilter} onChange={setMeterFilter} /></Field><Field label="Bill status"><MultiSelect ariaLabel="Filter electricity bills" allLabel="All bills" options={["Unpaid", "Paid"]} value={statusFilter} onChange={setStatusFilter} /></Field><Field label="Reading from"><DateInput aria-label="Readings from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field><Field label="Reading to"><DateInput aria-label="Readings to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field><Field label="Sort by"><Select aria-label="Sort electricity readings" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="reading-newest">Reading date (newest)</option><option value="reading-oldest">Reading date (oldest)</option><option value="meter-name">Meter name</option></Select></Field><Button type="button" size="sm" variant="outline" onClick={() => { setMeterFilter([]); setStatusFilter([]); setDateFrom(""); setDateTo(""); setSortBy("reading-newest"); }}>Clear filters</Button></FilterDrawer><Field className="electricity-group-control" label="Group by"><Select aria-label="Group electricity readings" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Meter / reading date</option><option value="month">Meter / month</option><option value="none">No grouping</option></Select></Field><RecordViewToggle value={view} onChange={setView} label="Electricity readings" screen="electricity" settings={{ search, statusFilter: statusFilter.length ? statusFilter.join("||") : "All bills", meterFilter: meterFilter.length ? meterFilter.join("||") : "All meters", groupBy, dateFrom, dateTo, sortBy }} /><Badge>{visible.length} {visible.length === 1 ? "reading" : "readings"}</Badge></div>
     {grouped.size ? <div className={`electricity-list${view === "grid" ? " record-grid-layout" : ""}`}>{[...grouped.entries()].sort((a, b) => sortBy === "meter-name"
       ? a[1][0].meterName.localeCompare(b[1][0].meterName)
       : (sortBy === "reading-oldest" ? 1 : -1) * a[1].reduce((latest, entry) => entry.readingDate > latest ? entry.readingDate : latest, "").localeCompare(b[1].reduce((latest, entry) => entry.readingDate > latest ? entry.readingDate : latest, ""))).map(([key, entries]) => {
@@ -13975,8 +13975,8 @@ function SubscriptionsPage({ accounts, onSaveAccount, onArchiveAccount, onSaveTr
   const [transactionEditor, setTransactionEditor] = useState<{ account: SubscriptionAccount; transaction: SubscriptionTransaction | null } | null>(null);
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [search, setSearch] = useState(() => savedView.search ?? "");
-  const [categoryFilter, setCategoryFilter] = useState(() => savedView.categoryFilter ?? "All categories");
-  const [statusFilter, setStatusFilter] = useState(() => savedView.statusFilter ?? "All records");
+  const [categoryFilter, setCategoryFilter] = useState<string[]>(() => parseMultiFilter(savedView.categoryFilter, "All categories"));
+  const [statusFilter, setStatusFilter] = useState<string[]>(() => parseMultiFilter(savedView.statusFilter, "All records"));
   const [serviceGroupBy, setServiceGroupBy] = useState(() => savedScreenSetting(savedView, "serviceGroupBy", "category", ["category", "provider", "none"]));
   const [transactionGroupBy, setTransactionGroupBy] = useState(() => savedScreenSetting(savedView, "transactionGroupBy", "month", ["month", "date", "none"]));
   const [transactionFrom, setTransactionFrom] = useState(() => savedView.transactionFrom ?? "");
@@ -13992,18 +13992,20 @@ function SubscriptionsPage({ accounts, onSaveAccount, onArchiveAccount, onSaveTr
   const inTransactionDateRange = (entry: SubscriptionTransaction) =>
     (!transactionFrom || entry.transactionDate >= transactionFrom) && (!transactionTo || entry.transactionDate <= transactionTo);
   const matchesTransactionStatus = (entry: SubscriptionTransaction) => {
-    if (statusFilter === "All records") return true;
-    if (statusFilter === "Paid") return entry.paid;
-    if (statusFilter === "Pending") return !entry.paid;
-    if (statusFilter === "Overdue") return !entry.paid && Boolean(entry.dueDate) && entry.dueDate < currentDate;
-    return !entry.paid && Boolean(entry.dueDate) && entry.dueDate >= currentDate && entry.dueDate <= upcomingDate;
+    if (statusFilter.length === 0) return true;
+    return statusFilter.some((status) => {
+      if (status === "Paid") return entry.paid;
+      if (status === "Pending") return !entry.paid;
+      if (status === "Overdue") return !entry.paid && Boolean(entry.dueDate) && entry.dueDate < currentDate;
+      return !entry.paid && Boolean(entry.dueDate) && entry.dueDate >= currentDate && entry.dueDate <= upcomingDate;
+    });
   };
   const visible = accounts.filter((account) => {
     const matchesText = !query || [account.name, account.category, account.provider, account.accountReference, account.notes,
       ...account.transactions.flatMap((entry) => [entry.type, entry.reference, entry.notes])]
       .some((value) => value.toLocaleLowerCase().includes(query));
-    const matchesCategory = categoryFilter === "All categories" || account.category === categoryFilter;
-    const matchesStatus = statusFilter === "All records" || account.transactions.some((entry) =>
+    const matchesCategory = categoryFilter.length === 0 || categoryFilter.includes(account.category);
+    const matchesStatus = statusFilter.length === 0 || account.transactions.some((entry) =>
       inTransactionDateRange(entry) && matchesTransactionStatus(entry));
     const matchesDateRange = (!transactionFrom && !transactionTo) || account.transactions.some(inTransactionDateRange);
     return matchesText && matchesCategory && matchesStatus && matchesDateRange;
@@ -14049,8 +14051,8 @@ function SubscriptionsPage({ accounts, onSaveAccount, onArchiveAccount, onSaveTr
     <div className="toolbar filter-toolbar shopping-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search subscriptions and bills" placeholder="Search service, provider, or reference..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
       <div className="shopping-quick-filters">
-        <Field label="Category"><Select aria-label="Filter by service category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option>All categories</option>{(["Mobile", "Electricity", "Gas", "Internet", "Streaming", "Tickets", "Other"] as SubscriptionCategory[]).map((value) => <option key={value}>{value}</option>)}</Select></Field>
-        <Field label="Payment status"><Select aria-label="Filter by payment status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All records</option><option>Pending</option><option>Overdue</option><option>Due soon</option><option>Paid</option></Select></Field>
+        <Field label="Category"><MultiSelect ariaLabel="Filter by service category" allLabel="All categories" options={["Mobile", "Electricity", "Gas", "Internet", "Streaming", "Tickets", "Other"]} value={categoryFilter} onChange={setCategoryFilter} /></Field>
+        <Field label="Payment status"><MultiSelect ariaLabel="Filter by payment status" allLabel="All records" options={["Pending", "Overdue", "Due soon", "Paid"]} value={statusFilter} onChange={setStatusFilter} /></Field>
         <Field label="Group services"><Select aria-label="Group services by" value={serviceGroupBy} onChange={(event) => setServiceGroupBy(event.target.value)}><option value="category">Category</option><option value="provider">Provider</option><option value="none">No grouping</option></Select></Field>
         <Field label="Payment history"><Select aria-label="Group payment history by" value={transactionGroupBy} onChange={(event) => setTransactionGroupBy(event.target.value)}><option value="month">Month</option><option value="date">Date</option><option value="none">No grouping</option></Select></Field>
       </div>
@@ -14059,7 +14061,7 @@ function SubscriptionsPage({ accounts, onSaveAccount, onArchiveAccount, onSaveTr
         <Field label="Transaction to"><DateInput aria-label="Transaction to date" value={transactionTo} onValueChange={setTransactionTo} min={transactionFrom || undefined} /></Field>
         <Field label="Sort transactions by"><Select aria-label="Sort subscription transactions" value={transactionSort} onChange={(event) => setTransactionSort(event.target.value)}><option value="newest">Date (newest)</option><option value="oldest">Date (oldest)</option><option value="amount-highest">Amount (highest)</option></Select></Field>
       </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label="Subscriptions and bills" screen="subscriptions-bills" settings={{ search, categoryFilter, statusFilter, serviceGroupBy, transactionGroupBy, transactionFrom, transactionTo, transactionSort }} />
+      <RecordViewToggle value={view} onChange={setView} label="Subscriptions and bills" screen="subscriptions-bills" settings={{ search, categoryFilter: categoryFilter.length ? categoryFilter.join("||") : "All categories", statusFilter: statusFilter.length ? statusFilter.join("||") : "All records", serviceGroupBy, transactionGroupBy, transactionFrom, transactionTo, transactionSort }} />
       <Badge>{visible.length} {visible.length === 1 ? "service" : "services"}</Badge>
     </div>
     {visible.length ? <div className="subscription-groups">{serviceGroups.map((group) => <section className="subscription-group" key={group.key}>
@@ -14503,10 +14505,10 @@ function DevotionalPage({ entries, readings, dailyPrayerLogs, resources, songs, 
   const [calendarGroupBy, setCalendarGroupBy] = useState<"date" | "type" | "none">(() => savedScreenSetting(savedView, "calendarGroupBy", "date", ["date", "type", "none"]));
   const [expandAllGroups, setExpandAllGroups] = useState(true);
   const [groupExpansionRevision, setGroupExpansionRevision] = useState(0);
-  const [calendarTypeFilter, setCalendarTypeFilter] = useState(() => savedView.calendarTypeFilter ?? "All record types");
-  const [bookFilter, setBookFilter] = useState(() => savedView.bookFilter ?? "All books");
-  const [resourceSourceFilter, setResourceSourceFilter] = useState(() => savedView.resourceSourceFilter ?? "All sources");
-  const [prayerPeriodFilter, setPrayerPeriodFilter] = useState(() => savedView.prayerPeriodFilter ?? "All periods");
+  const [calendarTypeFilter, setCalendarTypeFilter] = useState<string[]>(() => parseMultiFilter(savedView.calendarTypeFilter, "All record types"));
+  const [bookFilter, setBookFilter] = useState<string[]>(() => parseMultiFilter(savedView.bookFilter, "All books"));
+  const [resourceSourceFilter, setResourceSourceFilter] = useState<string[]>(() => parseMultiFilter(savedView.resourceSourceFilter, "All sources"));
+  const [prayerPeriodFilter, setPrayerPeriodFilter] = useState<string[]>(() => parseMultiFilter(savedView.prayerPeriodFilter, "All periods"));
   const [dateFrom, setDateFrom] = useState(() => savedView.dateFrom ?? "");
   const [dateTo, setDateTo] = useState(() => savedView.dateTo ?? "");
   const [readingEditorDate, setReadingEditorDate] = useState(today());
@@ -14519,7 +14521,7 @@ function DevotionalPage({ entries, readings, dailyPrayerLogs, resources, songs, 
   const [resourceEditor, setResourceEditor] = useState<DevotionalResource | null | undefined>(undefined);
   const [songEditor, setSongEditor] = useState<DevotionalSong | null | undefined>(undefined);
   const [requestEditor, setRequestEditor] = useState<PrayerRequest | null | undefined>(undefined);
-  const [requestFilter, setRequestFilter] = useState(() => savedView.requestFilter ?? "Ongoing");
+  const [requestFilter, setRequestFilter] = useState<string[]>(() => savedView.requestFilter === undefined ? ["Ongoing"] : parseMultiFilter(savedView.requestFilter, "All requests"));
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [pageSize, setPageSize] = useState(() => savedPageSize(savedView));
   const [page, setPage] = useState(0);
@@ -14531,11 +14533,11 @@ function DevotionalPage({ entries, readings, dailyPrayerLogs, resources, songs, 
     setSearch(savedView.search ?? "");
     setDateFrom(savedView.dateFrom ?? "");
     setDateTo(savedView.dateTo ?? "");
-    setBookFilter(savedView.bookFilter ?? "All books");
-    setResourceSourceFilter(savedView.resourceSourceFilter ?? "All sources");
-    setPrayerPeriodFilter(savedView.prayerPeriodFilter ?? "All periods");
-    setRequestFilter(savedView.requestFilter ?? "Ongoing");
-    setCalendarTypeFilter(savedView.calendarTypeFilter ?? "All record types");
+    setBookFilter(parseMultiFilter(savedView.bookFilter, "All books"));
+    setResourceSourceFilter(parseMultiFilter(savedView.resourceSourceFilter, "All sources"));
+    setPrayerPeriodFilter(parseMultiFilter(savedView.prayerPeriodFilter, "All periods"));
+    setRequestFilter(savedView.requestFilter === undefined ? ["Ongoing"] : parseMultiFilter(savedView.requestFilter, "All requests"));
+    setCalendarTypeFilter(parseMultiFilter(savedView.calendarTypeFilter, "All record types"));
     setPageSize(savedPageSize(savedView));
     setPage(0);
   }, [activeTab, savedView]);
@@ -14553,21 +14555,21 @@ function DevotionalPage({ entries, readings, dailyPrayerLogs, resources, songs, 
     matchesDateFilter(entry.date) && (!query || [entry.scriptureReference, entry.takeaway, entry.reflection, entry.prayerNotes].some((value) => value.toLocaleLowerCase().includes(query))));
   const sortedEntries = sortDevotionalRecords(visibleEntries, (entry) => entry.date, (entry) => entry.scriptureReference, sortOrder);
   const visibleReadings = [...readings].filter((reading) =>
-    (bookFilter === "All books" || reading.fromBook === bookFilter) &&
+    (bookFilter.length === 0 || bookFilter.includes(reading.fromBook)) &&
     matchesDateFilter(reading.date) && (!query || [
       reading.fromTestament, reading.fromBook, reading.fromChapterName, String(reading.fromChapterNumber), String(reading.fromVerseNumber),
       reading.toTestament, reading.toBook, reading.toChapterName, String(reading.toChapterNumber), String(reading.toVerseNumber), reading.people ?? "", reading.notes,
     ].some((value) => value.toLocaleLowerCase().includes(query))));
   const sortedReadings = sortDevotionalRecords(visibleReadings, (reading) => reading.date, (reading) => reading.fromBook, sortOrder);
   const visibleRequests = [...requests].filter((request) =>
-    (requestFilter === "All requests" || request.status === requestFilter) &&
+    (requestFilter.length === 0 || requestFilter.includes(request.status)) &&
     matchesDateFilter(request.dateAdded) && (!query || [request.title, request.details].some((value) => value.toLocaleLowerCase().includes(query))));
   const sortedRequests = sortDevotionalRecords(visibleRequests, (request) => request.dateAdded, (request) => request.title, sortOrder);
   const visibleDailyPrayerLogs = [...dailyPrayerLogs].filter((log) =>
-    (prayerPeriodFilter === "All periods" || log.period === prayerPeriodFilter) &&
+    (prayerPeriodFilter.length === 0 || prayerPeriodFilter.includes(log.period)) &&
     matchesDateFilter(log.date) && (!query || [log.date, log.period, log.time ?? "", log.prayerType, log.prayerNotes].some((value) => value.toLocaleLowerCase().includes(query))));
   const visibleResources = [...resources].filter((resource) =>
-    (resourceSourceFilter === "All sources" || resource.source === resourceSourceFilter) &&
+    (resourceSourceFilter.length === 0 || resourceSourceFilter.includes(resource.source)) &&
     matchesDateFilter(resource.dateAdded) && (!query || [resource.title, resource.link, resource.description, resource.source].some((value) => value.toLocaleLowerCase().includes(query))));
   const visibleSongs = [...songs].filter((song) =>
     matchesDateFilter(song.date) && (!query || [song.title, song.language ?? "", song.bibleReference ?? "", song.author ?? "", song.lyrics ?? "", song.link ?? ""].some((value) => value.toLocaleLowerCase().includes(query))));
@@ -14660,7 +14662,7 @@ function DevotionalPage({ entries, readings, dailyPrayerLogs, resources, songs, 
       edit: () => setRequestEditor(record),
     })),
   ].filter((record) =>
-    (calendarTypeFilter === "All record types" || record.type === calendarTypeFilter) &&
+    (calendarTypeFilter.length === 0 || calendarTypeFilter.includes(record.type)) &&
     matchesDateFilter(record.date) &&
     (!query || `${record.type} ${record.title} ${record.summary}`.toLocaleLowerCase().includes(query)));
   const sortedCalendarRecordItems = sortDevotionalRecords(calendarRecordItems, (record) => record.date, (record) => record.title, sortOrder);
@@ -14765,24 +14767,24 @@ function DevotionalPage({ entries, readings, dailyPrayerLogs, resources, songs, 
     <div className="toolbar filter-toolbar devotional-toolbar compact-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search devotional journal" placeholder="Search Scripture, reflections, prayers, songs, resources..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
       <FilterDrawer label="Search & display filters" activeCount={(dateFrom ? 1 : 0) + (dateTo ? 1 : 0) +
-        (activeTab === "calendar" ? (calendarTypeFilter !== "All record types" ? 1 : 0) + (calendarGroupBy !== "date" ? 1 : 0) : (groupBy !== "date" ? 1 : 0)) +
-        (activeTab === "readings" && bookFilter !== "All books" ? 1 : 0) +
-        (activeTab === "resources" && resourceSourceFilter !== "All sources" ? 1 : 0) +
-        (activeTab === "daily-prayers" && prayerPeriodFilter !== "All periods" ? 1 : 0) +
-        (activeTab === "prayers" && requestFilter !== "Ongoing" ? 1 : 0) + (sortOrder !== "newest" ? 1 : 0)}>
+        (activeTab === "calendar" ? (calendarTypeFilter.length > 0 ? 1 : 0) + (calendarGroupBy !== "date" ? 1 : 0) : (groupBy !== "date" ? 1 : 0)) +
+        (activeTab === "readings" && bookFilter.length > 0 ? 1 : 0) +
+        (activeTab === "resources" && resourceSourceFilter.length > 0 ? 1 : 0) +
+        (activeTab === "daily-prayers" && prayerPeriodFilter.length > 0 ? 1 : 0) +
+        (activeTab === "prayers" && !(requestFilter.length === 1 && requestFilter[0] === "Ongoing") ? 1 : 0) + (sortOrder !== "newest" ? 1 : 0)}>
         {activeTab === "calendar"
           ? <Field label="Group calendar records by"><Select aria-label="Group calendar records by" value={calendarGroupBy} onChange={(event) => setCalendarGroupBy(event.target.value as "date" | "type" | "none")}><option value="date">Date</option><option value="type">Record type</option><option value="none">No grouping</option></Select></Field>
           : <Field label="Group records by"><Select aria-label="Group devotional records by" value={groupBy} onChange={(event) => setGroupBy(event.target.value as "date" | "none" | "type" | "title")}><option value="date">Date</option><option value="type">{activeTab === "readings" ? "Book" : activeTab === "prayers" ? "Status" : activeTab === "resources" ? "Source" : activeTab === "songs" ? "Language" : activeTab === "daily-prayers" ? "Period" : "Scripture reference"}</option>{activeTab === "songs" && <option value="title">Title</option>}<option value="none">No grouping</option></Select></Field>}
         <Field label="Sort by"><Select aria-label="Sort devotional records" value={sortOrder} onChange={(event) => setSortOrder(event.target.value as DevotionalSortOrder)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></Select></Field>
         <Field label="From date"><DateInput aria-label="Filter from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field>
         <Field label="To date"><DateInput aria-label="Filter to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
-        {activeTab === "readings" && <Field label="Bible book"><Select aria-label="Filter Bible readings by book" value={bookFilter} onChange={(event) => setBookFilter(event.target.value)}><option>All books</option>{[...new Set(readings.map((reading) => reading.fromBook))].sort((a, b) => a.localeCompare(b)).map((book) => <option key={book}>{book}</option>)}</Select></Field>}
-        {activeTab === "resources" && <Field label="Source"><Select aria-label="Filter devotional resources by source" value={resourceSourceFilter} onChange={(event) => setResourceSourceFilter(event.target.value)}><option>All sources</option>{[...new Set(resources.map((resource) => resource.source).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((source) => <option key={source}>{source}</option>)}</Select></Field>}
-        {activeTab === "daily-prayers" && <Field label="Prayer period"><Select aria-label="Filter daily prayers by period" value={prayerPeriodFilter} onChange={(event) => setPrayerPeriodFilter(event.target.value)}><option>All periods</option>{["Morning", "Afternoon", "Evening", "Night"].map((period) => <option key={period}>{period}</option>)}</Select></Field>}
-        {activeTab === "calendar" && <Field label="Record type"><Select aria-label="Filter calendar record type" value={calendarTypeFilter} onChange={(event) => setCalendarTypeFilter(event.target.value)}><option>All record types</option><option>Bible readings</option><option>Daily prayers</option><option>Bible reflections</option><option>Prayer requests</option></Select></Field>}
-        {activeTab === "prayers" && <Field label="Request status"><Select aria-label="Filter prayer requests" value={requestFilter} onChange={(event) => setRequestFilter(event.target.value)}><option>Ongoing</option><option>Answered</option><option>All requests</option></Select></Field>}
+        {activeTab === "readings" && <Field label="Bible book"><MultiSelect ariaLabel="Filter Bible readings by book" allLabel="All books" options={[...new Set(readings.map((reading) => reading.fromBook))].sort((a, b) => a.localeCompare(b))} value={bookFilter} onChange={setBookFilter} /></Field>}
+        {activeTab === "resources" && <Field label="Source"><MultiSelect ariaLabel="Filter devotional resources by source" allLabel="All sources" options={[...new Set(resources.map((resource) => resource.source).filter(Boolean))].sort((a, b) => a.localeCompare(b))} value={resourceSourceFilter} onChange={setResourceSourceFilter} /></Field>}
+        {activeTab === "daily-prayers" && <Field label="Prayer period"><MultiSelect ariaLabel="Filter daily prayers by period" allLabel="All periods" options={["Morning", "Afternoon", "Evening", "Night"]} value={prayerPeriodFilter} onChange={setPrayerPeriodFilter} /></Field>}
+        {activeTab === "calendar" && <Field label="Record type"><MultiSelect ariaLabel="Filter calendar record type" allLabel="All record types" options={["Bible readings", "Daily prayers", "Bible reflections", "Prayer requests"]} value={calendarTypeFilter} onChange={setCalendarTypeFilter} /></Field>}
+        {activeTab === "prayers" && <Field label="Request status"><MultiSelect ariaLabel="Filter prayer requests" allLabel="All requests" options={["Ongoing", "Answered"]} value={requestFilter} onChange={setRequestFilter} /></Field>}
       </FilterDrawer>
-      <RecordViewToggle value={view} onChange={setView} label={`Devotional ${activeTab}`} screen={devotionalScreen} settings={{ search, sortOrder, groupBy, calendarGroupBy, dateFrom, dateTo, bookFilter, resourceSourceFilter, prayerPeriodFilter, requestFilter, calendarTypeFilter, pageSize: String(pageSize) }} />
+      <RecordViewToggle value={view} onChange={setView} label={`Devotional ${activeTab}`} screen={devotionalScreen} settings={{ search, sortOrder, groupBy, calendarGroupBy, dateFrom, dateTo, bookFilter: bookFilter.length ? bookFilter.join("||") : "All books", resourceSourceFilter: resourceSourceFilter.length ? resourceSourceFilter.join("||") : "All sources", prayerPeriodFilter: prayerPeriodFilter.length ? prayerPeriodFilter.join("||") : "All periods", requestFilter: requestFilter.length ? requestFilter.join("||") : "All requests", calendarTypeFilter: calendarTypeFilter.length ? calendarTypeFilter.join("||") : "All record types", pageSize: String(pageSize) }} />
       {activeRecordCount > 0 && <ReportPagination count={activeRecordCount} page={currentPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} className="compact-report-pagination" />}
       <div className="devotional-group-actions">
         <Button type="button" size="sm" variant="outline" onClick={() => setAllGroupsExpanded(true)}>Show all</Button>
@@ -15768,9 +15770,9 @@ function CookingPlanner({ plans, recipes, inventory, logs, stockSaving, onAddSto
   });
   const [newPlanName, setNewPlanName] = useState("");
   const [selectedRecipeId, setSelectedRecipeId] = useState("");
-  const [planStatusFilter, setPlanStatusFilter] = useState("All statuses");
-  const [planMealTypeFilter, setPlanMealTypeFilter] = useState("All meal types");
-  const [planRecipeFilter, setPlanRecipeFilter] = useState("All recipes");
+  const [planStatusFilter, setPlanStatusFilter] = useState<string[]>([]);
+  const [planMealTypeFilter, setPlanMealTypeFilter] = useState<string[]>([]);
+  const [planRecipeFilter, setPlanRecipeFilter] = useState<string[]>([]);
   const [planGroupBy, setPlanGroupBy] = useState("none");
   const [bulkCopyOpen, setBulkCopyOpen] = useState(false);
   const [bulkCopyError, setBulkCopyError] = useState("");
@@ -15787,9 +15789,9 @@ function CookingPlanner({ plans, recipes, inventory, logs, stockSaving, onAddSto
     const recipe = recipes.find((entry) => entry.id === plan.recipeId);
     const mealType = recipe?.dishType || (plan.recipeId ? "Uncategorized" : "Custom");
     return plan.date === selectedDate &&
-      (planStatusFilter === "All statuses" || plan.status === planStatusFilter) &&
-      (planMealTypeFilter === "All meal types" || mealType === planMealTypeFilter) &&
-      (planRecipeFilter === "All recipes" || (planRecipeFilter === "Custom" ? !plan.recipeId : plan.recipeId === planRecipeFilter));
+      (planStatusFilter.length === 0 || planStatusFilter.includes(plan.status)) &&
+      (planMealTypeFilter.length === 0 || planMealTypeFilter.includes(mealType)) &&
+      (planRecipeFilter.length === 0 || (plan.recipeId ? planRecipeFilter.includes(recipe?.name ?? "") : planRecipeFilter.includes("Custom dishes")));
   });
   const selectedPlanGroups = planGroupBy === "status"
     ? ["Planned", "In progress", "Cooked", "Skipped"].filter((status) => selectedPlans.some((plan) => plan.status === status))
@@ -15947,9 +15949,9 @@ function CookingPlanner({ plans, recipes, inventory, logs, stockSaving, onAddSto
       <div className="cooking-plans-for-day">
         <div className="cooking-day-heading"><div><h3>{dateLabel(selectedDate)}</h3><span>{selectedPlans.length} planned {selectedPlans.length === 1 ? "item" : "items"} · estimated total {formatCurrency(selectedDayEstimate)}</span></div></div>
         <div className="cooking-plan-filter-controls">
-          <Field label="Meal type"><Select aria-label="Filter planned meals by type" value={planMealTypeFilter} onChange={(event) => setPlanMealTypeFilter(event.target.value)}><option>All meal types</option>{[...new Set(recipes.map((recipe) => recipe.dishType).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((type) => <option key={type}>{type}</option>)}<option>Custom</option></Select></Field>
-          <Field label="Recipe"><Select aria-label="Filter plans by recipe" value={planRecipeFilter} onChange={(event) => setPlanRecipeFilter(event.target.value)}><option>All recipes</option>{recipes.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}<option value="Custom">Custom dishes</option></Select></Field>
-          <Field label="Status"><Select aria-label="Filter plans by status" value={planStatusFilter} onChange={(event) => setPlanStatusFilter(event.target.value)}><option>All statuses</option><option>Planned</option><option>In progress</option><option>Cooked</option><option>Skipped</option></Select></Field>
+          <Field label="Meal type"><MultiSelect ariaLabel="Filter planned meals by type" allLabel="All meal types" options={[...new Set(recipes.map((recipe) => recipe.dishType).filter(Boolean)), "Custom"].sort((a, b) => a.localeCompare(b))} value={planMealTypeFilter} onChange={setPlanMealTypeFilter} /></Field>
+          <Field label="Recipe"><MultiSelect ariaLabel="Filter plans by recipe" allLabel="All recipes" options={[...recipes.map((recipe) => recipe.name), "Custom dishes"]} value={planRecipeFilter} onChange={setPlanRecipeFilter} /></Field>
+          <Field label="Status"><MultiSelect ariaLabel="Filter plans by status" allLabel="All statuses" options={["Planned", "In progress", "Cooked", "Skipped"]} value={planStatusFilter} onChange={setPlanStatusFilter} /></Field>
           <Field label="Group by"><Select aria-label="Group plans by status" value={planGroupBy} onChange={(event) => setPlanGroupBy(event.target.value)}><option value="none">No grouping</option><option value="status">Status</option></Select></Field>
         </div>
         {recipes.length > 0 && <div className="cooking-plan-add-recipe"><Select aria-label="Choose a recipe to plan" value={selectedRecipeId} onChange={(event) => setSelectedRecipeId(event.target.value)}><option value="">Choose an existing recipe template</option>{recipes.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name} · {recipe.dishType}</option>)}</Select><Button type="button" disabled={!selectedRecipeId} onClick={addRecipePlan}><Plus size={14} />Plan recipe</Button></div>}
@@ -16019,13 +16021,13 @@ function CookingPage({ recipes, logs, plans, onSaveRecipe, onDeleteRecipe, onSav
   const [recipePageSize, setRecipePageSize] = useState(() => savedPageSize(savedRecipeView));
   const [logPageSize, setLogPageSize] = useState(() => savedPageSize(savedLogView));
   const [usagePageSize, setUsagePageSize] = useState(() => savedPageSize(savedUsageView));
-  const [recipeDishTypeFilter, setRecipeDishTypeFilter] = useState(() => savedRecipeView.recipeDishTypeFilter ?? "All meal types");
-  const [recipeCuisineFilter, setRecipeCuisineFilter] = useState(() => savedRecipeView.recipeCuisineFilter ?? "All cuisines");
+  const [recipeDishTypeFilter, setRecipeDishTypeFilter] = useState<string[]>(() => parseMultiFilter(savedRecipeView.recipeDishTypeFilter, "All meal types"));
+  const [recipeCuisineFilter, setRecipeCuisineFilter] = useState<string[]>(() => parseMultiFilter(savedRecipeView.recipeCuisineFilter, "All cuisines"));
   const [recipeGroupBy, setRecipeGroupBy] = useState(() => savedScreenSetting(savedRecipeView, "groupBy", "dishType", ["dishType", "cuisine", "none"]));
   const [logDateFrom, setLogDateFrom] = useState(() => savedLogView.dateFrom ?? "");
   const [logDateTo, setLogDateTo] = useState(() => savedLogView.dateTo ?? "");
-  const [logOccasionFilter, setLogOccasionFilter] = useState(() => savedLogView.occasionFilter ?? "All occasions");
-  const [logRatingFilter, setLogRatingFilter] = useState(() => savedLogView.ratingFilter ?? "All ratings");
+  const [logOccasionFilter, setLogOccasionFilter] = useState<string[]>(() => parseMultiFilter(savedLogView.occasionFilter, "All occasions"));
+  const [logRatingFilter, setLogRatingFilter] = useState<string[]>(() => parseMultiFilter(savedLogView.ratingFilter, "All ratings"));
   const [logGroupBy, setLogGroupBy] = useState(() => savedScreenSetting(savedLogView, "groupBy", "date", ["date", "month", "occasion", "none"]));
   const [inventory, setInventory] = useState<CookingInventoryItem[]>([]);
   const [inventoryUsage, setInventoryUsage] = useState<CookingInventoryUsage[]>([]);
@@ -16112,16 +16114,16 @@ function CookingPage({ recipes, logs, plans, onSaveRecipe, onDeleteRecipe, onSav
     void saveInventory(inventory.filter((entry) => entry.id !== item.id)).catch(() => undefined);
   }
   const visibleRecipes = [...recipes].filter((recipe) =>
-    (recipeDishTypeFilter === "All meal types" || recipe.dishType === recipeDishTypeFilter) &&
-    (recipeCuisineFilter === "All cuisines" || recipe.cuisine === recipeCuisineFilter) &&
+    (recipeDishTypeFilter.length === 0 || recipeDishTypeFilter.includes(recipe.dishType)) &&
+    (recipeCuisineFilter.length === 0 || recipeCuisineFilter.includes(recipe.cuisine)) &&
     (!recipeQuery || [recipe.name, recipe.dishType, recipe.cuisine, recipe.country, recipe.ingredients, recipe.notes,
       ...(recipe.inventoryIngredients ?? []).map((ingredient) => ingredient.name)].some((value) => value.toLocaleLowerCase().includes(recipeQuery))))
     .sort((a, b) => a.name.localeCompare(b.name));
   const visibleLogs = [...logs].filter((log) =>
     (!logDateFrom || log.date >= logDateFrom) &&
     (!logDateTo || log.date <= logDateTo) &&
-    (logOccasionFilter === "All occasions" || log.occasion === logOccasionFilter) &&
-    (logRatingFilter === "All ratings" || (logRatingFilter === "No rating" ? log.rating === null : log.rating === Number(logRatingFilter))) &&
+    (logOccasionFilter.length === 0 || logOccasionFilter.includes(log.occasion)) &&
+    (logRatingFilter.length === 0 || logRatingFilter.includes(log.rating === null ? "No rating" : String(log.rating))) &&
     (!logQuery || [log.date, log.occasion, log.learning, log.notes, ...log.dishes.map((dish) => dish.name)].some((value) => value.toLocaleLowerCase().includes(logQuery))))
     .sort((a, b) => b.date.localeCompare(a.date));
   const visibleUsage = inventoryUsage.filter((entry) => !usageMonth || entry.date.startsWith(usageMonth));
@@ -16203,26 +16205,26 @@ function CookingPage({ recipes, logs, plans, onSaveRecipe, onDeleteRecipe, onSav
     {(activeTab === "recipes" || activeTab === "logs") && <div className="toolbar filter-toolbar cooking-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label={activeTab === "recipes" ? "Search cooking recipes" : "Search daily cooking logs"} placeholder={activeTab === "recipes" ? "Search recipes, ingredients, or cuisine..." : "Search dishes, occasions, or journal..."} value={activeTab === "recipes" ? recipeSearch : logSearch} onChange={(event) => { if (activeTab === "recipes") { setRecipeSearch(event.target.value); setRecipePage(0); } else { setLogSearch(event.target.value); setLogPage(0); } }} /></div>
       <FilterDrawer activeCount={activeTab === "recipes"
-        ? [recipeDishTypeFilter !== "All meal types", recipeCuisineFilter !== "All cuisines"].filter(Boolean).length
-        : [logDateFrom, logDateTo, logOccasionFilter !== "All occasions", logRatingFilter !== "All ratings"].filter(Boolean).length}>
+        ? [recipeDishTypeFilter.length > 0, recipeCuisineFilter.length > 0].filter(Boolean).length
+        : [logDateFrom, logDateTo, logOccasionFilter.length > 0, logRatingFilter.length > 0].filter(Boolean).length}>
         {activeTab === "recipes" ? <>
-          <Field label="Meal type"><Select aria-label="Filter recipes by meal type" value={recipeDishTypeFilter} onChange={(event) => { setRecipeDishTypeFilter(event.target.value); setRecipePage(0); }}><option>All meal types</option>{[...new Set(recipes.map((recipe) => recipe.dishType).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((type) => <option key={type}>{type}</option>)}</Select></Field>
-          <Field label="Cuisine"><Select aria-label="Filter recipes by cuisine" value={recipeCuisineFilter} onChange={(event) => { setRecipeCuisineFilter(event.target.value); setRecipePage(0); }}><option>All cuisines</option>{[...new Set(recipes.map((recipe) => recipe.cuisine).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((cuisine) => <option key={cuisine}>{cuisine}</option>)}</Select></Field>
-          {[recipeDishTypeFilter !== "All meal types", recipeCuisineFilter !== "All cuisines"].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setRecipeDishTypeFilter("All meal types"); setRecipeCuisineFilter("All cuisines"); setRecipePage(0); }}>Clear filters</Button>}
+          <Field label="Meal type"><MultiSelect ariaLabel="Filter recipes by meal type" allLabel="All meal types" options={[...new Set(recipes.map((recipe) => recipe.dishType).filter(Boolean))].sort((a, b) => a.localeCompare(b))} value={recipeDishTypeFilter} onChange={(next) => { setRecipeDishTypeFilter(next); setRecipePage(0); }} /></Field>
+          <Field label="Cuisine"><MultiSelect ariaLabel="Filter recipes by cuisine" allLabel="All cuisines" options={[...new Set(recipes.map((recipe) => recipe.cuisine).filter(Boolean))].sort((a, b) => a.localeCompare(b))} value={recipeCuisineFilter} onChange={(next) => { setRecipeCuisineFilter(next); setRecipePage(0); }} /></Field>
+          {[recipeDishTypeFilter.length > 0, recipeCuisineFilter.length > 0].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setRecipeDishTypeFilter([]); setRecipeCuisineFilter([]); setRecipePage(0); }}>Clear filters</Button>}
         </> : <>
           <Field label="From date"><DateInput aria-label="Filter cooking logs from date" value={logDateFrom} onValueChange={(value) => { setLogDateFrom(value); setLogPage(0); }} max={logDateTo || undefined} /></Field>
           <Field label="To date"><DateInput aria-label="Filter cooking logs to date" value={logDateTo} onValueChange={(value) => { setLogDateTo(value); setLogPage(0); }} min={logDateFrom || undefined} /></Field>
-          <Field label="Occasion"><Select aria-label="Filter logs by occasion" value={logOccasionFilter} onChange={(event) => { setLogOccasionFilter(event.target.value); setLogPage(0); }}><option>All occasions</option>{[...new Set(logs.map((log) => log.occasion).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((occasion) => <option key={occasion}>{occasion}</option>)}</Select></Field>
-          <Field label="Rating"><Select aria-label="Filter logs by rating" value={logRatingFilter} onChange={(event) => { setLogRatingFilter(event.target.value); setLogPage(0); }}><option>All ratings</option><option>No rating</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></Select></Field>
-          {[logDateFrom, logDateTo, logOccasionFilter !== "All occasions", logRatingFilter !== "All ratings"].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setLogDateFrom(""); setLogDateTo(""); setLogOccasionFilter("All occasions"); setLogRatingFilter("All ratings"); setLogPage(0); }}>Clear filters</Button>}
+          <Field label="Occasion"><MultiSelect ariaLabel="Filter logs by occasion" allLabel="All occasions" options={[...new Set(logs.map((log) => log.occasion).filter(Boolean))].sort((a, b) => a.localeCompare(b))} value={logOccasionFilter} onChange={(next) => { setLogOccasionFilter(next); setLogPage(0); }} /></Field>
+          <Field label="Rating"><MultiSelect ariaLabel="Filter logs by rating" allLabel="All ratings" options={["No rating", "5", "4", "3", "2", "1"]} value={logRatingFilter} onChange={(next) => { setLogRatingFilter(next); setLogPage(0); }} /></Field>
+          {[logDateFrom, logDateTo, logOccasionFilter.length > 0, logRatingFilter.length > 0].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setLogDateFrom(""); setLogDateTo(""); setLogOccasionFilter([]); setLogRatingFilter([]); setLogPage(0); }}>Clear filters</Button>}
         </>}
       </FilterDrawer>
       <Field className="cooking-group-control" label="Group by"><Select aria-label={activeTab === "recipes" ? "Group recipes by" : "Group cooking logs by"} value={activeTab === "recipes" ? recipeGroupBy : logGroupBy} onChange={(event) => { if (activeTab === "recipes") { setRecipeGroupBy(event.target.value); setRecipePage(0); } else { setLogGroupBy(event.target.value); setLogPage(0); } }}>
         {activeTab === "recipes" ? <><option value="dishType">Meal type</option><option value="cuisine">Cuisine</option><option value="none">No grouping</option></> : <><option value="date">Date</option><option value="month">Month</option><option value="occasion">Occasion</option><option value="none">No grouping</option></>}
       </Select></Field>
       <RecordViewToggle value={activeTab === "recipes" ? recipeView : logView} onChange={(nextView) => activeTab === "recipes" ? setRecipeView(nextView) : setLogView(nextView)} label={activeTab === "recipes" ? "Recipe book" : "Daily cooking log"} screen={activeTab === "recipes" ? "cooking-recipes" : "cooking-logs"} settings={activeTab === "recipes"
-        ? { search: recipeSearch, recipeDishTypeFilter, recipeCuisineFilter, groupBy: recipeGroupBy, pageSize: String(recipePageSize) }
-        : { search: logSearch, dateFrom: logDateFrom, dateTo: logDateTo, occasionFilter: logOccasionFilter, ratingFilter: logRatingFilter, groupBy: logGroupBy, pageSize: String(logPageSize) }} />
+        ? { search: recipeSearch, recipeDishTypeFilter: recipeDishTypeFilter.length ? recipeDishTypeFilter.join("||") : "All meal types", recipeCuisineFilter: recipeCuisineFilter.length ? recipeCuisineFilter.join("||") : "All cuisines", groupBy: recipeGroupBy, pageSize: String(recipePageSize) }
+        : { search: logSearch, dateFrom: logDateFrom, dateTo: logDateTo, occasionFilter: logOccasionFilter.length ? logOccasionFilter.join("||") : "All occasions", ratingFilter: logRatingFilter.length ? logRatingFilter.join("||") : "All ratings", groupBy: logGroupBy, pageSize: String(logPageSize) }} />
       <Badge>{activeTab === "recipes" ? visibleRecipes.length : visibleLogs.length} {activeTab === "recipes" ? "recipes" : "logs"}</Badge>
     </div>}
     {activeTab === "stock" && <CookingInventoryPage items={inventory} loading={inventoryLoading} saving={inventorySaving} error={inventoryError} onSave={saveInventory} onDelete={deleteInventoryItem} onAddStock={addCookingStock} />}
