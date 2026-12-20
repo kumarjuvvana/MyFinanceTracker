@@ -1,23 +1,27 @@
-import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 
-const sh = (cmd) => {
-  try { return execSync(cmd + ' 2>&1', { encoding: 'utf8', maxBuffer: 50 * 1024 * 1024 }); }
-  catch (e) { return `ERR ${cmd}\n${e.stdout || ''}${e.message}`; }
-};
+const file = 'server/asset-price-service.ts';
+let src = fs.readFileSync(file, 'utf8');
 
-sh('git fetch origin main --depth=300');
-console.log('--- commits touching data.ts since Dec 10');
-console.log(sh('git log --since=2026-12-10 --format="%h %ad %s" --date=iso -- src/lib/data.ts | cut -c1-160'));
+const from = `  if (!validateData(rows[0].data)) {
+    throw new Error("The shared asset records in Supabase are invalid; no prices were updated.");
+  }
+  return normalizeTrackerData(rows[0].data);`;
 
-console.log('--- diff of Dec 17 commit for validator-related lines (data.ts)');
-const diff = sh('git diff 9f4025a~1 9f4025a -- src/lib/data.ts');
-const lines = diff.split('\n');
-console.log('diff lines', lines.length);
-console.log(lines.slice(0, 260).map((l) => l.slice(0, 220)).join('\n'));
+const to = `  // Price updates only read stocks and assets. Issue records are unrelated, and their custom types and
+  // statuses are not part of the stored snapshot, so they must never block scheduled price updates.
+  const priceData: Record<string, unknown> = { ...(rows[0].data as Record<string, unknown>) };
+  delete priceData.issueRecords;
+  if (!validateData(priceData)) {
+    throw new Error("The shared asset records in Supabase are invalid; no prices were updated.");
+  }
+  return normalizeTrackerData(priceData);`;
 
-console.log('--- validateData function');
-const src = fs.readFileSync('src/lib/data.ts', 'utf8').split('\n');
-const idx = src.findIndex((l) => /export function validateData/.test(l));
-console.log('validateData at line', idx + 1);
-console.log(src.slice(idx, idx + 90).map((l, i) => `${idx + 1 + i}: ${l.slice(0, 240)}`).join('\n'));
+const count = src.split(from).length - 1;
+if (count !== 1) {
+  console.log(`PATCH_FAIL: expected 1 match, found ${count}`);
+  console.log('PATCH_ABORTED (file left unchanged)');
+} else {
+  fs.writeFileSync(file, src.replace(from, () => to));
+  console.log('PATCH_OK');
+}
