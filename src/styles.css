@@ -4993,3 +4993,10 @@ button.fleet-bar-row:disabled{cursor:default}
 .ms-sheet .ms-option{min-height:40px;font-size:13.5px}
 .ms-sheet .ms-link{padding:6px 10px;font-size:12px}
 .ms-sheet .ms-search{height:36px;font-size:14px}
+
+/* Compact asset coverage heading inside Reports hub */
+.reports-hub-page .asset-intel-heading .page-head{margin:4px 0 -4px;align-items:center}
+.reports-hub-page .asset-intel-heading .page-head>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+.reports-hub-page .asset-intel-heading .page-head .eyebrow{order:2;margin:0;font-size:10px;letter-spacing:1.4px;opacity:.85}
+.reports-hub-page .asset-intel-heading .page-head .page-title{order:1;margin:0;font:700 20px Manrope,sans-serif;letter-spacing:-.2px}
+.reports-hub-page .asset-intel-heading .page-head .page-subtitle{display:none}
