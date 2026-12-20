@@ -5,7 +5,7 @@ import {
   Copy, Eye, EyeOff, ExternalLink, FileDown, FileJson2, FileText, Filter, GraduationCap, KeyRound, Landmark, LayoutDashboard, Leaf, ListChecks, LockKeyhole, Mail, MapPin, Maximize2, Menu, Minimize2, Palette, Pencil, PlayCircle,
   ImagePlus, LoaderCircle, Moon, Music2, Plus, Search, Settings2, ShoppingBag, ShoppingBasket, ShoppingCart, Sparkles, ListTree, GripVertical,
   RefreshCw, RotateCcw, ScanText, Star, Sun, Trash2, TrendingUp, Upload, Wallet, Wrench, X, Zap, Heart, CookingPot, Utensils, UsersRound, HardDrive,
-  FileSpreadsheet,
+  FileSpreadsheet, Bot, Brain, FolderOpen, Repeat, Sunrise, Tag, LineChart as LineChartIcon, StickyNote, Cpu, School, Bookmark, Cross, Coins, Plug,
 } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
@@ -407,8 +407,27 @@ const dateAfterDays = (days: number) => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 
+const PAGE_ICONS: Record<string, ReactNode> = {
+  "Favorites": <Star size={20} />, "Activities": <ListChecks size={20} />, "Finance overviews": <PieChart size={20} />,
+  "Important dates": <CalendarDays size={20} />, "Shopping list": <ShoppingCart size={20} />, "Shopping trips": <ShoppingBag size={20} />,
+  "Price logs": <Tag size={20} />, "Shopping reports": <BarChart3 size={20} />, "Finance & cashflow": <ArrowLeftRight size={20} />,
+  "Subscriptions & bills": <Repeat size={20} />, "Investment & portfolio": <TrendingUp size={20} />, "Asset Coverage & Valuation": <Coins size={20} />,
+  "Forecasts": <LineChartIcon size={20} />, "Saved reports": <Bookmark size={20} />, "Asset analytics": <LineChartIcon size={20} />,
+  "Reports & Analytics": <BarChart3 size={20} />, "Notes & reminders": <StickyNote size={20} />, "Master data": <Database size={20} />,
+  "Archive": <Archive size={20} />, "Stocks": <TrendingUp size={20} />, "Price automation": <RefreshCw size={20} />, "Asset manager": <Wallet size={20} />,
+  "Schools & Colleges": <School size={20} />, "Learning": <GraduationCap size={20} />, "AI Prompts": <Bot size={20} />, "Mind & habits": <Brain size={20} />,
+  "Morning exercise": <Sunrise size={20} />, "Hosting & storage": <HardDrive size={20} />, "Database manager": <Database size={20} />,
+  "Training & classes": <Dumbbell size={20} />, "Vehicle management": <Car size={20} />, "Electricity readings": <Zap size={20} />,
+  "Devotional": <Cross size={20} />, "Cooking": <CookingPot size={20} />, "Issues & maintenance": <Wrench size={20} />,
+  "Education & career": <Briefcase size={20} />, "Family": <UsersRound size={20} />, "Personal documents": <FileText size={20} />,
+  "Documents": <FolderOpen size={20} />, "Bank accounts": <Landmark size={20} />, "Account credentials": <KeyRound size={20} />,
+  "Data management": <Settings2 size={20} />, "R&D / Test Connectors": <Plug size={20} />, "Test access password": <LockKeyhole size={20} />,
+  "AI Tools & Development": <Cpu size={20} />,
+};
+
 function PageHeading({ eyebrow, title, subtitle, action }: { eyebrow: string; title: string; subtitle: string; action?: ReactNode }) {
-  return <div className="page-head"><div><p className="eyebrow">{eyebrow}</p><h1 className="page-title">{title}</h1><p className="page-subtitle">{subtitle}</p></div>{action}</div>;
+  const icon = PAGE_ICONS[title];
+  return <div className="page-head"><div className={icon ? "page-head-with-icon" : undefined}>{icon && <span className="page-head-icon" aria-hidden="true">{icon}</span>}<div className="page-head-text"><p className="eyebrow">{eyebrow}</p><h1 className="page-title">{title}</h1><p className="page-subtitle">{subtitle}</p></div></div>{action}</div>;
 }
 
 function FavoritesPage({ pages, saving, onNavigate, onRemove }: {

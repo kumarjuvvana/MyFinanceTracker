@@ -5165,3 +5165,14 @@ button.fleet-bar-row:disabled{cursor:default}
 .bank-an-select,.bank-an-name{height:34px;border-radius:10px;border:1px solid var(--line,#e4e9e1);background:var(--surface,#fff);color:inherit;padding:0 10px;font-size:12px;min-width:0}
 .bank-an-name{width:170px}
 .bank-an-seg button:disabled{opacity:.45;cursor:not-allowed}
+
+/* Page heading icons */
+.page-head-with-icon{display:flex;align-items:center;gap:14px}
+.page-head-icon{flex:0 0 auto;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;color:var(--user-accent,#356a4a);background:var(--user-accent-soft,color-mix(in srgb,var(--user-accent,#356a4a) 14%,transparent));border:1px solid color-mix(in srgb,var(--user-accent,#356a4a) 28%,transparent)}
+.page-head-text{min-width:0}
+.reports-hub-page>.page-head:not(:first-child) .page-head-icon,.reports-hub-page .asset-intel-heading .page-head-icon{width:30px;height:30px;border-radius:9px}
+.reports-hub-page>.page-head:not(:first-child) .page-head-icon svg,.reports-hub-page .asset-intel-heading .page-head-icon svg{width:16px;height:16px}
+.reports-hub-page>.page-head:not(:first-child) .page-head-with-icon,.reports-hub-page .asset-intel-heading .page-head-with-icon{gap:10px}
+.reports-hub-page>.page-head:not(:first-child) .page-head-text,.reports-hub-page .asset-intel-heading .page-head-text{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+@media(max-width:760px){.page-head-icon{width:38px;height:38px;border-radius:11px}.page-head-with-icon{gap:10px}}
+@media print{.page-head-icon{display:none}}
