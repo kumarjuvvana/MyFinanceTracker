@@ -1,33 +1,34 @@
-APPLIED
+
+PATCH_OK
 
 > daily-shopping-tracker@1.0.0 build
 > tsc -b && vite build
 
 [36mvite v6.4.5 [32mbuilding for production...[36m[39m
 transforming...
-[32m✓[39m 2260 modules transformed.
+[32m✓[39m 2262 modules transformed.
 rendering chunks...
 computing gzip size...
 [2mdist/[22m[32mindex.html                                    [39m[1m[2m    0.86 kB[22m[1m[22m[2m │ gzip:   0.45 kB[22m
 [2mdist/[22m[2massets/[22m[32mpdf.worker.min-yatZIOMy.mjs            [39m[1m[2m1,375.84 kB[22m[1m[22m
-[2mdist/[22m[2massets/[22m[35mindex-uMD3bEAX.css                     [39m[1m[2m  495.38 kB[22m[1m[22m[2m │ gzip:  79.35 kB[22m
+[2mdist/[22m[2massets/[22m[35mindex-tT_q66Gz.css                     [39m[1m[2m  499.74 kB[22m[1m[22m[2m │ gzip:  80.34 kB[22m
 [2mdist/[22m[2massets/[22m[36mpdf.worker.min-ocdtAcA3.js             [39m[1m[2m    0.07 kB[22m[1m[22m[2m │ gzip:   0.09 kB[22m
 [2mdist/[22m[2massets/[22m[36m_commonjs-dynamic-modules-TDtrdbi3.js  [39m[1m[2m    0.24 kB[22m[1m[22m[2m │ gzip:   0.19 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-qfE3s8WY.js                      [39m[1m[2m   15.73 kB[22m[1m[22m[2m │ gzip:   6.78 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-Bse-5AS8.js                      [39m[1m[2m   15.73 kB[22m[1m[22m[2m │ gzip:   6.79 kB[22m
 [2mdist/[22m[2massets/[22m[36mjspdf.plugin.autotable-C84yQAbb.js     [39m[1m[2m   31.52 kB[22m[1m[22m[2m │ gzip:  10.06 kB[22m
 [2mdist/[22m[2massets/[22m[36mpurify.es-BKvm9NlY.js                  [39m[1m[2m   31.55 kB[22m[1m[22m[2m │ gzip:  12.23 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex.es-CbD1oYM3.js                   [39m[1m[2m  169.72 kB[22m[1m[22m[2m │ gzip:  57.54 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex.es-CC9x8H_U.js                   [39m[1m[2m  169.72 kB[22m[1m[22m[2m │ gzip:  57.54 kB[22m
 [2mdist/[22m[2massets/[22m[36mhtml2canvas.esm-QH1iLAAe.js            [39m[1m[2m  202.38 kB[22m[1m[22m[2m │ gzip:  48.04 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-BKns8MeX.js                      [39m[1m[2m  310.90 kB[22m[1m[22m[2m │ gzip:  99.63 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-lCn1xhjp.js                      [39m[1m[2m  310.90 kB[22m[1m[22m[2m │ gzip:  99.63 kB[22m
 [2mdist/[22m[2massets/[22m[36mpdf-CcZYcL52.js                        [39m[1m[2m  365.12 kB[22m[1m[22m[2m │ gzip: 107.61 kB[22m
-[2mdist/[22m[2massets/[22m[36mjspdf.es.min-CM8E-Q2P.js               [39m[1m[2m  390.84 kB[22m[1m[22m[2m │ gzip: 128.84 kB[22m
+[2mdist/[22m[2massets/[22m[36mjspdf.es.min-CQn2K64R.js               [39m[1m[2m  390.84 kB[22m[1m[22m[2m │ gzip: 128.84 kB[22m
 [2mdist/[22m[2massets/[22m[36mxlsx-D9UGuzH6.js                       [39m[1m[33m  500.05 kB[39m[22m[2m │ gzip: 163.12 kB[22m
-[2mdist/[22m[2massets/[22m[36mexceljs.min-DFD84YlB.js                [39m[1m[33m  940.03 kB[39m[22m[2m │ gzip: 271.24 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-BO2tXnf4.js                      [39m[1m[33m1,962.81 kB[39m[22m[2m │ gzip: 488.41 kB[22m
+[2mdist/[22m[2massets/[22m[36mexceljs.min-DOl-cp2t.js                [39m[1m[33m  940.03 kB[39m[22m[2m │ gzip: 271.24 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-Bpwp_Djq.js                      [39m[1m[33m1,991.94 kB[39m[22m[2m │ gzip: 496.35 kB[22m
 [33m
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
-[32m✓ built in 16.99s[39m
+[32m✓ built in 10.87s[39m
 BUILD_OK
