@@ -18804,6 +18804,13 @@ function DocumentManager({ documents, categories, totalStoredBytes, onSave, onSa
     .sort((a, b) => a.localeCompare(b));
   const minFileSizeBytes = minFileSizeMb ? Number(minFileSizeMb) * 1024 * 1024 : null;
   const maxFileSizeBytes = maxFileSizeMb ? Number(maxFileSizeMb) * 1024 * 1024 : null;
+  useEffect(() => {
+    if (!categories.length || !categoryFilter.some((value) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(value))) return;
+    const byId = new Map(categories.map((category) => [category.id, category.name]));
+    const cleaned = [...new Set(categoryFilter.map((value) => byId.get(value) ?? value).filter((value) => !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(value)))];
+    setCategoryFilter(cleaned);
+  }, [categories, categoryFilter]);
+
   const visible = viewDocuments.filter((document) =>
     `${document.title} ${document.personName} ${getDocumentAttachments(document).map((attachment) => attachment.fileName).join(" ")} ${document.externalLink ?? ""} ${document.notes} ${document.referenceNumber ?? ""} ${document.issuingAuthority ?? ""} ${document.documentType ?? ""} ${(document.tags ?? []).join(" ")} ${categories.find((category) => category.id === document.categoryId)?.name ?? ""}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
     (personFilter.length === 0 || personFilter.includes(document.personName ?? "")) &&
