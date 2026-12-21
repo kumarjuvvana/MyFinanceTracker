@@ -18419,14 +18419,14 @@ function DocumentModal({ initial, categories, onClose, onSave, onRenameAttachmen
       <label className="document-favorite-toggle"><input type="checkbox" checked={isFavorite} onChange={(event) => setIsFavorite(event.target.checked)} /> Add to favorites</label>
       <div className="document-attachments-picker full">
         <div className="document-attachments-heading"><span className="field-label">Attachments</span><Button type="button" size="sm" variant="outline" disabled={attachmentDrafts.length >= MAX_DOCUMENT_ATTACHMENTS} onClick={() => setAttachmentDrafts((current) => [...current, { id: createId() }])}><Plus size={13} />Add file</Button></div>
-        <div className="document-attachment-drafts">{attachmentDrafts.map((attachment, index) => <div className="document-attachment-draft" key={attachment.id}>
+        <div className="document-attachment-drafts">{attachmentDrafts.map((attachment, index) => <div className={`document-attachment-draft${attachment.existing && !attachment.file ? " has-existing" : ""}`} key={attachment.id}>
           <div className="document-attachment-draft-file">
-            <input className="field document-file-input" type="file" accept={accept} aria-label={`Choose attachment ${index + 1}`} onChange={(event) => {
+            <input id={`document-attachment-file-${attachment.id}`} className={`field document-file-input${attachment.existing && !attachment.file ? " document-file-input-hidden" : ""}`} type="file" accept={accept} aria-label={`Choose attachment ${index + 1}`} onChange={(event) => {
               const file = event.currentTarget.files?.[0];
               if (!file) return;
               setAttachmentDrafts((current) => current.map((entry) => entry.id === attachment.id ? { id: entry.id, file } : entry));
             }} />
-            {attachment.file && <span className="section-description">Selected: {attachment.file.name} · {formatFileSize(attachment.file.size)}</span>}
+            {attachment.file && <span className="document-attachment-meta"><FileText size={13} /><span className="document-attachment-name" title={attachment.file.name}>{attachment.file.name}</span><span className="document-attachment-size">{formatFileSize(attachment.file.size)}</span></span>}
             {!attachment.file && attachment.existing && <div className="document-attachment-current">
               {renamingAttachmentId === attachment.id
                 ? <>
@@ -18438,7 +18438,7 @@ function DocumentModal({ initial, categories, onClose, onSave, onRenameAttachmen
                   {renameError && <span className="document-attachment-rename-error" role="alert">{renameError}</span>}
                 </>
                 : <>
-                  <span className="section-description">Current: {attachment.existing.fileName} · {formatFileSize(attachment.existing.sizeBytes)}</span>
+                  <FileText size={14} className="document-attachment-icon" /><span className="document-attachment-name" title={attachment.existing.fileName}>{attachment.existing.fileName}</span><span className="document-attachment-size">{formatFileSize(attachment.existing.sizeBytes)}</span><label className="icon-button" htmlFor={`document-attachment-file-${attachment.id}`} title="Replace file" aria-label={`Replace ${attachment.existing.fileName}`}><RefreshCw size={13} /></label>
                   <button type="button" className="icon-button" aria-label={`Rename ${attachment.existing.fileName}`} title="Rename file" disabled={savingRename} onClick={() => {
                     setRenameFileName(attachment.existing?.fileName ?? "");
                     setRenameError("");
