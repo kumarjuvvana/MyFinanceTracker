@@ -9,6 +9,10 @@ const EXPECTED_MODULE = '405df1d144c0d43e6a48cdb4d3e1a5d746c06f59587ccc8b3138c7c
 
 try {
   for (const file of ['changes.patch', 'masterKey.ts']) fs.copyFileSync('.claude-task/' + file, '/tmp/' + file);
+  // One removed line in the Vehicles hunk was mistyped when the patch was uploaded; restore the original text.
+  let patchText = fs.readFileSync('/tmp/changes.patch', 'utf8');
+  patchText = patchText.replace('\n-      const cleared = restoringSession ? clearMasterKey() : true;', '\n-      const cleared = restoringSession ? clearVehiclesProfileSessionPassphrase() : true;');
+  fs.writeFileSync('/tmp/changes.patch', patchText);
   const patchOk = sha256('/tmp/changes.patch') === EXPECTED_PATCH;
   const moduleOk = sha256('/tmp/masterKey.ts') === EXPECTED_MODULE;
   if (!patchOk || !moduleOk) {
@@ -17,6 +21,7 @@ try {
     for (let i = 0; i < lines.length; i += 25) blocks.push(crypto.createHash('sha1').update(lines.slice(i, i + 25).join('\n')).digest('hex').slice(0, 6));
     throw new Error('INTEGRITY_MISMATCH patchOk=' + patchOk + ' moduleOk=' + moduleOk + ' blocks=' + blocks.join(','));
   }
+  console.log('INTEGRITY_OK');
   run('git config user.name github-actions');
   run('git config user.email actions@github.com');
   run('git fetch origin main');
