@@ -22,6 +22,7 @@ import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPag
 import { ExternalPaymentHistoryPage } from "./components/ExternalPaymentHistoryPage";
 import { ExerciseBarChart, ExerciseConsistencyCalendar } from "./components/MorningExerciseAnalytics";
 import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
+import { TextDocumentViewer } from "./components/TextDocumentViewer";
 import { PdfDocumentViewer } from "./components/PdfDocumentViewer";
 import { DocumentAnalysisPanel } from "./components/DocumentAnalysisPanel";
 import { activityLinkHref, createId, exportCsv, exportCsvRows, formatCurrency as formatMoney, isSafeActivityLink, isSafeExternalLink, isValidFamilyDateOnly, monthKey, normalizeTrackerData, STORAGE_KEY, today, validateData } from "./lib/data";
@@ -18605,6 +18606,7 @@ function DocumentViewer({ document, attachment, source, onClose, onBack, onOpenF
   const isPdf = contentType === "application/pdf";
   const isDocx = contentType === DOCUMENT_FILE_TYPES[".docx"];
   const isXlsx = contentType === DOCUMENT_FILE_TYPES[".xlsx"];
+  const isText = contentType === DOCUMENT_FILE_TYPES[".txt"] || contentType === DOCUMENT_FILE_TYPES[".csv"];
   const canScan = isPdf || [".jpg", ".jpeg", ".png", ".webp"].includes(getDocumentFileType(attachment.fileName)?.extension ?? "");
   const isAadhaarDocument = /aadhaar|aadhar|adhar/i.test(`${document.title} ${document.documentType ?? ""} ${attachment.fileName}`);
   const aadhaarDigits = aadhaarDraft.replace(/\D/g, "");
@@ -18730,9 +18732,10 @@ function DocumentViewer({ document, attachment, source, onClose, onBack, onOpenF
         </div>
       </div>}
     </section>}
-    <div className={`document-viewer${isPdf ? " document-viewer-pdf" : ""}${isDocx || isXlsx ? " document-viewer-office" : ""}`}>
+    <div className={`document-viewer${isPdf ? " document-viewer-pdf" : ""}${isDocx || isXlsx || isText ? " document-viewer-office" : ""}`}>
       {isPdf ? <PdfDocumentViewer source={source} />
         : isDocx || isXlsx ? <OfficeDocumentViewer source={source} format={isDocx ? "docx" : "xlsx"} />
+        : isText ? <TextDocumentViewer source={source} />
         : isImage ? <img src={source} alt={document.title} />
           : <iframe title={document.title} src={source} />}
     </div>
