@@ -1,0 +1,59 @@
+diff --git a/README.md b/README.md
+index f601411..78e3ab5 100644
+--- a/README.md
++++ b/README.md
+@@ -124 +124 @@ Use **Issues & maintenance** to track personal and professional concerns, househ
+-Use **Education & career** for your own education history, degrees and qualifications, professional certificates, employment history, achievements, skills, and languages. Save institutions and employers, dates, status, results, credential details, links, proficiency, and notes, then search across the profile. Editing an existing education, qualification, work experience, or skill record opens an inline editor on the same screen; add forms remain dialogs. This is separate from **Schools & Colleges** records for children and **Learning** goals. Profile records are saved in dedicated Supabase tables and included in JSON backups. Links must use HTTPS; avoid storing sensitive identity numbers or private employer information.
++Use **Education & careers** for your own education history, degrees and qualifications, professional certificates, employment history, achievements, skills, and languages. Save institutions and employers, dates, status, results, credential details, links, proficiency, and notes, then search across the profile. Editing an existing education, qualification, work experience, or skill record opens an inline editor on the same screen; add forms remain dialogs. This is separate from **Schools & Colleges** records for children and **Learning** goals. Profile records are saved in dedicated Supabase tables and included in JSON backups. Links must use HTTPS; avoid storing sensitive identity numbers or private employer information.
+diff --git a/src/App.tsx b/src/App.tsx
+index 5ef930d..e2b57c7 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -182 +182 @@ const DASHBOARD_WIDGET_OPTIONS: { id: DashboardWidget; label: string; descriptio
+-  { id: "career", label: "Education & career", description: "Qualifications, experience, and skills" },
++  { id: "career", label: "Education & careers", description: "Qualifications, experience, and skills" },
+@@ -230 +230 @@ const navigation: NavigationItem[] = [
+-  { name: "Education & career", icon: Briefcase, group: "Home & family" },
++  { name: "Education & careers", icon: Briefcase, group: "Home & family" },
+@@ -424 +424 @@ const PAGE_ICONS: Record<string, ReactNode> = {
+-  "Education & career": <Briefcase size={20} />, "Family": <UsersRound size={20} />, "Personal documents": <FileText size={20} />,
++  "Education & careers": <Briefcase size={20} />, "Family": <UsersRound size={20} />, "Personal documents": <FileText size={20} />,
+@@ -997 +997 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
+-      title: "Education & career", page: "Education & career", emptyMessage: "No career or professional records yet.",
++      title: "Education & careers", page: "Education & careers", emptyMessage: "No career or professional records yet.",
+@@ -17080 +17080 @@ function EducationCareerPage({ education, qualifications, experience, skills, on
+-    <PageHeading eyebrow="Personal profile" title="Education & career" subtitle="Keep your education, credentials, work history, and professional skills together in one private profile." action={<Button onClick={() => setEditor({ type: activeSection === "education" ? "education" : activeSection === "qualifications" ? "qualification" : activeSection === "experience" ? "experience" : "skill", record: null })}><Plus size={15} />Add {activeSection === "education" ? "education" : activeSection === "qualifications" ? "qualification" : activeSection === "experience" ? "work history" : "skill"}</Button>} />
++    <PageHeading eyebrow="Personal profile" title="Education & careers" subtitle="Keep your education, credentials, work history, and professional skills together in one private profile." action={<Button onClick={() => setEditor({ type: activeSection === "education" ? "education" : activeSection === "qualifications" ? "qualification" : activeSection === "experience" ? "experience" : "skill", record: null })}><Plus size={15} />Add {activeSection === "education" ? "education" : activeSection === "qualifications" ? "qualification" : activeSection === "experience" ? "work history" : "skill"}</Button>} />
+@@ -22890 +22890 @@ export default function App() {
+-    "Education & career": <EducationCareerPage education={data.personalEducation ?? []} qualifications={data.professionalQualifications ?? []} experience={data.workExperiences ?? []} skills={data.professionalSkills ?? []} onSaveEducation={savePersonalEducation} onDeleteEducation={deletePersonalEducation} onSaveQualification={saveProfessionalQualification} onDeleteQualification={deleteProfessionalQualification} onSaveExperience={saveWorkExperience} onDeleteExperience={deleteWorkExperience} onSaveSkill={saveProfessionalSkill} onDeleteSkill={deleteProfessionalSkill} careerLinks={data.careerLinks ?? []} documents={documentModulesData?.documents ?? []} documentsLoaded={documentModulesData !== null} onSaveLink={saveCareerLink} onDeleteLink={deleteCareerLink} onOpenDocuments={() => changePage("Documents")} createDocumentFileUrl={documentFileAccess?.createFileUrl} />,
++    "Education & careers": <EducationCareerPage education={data.personalEducation ?? []} qualifications={data.professionalQualifications ?? []} experience={data.workExperiences ?? []} skills={data.professionalSkills ?? []} onSaveEducation={savePersonalEducation} onDeleteEducation={deletePersonalEducation} onSaveQualification={saveProfessionalQualification} onDeleteQualification={deleteProfessionalQualification} onSaveExperience={saveWorkExperience} onDeleteExperience={deleteWorkExperience} onSaveSkill={saveProfessionalSkill} onDeleteSkill={deleteProfessionalSkill} careerLinks={data.careerLinks ?? []} documents={documentModulesData?.documents ?? []} documentsLoaded={documentModulesData !== null} onSaveLink={saveCareerLink} onDeleteLink={deleteCareerLink} onOpenDocuments={() => changePage("Documents")} createDocumentFileUrl={documentFileAccess?.createFileUrl} />,
+diff --git a/src/lib/globalSearch.ts b/src/lib/globalSearch.ts
+index 4be9bda..c0b3cb4 100644
+--- a/src/lib/globalSearch.ts
++++ b/src/lib/globalSearch.ts
+@@ -49,4 +49,4 @@ const collections: { key: keyof TrackerData | "personalDocuments"; label: string
+-  { key: "personalEducation", label: "Education & career", page: "Education & career", titles: ["qualification", "institution"] },
+-  { key: "professionalQualifications", label: "Professional qualifications", page: "Education & career", titles: ["name"] },
+-  { key: "workExperiences", label: "Work experience", page: "Education & career", titles: ["jobTitle", "company"] },
+-  { key: "professionalSkills", label: "Professional skills", page: "Education & career", titles: ["name"] },
++  { key: "personalEducation", label: "Education & careers", page: "Education & careers", titles: ["qualification", "institution"] },
++  { key: "professionalQualifications", label: "Professional qualifications", page: "Education & careers", titles: ["name"] },
++  { key: "workExperiences", label: "Work experience", page: "Education & careers", titles: ["jobTitle", "company"] },
++  { key: "professionalSkills", label: "Professional skills", page: "Education & careers", titles: ["name"] },
+diff --git a/src/styles.css b/src/styles.css
+index d055ea2..405842e 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -5486 +5486 @@ button.fleet-bar-row:disabled{cursor:default}
+-/* Education & career */
++/* Education & careers */
+diff --git a/src/types.ts b/src/types.ts
+index f63a6de..0d1353f 100644
+--- a/src/types.ts
++++ b/src/types.ts
+@@ -39 +39 @@ export type Page =
+-  | "Education & career"
++  | "Education & careers"
+@@ -60 +60 @@ export const FAVORITABLE_PAGES: Page[] = [
+-  "Issues & maintenance", "Education & career", "Family", "Schools & Colleges", "Vehicles",
++  "Issues & maintenance", "Education & careers", "Family", "Schools & Colleges", "Vehicles",
