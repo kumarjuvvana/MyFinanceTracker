@@ -12847,13 +12847,26 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
     onArchive(log);
   }
 
+  // Paging is by day. Table days are tall so fewer fit; grid cards are small so more fit.
+  const exerciseDaysPerPage = view === "grid" ? 12 : view === "list" ? 10 : 5;
+  const [exercisePage, setExercisePage] = useState(0);
+  useEffect(() => { setExercisePage(0); }, [search, activityFilter, daypartFilter, intensityFilter, dateFrom, dateTo, groupBy, view]);
+  const exercisePageCount = Math.max(1, Math.ceil(visibleDayGroups.length / exerciseDaysPerPage));
+  const currentExercisePage = Math.min(exercisePage, exercisePageCount - 1);
+  const pagedDayGroups = visibleDayGroups.slice(currentExercisePage * exerciseDaysPerPage, (currentExercisePage + 1) * exerciseDaysPerPage);
+  const pagedLogs = pagedDayGroups.flatMap((group) => group.logs);
+  const pagedRecordGroups = exerciseRecordGroups.map((group) => ({ ...group, logs: group.logs.filter((log) => pagedLogs.includes(log)) })).filter((group) => group.logs.length > 0);
   function renderExerciseDayCards(entries: MorningExerciseLog[]) {
     const dateGroups = [...new Set(entries.map((log) => log.date))]
       .sort((a, b) => b.localeCompare(a))
       .map((date) => ({ date, logs: entries.filter((log) => log.date === date) }));
     return <div className={`exercise-day-list${view === "grid" ? " record-grid-layout" : view === "list" ? " record-list-layout" : ""}`}>{dateGroups.map(({ date, logs: dayLogs }) => <Card className="exercise-day-card" key={date}>
       <div className="exercise-day-head"><div><h2>{dateLabel(date)}</h2><p>{dayLogs.length} {dayLogs.length === 1 ? "activity" : "activities"} recorded{dayLogs.some((log) => log.durationMinutes) ? ` · ${dayLogs.reduce((total, log) => total + (log.durationMinutes ?? 0), 0)} min total` : ""}</p></div><div className="table-actions"><Button size="sm" variant="outline" onClick={() => copyDay(date)}><Copy size={13} />Copy day</Button><Button size="sm" variant="outline" onClick={() => editDay(date)}><Pencil size={13} />Edit day</Button></div></div>
-      <div className="table-card"><table className="data-table mobile-card-table">
+      {view !== "table" ? <ul className="exercise-compact-list">{dayLogs.map((log) => <li className="exercise-compact-row" key={log.id}>
+        <span className={`exercise-dot${log.status === "partial" ? " is-partial" : ""}`} aria-hidden="true" />
+        <div className="exercise-compact-main"><span className="exercise-compact-activity">{log.activity}</span><span className="exercise-compact-meta">{[log.daypart ?? "Morning", log.time ?? "", log.durationMinutes !== null ? `${log.durationMinutes} min` : "", log.count != null ? `${log.count} reps` : "", log.intensity].filter(Boolean).join(" · ")}{log.status === "partial" ? " · Partial" : ""}</span>{(log.notes || log.discomfortNotes) && <span className="exercise-compact-notes"><LinkifiedText>{[log.notes, log.discomfortNotes].filter(Boolean).join(" · ")}</LinkifiedText></span>}</div>
+        <button type="button" className="icon-button" aria-label={`Archive ${log.activity} exercise on ${log.date}`} title="Archive" onClick={() => archiveLog(log)}><Archive size={14} /></button>
+      </li>)}</ul> : <div className="table-card"><table className="data-table mobile-card-table">
         <thead><tr><th>Session</th><th>Activity</th><th>Duration / count</th><th>Intensity</th><th>Completion & wellbeing</th><th>Notes / discomfort</th><th>Actions</th></tr></thead>
         <tbody>{dayLogs.map((log) => <tr key={log.id}>
           <td data-label="Session">{log.daypart ?? "Morning"}{log.time ? ` · ${log.time}` : ""}</td>
@@ -12864,7 +12877,7 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
           <td data-label="Notes / discomfort"><LinkifiedText>{[log.notes, log.discomfortNotes].filter(Boolean).join(" · ") || "—"}</LinkifiedText></td>
           <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Archive ${log.activity} exercise on ${log.date}`} onClick={() => archiveLog(log)}><Archive size={14} /></button></div></td>
         </tr>)}</tbody>
-      </table></div>
+      </table></div>}
     </Card>)}</div>;
   }
 
@@ -12997,7 +13010,7 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
     </>}
     {activeTab === "records" && <>
     {(editingDate || copyingDate) && exerciseEntryForm}
-    <div className="toolbar filter-toolbar">
+    <div id="exercise-records-top" className="toolbar filter-toolbar reminder-filter-toolbar compact-wrap-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search exercise logs" placeholder="Search date, activity, notes, wellbeing..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
       <FilterDrawer activeCount={[activityFilter.length > 0, daypartFilter.length > 0, intensityFilter.length > 0, dateFrom, dateTo].filter(Boolean).length}>
         <Field label="Activity"><MultiSelect ariaLabel="Filter by exercise activity" allLabel="All activities" options={[...new Set(logs.map((log) => log.activity))].sort((a, b) => a.localeCompare(b))} value={activityFilter} onChange={setActivityFilter} /></Field>
@@ -13011,12 +13024,13 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
       <RecordViewToggle value={view} onChange={setView} label="Exercise records" screen="morning-exercise" settings={{ search, activityFilter: activityFilter.length ? activityFilter.join("||") : "", daypartFilter: daypartFilter.length ? daypartFilter.join("||") : "", intensityFilter: intensityFilter.length ? intensityFilter.join("||") : "", dateFrom, dateTo, groupBy }} />
       <Badge>{visibleDayGroups.length} {visibleDayGroups.length === 1 ? "day" : "days"} · {visibleLogs.length} {visibleLogs.length === 1 ? "activity" : "activities"}</Badge>
     </div>
-    {visibleDayGroups.length && groupBy === "date" ? <DateGroupedRecords items={visibleDayGroups} getDate={(group) => group.date} title={(date) => `Exercise · ${dateLabel(date)}`}>{(dateGroups) => renderExerciseDayCards(dateGroups.flatMap((group) => group.logs))}</DateGroupedRecords>
-      : visibleLogs.length && groupBy === "none" ? renderExerciseDayCards(visibleLogs)
-        : visibleLogs.length ? <div className="exercise-record-groups">{exerciseRecordGroups.map((group) => <section key={group.title}>
+    {visibleDayGroups.length && groupBy === "date" ? <DateGroupedRecords items={pagedDayGroups} getDate={(group) => group.date} title={(date) => `Exercise · ${dateLabel(date)}`}>{(dateGroups) => renderExerciseDayCards(dateGroups.flatMap((group) => group.logs))}</DateGroupedRecords>
+      : visibleLogs.length && groupBy === "none" ? renderExerciseDayCards(pagedLogs)
+        : visibleLogs.length ? <div className="exercise-record-groups">{pagedRecordGroups.map((group) => <section key={group.title}>
           <h2 className="shopping-record-group-title">{group.title}<span>{group.logs.length}</span></h2>
           {renderExerciseDayCards(group.logs)}
         </section>)}</div> : null}
+    {visibleDayGroups.length > exerciseDaysPerPage && <ReportPagination className="exercise-days-pager" count={visibleDayGroups.length} page={currentExercisePage} pageSize={exerciseDaysPerPage} onPageChange={(next) => { setExercisePage(next); document.getElementById("exercise-records-top")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />}
     {!visibleLogs.length && <Card><EmptyState icon={<Dumbbell size={18} />} title={logs.length ? "No matching exercise sessions" : "No exercise sessions yet"} description={logs.length ? "Try another search or activity filter." : "Use the form above to record your first morning exercise session."} /></Card>}
     </>}
   </>;
