@@ -6,7 +6,7 @@ import {
   Copy, Eye, EyeOff, ExternalLink, FileDown, FileJson2, FileText, Filter, GraduationCap, KeyRound, Landmark, LayoutDashboard, Leaf, ListChecks, LockKeyhole, Mail, MapPin, Maximize2, Menu, Minimize2, Palette, Pencil, PlayCircle,
   ImagePlus, LoaderCircle, Moon, Music2, Plus, Search, Settings2, ShoppingBag, ShoppingBasket, ShoppingCart, Sparkles, ListTree, GripVertical,
   RefreshCw, RotateCcw, ScanText, Star, Sun, Trash2, TrendingUp, Upload, Wallet, Wrench, X, Zap, Heart, CookingPot, Utensils, UsersRound, HardDrive,
-  FileSpreadsheet, Bot, Brain, FolderOpen, Repeat, Sunrise, Tag, LineChart as LineChartIcon, StickyNote, Cpu, School, Bookmark, Cross, Coins, Plug,
+  FileSpreadsheet, Link2, Bot, Brain, FolderOpen, Repeat, Sunrise, Tag, LineChart as LineChartIcon, StickyNote, Cpu, School, Bookmark, Cross, Coins, Plug,
 } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
@@ -14,6 +14,7 @@ import { ExternalMasterData } from "./components/ExternalMasterData";
 import { PaginationControls } from "./components/PaginationControls";
 import { KeyDataModal } from "./components/KeyDataModal";
 import { BankAnalytics } from "./components/BankAnalytics";
+import { CareerLinkModal, CareerLinksTab, LinkedItems, type CareerTarget } from "./components/CareerLinks";
 import { downloadReportPdf, downloadReportXlsx, humanizeColumn } from "./lib/reportExport";
 import { ColumnChart, HBarChart, LineChart, PALETTE } from "./components/bankAnalyticsCharts";
 import { copyToClipboard } from "./lib/keyData";
@@ -46,7 +47,7 @@ import type { BankTransaction } from "./types";
 import type { EncryptedVault } from "./types";
 import type { DocumentFileAttachment } from "./types";
 import { MultiSelect, parseMultiFilter } from "./components/MultiSelect";
-import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DARK_THEMES, DEFAULT_TRACKER_PREFERENCES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE_TYPES, EDUCATION_LEVELS, EXERCISE_DAYPARTS, EXERCISE_INTENSITIES, FAMILY_RELATIONSHIP_CATEGORIES, FAVORITABLE_PAGES, FONT_FAMILIES, ITEM_UNITS, MAX_EXTERNAL_APPS, MORNING_EXERCISE_OPTIONS, REMINDER_CATEGORIES, VISUAL_THEMES, type AccentColor, type ActivityChecklistItem, type ActivityChecklistLink, type ActivityChecklistSession, type ArchivedRecord, type ArchiveSnapshot, type AssetManagerVisibleType, type AssetPriceHistoryRecord, type AssetPriceSchedule, type AssetPriceUpdateRun, type AssetRecord, type AssetType, type BankAccount, type Category, type CookingInventoryItem, type CookingLog, type CookingRecipe, type CookingRecipeIngredient, type CookingStockMeasure, type CookedDish, type CredentialRecord, type Currency, type DailyPrayerLog, type DailyPrayerType, type DarkTheme, type DashboardWidget, type DevotionalEntry, type DevotionalResource, type DevotionalSong, type DocumentAttachment, type DocumentCategory, type EducationAssignment, type EducationAssignmentDetail, type EducationAttendanceStatus, type EducationAward, type EducationDailyAttendance, type EducationExam, type EducationExpense, type EducationExpenseType, type EducationFeeCharge, type EducationFeeType, type EducationHoliday, type EducationLeave, type EducationLevel, type EducationMonthlyAttendance, type EducationPayment, type EducationRecord, type EducationStatus, type EducationSubject, type ElectricityReading, type EncryptedCredentialVault, type ExerciseDaypart, type ExerciseIntensity, type ExternalAppLink, type FamilyMember, type FamilyRelationship, type FamilyRelationshipCategory, type FamilyRelationshipLink, type FontFamily, type FontSize, type FontStyle, type ImportantDate, type ImportantDateCategory, type ImportantDateFeeling, type IssueArea, type IssueKind, type IssuePriority, type IssueRecord, type IssueStatus, type LearningLevel, type LearningRecord, type LearningStatus, type MenuSortOrder, type MindfulHabit, type MindfulnessEmotion, type MindfulnessLog, type MorningExerciseLog, type MutualFundNavSnapshot, type NpsNavSnapshot, type Page, type PersonalEducationRecord, type PersonalRecord, type PersonalRecordField, type PersonalRecordType, type PrayerPeriod, type PrayerRequest, type PrayerRequestStatus, type ProfessionalQualification, type ProfessionalSkill, type Product, type PromptRecord, type PromptType, type Purchase, type Reminder, type SavedReportSection, type SavedReportView, type ShoppingItem, type ShoppingTrip, type StockExchange, type StockQuoteSnapshot, type Store, type SubscriptionAccount, type SubscriptionBillingType, type SubscriptionCategory, type SubscriptionTransaction, type SubscriptionTransactionType, type TrackedStock, type TrackerData, type TrackerPreferences, type TrainingDeliveryMode, type TrainingSession, type Vehicle, type VehicleJourney, type VehicleMaintenance, type VisualTheme, type WorkExperience } from "./types";
+import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DARK_THEMES, DEFAULT_TRACKER_PREFERENCES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE_TYPES, EDUCATION_LEVELS, EXERCISE_DAYPARTS, EXERCISE_INTENSITIES, FAMILY_RELATIONSHIP_CATEGORIES, FAVORITABLE_PAGES, FONT_FAMILIES, ITEM_UNITS, MAX_EXTERNAL_APPS, MORNING_EXERCISE_OPTIONS, REMINDER_CATEGORIES, VISUAL_THEMES, type AccentColor, type ActivityChecklistItem, type ActivityChecklistLink, type ActivityChecklistSession, type ArchivedRecord, type ArchiveSnapshot, type AssetManagerVisibleType, type AssetPriceHistoryRecord, type AssetPriceSchedule, type AssetPriceUpdateRun, type AssetRecord, type AssetType, type BankAccount, type Category, type CareerLink, type CareerLinkSection, type CookingInventoryItem, type CookingLog, type CookingRecipe, type CookingRecipeIngredient, type CookingStockMeasure, type CookedDish, type CredentialRecord, type Currency, type DailyPrayerLog, type DailyPrayerType, type DarkTheme, type DashboardWidget, type DevotionalEntry, type DevotionalResource, type DevotionalSong, type DocumentAttachment, type DocumentCategory, type EducationAssignment, type EducationAssignmentDetail, type EducationAttendanceStatus, type EducationAward, type EducationDailyAttendance, type EducationExam, type EducationExpense, type EducationExpenseType, type EducationFeeCharge, type EducationFeeType, type EducationHoliday, type EducationLeave, type EducationLevel, type EducationMonthlyAttendance, type EducationPayment, type EducationRecord, type EducationStatus, type EducationSubject, type ElectricityReading, type EncryptedCredentialVault, type ExerciseDaypart, type ExerciseIntensity, type ExternalAppLink, type FamilyMember, type FamilyRelationship, type FamilyRelationshipCategory, type FamilyRelationshipLink, type FontFamily, type FontSize, type FontStyle, type ImportantDate, type ImportantDateCategory, type ImportantDateFeeling, type IssueArea, type IssueKind, type IssuePriority, type IssueRecord, type IssueStatus, type LearningLevel, type LearningRecord, type LearningStatus, type MenuSortOrder, type MindfulHabit, type MindfulnessEmotion, type MindfulnessLog, type MorningExerciseLog, type MutualFundNavSnapshot, type NpsNavSnapshot, type Page, type PersonalEducationRecord, type PersonalRecord, type PersonalRecordField, type PersonalRecordType, type PrayerPeriod, type PrayerRequest, type PrayerRequestStatus, type ProfessionalQualification, type ProfessionalSkill, type Product, type PromptRecord, type PromptType, type Purchase, type Reminder, type SavedReportSection, type SavedReportView, type ShoppingItem, type ShoppingTrip, type StockExchange, type StockQuoteSnapshot, type Store, type SubscriptionAccount, type SubscriptionBillingType, type SubscriptionCategory, type SubscriptionTransaction, type SubscriptionTransactionType, type TrackedStock, type TrackerData, type TrackerPreferences, type TrainingDeliveryMode, type TrainingSession, type Vehicle, type VehicleJourney, type VehicleMaintenance, type VisualTheme, type WorkExperience } from "./types";
 import { DESIGN_THEMES, type DesignTheme } from "./types";
 import { EDUCATION_PLAN_COST_CATEGORIES, type StudentEducationPlan, type StudentProfile } from "./types";
 import type { VehicleMaintenanceType } from "./types";
@@ -16935,7 +16936,7 @@ function CareerSection({ title, description, icon, action, children }: {
   return <section className="career-section"><div className="career-section-head"><div><h2>{icon}{title}</h2><p>{description}</p></div>{action}</div>{children}</section>;
 }
 
-function CareerEntry({ title, subtitle, details, summaryDetails = [], description, link, view, onEdit, onCopy, onDelete }: {
+function CareerEntry({ title, subtitle, details, summaryDetails = [], description, link, view, linked, onLink, onEdit, onCopy, onDelete }: {
   title: string;
   subtitle: string;
   details: string[];
@@ -16943,6 +16944,8 @@ function CareerEntry({ title, subtitle, details, summaryDetails = [], descriptio
   description?: string;
   link?: string;
   view: RecordViewMode;
+  linked?: { count: number; node: ReactNode };
+  onLink?: () => void;
   onEdit: () => void;
   onCopy: () => void;
   onDelete: () => void;
@@ -16950,10 +16953,11 @@ function CareerEntry({ title, subtitle, details, summaryDetails = [], descriptio
   if (view === "table") return <tr>
     <td data-label="Record"><div className="table-primary">{title}</div><div className="table-secondary">{subtitle || "—"}</div></td>
     <td data-label="Summary">{summaryDetails.filter(Boolean).join(" · ") || "—"}</td>
-    <td data-label="Details"><div>{details.filter(Boolean).join(" · ") || "—"}</div>{description && <div className="table-secondary">{description}</div>}{link && <a className="career-card-link" href={activityLinkHref(link)} target="_blank" rel="noopener noreferrer">Open link</a>}</td>
-    <td data-label="Actions"><div className="table-actions"><button type="button" className="icon-button" aria-label={`Edit ${title}`} onClick={onEdit}><Pencil size={13} /></button><button type="button" className="icon-button" aria-label={`Copy ${title}`} onClick={onCopy}><Copy size={13} /></button><button type="button" className="icon-button" aria-label={`Archive ${title}`} onClick={onDelete}><Archive size={13} /></button></div></td>
+    <td data-label="Details"><div>{details.filter(Boolean).join(" · ") || "—"}</div>{description && <div className="table-secondary">{description}</div>}{link && <a className="career-card-link" href={activityLinkHref(link)} target="_blank" rel="noopener noreferrer">Open link</a>}{linked?.node}</td>
+    <td data-label="Actions"><div className="table-actions">{onLink && <button type="button" className="icon-button career-link-btn" aria-label={`Link documents to ${title}`} title={linked?.count ? `${linked.count} linked · add more` : "Link a document or web link"} onClick={onLink}><Link2 size={13} />{linked?.count ? <i>{linked.count}</i> : null}</button>}<button type="button" className="icon-button" aria-label={`Edit ${title}`} onClick={onEdit}><Pencil size={13} /></button><button type="button" className="icon-button" aria-label={`Copy ${title}`} onClick={onCopy}><Copy size={13} /></button><button type="button" className="icon-button" aria-label={`Archive ${title}`} onClick={onDelete}><Archive size={13} /></button></div></td>
   </tr>;
   return <details className="career-card career-row-card compact-details"><summary className="career-card-head compact-summary"><div><h3>{title}</h3>{subtitle && <p>{subtitle}</p>}</div>{summaryDetails.filter(Boolean).length > 0 && <div className="career-row-summary-details">{summaryDetails.filter(Boolean).map((detail, index) => <span key={`${index}-${detail}`}>{detail}</span>)}</div>}<div className="table-actions">
+    {onLink && <button type="button" className="icon-button career-link-btn" aria-label={`Link documents to ${title}`} title={linked?.count ? `${linked.count} linked · add more` : "Link a document or web link"} onClick={(event) => { event.preventDefault(); onLink(); }}><Link2 size={13} />{linked?.count ? <i>{linked.count}</i> : null}</button>}
     <button type="button" className="icon-button" aria-label={`Edit ${title}`} onClick={(event) => { event.preventDefault(); onEdit(); }}><Pencil size={13} /></button>
     <button type="button" className="icon-button" aria-label={`Copy ${title}`} onClick={(event) => { event.preventDefault(); onCopy(); }}><Copy size={13} /></button>
     <button type="button" className="icon-button" aria-label={`Archive ${title}`} onClick={(event) => { event.preventDefault(); onDelete(); }}><Archive size={13} /></button>
@@ -16961,10 +16965,11 @@ function CareerEntry({ title, subtitle, details, summaryDetails = [], descriptio
     {details.filter(Boolean).length > 0 && <div className="career-card-details">{details.filter(Boolean).map((detail, index) => <span key={`${index}-${detail}`}>{detail}</span>)}</div>}
     {description && <p className="career-card-description"><LinkifiedText>{description}</LinkifiedText></p>}
     {link && <a className="career-card-link" href={activityLinkHref(link)} target="_blank" rel="noopener noreferrer">Open link</a>}
+    {linked?.node}
   </div></details>;
 }
 
-function EducationCareerPage({ education, qualifications, experience, skills, onSaveEducation, onDeleteEducation, onSaveQualification, onDeleteQualification, onSaveExperience, onDeleteExperience, onSaveSkill, onDeleteSkill }: {
+function EducationCareerPage({ education, qualifications, experience, skills, onSaveEducation, onDeleteEducation, onSaveQualification, onDeleteQualification, onSaveExperience, onDeleteExperience, onSaveSkill, onDeleteSkill, careerLinks, documents, documentsLoaded, onSaveLink, onDeleteLink, onOpenDocuments }: {
   education: PersonalEducationRecord[];
   qualifications: ProfessionalQualification[];
   experience: WorkExperience[];
@@ -16977,11 +16982,17 @@ function EducationCareerPage({ education, qualifications, experience, skills, on
   onDeleteExperience: (record: WorkExperience) => void;
   onSaveSkill: (record: Omit<ProfessionalSkill, "id">, id?: string) => void;
   onDeleteSkill: (record: ProfessionalSkill) => void;
+  careerLinks: CareerLink[];
+  documents: DocumentAttachment[];
+  documentsLoaded: boolean;
+  onSaveLink: (link: Omit<CareerLink, "id" | "createdAt">) => void;
+  onDeleteLink: (link: CareerLink) => void;
+  onOpenDocuments: () => void;
 }) {
   const savedView = useSavedScreenView("education-career");
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
-  const [activeSection, setActiveSection] = useState<"education" | "qualifications" | "experience" | "skills">(() => savedScreenSetting(savedView, "activeSection", "education", ["education", "qualifications", "experience", "skills"]));
+  const [activeSection, setActiveSection] = useState<"education" | "qualifications" | "experience" | "skills" | "links">(() => savedScreenSetting(savedView, "activeSection", "education", ["education", "qualifications", "experience", "skills", "links"]));
   const [sortBy, setSortBy] = useState(() => savedScreenSetting(savedView, "sortBy", "recent", ["recent", "name"]));
   const [groupBy, setGroupBy] = useState(() => savedScreenSetting(savedView, "groupBy", "none", ["none", "group"]));
   const [fromMonth, setFromMonth] = useState(() => savedView.fromMonth ?? "");
@@ -16990,6 +17001,17 @@ function EducationCareerPage({ education, qualifications, experience, skills, on
   const [experienceStatus, setExperienceStatus] = useState(() => savedView.experienceStatus ?? "All roles");
   const [skillProficiency, setSkillProficiency] = useState(() => savedView.skillProficiency ?? "All levels");
   const [editor, setEditor] = useState<{ type: "education"; record: PersonalEducationRecord | null } | { type: "qualification"; record: ProfessionalQualification | null } | { type: "experience"; record: WorkExperience | null } | { type: "skill"; record: ProfessionalSkill | null } | null>(null);
+  const [linkEditor, setLinkEditor] = useState<{ section: CareerLinkSection; recordId: string } | null>(null);
+  const targets: CareerTarget[] = [
+    ...education.map((entry) => ({ section: "education" as const, recordId: entry.id, title: entry.qualification, subtitle: entry.institution })),
+    ...qualifications.map((entry) => ({ section: "qualification" as const, recordId: entry.id, title: entry.name, subtitle: entry.issuer })),
+    ...experience.map((entry) => ({ section: "experience" as const, recordId: entry.id, title: entry.jobTitle, subtitle: entry.company })),
+    ...skills.map((entry) => ({ section: "skill" as const, recordId: entry.id, title: entry.name, subtitle: entry.category })),
+  ];
+  const linkedFor = (section: CareerLinkSection, recordId: string) => {
+    const items = careerLinks.filter((link) => link.section === section && link.recordId === recordId);
+    return { count: items.length, node: items.length ? <LinkedItems links={items} documents={documents} documentsLoaded={documentsLoaded} onOpenDocuments={onOpenDocuments} onDelete={(link) => { if (window.confirm("Remove this link? The document itself is not deleted.")) onDeleteLink(link); }} /> : null };
+  };
   const query = search.trim().toLocaleLowerCase();
   const matches = (...values: string[]) => !query || values.some((value) => value.toLocaleLowerCase().includes(query));
   const matchesMonthRange = (value: string) => {
@@ -17044,7 +17066,9 @@ function EducationCareerPage({ education, qualifications, experience, skills, on
       <Button variant={activeSection === "qualifications" ? "primary" : "outline"} aria-pressed={activeSection === "qualifications"} onClick={() => setActiveSection("qualifications")}><Award size={14} />Qualifications <Badge>{qualifications.length}</Badge></Button>
       <Button variant={activeSection === "experience" ? "primary" : "outline"} aria-pressed={activeSection === "experience"} onClick={() => setActiveSection("experience")}><Briefcase size={14} />Work history <Badge>{experience.length}</Badge></Button>
       <Button variant={activeSection === "skills" ? "primary" : "outline"} aria-pressed={activeSection === "skills"} onClick={() => setActiveSection("skills")}><Sparkles size={14} />Skills <Badge>{skills.length}</Badge></Button>
+      <Button variant={activeSection === "links" ? "primary" : "outline"} aria-pressed={activeSection === "links"} onClick={() => setActiveSection("links")}><Link2 size={14} />Links & documents <Badge>{careerLinks.length}</Badge></Button>
     </nav>
+    {activeSection !== "links" && <>
     <div className="toolbar filter-toolbar career-filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search education and career profile" placeholder="Search schools, qualifications, employers, or skills..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={(sortBy !== "recent" ? 1 : 0) + (activeSection === "education" && educationStatus !== "All statuses" ? 1 : 0) + (activeSection === "experience" && experienceStatus !== "All roles" ? 1 : 0) + (activeSection === "skills" && skillProficiency !== "All levels" ? 1 : 0) + (activeSection !== "skills" ? [fromMonth, toMonth].filter(Boolean).length : 0)}>
       {activeSection === "education" && <Field label="Status"><Select value={educationStatus} onChange={(event) => setEducationStatus(event.target.value)}><option>All statuses</option><option>Completed</option><option>In progress</option><option>On hold</option></Select></Field>}
       {activeSection === "experience" && <Field label="Role"><Select value={experienceStatus} onChange={(event) => setExperienceStatus(event.target.value)}><option>All roles</option><option>Current</option><option>Previous</option></Select></Field>}
@@ -17053,25 +17077,28 @@ function EducationCareerPage({ education, qualifications, experience, skills, on
       {activeSection !== "skills" && <><Field label="From month"><Input type="month" aria-label="Filter career records from month" value={fromMonth} max={toMonth || undefined} onChange={(event) => setFromMonth(event.target.value)} /></Field><Field label="To month"><Input type="month" aria-label="Filter career records to month" value={toMonth} min={fromMonth || undefined} onChange={(event) => setToMonth(event.target.value)} /></Field></>}
       {((activeSection === "education" && educationStatus !== "All statuses") || (activeSection === "experience" && experienceStatus !== "All roles") || (activeSection === "skills" && skillProficiency !== "All levels") || (activeSection !== "skills" && (fromMonth || toMonth)) || sortBy !== "recent") && <Button type="button" size="sm" variant="outline" onClick={() => { setEducationStatus("All statuses"); setExperienceStatus("All roles"); setSkillProficiency("All levels"); setFromMonth(""); setToMonth(""); setSortBy("recent"); }}>Clear filters</Button>}
     </FilterDrawer><Field className="career-group-control" label="Group by"><Select aria-label={`Group ${activeSection} records by`} value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="none">No grouping</option><option value="group">{careerGroupByLabel}</option></Select></Field><RecordViewToggle value={view} onChange={setView} label="Education and career records" screen="education-career" settings={{ search, activeSection, sortBy, groupBy, fromMonth, toMonth, educationStatus, experienceStatus, skillProficiency }} /><Badge>{activeSection === "education" ? filteredEducation.length : activeSection === "qualifications" ? filteredQualifications.length : activeSection === "experience" ? filteredExperience.length : filteredSkills.length} records</Badge></div>
-    {totalItems === 0 && !query ? <Card><EmptyState icon={<Briefcase size={18} />} title="Start your professional profile" description="Add your education, qualifications, work history, and professional skills below." /></Card> : null}
-    <div className="career-sections">
+    </>}
+    {activeSection === "links" && <CareerLinksTab targets={targets} links={careerLinks} documents={documents} documentsLoaded={documentsLoaded} onAdd={setLinkEditor} onDelete={(link) => { if (window.confirm("Remove this link? The document itself is not deleted.")) onDeleteLink(link); }} onOpenDocuments={onOpenDocuments} />}
+    {activeSection !== "links" && totalItems === 0 && !query ? <Card><EmptyState icon={<Briefcase size={18} />} title="Start your professional profile" description="Add your education, qualifications, work history, and professional skills below." /></Card> : null}
+    <div className="career-sections" hidden={activeSection === "links"}>
       {activeSection === "education" &&
       <CareerSection title="Education history" description={`${filteredEducation.length} ${filteredEducation.length === 1 ? "record" : "records"}`} icon={<GraduationCap size={16} />} action={<Button variant="outline" onClick={() => setEditor({ type: "education", record: null })}><Plus size={13} /> Add education</Button>}>
-        {filteredEducation.length ? renderCareerGroups(filteredEducation, (entry) => entry.status, (entry) => <CareerEntry key={entry.id} view={view} title={entry.qualification} subtitle={entry.institution} summaryDetails={[[monthYearLabel(entry.startDate), entry.status === "In progress" ? "Present" : monthYearLabel(entry.endDate)].filter(Boolean).join(" – "), entry.status].filter(Boolean)} details={[entry.fieldOfStudy, entry.location, [monthYearLabel(entry.startDate), entry.status === "In progress" ? "Present" : monthYearLabel(entry.endDate)].filter(Boolean).join(" – "), entry.grade, entry.status].filter(Boolean)} description={entry.notes} link={entry.link} onEdit={() => setEditor({ type: "education", record: entry })} onCopy={() => { const { id, ...copy } = entry; void id; onSaveEducation({ ...copy, qualification: copyLabel(copy.qualification, 120) }); }} onDelete={() => confirmDelete(entry.qualification, () => onDeleteEducation(entry))} />, "career-list career-row-list") : <Card><EmptyState icon={<GraduationCap size={18} />} title={education.length ? "No matching education" : "No education added"} description={education.length ? "Try another search or date/status filters." : "Add colleges, degrees, diplomas, or other education."} /></Card>}
+        {filteredEducation.length ? renderCareerGroups(filteredEducation, (entry) => entry.status, (entry) => <CareerEntry key={entry.id} view={view} linked={linkedFor("education", entry.id)} onLink={() => setLinkEditor({ section: "education", recordId: entry.id })} title={entry.qualification} subtitle={entry.institution} summaryDetails={[[monthYearLabel(entry.startDate), entry.status === "In progress" ? "Present" : monthYearLabel(entry.endDate)].filter(Boolean).join(" – "), entry.status].filter(Boolean)} details={[entry.fieldOfStudy, entry.location, [monthYearLabel(entry.startDate), entry.status === "In progress" ? "Present" : monthYearLabel(entry.endDate)].filter(Boolean).join(" – "), entry.grade, entry.status].filter(Boolean)} description={entry.notes} link={entry.link} onEdit={() => setEditor({ type: "education", record: entry })} onCopy={() => { const { id, ...copy } = entry; void id; onSaveEducation({ ...copy, qualification: copyLabel(copy.qualification, 120) }); }} onDelete={() => confirmDelete(entry.qualification, () => onDeleteEducation(entry))} />, "career-list career-row-list") : <Card><EmptyState icon={<GraduationCap size={18} />} title={education.length ? "No matching education" : "No education added"} description={education.length ? "Try another search or date/status filters." : "Add colleges, degrees, diplomas, or other education."} /></Card>}
       </CareerSection>}
       {activeSection === "qualifications" &&
       <CareerSection title="Qualifications & certificates" description={`${filteredQualifications.length} ${filteredQualifications.length === 1 ? "record" : "records"}`} icon={<Award size={16} />} action={<Button variant="outline" onClick={() => setEditor({ type: "qualification", record: null })}><Plus size={13} /> Add qualification</Button>}>
-        {filteredQualifications.length ? renderCareerGroups(filteredQualifications, (entry) => entry.issuer, (entry) => <CareerEntry key={entry.id} view={view} title={entry.name} subtitle={entry.issuer} details={[entry.credentialId ? `Credential ID: ${entry.credentialId}` : "", entry.issueDate ? `Issued ${dateLabel(entry.issueDate)}` : "", entry.expiryDate ? `Expires ${dateLabel(entry.expiryDate)}` : ""]} description={entry.notes} link={entry.link} onEdit={() => setEditor({ type: "qualification", record: entry })} onCopy={() => { const { id, ...copy } = entry; void id; onSaveQualification({ ...copy, name: copyLabel(copy.name, 160) }); }} onDelete={() => confirmDelete(entry.name, () => onDeleteQualification(entry))} />, "career-list") : <Card><EmptyState icon={<Award size={18} />} title={qualifications.length ? "No matching qualifications" : "No qualifications added"} description={qualifications.length ? "Try another search or date filters." : "Add professional certificates, licenses, and credentials."} /></Card>}
+        {filteredQualifications.length ? renderCareerGroups(filteredQualifications, (entry) => entry.issuer, (entry) => <CareerEntry key={entry.id} view={view} linked={linkedFor("qualification", entry.id)} onLink={() => setLinkEditor({ section: "qualification", recordId: entry.id })} title={entry.name} subtitle={entry.issuer} details={[entry.credentialId ? `Credential ID: ${entry.credentialId}` : "", entry.issueDate ? `Issued ${dateLabel(entry.issueDate)}` : "", entry.expiryDate ? `Expires ${dateLabel(entry.expiryDate)}` : ""]} description={entry.notes} link={entry.link} onEdit={() => setEditor({ type: "qualification", record: entry })} onCopy={() => { const { id, ...copy } = entry; void id; onSaveQualification({ ...copy, name: copyLabel(copy.name, 160) }); }} onDelete={() => confirmDelete(entry.name, () => onDeleteQualification(entry))} />, "career-list") : <Card><EmptyState icon={<Award size={18} />} title={qualifications.length ? "No matching qualifications" : "No qualifications added"} description={qualifications.length ? "Try another search or date filters." : "Add professional certificates, licenses, and credentials."} /></Card>}
       </CareerSection>}
       {activeSection === "experience" &&
       <CareerSection title="Work history" description={`${filteredExperience.length} ${filteredExperience.length === 1 ? "role" : "roles"}`} icon={<Briefcase size={16} />} action={<Button variant="outline" onClick={() => setEditor({ type: "experience", record: null })}><Plus size={13} /> Add work</Button>}>
-        {filteredExperience.length ? renderCareerGroups(filteredExperience, (entry) => entry.company, (entry) => <CareerEntry key={entry.id} view={view} title={entry.jobTitle} subtitle={`${entry.company}${entry.location ? ` · ${entry.location}` : ""}`} summaryDetails={[[monthYearLabel(entry.startDate), entry.current ? "Present" : monthYearLabel(entry.endDate)].filter(Boolean).join(" – "), entry.current ? "Current role" : entry.employmentType].filter(Boolean)} details={[entry.employmentType, [monthYearLabel(entry.startDate), entry.current ? "Present" : monthYearLabel(entry.endDate)].filter(Boolean).join(" – "), entry.current ? "Current role" : ""].filter(Boolean)} description={[entry.summary, entry.skills ? `Skills: ${entry.skills}` : ""].filter(Boolean).join("\n")} onEdit={() => setEditor({ type: "experience", record: entry })} onCopy={() => { const { id, ...copy } = entry; void id; onSaveExperience({ ...copy, jobTitle: copyLabel(copy.jobTitle, 120) }); }} onDelete={() => confirmDelete(`${entry.jobTitle} at ${entry.company}`, () => onDeleteExperience(entry))} />, "career-list career-row-list") : <Card><EmptyState icon={<Briefcase size={18} />} title={experience.length ? "No matching work history" : "No work history added"} description={experience.length ? "Try another search or date/role filters." : "Record employers, roles, dates, achievements, and skills used."} /></Card>}
+        {filteredExperience.length ? renderCareerGroups(filteredExperience, (entry) => entry.company, (entry) => <CareerEntry key={entry.id} view={view} linked={linkedFor("experience", entry.id)} onLink={() => setLinkEditor({ section: "experience", recordId: entry.id })} title={entry.jobTitle} subtitle={`${entry.company}${entry.location ? ` · ${entry.location}` : ""}`} summaryDetails={[[monthYearLabel(entry.startDate), entry.current ? "Present" : monthYearLabel(entry.endDate)].filter(Boolean).join(" – "), entry.current ? "Current role" : entry.employmentType].filter(Boolean)} details={[entry.employmentType, [monthYearLabel(entry.startDate), entry.current ? "Present" : monthYearLabel(entry.endDate)].filter(Boolean).join(" – "), entry.current ? "Current role" : ""].filter(Boolean)} description={[entry.summary, entry.skills ? `Skills: ${entry.skills}` : ""].filter(Boolean).join("\n")} onEdit={() => setEditor({ type: "experience", record: entry })} onCopy={() => { const { id, ...copy } = entry; void id; onSaveExperience({ ...copy, jobTitle: copyLabel(copy.jobTitle, 120) }); }} onDelete={() => confirmDelete(`${entry.jobTitle} at ${entry.company}`, () => onDeleteExperience(entry))} />, "career-list career-row-list") : <Card><EmptyState icon={<Briefcase size={18} />} title={experience.length ? "No matching work history" : "No work history added"} description={experience.length ? "Try another search or date/role filters." : "Record employers, roles, dates, achievements, and skills used."} /></Card>}
       </CareerSection>}
       {activeSection === "skills" &&
       <CareerSection title="Skills & languages" description={`${filteredSkills.length} ${filteredSkills.length === 1 ? "skill" : "skills"}`} icon={<Sparkles size={16} />} action={<Button variant="outline" onClick={() => setEditor({ type: "skill", record: null })}><Plus size={13} /> Add skill</Button>}>
-        {filteredSkills.length ? renderCareerGroups(filteredSkills, (entry) => entry.proficiency, (entry) => <CareerEntry key={entry.id} view={view} title={entry.name} subtitle={entry.category} details={[entry.proficiency, entry.yearsExperience !== null ? `${entry.yearsExperience} years` : ""]} description={entry.notes} onEdit={() => setEditor({ type: "skill", record: entry })} onCopy={() => { const { id, ...copy } = entry; void id; onSaveSkill({ ...copy, name: copyLabel(copy.name, 120) }); }} onDelete={() => confirmDelete(entry.name, () => onDeleteSkill(entry))} />, "career-list") : <Card><EmptyState icon={<Sparkles size={18} />} title={skills.length ? "No matching skills" : "No skills added"} description={skills.length ? "Try another search." : "Track technical, professional, and language skills with proficiency."} /></Card>}
+        {filteredSkills.length ? renderCareerGroups(filteredSkills, (entry) => entry.proficiency, (entry) => <CareerEntry key={entry.id} view={view} linked={linkedFor("skill", entry.id)} onLink={() => setLinkEditor({ section: "skill", recordId: entry.id })} title={entry.name} subtitle={entry.category} details={[entry.proficiency, entry.yearsExperience !== null ? `${entry.yearsExperience} years` : ""]} description={entry.notes} onEdit={() => setEditor({ type: "skill", record: entry })} onCopy={() => { const { id, ...copy } = entry; void id; onSaveSkill({ ...copy, name: copyLabel(copy.name, 120) }); }} onDelete={() => confirmDelete(entry.name, () => onDeleteSkill(entry))} />, "career-list") : <Card><EmptyState icon={<Sparkles size={18} />} title={skills.length ? "No matching skills" : "No skills added"} description={skills.length ? "Try another search." : "Track technical, professional, and language skills with proficiency."} /></Card>}
       </CareerSection>}
     </div>
+    {linkEditor && <CareerLinkModal targets={targets} documents={documents} documentsLoaded={documentsLoaded} initialTarget={linkEditor} existing={careerLinks} onClose={() => setLinkEditor(null)} onSave={(link) => { onSaveLink(link); setLinkEditor(null); }} />}
     {editor?.type === "education" && <PersonalEducationModal key={editor.record?.id ?? "new-personal-education"} initial={editor.record} onClose={() => setEditor(null)} onSave={(record) => { onSaveEducation(record, editor.record?.id); setEditor(null); }} />}
     {editor?.type === "qualification" && <ProfessionalQualificationModal key={editor.record?.id ?? "new-professional-qualification"} initial={editor.record} onClose={() => setEditor(null)} onSave={(record) => { onSaveQualification(record, editor.record?.id); setEditor(null); }} />}
     {editor?.type === "experience" && <WorkExperienceModal key={editor.record?.id ?? "new-work-experience"} initial={editor.record} onClose={() => setEditor(null)} onSave={(record) => { onSaveExperience(record, editor.record?.id); setEditor(null); }} />}
@@ -20991,6 +21018,7 @@ function emptyTrackerData(): TrackerData {
     cookingPlans: [],
     issueRecords: [],
     personalEducation: [],
+    careerLinks: [],
     professionalQualifications: [],
     workExperiences: [],
     professionalSkills: [],
@@ -22462,10 +22490,17 @@ export default function App() {
         : [{ ...record, id: createId() }, ...(previous.personalEducation ?? [])],
     }));
   }
+  function saveCareerLink(link: Omit<CareerLink, "id" | "createdAt">) {
+    update((previous) => ({ ...previous, careerLinks: [{ ...link, id: createId(), createdAt: new Date().toISOString() }, ...(previous.careerLinks ?? [])] }));
+  }
+  function deleteCareerLink(link: CareerLink) {
+    update((previous) => ({ ...previous, careerLinks: (previous.careerLinks ?? []).filter((current) => current.id !== link.id) }));
+  }
   function deletePersonalEducation(record: PersonalEducationRecord) {
     update((previous) => ({
       ...withArchivedRecord(previous, record.qualification, { personalEducation: [record] }),
       personalEducation: (previous.personalEducation ?? []).filter((current) => current.id !== record.id),
+      careerLinks: (previous.careerLinks ?? []).filter((link) => !(link.section === "education" && link.recordId === record.id)),
     }));
   }
   function saveProfessionalQualification(record: Omit<ProfessionalQualification, "id">, id?: string) {
@@ -22480,6 +22515,7 @@ export default function App() {
     update((previous) => ({
       ...withArchivedRecord(previous, record.name, { professionalQualifications: [record] }),
       professionalQualifications: (previous.professionalQualifications ?? []).filter((current) => current.id !== record.id),
+      careerLinks: (previous.careerLinks ?? []).filter((link) => !(link.section === "qualification" && link.recordId === record.id)),
     }));
   }
   function saveWorkExperience(record: Omit<WorkExperience, "id">, id?: string) {
@@ -22494,6 +22530,7 @@ export default function App() {
     update((previous) => ({
       ...withArchivedRecord(previous, `${record.jobTitle} · ${record.company}`, { workExperiences: [record] }),
       workExperiences: (previous.workExperiences ?? []).filter((current) => current.id !== record.id),
+      careerLinks: (previous.careerLinks ?? []).filter((link) => !(link.section === "experience" && link.recordId === record.id)),
     }));
   }
   function saveProfessionalSkill(record: Omit<ProfessionalSkill, "id">, id?: string) {
@@ -22508,6 +22545,7 @@ export default function App() {
     update((previous) => ({
       ...withArchivedRecord(previous, record.name, { professionalSkills: [record] }),
       professionalSkills: (previous.professionalSkills ?? []).filter((current) => current.id !== record.id),
+      careerLinks: (previous.careerLinks ?? []).filter((link) => !(link.section === "skill" && link.recordId === record.id)),
     }));
   }
   async function previewBackup(file: File): Promise<TrackerData | null> {
@@ -22824,7 +22862,7 @@ export default function App() {
       onSave={saveIssueRecord}
       onDelete={deleteIssueRecord}
     />,
-    "Education & career": <EducationCareerPage education={data.personalEducation ?? []} qualifications={data.professionalQualifications ?? []} experience={data.workExperiences ?? []} skills={data.professionalSkills ?? []} onSaveEducation={savePersonalEducation} onDeleteEducation={deletePersonalEducation} onSaveQualification={saveProfessionalQualification} onDeleteQualification={deleteProfessionalQualification} onSaveExperience={saveWorkExperience} onDeleteExperience={deleteWorkExperience} onSaveSkill={saveProfessionalSkill} onDeleteSkill={deleteProfessionalSkill} />,
+    "Education & career": <EducationCareerPage education={data.personalEducation ?? []} qualifications={data.professionalQualifications ?? []} experience={data.workExperiences ?? []} skills={data.professionalSkills ?? []} onSaveEducation={savePersonalEducation} onDeleteEducation={deletePersonalEducation} onSaveQualification={saveProfessionalQualification} onDeleteQualification={deleteProfessionalQualification} onSaveExperience={saveWorkExperience} onDeleteExperience={deleteWorkExperience} onSaveSkill={saveProfessionalSkill} onDeleteSkill={deleteProfessionalSkill} careerLinks={data.careerLinks ?? []} documents={documentModulesData?.documents ?? []} documentsLoaded={documentModulesData !== null} onSaveLink={saveCareerLink} onDeleteLink={deleteCareerLink} onOpenDocuments={() => changePage("Documents")} />,
     Family: <FamilyDatabaseGate>{({ data: familyData, save }) => <FamilyPage
       members={familyData.members}
       relationships={familyData.relationships}

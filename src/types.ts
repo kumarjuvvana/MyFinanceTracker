@@ -1036,6 +1036,24 @@ export interface ProfessionalSkill {
   notes: string;
 }
 
+export type CareerLinkSection = "education" | "qualification" | "experience" | "skill" | "general";
+
+/** A document from the Documents screen, a web link or a note attached to a career record (or to the profile in general). */
+export interface CareerLink {
+  id: string;
+  section: CareerLinkSection;
+  /** Id of the education, qualification, work or skill record; empty for general profile links. */
+  recordId: string;
+  kind: "document" | "url" | "note";
+  documentId: string;
+  /** Title snapshot, so the link stays readable when the Documents data is not loaded. */
+  documentTitle: string;
+  label: string;
+  url: string;
+  notes: string;
+  createdAt: string;
+}
+
 export const FAMILY_RELATIONSHIP_CATEGORIES = [
   "Spouse",
   "Child",
@@ -1276,6 +1294,7 @@ export interface TrackerData {
   issueRecordStatuses?: string[];
   issueClosedStatuses?: string[];
   personalEducation?: PersonalEducationRecord[];
+  careerLinks?: CareerLink[];
   professionalQualifications?: ProfessionalQualification[];
   workExperiences?: WorkExperience[];
   professionalSkills?: ProfessionalSkill[];

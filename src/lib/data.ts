@@ -1030,6 +1030,15 @@ export function validateData(value: unknown): value is TrackerData {
       typeof entry.description === "string" && typeof entry.updates === "string" &&
       (entry.estimatedCost === null || (typeof entry.estimatedCost === "number" && Number.isFinite(entry.estimatedCost) && entry.estimatedCost >= 0)) &&
       (entry.actualCost === null || (typeof entry.actualCost === "number" && Number.isFinite(entry.actualCost) && entry.actualCost >= 0))));
+  const careerLinksOk = value.careerLinks === undefined ||
+    (Array.isArray(value.careerLinks) && value.careerLinks.length <= 2000 && value.careerLinks.every((entry) =>
+      isRecord(entry) && typeof entry.id === "string" && entry.id.length > 0 &&
+      ["education", "qualification", "experience", "skill", "general"].includes(String(entry.section)) &&
+      typeof entry.recordId === "string" && ["document", "url", "note"].includes(String(entry.kind)) &&
+      typeof entry.documentId === "string" && typeof entry.documentTitle === "string" &&
+      typeof entry.label === "string" && entry.label.length <= 200 && typeof entry.url === "string" && entry.url.length <= 2000 &&
+      typeof entry.notes === "string" && entry.notes.length <= 5000 && typeof entry.createdAt === "string")) &&
+    new Set((value.careerLinks as { id: string }[] | undefined ?? []).map((entry) => entry.id)).size === (value.careerLinks as unknown[] | undefined ?? []).length;
   const personalEducationOk = value.personalEducation === undefined ||
     (Array.isArray(value.personalEducation) && value.personalEducation.every((entry) =>
       isRecord(entry) && typeof entry.id === "string" && entry.id.length > 0 &&
@@ -1274,7 +1283,7 @@ export function validateData(value: unknown): value is TrackerData {
     !assetsOk || !educationRecordsOk || !educationRecordDetailsOk || !studentProfilesOk || !educationPlansOk || !learningRecordsOk || !trainingSessionsOk ||
     !vehiclesOk || !vehicleJourneysOk || !vehicleMaintenanceOk || !electricityReadingsOk || !subscriptionsOk ||
     !devotionalEntriesOk || !dailyBibleReadingsOk || !dailyPrayerLogsOk || !devotionalResourcesOk || !devotionalSongsOk || !prayerRequestsOk || !cookingRecipesOk || !cookingLogsOk || !cookingPlansOk || !issueTypesOk || !issueStatusesOk || !closedIssueStatusesOk || !issueRecordsOk ||
-    !personalEducationOk || !professionalQualificationsOk || !workExperiencesOk || !professionalSkillsOk || !familyMembersOk || !personalRecordsOk || !documentsOk || !promptRecordsOk || !mindfulHabitsOk || !mindfulnessLogsOk || !morningExerciseLogsOk || !morningExerciseActivitiesOk ||
+    !careerLinksOk || !personalEducationOk || !professionalQualificationsOk || !workExperiencesOk || !professionalSkillsOk || !familyMembersOk || !personalRecordsOk || !documentsOk || !promptRecordsOk || !mindfulHabitsOk || !mindfulnessLogsOk || !morningExerciseLogsOk || !morningExerciseActivitiesOk ||
     !archivedRecordsOk || !bankAccountsOk || !credentialRecordsOk ||
     !familyRelationshipsOk ||
     !credentialVaultOk) return false;
@@ -1475,6 +1484,7 @@ export function normalizeTrackerData(data: TrackerData): TrackerData {
     issueRecordStatuses: data.issueRecordStatuses ?? [],
     issueClosedStatuses: data.issueClosedStatuses ?? [],
     personalEducation: data.personalEducation ?? [],
+    careerLinks: data.careerLinks ?? [],
     professionalQualifications: data.professionalQualifications ?? [],
     workExperiences: data.workExperiences ?? [],
     professionalSkills: data.professionalSkills ?? [],
