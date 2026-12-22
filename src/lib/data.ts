@@ -1425,7 +1425,7 @@ export function normalizeTrackerData(data: TrackerData): TrackerData {
   return {
     ...data,
     favoritePages: data.favoritePages
-      ? [...new Set(data.favoritePages.map((page) => LEGACY_PAGE_NAMES[page] ?? page))]
+      ? [...new Set(data.favoritePages.map((page) => (LEGACY_PAGE_NAMES[page] ?? page) as Page))]
       : data.favoritePages,
     preferences: {
       ...DEFAULT_TRACKER_PREFERENCES,
