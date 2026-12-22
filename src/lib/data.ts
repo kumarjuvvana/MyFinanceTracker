@@ -374,12 +374,15 @@ function isValidActivitySessions(value: unknown): boolean {
   return true;
 }
 
+// Page names that were renamed; saved favourites using them are still accepted and converted.
+const LEGACY_PAGE_NAMES: Record<string, string> = { "Reports": "Reports & Analytics", "Education & career": "Education & careers" };
+
 export function validateData(value: unknown): value is TrackerData {
   if (!isRecord(value) || value.version !== STORAGE_VERSION) return false;
   if (!Array.isArray(value.items) || !Array.isArray(value.purchases) || !Array.isArray(value.trips)) return false;
   const favoritePagesOk = value.favoritePages === undefined || (Array.isArray(value.favoritePages) &&
-    value.favoritePages.every((page) => typeof page === "string" && FAVORITABLE_PAGES.includes(page as (typeof FAVORITABLE_PAGES)[number])) &&
-    new Set(value.favoritePages).size === value.favoritePages.length);
+    value.favoritePages.every((page) => typeof page === "string" && (FAVORITABLE_PAGES.includes(page as (typeof FAVORITABLE_PAGES)[number]) || LEGACY_PAGE_NAMES[page] !== undefined)) &&
+    new Set(value.favoritePages.map((page) => typeof page === "string" ? LEGACY_PAGE_NAMES[page] ?? page : page)).size === value.favoritePages.length);
   if (!favoritePagesOk) return false;
   const preferencesOk = value.preferences === undefined || (() => {
     const preferences = value.preferences;
@@ -1422,7 +1425,7 @@ export function normalizeTrackerData(data: TrackerData): TrackerData {
   return {
     ...data,
     favoritePages: data.favoritePages
-      ? [...new Set(data.favoritePages.map((page) => page === "Reports" ? "Reports & Analytics" : page))]
+      ? [...new Set(data.favoritePages.map((page) => LEGACY_PAGE_NAMES[page] ?? page))]
       : data.favoritePages,
     preferences: {
       ...DEFAULT_TRACKER_PREFERENCES,

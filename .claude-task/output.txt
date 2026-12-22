@@ -1,0 +1,13 @@
+
+PATCH_OK
+
+> daily-shopping-tracker@1.0.0 build
+> tsc -b && vite build
+
+src/lib/data.ts(1427,5): error TS2322: Type 'string[] | undefined' is not assignable to type 'Page[] | undefined'.
+  Type 'string[]' is not assignable to type 'Page[]'.
+    Type 'string' is not assignable to type 'Page'.
+src/lib/data.ts(1427,5): error TS2322: Type 'string[] | undefined' is not assignable to type 'Page[] | undefined'.
+  Type 'string[]' is not assignable to type 'Page[]'.
+    Type 'string' is not assignable to type 'Page'.
+BUILD_FAILED
