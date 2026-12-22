@@ -10951,18 +10951,36 @@ function StudentEducationPlans({ studentName, studentProfileId, profile, plans, 
   </>;
 }
 
-function InterestQuickAdd({ onAdd }: { onAdd: (interest: string) => void }) {
+const INTEREST_SUGGESTIONS = ["Cricket", "Reading", "Music", "Drawing", "Football", "Chess", "Swimming", "Dancing", "Coding", "Traveling", "Gardening", "Cooking"];
+
+function InterestQuickAdd({ existing = [], onAdd }: { existing?: string[]; onAdd: (interest: string) => void }) {
   const [value, setValue] = useState("");
-  return <form className="student-interest-editor" onSubmit={(event) => {
+  const [error, setError] = useState("");
+  return <form className="student-interest-form" onSubmit={(event) => {
     event.preventDefault();
     const interest = value.trim();
     if (!interest || interest.length > 80) return;
+    if (existing.some((item) => item.trim().toLocaleLowerCase() === interest.toLocaleLowerCase())) {
+      setError(`"${interest}" is already added.`);
+      return;
+    }
     onAdd(interest);
     setValue("");
+    setError("");
   }}>
-    <Input aria-label="Add hobby or interest" maxLength={80} placeholder="Add a hobby or interest" value={value} onChange={(event) => setValue(event.target.value)} />
-    <Button type="submit" variant="outline" disabled={!value.trim()}><Plus size={14} />Add</Button>
+    <div className="student-interest-editor">
+      <Input aria-label="Add hobby or interest" maxLength={80} placeholder="Add a hobby or interest" value={value} onChange={(event) => { setValue(event.target.value); setError(""); }} />
+      <Button type="submit" variant={value.trim() ? "primary" : "outline"} disabled={!value.trim()}><Plus size={14} />Add</Button>
+    </div>
+    {error && <p className="student-interest-error" role="alert">{error}</p>}
   </form>;
+}
+
+function InterestSuggestions({ existing, onAdd }: { existing: string[]; onAdd: (interest: string) => void }) {
+  const taken = new Set(existing.map((item) => item.trim().toLocaleLowerCase()));
+  const suggestions = INTEREST_SUGGESTIONS.filter((item) => !taken.has(item.toLocaleLowerCase())).slice(0, 8);
+  if (!suggestions.length) return null;
+  return <div className="student-interest-suggestions"><span>Suggestions</span><div>{suggestions.map((item) => <button key={item} type="button" className="student-interest-suggestion" onClick={() => onAdd(item)}><Plus size={12} />{item}</button>)}</div></div>;
 }
 
 function StudentMarksAttendance({ studentName, records }: { studentName: string; records: EducationRecord[] }) {
@@ -11537,10 +11555,12 @@ function EducationRecordsPage({ records, profiles, educationPlans, archivedRecor
         {!visible.length && <Card><EmptyState icon={<GraduationCap size={18} />} title={profileRecords.length ? "No matching records" : "No education records yet"} description={profileRecords.length ? "Try another search or filter." : "Add an academic year or course to start this student's education timeline."} /></Card>}
       </>}
       {activeSection === "interests" && <Card className="student-interests-card">
-        <div className="card-head"><div><h2 className="section-title">Hobbies & interests</h2><p className="section-description">Keep hobbies and interests as individual tags for this student.</p></div><Heart size={17} /></div>
-        <div className="student-interest-list">{(shownProfile?.interests ?? []).map((interest) => <Badge key={interest}>{interest}<button type="button" aria-label={`Remove ${interest}`} onClick={() => saveInterest(interest, true)}><X size={12} /></button></Badge>)}</div>
-        <InterestQuickAdd onAdd={(interest) => saveInterest(interest)} />
-        {!shownProfile?.interests.length && <p className="education-empty">No hobbies or interests have been added yet.</p>}
+        <div className="card-head"><div><h2 className="section-title">Hobbies & interests</h2><p className="section-description">Keep hobbies and interests as individual tags for this student.</p></div><span className="student-interest-count" aria-label={`${shownProfile?.interests.length ?? 0} hobbies and interests`}><Heart size={15} />{shownProfile?.interests.length ?? 0}</span></div>
+        <InterestQuickAdd existing={shownProfile?.interests ?? []} onAdd={(interest) => saveInterest(interest)} />
+        {shownProfile?.interests.length
+          ? <div className="student-interest-list">{shownProfile.interests.map((interest) => <span key={interest} className={`student-interest-chip tone-${[...interest].reduce((total, char) => total + char.charCodeAt(0), 0) % 5}`}>{interest}<button type="button" aria-label={`Remove ${interest}`} onClick={() => saveInterest(interest, true)}><X size={12} /></button></span>)}</div>
+          : <div className="student-interest-empty"><Heart size={20} /><strong>No hobbies or interests yet</strong><span>Add one above, or pick a suggestion below.</span></div>}
+        <InterestSuggestions existing={shownProfile?.interests ?? []} onAdd={(interest) => saveInterest(interest)} />
       </Card>}
       {activeSection === "notes" && <Card className="student-notes-card">
         <div className="card-head"><div><h2 className="section-title">{selectedEntry.name}'s notes</h2><p className="section-description">Save details, reminders, or other information specific to this student. Notes sync automatically across devices.</p></div><FileText size={17} /></div>
