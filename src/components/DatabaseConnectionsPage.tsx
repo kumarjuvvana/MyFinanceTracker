@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Database, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Field, Input, Select } from "./ui";
 import { SavedConnectionsGrid, type ConnectionGridRow } from "./SavedConnectionsGrid";
@@ -14,6 +14,7 @@ import {
 } from "../lib/databaseApi";
 import { testProfileDocumentStorage } from "../lib/documentApi";
 import { loadDatabaseConnectionVault, saveDatabaseConnectionVault } from "../lib/databaseConnectionsApi";
+import { clearMasterKey, readMasterKey, saveMasterKey } from "../lib/masterKey";
 import {
   decryptDatabaseConnectionProfiles,
   encryptDatabaseConnectionProfiles,
@@ -139,6 +140,27 @@ export function DatabaseConnectionsPage() {
   const [profileBrowseBusy, setProfileBrowseBusy] = useState(false);
   const [profileBrowseError, setProfileBrowseError] = useState("");
   const [selectedRegistryId, setSelectedRegistryId] = useState("");
+  const masterKeyTried = useRef(false);
+
+  // Unlock automatically when the master key is already known (entered on another screen or remembered on this device).
+  useEffect(() => {
+    if (loading || !vault || profiles !== null || masterKeyTried.current) return;
+    masterKeyTried.current = true;
+    const saved = readMasterKey().value;
+    if (!saved) return;
+    void decryptDatabaseConnectionProfiles(vault, saved).then(
+      (unlockedProfiles) => {
+        setPassphrase(saved);
+        setProfiles(unlockedProfiles);
+        setNotice("Connection profiles unlocked with your master key.");
+      },
+      () => {
+        // The saved key no longer opens this vault, so it is wrong everywhere.
+        clearMasterKey();
+        setError("The saved master key no longer opens the connection vault. Enter the passphrase to unlock it.");
+      },
+    );
+  }, [loading, vault, profiles]);
 
   useEffect(() => {
     let active = true;
@@ -184,8 +206,9 @@ export function DatabaseConnectionsPage() {
     try {
       if (vault) {
         const unlockedProfiles = await decryptDatabaseConnectionProfiles(vault, passphrase);
+        saveMasterKey(passphrase, readMasterKey().remembered);
         setProfiles(unlockedProfiles);
-        setNotice("Connection profiles unlocked for this screen.");
+        setNotice("Connection profiles unlocked. This is now your master key for Documents, Family, Vehicles and the other modules.");
       } else {
         if (passphrase.length < 16) throw new Error("Choose a passphrase with at least 16 characters.");
         if (passphrase !== confirmPassphrase) throw new Error("The passphrases do not match.");
@@ -235,6 +258,7 @@ export function DatabaseConnectionsPage() {
   async function persistProfiles(nextProfiles: DatabaseConnectionProfile[], successMessage: string) {
     const encryptedVault = await encryptDatabaseConnectionProfiles(nextProfiles, passphrase);
     await saveDatabaseConnectionVault(encryptedVault);
+    saveMasterKey(passphrase, readMasterKey().remembered);
     setVault(encryptedVault);
     setProfiles(nextProfiles);
     setNotice(successMessage);
@@ -339,6 +363,7 @@ export function DatabaseConnectionsPage() {
   }
 
   function lockVault() {
+    clearMasterKey();
     setProfiles(null);
     setPassphrase("");
     setConfirmPassphrase("");
@@ -422,7 +447,7 @@ export function DatabaseConnectionsPage() {
         : profiles === null
         ? <Card className="connector-card"><div className="card-head"><div><h2 className="section-title">{vault ? "Unlock connection profiles" : "Create the connection vault"}</h2><p className="section-description">{vault ? "Enter the separate passphrase used when these profiles were saved." : "Choose a separate passphrase with at least 16 characters. It is never stored, so losing it makes saved profiles unrecoverable."}</p></div><LockKeyhole size={16} /></div>
           <form className="connector-form" onSubmit={(event) => void unlockOrCreateVault(event)}>
-            <Field className="full" label="Connection vault passphrase"><Input type="password" autoComplete={vault ? "current-password" : "new-password"} minLength={vault ? undefined : 16} maxLength={256} required value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
+            <Field className="full" label="Master key (connection vault passphrase)"><Input type="password" autoComplete={vault ? "current-password" : "new-password"} minLength={vault ? undefined : 16} maxLength={256} required value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
             {!vault && <Field className="full" label="Confirm passphrase"><Input type="password" autoComplete="new-password" minLength={16} maxLength={256} required value={confirmPassphrase} onChange={(event) => setConfirmPassphrase(event.target.value)} /></Field>}
             <div className="full"><Button type="submit" disabled={busy}>{busy ? "Working..." : vault ? "Unlock profiles" : "Create vault"}</Button></div>
           </form>

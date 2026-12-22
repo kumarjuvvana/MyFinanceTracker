@@ -8,6 +8,7 @@ import {
   type DocumentModulesData,
 } from "../lib/databaseApi";
 import { loadDatabaseConnectionVault } from "../lib/databaseConnectionsApi";
+import { clearMasterKey, readMasterKey, saveMasterKey } from "../lib/masterKey";
 import { decryptDatabaseConnectionProfiles, type DatabaseConnectionProfile } from "../lib/databaseConnectionProfiles";
 import {
   createProfileDocumentSignedUrl,
@@ -18,34 +19,7 @@ import {
 } from "../lib/documentApi";
 import type { UploadPreparation } from "../lib/documentApi";
 
-const DOCUMENT_MODULES_SESSION_PASSPHRASE_KEY = "myfinance-tracker.document-modules-profile-passphrase";
-const DOCUMENT_MODULES_REMEMBER_KEY = "myfinance-tracker.document-modules-profile-passphrase.remembered";
 const REQUIRED_MODULES = ["Documents", "Personal Documents", "Account credentials"];
-
-/** Clears both the tab-session passphrase and the passphrase remembered on this device. */
-export function clearDocumentModulesSessionPassphrase(): boolean {
-  let cleared = true;
-  for (const storage of ["sessionStorage", "localStorage"] as const) {
-    try {
-      window[storage].removeItem(storage === "sessionStorage" ? DOCUMENT_MODULES_SESSION_PASSPHRASE_KEY : DOCUMENT_MODULES_REMEMBER_KEY);
-    } catch {
-      cleared = false;
-    }
-  }
-  return cleared;
-}
-
-function readSavedPassphrase(): { value: string | null; remembered: boolean } {
-  try {
-    const session = window.sessionStorage.getItem(DOCUMENT_MODULES_SESSION_PASSPHRASE_KEY);
-    if (session) return { value: session, remembered: false };
-  } catch { /* fall through to the device copy */ }
-  try {
-    const device = window.localStorage.getItem(DOCUMENT_MODULES_REMEMBER_KEY);
-    if (device) return { value: device, remembered: true };
-  } catch { /* storage unavailable */ }
-  return { value: null, remembered: false };
-}
 
 function isAssignedProfile(profile: DatabaseConnectionProfile): boolean {
   const modules = new Set(profile.modules.map((module) => module.trim().toLocaleLowerCase()));
@@ -62,7 +36,7 @@ export function DocumentModulesBackgroundLoader({ loaded, onDataChange, onFileAc
   const attempted = useRef(false);
   useEffect(() => {
     if (loaded || attempted.current) return;
-    const key = readSavedPassphrase().value;
+    const key = readMasterKey().value;
     if (!key) return;
     attempted.current = true;
     void (async () => {
@@ -140,14 +114,8 @@ export function DocumentModulesDatabaseGate({
     }
     const profile = assigned[0];
     const loaded = await loadSavedProfileDocumentModules(profile.id, key);
-    if (remember) {
-      try {
-        window.sessionStorage.setItem(DOCUMENT_MODULES_SESSION_PASSPHRASE_KEY, key);
-        if (rememberOnDevice) window.localStorage.setItem(DOCUMENT_MODULES_REMEMBER_KEY, key);
-        else window.localStorage.removeItem(DOCUMENT_MODULES_REMEMBER_KEY);
-      } catch {
-        setNotice("Connected, but this browser could not remember the passphrase for this tab session.");
-      }
+    if (remember && !saveMasterKey(key, rememberOnDevice)) {
+      setNotice("Connected, but this browser could not remember the master key for this tab session.");
     }
     setProfiles(assigned.map(({ id, name }) => ({ id, name })));
     setProfileId(profile.id);
@@ -170,19 +138,26 @@ export function DocumentModulesDatabaseGate({
   useEffect(() => {
     if (vaultLoading || !vault || resumeAttempted.current) return;
     resumeAttempted.current = true;
-    const saved = readSavedPassphrase();
+    const saved = readMasterKey();
     const savedPassphrase = saved.value;
     if (!savedPassphrase) return;
     setRememberDevice(saved.remembered);
     setLoading(true);
     setPassphrase(savedPassphrase);
     void decryptDatabaseConnectionProfiles(vault, savedPassphrase)
-      .then((savedProfiles) => connect(savedPassphrase, savedProfiles, false))
-      .catch((caught: unknown) => {
-        clearDocumentModulesSessionPassphrase();
-        setPassphrase("");
-        setError(caught instanceof Error ? caught.message : "Could not reconnect to the document database.");
-      })
+      .then(
+        (savedProfiles) => connect(savedPassphrase, savedProfiles, false).catch((caught: unknown) => {
+          // The master key is fine (the vault opened); only this module could not connect, so keep the key for the others.
+          setPassphrase("");
+          setError(caught instanceof Error ? caught.message : "Could not reconnect to the document database.");
+        }),
+        (caught: unknown) => {
+          // The vault would not open with the saved key, so it is wrong or outdated everywhere.
+          clearMasterKey();
+          setPassphrase("");
+          setError(caught instanceof Error ? caught.message : "Could not reconnect to the document database.");
+        },
+      )
       .finally(() => setLoading(false));
   }, [vault, vaultLoading]);
 
@@ -219,13 +194,13 @@ export function DocumentModulesDatabaseGate({
   }
 
   function lock() {
-    const cleared = clearDocumentModulesSessionPassphrase();
+    const cleared = clearMasterKey();
     setProfiles([]);
     setProfileId("");
     setPassphrase("");
     setData(null);
     onDataChange?.(null);
-    setError(cleared ? "" : "The remembered passphrase could not be cleared. Close this browser tab to remove it.");
+    setError(cleared ? "" : "The remembered master key could not be cleared. Close this browser tab to remove it.");
     setNotice("");
   }
 
@@ -233,7 +208,7 @@ export function DocumentModulesDatabaseGate({
     return <div className="document-modules-profile">
       <div className="document-modules-profile-bar">
         <span><Database size={14} /> Connected to {profiles.find((profile) => profile.id === profileId)?.name ?? "mydocumentsmanager"}</span>
-        <Button type="button" size="sm" variant="ghost" onClick={lock}><LockKeyhole size={13} /> Lock database</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={lock}><LockKeyhole size={13} /> Lock all</Button>
       </div>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
@@ -244,10 +219,10 @@ export function DocumentModulesDatabaseGate({
   return <Card className="document-modules-connect">
     <div className="card-head"><div><h2 className="section-title">Connect document database</h2><p className="section-description">Unlock the saved profile assigned to Documents, Personal Documents, and Account credentials. Their uploaded files use that profile's private Storage bucket.</p></div><Database size={16} /></div>
     {vaultLoading || loading ? <p className="section-description">{vaultLoading ? "Loading saved database profile..." : "Connecting to mydocumentsmanager..."}</p> : <form className="connector-form" onSubmit={(event) => void unlock(event)}>
-      <Field className="full" label="Database connection vault passphrase"><Input type="password" autoComplete="current-password" maxLength={256} required value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
+      <Field className="full" label="Master key (database connection vault passphrase)"><Input type="password" autoComplete="current-password" maxLength={256} required value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
       <label className="full family-remember-option">
         <input type="checkbox" checked={rememberDevice} onChange={(event) => setRememberDevice(event.target.checked)} />
-        <span>Keep me connected on this device<small>Skips this step next time. Use “Lock database” or Sign out to forget it.</small></span>
+        <span>Keep me connected on this device<small>One master key for Data Manager, Documents, Family, Vehicles and Bank analytics. Use “Lock all” or Sign out to forget it.</small></span>
       </label>
       <div className="full connector-actions"><Button type="submit" disabled={!vault || loading}>{loading ? "Connecting..." : "Unlock document database"}</Button></div>
     </form>}

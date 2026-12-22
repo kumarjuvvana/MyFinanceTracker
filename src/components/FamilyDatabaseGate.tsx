@@ -3,38 +3,10 @@ import { Database, LockKeyhole } from "lucide-react";
 import { Button, Card, Field, Input } from "./ui";
 import { loadDatabaseConnectionVault } from "../lib/databaseConnectionsApi";
 import { decryptDatabaseConnectionProfiles, type DatabaseConnectionProfile } from "../lib/databaseConnectionProfiles";
+import { clearMasterKey, readMasterKey, saveMasterKey } from "../lib/masterKey";
 import { loadFamilyDatabaseData, saveFamilyDatabaseData, type FamilyDatabaseData } from "../lib/familyDatabaseApi";
 
 const FAMILY_PROFILE_NAME = "kiran-families-manager";
-const FAMILY_SESSION_PASSPHRASE_KEY = "myfinance-tracker.family-profile-passphrase";
-
-const FAMILY_REMEMBER_KEY = "myfinance-tracker.family-profile-passphrase.remembered";
-
-/** Clears both the tab-session passphrase and the passphrase remembered on this device. */
-export function clearFamilyDatabaseSessionPassphrase(): boolean {
-  let cleared = true;
-  for (const storage of ["sessionStorage", "localStorage"] as const) {
-    try {
-      window[storage].removeItem(storage === "sessionStorage" ? FAMILY_SESSION_PASSPHRASE_KEY : FAMILY_REMEMBER_KEY);
-    } catch {
-      cleared = false;
-    }
-  }
-  return cleared;
-}
-
-function readSavedFamilyPassphrase(): { value: string | null; remembered: boolean } {
-  try {
-    const session = window.sessionStorage.getItem(FAMILY_SESSION_PASSPHRASE_KEY);
-    if (session) return { value: session, remembered: false };
-  } catch { /* fall through to the device copy */ }
-  try {
-    const device = window.localStorage.getItem(FAMILY_REMEMBER_KEY);
-    if (device) return { value: device, remembered: true };
-  } catch { /* storage unavailable */ }
-  return { value: null, remembered: false };
-}
-
 function isFamilyProfile(profile: DatabaseConnectionProfile): boolean {
   const modules = profile.modules.map((module) => module.trim().toLocaleLowerCase());
   return profile.name.trim().toLocaleLowerCase() === FAMILY_PROFILE_NAME &&
@@ -78,14 +50,8 @@ export function FamilyDatabaseGate({
     familySaveRevisionRef.current += 1;
     persistedFamilyDataRef.current = loaded;
     setPendingSaves(0);
-    if (remember) {
-      try {
-        window.sessionStorage.setItem(FAMILY_SESSION_PASSPHRASE_KEY, key);
-        if (rememberOnDevice) window.localStorage.setItem(FAMILY_REMEMBER_KEY, key);
-        else window.localStorage.removeItem(FAMILY_REMEMBER_KEY);
-      } catch {
-        setNotice("Connected, but this browser could not remember the passphrase.");
-      }
+    if (remember && !saveMasterKey(key, rememberOnDevice)) {
+      setNotice("Connected, but this browser could not remember the master key.");
     }
     setProfileId(profile.id);
     setPassphrase(key);
@@ -106,19 +72,26 @@ export function FamilyDatabaseGate({
   useEffect(() => {
     if (vaultLoading || !vault || resumeAttempted.current) return;
     resumeAttempted.current = true;
-    const saved = readSavedFamilyPassphrase();
+    const saved = readMasterKey();
     const savedPassphrase = saved.value;
     if (!savedPassphrase) return;
     setRememberDevice(saved.remembered);
     setLoading(true);
     setPassphrase(savedPassphrase);
     void decryptDatabaseConnectionProfiles(vault, savedPassphrase)
-      .then((savedProfiles) => connect(savedPassphrase, savedProfiles, false))
-      .catch((caught: unknown) => {
-        clearFamilyDatabaseSessionPassphrase();
-        setPassphrase("");
-        setError(caught instanceof Error ? caught.message : "Could not reconnect to the Family database.");
-      })
+      .then(
+        (savedProfiles) => connect(savedPassphrase, savedProfiles, false).catch((caught: unknown) => {
+          // The master key is fine (the vault opened); only this module could not connect, so keep the key for the others.
+          setPassphrase("");
+          setError(caught instanceof Error ? caught.message : "Could not reconnect to the Family database.");
+        }),
+        (caught: unknown) => {
+          // The vault would not open with the saved key, so it is wrong or outdated everywhere.
+          clearMasterKey();
+          setPassphrase("");
+          setError(caught instanceof Error ? caught.message : "Could not reconnect to the Family database.");
+        },
+      )
       .finally(() => setLoading(false));
   }, [vault, vaultLoading]);
 
@@ -180,7 +153,7 @@ export function FamilyDatabaseGate({
   }
 
   function lock() {
-    const cleared = clearFamilyDatabaseSessionPassphrase();
+    const cleared = clearMasterKey();
     familyConnectionVersionRef.current += 1;
     familySaveRevisionRef.current += 1;
     persistedFamilyDataRef.current = null;
@@ -188,7 +161,7 @@ export function FamilyDatabaseGate({
     setProfileId("");
     setPassphrase("");
     setData(null);
-    setError(cleared ? "" : "The remembered passphrase could not be cleared. Close this browser tab to remove it.");
+    setError(cleared ? "" : "The remembered master key could not be cleared. Close this browser tab to remove it.");
     setNotice("");
   }
 
@@ -197,7 +170,7 @@ export function FamilyDatabaseGate({
       <div className="document-modules-profile-bar">
         <span className="family-connection-pill"><i aria-hidden="true" /><Database size={13} /> Connected to {FAMILY_PROFILE_NAME}</span>
         {pendingSaves > 0 && <span role="status">Saving Family changes...</span>}
-        <Button type="button" size="sm" variant="ghost" onClick={lock}><LockKeyhole size={13} /> Lock database</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={lock}><LockKeyhole size={13} /> Lock all</Button>
       </div>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
@@ -216,13 +189,13 @@ export function FamilyDatabaseGate({
     {vaultLoading || loading
       ? <p className="section-description">{vaultLoading ? "Loading saved Family database profile..." : "Connecting to kiran-families-manager..."}</p>
       : <form className="connector-form" onSubmit={(event) => void unlock(event)}>
-        <Field className="full" label="Database connection vault passphrase">
+        <Field className="full" label="Master key (database connection vault passphrase)">
           <Input type="password" autoComplete="current-password" maxLength={256} required value={passphrase}
             onChange={(event) => setPassphrase(event.target.value)} />
         </Field>
         <label className="full family-remember-option">
           <input type="checkbox" checked={rememberDevice} onChange={(event) => setRememberDevice(event.target.checked)} />
-          <span>Keep me connected on this device<small>Skips this step next time. Use “Lock database” or Sign out to forget it.</small></span>
+          <span>Keep me connected on this device<small>One master key for Data Manager, Documents, Family, Vehicles and Bank analytics. Use “Lock all” or Sign out to forget it.</small></span>
         </label>
         <div className="full connector-actions">
           <Button type="submit" disabled={!vault || loading}>{loading ? "Connecting..." : "Unlock Family database"}</Button>

@@ -5,6 +5,7 @@ import { reportDateKey } from "../lib/reportAnalytics";
 import { loadSavedProfileBankAnalytics, type BankScannerAnalytics } from "../lib/databaseApi";
 import { ColumnChart, Heatmap, HBarChart, LineChart, PALETTE, StackedAreaChart, inr, shortAmount } from "./bankAnalyticsCharts";
 import type { BankAccount } from "../types";
+import { forgetMasterKeyOnDevice, readMasterKey, saveMasterKey } from "../lib/masterKey";
 
 interface AnalyticsRow {
   accountId: string;
@@ -293,8 +294,7 @@ interface AnalyticsConfig {
 interface AnalyticsStore { defaultConfig?: AnalyticsConfig; lockSource: boolean; saved: { id: string; name: string; config: AnalyticsConfig }[] }
 
 const STORE_KEY = "mft.bankAnalytics.v1";
-const PASS_KEY = "mft.bankAnalytics.pass";
-const readPass = () => { try { return window.localStorage.getItem(PASS_KEY) ?? ""; } catch { return ""; } };
+const readPass = () => readMasterKey().value ?? "";
 /** Scanner data stays loaded while the app is open, so switching screens does not ask for the passphrase again. */
 let scannerSessionCache: BankScannerAnalytics | null = null;
 
@@ -357,14 +357,14 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
   }, [scanner]);
   const monthlyOnly = source === "scanner";
   const rows = monthlyOnly ? scannerRows : appRows;
-  const [rememberPass, setRememberPass] = useState(() => readPass().length >= 16);
+  const [rememberPass, setRememberPass] = useState(() => readMasterKey().remembered);
   const autoTried = useRef(false);
   async function loadScanner(secret = passphrase) {
     setScannerBusy(true);
     setScannerError("");
     try {
       setScanner(await loadSavedProfileBankAnalytics(secret));
-      try { if (rememberPass) window.localStorage.setItem(PASS_KEY, secret); else window.localStorage.removeItem(PASS_KEY); } catch { /* ignore */ }
+      saveMasterKey(secret, rememberPass);
       setPassphrase("");
     } catch (caught) {
       setScannerError(caught instanceof Error ? caught.message : "Could not load the Gmail-BanksAccounts-Scanner data.");
@@ -424,10 +424,10 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
       </div>
       {source === "app" ? <p className="bank-an-hint">Uses the transactions imported from Gmail on each bank account. Credits are money in; spending is debits.</p> : <>
         <p className="bank-an-hint">Read-only monthly totals from the saved <strong>Gmail-BanksAccounts-Scanner</strong> database profile (INR only; card bill payments are left out so card spend is not counted twice). Amount and search filters need individual transactions, so they are off here.</p>
-        {scanner ? <div className="bank-an-source-ok"><Badge tone="green">Connected</Badge><span>{scanner.profileName} · {scanner.cube.reduce((sum, entry) => sum + entry.count, 0).toLocaleString("en-IN")} transactions · loaded {new Date(scanner.loadedAt).toLocaleString()}</span><Button type="button" size="sm" variant="outline" onClick={() => setScanner(null)}>Reload</Button>{rememberPass && <Button type="button" size="sm" variant="ghost" onClick={() => { setRememberPass(false); try { window.localStorage.removeItem(PASS_KEY); } catch { /* ignore */ } }}>Forget saved passphrase</Button>}</div> :
+        {scanner ? <div className="bank-an-source-ok"><Badge tone="green">Connected</Badge><span>{scanner.profileName} · {scanner.cube.reduce((sum, entry) => sum + entry.count, 0).toLocaleString("en-IN")} transactions · loaded {new Date(scanner.loadedAt).toLocaleString()}</span><Button type="button" size="sm" variant="outline" onClick={() => setScanner(null)}>Reload</Button>{rememberPass && <Button type="button" size="sm" variant="ghost" onClick={() => { setRememberPass(false); forgetMasterKeyOnDevice(); }}>Forget on this device</Button>}</div> :
           <form className="bank-an-unlock" onSubmit={(event) => { event.preventDefault(); void loadScanner(); }}>
-            <Field label="Database vault passphrase"><Input type="password" autoComplete="current-password" minLength={16} maxLength={256} required placeholder="Same passphrase as Database connections" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
-            <label className="bank-an-lock"><input type="checkbox" checked={rememberPass} onChange={(event) => { setRememberPass(event.target.checked); if (!event.target.checked) { try { window.localStorage.removeItem(PASS_KEY); } catch { /* ignore */ } } }} /> Remember on this device (loads automatically)</label>
+            <Field label="Master key (database vault passphrase)"><Input type="password" autoComplete="current-password" minLength={16} maxLength={256} required placeholder="Same passphrase as Database connections" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
+            <label className="bank-an-lock"><input type="checkbox" checked={rememberPass} onChange={(event) => { setRememberPass(event.target.checked); if (!event.target.checked) forgetMasterKeyOnDevice(); }} /> Keep me connected on this device (one master key for all modules)</label>
             <Button type="submit" disabled={scannerBusy || passphrase.length < 16}>{scannerBusy ? <LoaderCircle size={14} className="spin" /> : <Database size={14} />}{scannerBusy ? "Loading…" : "Load from Scanner"}</Button>
           </form>}
         {scannerError && <div className="alert alert-error" role="alert">{scannerError}</div>}

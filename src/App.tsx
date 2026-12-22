@@ -35,9 +35,10 @@ import { executeDatabaseSql, executeSavedProfileDatabaseSql, loadDatabaseCatalog
 import { DatabaseConnectionsPage } from "./components/DatabaseConnectionsPage";
 import { AiToolsDevelopmentPage } from "./components/AiToolsDevelopmentPage";
 import { ExternalAppsPage } from "./components/ExternalAppsPage";
-import { clearVehiclesProfileSessionPassphrase, VehiclesProfilePage } from "./components/VehiclesProfilePage";
-import { clearDocumentModulesSessionPassphrase, DocumentModulesBackgroundLoader, DocumentModulesDatabaseGate } from "./components/DocumentModulesDatabaseGate";
-import { clearFamilyDatabaseSessionPassphrase, FamilyDatabaseGate } from "./components/FamilyDatabaseGate";
+import { VehiclesProfilePage } from "./components/VehiclesProfilePage";
+import { clearMasterKey, readMasterKey, saveMasterKey } from "./lib/masterKey";
+import { DocumentModulesBackgroundLoader, DocumentModulesDatabaseGate } from "./components/DocumentModulesDatabaseGate";
+import { FamilyDatabaseGate } from "./components/FamilyDatabaseGate";
 import { loadDatabaseConnectionVault } from "./lib/databaseConnectionsApi";
 import { loadCloudUsage, loadDeploymentUsage, type CloudUsage, type DeploymentUsage } from "./lib/usageApi";
 import { createCredentialVault, decryptCredentialVaultWithKey, unlockCredentialVault, updateCredentialVault, type UnlockedCredentialVault } from "./lib/credentialVault";
@@ -13081,7 +13082,7 @@ function HostingStoragePage() {
   const [cloudUsage, setCloudUsage] = useState<CloudUsage | null>(null);
   const [deploymentUsage, setDeploymentUsage] = useState<DeploymentUsage | null>(null);
   const [profileUsage, setProfileUsage] = useState<SavedProfileHostingUsage[] | null>(null);
-  const [profilePassphrase, setProfilePassphrase] = useState("");
+  const [profilePassphrase, setProfilePassphrase] = useState(() => readMasterKey().value ?? "");
   const [cloudError, setCloudError] = useState("");
   const [deploymentError, setDeploymentError] = useState("");
   const [profileUsageError, setProfileUsageError] = useState("");
@@ -13116,8 +13117,8 @@ function HostingStoragePage() {
     setProfileUsage(null);
     try {
       const profiles = await loadSavedProfilesHostingUsage(profilePassphrase);
+      saveMasterKey(profilePassphrase, readMasterKey().remembered);
       setProfileUsage(profiles);
-      setProfilePassphrase("");
       if (!profiles.length) setProfileUsageError("No saved database profiles are available.");
     } catch (caught) {
       setProfileUsageError(caught instanceof Error ? caught.message : "Could not measure saved profile usage.");
@@ -13157,7 +13158,7 @@ function HostingStoragePage() {
     {deploymentUsage && <p className="usage-measured-at">Build output measured {measuredTime(deploymentUsage.measuredAt)}.</p>}
     <Card className="connector-card saved-profiles-usage-panel"><div className="card-head"><div><h2 className="section-title">Saved database profile usage</h2><p className="section-description">Measure PostgreSQL size and, when configured, actual usage for each profile’s private Storage bucket. The profile passphrase is sent only to the authenticated API for this measurement.</p></div><Database size={16} /></div>
       <form className="connector-form" onSubmit={(event) => void measureSavedProfileUsage(event)}>
-        <Field className="full" label="Database connection vault passphrase"><Input type="password" autoComplete="current-password" maxLength={256} required value={profilePassphrase} onChange={(event) => setProfilePassphrase(event.target.value)} /></Field>
+        <Field className="full" label="Master key (database connection vault passphrase)"><Input type="password" autoComplete="current-password" maxLength={256} required value={profilePassphrase} onChange={(event) => setProfilePassphrase(event.target.value)} /></Field>
         <div className="full"><Button type="submit" disabled={profileUsageLoading}>{profileUsageLoading ? "Measuring profiles..." : "Measure saved profiles"}</Button></div>
       </form>
       {profileUsageError && <div className="alert alert-error" role="alert" style={{ marginTop: 12 }}>{profileUsageError}</div>}
@@ -13195,7 +13196,8 @@ function DatabaseManagerPage() {
   const [vaultLoading, setVaultLoading] = useState(true);
   const [savedVault, setSavedVault] = useState<EncryptedVault | null>(null);
   const [savedProfiles, setSavedProfiles] = useState<DatabaseConnectionProfile[] | null>(null);
-  const [vaultPassphrase, setVaultPassphrase] = useState("");
+  const [vaultPassphrase, setVaultPassphrase] = useState(() => readMasterKey().value ?? "");
+  const masterKeyTried = useRef(false);
   const [selectedProfileId, setSelectedProfileId] = useState("");
   const [connectedProfileId, setConnectedProfileId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -13322,11 +13324,32 @@ function DatabaseManagerPage() {
     return () => { active = false; };
   }, []);
 
+  // Unlock automatically when the master key is already known (entered on another screen or remembered on this device).
+  useEffect(() => {
+    if (vaultLoading || !savedVault || savedProfiles !== null || masterKeyTried.current) return;
+    masterKeyTried.current = true;
+    const saved = readMasterKey().value;
+    if (!saved) return;
+    void decryptDatabaseConnectionProfiles(savedVault, saved).then(
+      (profiles) => {
+        setVaultPassphrase(saved);
+        setSavedProfiles(profiles);
+        setSelectedProfileId(profiles[0]?.id ?? "");
+        setNotice(profiles.length ? "Connection vault unlocked with your master key." : "The connection vault has no saved profiles yet.");
+      },
+      () => {
+        clearMasterKey();
+        setVaultPassphrase("");
+        setVaultError("The saved master key no longer opens the connection vault. Enter the passphrase to unlock it.");
+      },
+    );
+  }, [vaultLoading, savedVault, savedProfiles]);
+
   useEffect(() => {
     if (selectedTable && view === "tables" && !rows) void refreshRows(selectedTable);
   }, [selectedTable, view, rows]);
 
-  async function unlockSavedProfiles() {
+  async function unlockSavedProfiles(key = vaultPassphrase) {
     setVaultError("");
     setError("");
     if (!savedVault) {
@@ -13335,7 +13358,8 @@ function DatabaseManagerPage() {
     }
     setBusy(true);
     try {
-      const profiles = await decryptDatabaseConnectionProfiles(savedVault, vaultPassphrase);
+      const profiles = await decryptDatabaseConnectionProfiles(savedVault, key);
+      saveMasterKey(key, readMasterKey().remembered);
       setSavedProfiles(profiles);
       setSelectedProfileId(profiles[0]?.id ?? "");
       setNotice(profiles.length ? "Connection vault unlocked for this database manager session." : "The connection vault has no saved profiles yet.");
@@ -13347,6 +13371,7 @@ function DatabaseManagerPage() {
   }
 
   function lockSavedProfiles() {
+    clearMasterKey();
     setSavedProfiles(null);
     setVaultPassphrase("");
     setSelectedProfileId("");
@@ -13368,7 +13393,7 @@ function DatabaseManagerPage() {
         ? <p className="section-description">Loading shared connection vault...</p>
         : savedProfiles === null
           ? <form className="connector-form" onSubmit={(event) => { event.preventDefault(); void unlockSavedProfiles(); }}>
-            <Field className="full" label="Connection vault passphrase"><Input type="password" autoComplete="current-password" maxLength={256} required value={vaultPassphrase} onChange={(event) => setVaultPassphrase(event.target.value)} /></Field>
+            <Field className="full" label="Master key (connection vault passphrase)"><Input type="password" autoComplete="current-password" maxLength={256} required value={vaultPassphrase} onChange={(event) => setVaultPassphrase(event.target.value)} /></Field>
             <div className="full connector-actions"><Button type="submit" disabled={busy || !savedVault}>{busy ? "Unlocking..." : "Unlock saved profiles"}</Button><Button type="button" variant="outline" disabled={loading || busy} onClick={() => void refreshCatalog("", "")}>Use configured database settings</Button></div>
             {vaultError && <div className="alert alert-error full" role="alert">{vaultError}</div>}
             {!savedVault && !vaultError && <p className="section-description full">No shared connection vault is saved yet. You can still use the existing configured database.</p>}
@@ -21363,22 +21388,16 @@ export default function App() {
     if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
     try {
       await signOut();
-      const vehiclesPassphraseCleared = clearVehiclesProfileSessionPassphrase();
-      const documentModulesPassphraseCleared = clearDocumentModulesSessionPassphrase();
-      const familyDatabasePassphraseCleared = clearFamilyDatabaseSessionPassphrase();
+      const masterKeyCleared = clearMasterKey();
       authenticatedRef.current = false;
       setAuthenticated(false);
       setData(null);
       setSetupRequired(false);
       setSyncStatus("saved");
       setSyncMessage("");
-      setError(vehiclesPassphraseCleared
-        ? documentModulesPassphraseCleared
-          ? familyDatabasePassphraseCleared
-            ? ""
-            : "Signed out, but the remembered Family database passphrase could not be cleared. Close this browser tab to remove it."
-          : "Signed out, but the remembered document database passphrase could not be cleared. Close this browser tab to remove it."
-        : "Signed out, but the remembered Vehicles passphrase could not be cleared. Close this browser tab to remove it.");
+      setError(masterKeyCleared
+        ? ""
+        : "Signed out, but the remembered master key could not be cleared. Close this browser tab to remove it.");
       setNotice("");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not sign out.");

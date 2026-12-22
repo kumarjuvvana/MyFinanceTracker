@@ -6,6 +6,7 @@ import { loadDatabaseConnectionVault } from "../lib/databaseConnectionsApi";
 import { decryptDatabaseConnectionProfiles, type DatabaseConnectionProfile } from "../lib/databaseConnectionProfiles";
 import { fleetCategoryLabel, isUserIdColumn, monthTargetLabel, vehicleDisplayName, vehicleNameForId, vehicleTypeLabel } from "../lib/vehicleProfilePresentation";
 import { VehicleFleetIntelligence } from "./VehicleFleetIntelligence";
+import { clearMasterKey, readMasterKey, saveMasterKey } from "../lib/masterKey";
 
 const TABLE_LABELS: Record<VehicleProfileTableName, string> = {
   vehicles: "Vehicles",
@@ -31,17 +32,6 @@ const FLEET_MODULES: { id: FleetModuleId; label: string; icon: typeof Car; entri
   { id: "compliance", label: "Compliance", icon: ShieldCheck, entries: [{ label: "Insurance", table: "insurance_policies" }, { label: "Certificates", table: "certificates" }] },
   { id: "reports", label: "Reports & Analytics", icon: BarChart3, entries: [{ label: "Reports & analytics", table: "reports" }, { label: "Fleet Intelligence", table: "fleet-intelligence" }] },
 ];
-const VEHICLES_SESSION_PASSPHRASE_KEY = "myfinance-tracker.vehicles-profile-passphrase";
-
-export function clearVehiclesProfileSessionPassphrase(): boolean {
-  try {
-    window.sessionStorage.removeItem(VEHICLES_SESSION_PASSPHRASE_KEY);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function rowValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
@@ -255,13 +245,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
   useEffect(() => {
     if (vaultLoading || !vault || sessionResumeAttempted.current) return;
     sessionResumeAttempted.current = true;
-    let savedPassphrase: string | null;
-    try {
-      savedPassphrase = window.sessionStorage.getItem(VEHICLES_SESSION_PASSPHRASE_KEY);
-    } catch {
-      setError("Browser session storage is unavailable. Enter the vault passphrase to connect.");
-      return;
-    }
+    const savedPassphrase = readMasterKey().value;
     if (!savedPassphrase) return;
     setPassphrase(savedPassphrase);
     void unlockProfilesWithPassphrase(savedPassphrase, vault, false, true);
@@ -311,17 +295,11 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
       if (!assigned.length) {
         setProfiles([]);
         setError("No saved database profile is assigned to Vehicles. Assign the profile to Vehicles in Database connections.");
-        if (restoringSession && !clearVehiclesProfileSessionPassphrase()) {
-          setError("No saved profile is assigned to Vehicles, and the remembered passphrase could not be cleared. Close this browser tab.");
-        }
+        // The master key opened the vault, so keep it for the other modules.
         return false;
       }
-      if (rememberForSession) {
-        try {
-          window.sessionStorage.setItem(VEHICLES_SESSION_PASSPHRASE_KEY, key);
-        } catch {
-          storageWarning = "Connected, but this browser could not remember the passphrase for this tab session.";
-        }
+      if (rememberForSession && !saveMasterKey(key, readMasterKey().remembered)) {
+        storageWarning = "Connected, but this browser could not remember the master key for this tab session.";
       }
       setProfiles(assigned);
       setSelectedProfileId(assigned[0].id);
@@ -330,7 +308,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
       if (storageWarning) setError(storageWarning);
       return true;
     } catch (caught) {
-      const cleared = restoringSession ? clearVehiclesProfileSessionPassphrase() : true;
+      const cleared = restoringSession ? clearMasterKey() : true;
       const detail = caught instanceof Error ? caught.message : "Could not unlock the database connection vault.";
       setError(restoringSession && !cleared
         ? `${detail} The remembered passphrase could not be cleared; close this browser tab.`
@@ -347,7 +325,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
   }
 
   function lockProfiles() {
-    const cleared = clearVehiclesProfileSessionPassphrase();
+    const cleared = clearMasterKey();
     setData(null);
     setProfiles([]);
     setSelectedProfileId("");
