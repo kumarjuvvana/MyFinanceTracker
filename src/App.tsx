@@ -36,7 +36,7 @@ import { DatabaseConnectionsPage } from "./components/DatabaseConnectionsPage";
 import { AiToolsDevelopmentPage } from "./components/AiToolsDevelopmentPage";
 import { ExternalAppsPage } from "./components/ExternalAppsPage";
 import { clearVehiclesProfileSessionPassphrase, VehiclesProfilePage } from "./components/VehiclesProfilePage";
-import { clearDocumentModulesSessionPassphrase, DocumentModulesDatabaseGate } from "./components/DocumentModulesDatabaseGate";
+import { clearDocumentModulesSessionPassphrase, DocumentModulesBackgroundLoader, DocumentModulesDatabaseGate } from "./components/DocumentModulesDatabaseGate";
 import { clearFamilyDatabaseSessionPassphrase, FamilyDatabaseGate } from "./components/FamilyDatabaseGate";
 import { loadDatabaseConnectionVault } from "./lib/databaseConnectionsApi";
 import { loadCloudUsage, loadDeploymentUsage, type CloudUsage, type DeploymentUsage } from "./lib/usageApi";
@@ -22887,7 +22887,7 @@ export default function App() {
       onSave={saveIssueRecord}
       onDelete={deleteIssueRecord}
     />,
-    "Education & careers": <EducationCareerPage education={data.personalEducation ?? []} qualifications={data.professionalQualifications ?? []} experience={data.workExperiences ?? []} skills={data.professionalSkills ?? []} onSaveEducation={savePersonalEducation} onDeleteEducation={deletePersonalEducation} onSaveQualification={saveProfessionalQualification} onDeleteQualification={deleteProfessionalQualification} onSaveExperience={saveWorkExperience} onDeleteExperience={deleteWorkExperience} onSaveSkill={saveProfessionalSkill} onDeleteSkill={deleteProfessionalSkill} careerLinks={data.careerLinks ?? []} documents={documentModulesData?.documents ?? []} documentsLoaded={documentModulesData !== null} onSaveLink={saveCareerLink} onDeleteLink={deleteCareerLink} onOpenDocuments={() => changePage("Documents")} createDocumentFileUrl={documentFileAccess?.createFileUrl} />,
+    "Education & careers": <><DocumentModulesBackgroundLoader loaded={documentModulesData !== null} onDataChange={setDocumentModulesData} onFileAccess={(createFileUrl) => setDocumentFileAccess(createFileUrl ? { createFileUrl } : null)} /><EducationCareerPage education={data.personalEducation ?? []} qualifications={data.professionalQualifications ?? []} experience={data.workExperiences ?? []} skills={data.professionalSkills ?? []} onSaveEducation={savePersonalEducation} onDeleteEducation={deletePersonalEducation} onSaveQualification={saveProfessionalQualification} onDeleteQualification={deleteProfessionalQualification} onSaveExperience={saveWorkExperience} onDeleteExperience={deleteWorkExperience} onSaveSkill={saveProfessionalSkill} onDeleteSkill={deleteProfessionalSkill} careerLinks={data.careerLinks ?? []} documents={documentModulesData?.documents ?? []} documentsLoaded={documentModulesData !== null} onSaveLink={saveCareerLink} onDeleteLink={deleteCareerLink} onOpenDocuments={() => changePage("Documents")} createDocumentFileUrl={documentFileAccess?.createFileUrl} /></>,
     Family: <FamilyDatabaseGate>{({ data: familyData, save }) => <FamilyPage
       members={familyData.members}
       relationships={familyData.relationships}
