@@ -18223,6 +18223,14 @@ type DocumentAttachmentDraft = {
   file?: File;
 };
 
+function attachmentExtension(name: string): string {
+  const ext = name.includes(".") ? (name.split(".").pop() ?? "").toUpperCase() : "";
+  return ext.length > 0 && ext.length <= 5 ? ext : "FILE";
+}
+function AttachmentFileIcon({ name }: { name: string }) {
+  return ["XLS", "XLSX", "CSV"].includes(attachmentExtension(name)) ? <FileSpreadsheet size={17} /> : <FileText size={17} />;
+}
+
 function formatFileSize(sizeBytes: number): string {
   if (sizeBytes <= 0) return "0 B";
   if (sizeBytes < 1024 * 1024) return `${Math.max(1, Math.round(sizeBytes / 1024))} KB`;
@@ -18418,39 +18426,35 @@ function DocumentModal({ initial, categories, onClose, onSave, onRenameAttachmen
       <Field className="full" label="Tags (comma separated)"><Input maxLength={500} placeholder="Optional" value={tagsText} onChange={(event) => setTagsText(event.target.value)} /></Field>
       <label className="document-favorite-toggle"><input type="checkbox" checked={isFavorite} onChange={(event) => setIsFavorite(event.target.checked)} /> Add to favorites</label>
       <div className="document-attachments-picker full">
-        <div className="document-attachments-heading"><span className="field-label">Attachments</span><Button type="button" size="sm" variant="outline" disabled={attachmentDrafts.length >= MAX_DOCUMENT_ATTACHMENTS} onClick={() => setAttachmentDrafts((current) => [...current, { id: createId() }])}><Plus size={13} />Add file</Button></div>
-        <div className="document-attachment-drafts">{attachmentDrafts.map((attachment, index) => <div className="document-attachment-draft" key={attachment.id}>
-          <div className="document-attachment-draft-file">
-            <input className="field document-file-input" type="file" accept={accept} aria-label={`Choose attachment ${index + 1}`} onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              if (!file) return;
-              setAttachmentDrafts((current) => current.map((entry) => entry.id === attachment.id ? { id: entry.id, file } : entry));
-            }} />
-            {attachment.file && <span className="section-description">Selected: {attachment.file.name} · {formatFileSize(attachment.file.size)}</span>}
-            {!attachment.file && attachment.existing && <div className="document-attachment-current">
-              {renamingAttachmentId === attachment.id
-                ? <>
-                  <Input autoFocus aria-label={`Rename ${attachment.existing.fileName}`} maxLength={255} value={renameFileName} onChange={(event) => setRenameFileName(event.target.value)} />
-                  <button type="button" className="icon-button" aria-label="Save attachment name" title="Save name" disabled={savingRename} onClick={() => {
-                    if (attachment.existing) void saveAttachmentName(attachment.existing);
-                  }}><Check size={14} /></button>
-                  <button type="button" className="icon-button" aria-label="Cancel attachment rename" title="Cancel" disabled={savingRename} onClick={() => { setRenamingAttachmentId(null); setRenameError(""); }}><X size={14} /></button>
-                  {renameError && <span className="document-attachment-rename-error" role="alert">{renameError}</span>}
-                </>
-                : <>
-                  <span className="section-description">Current: {attachment.existing.fileName} · {formatFileSize(attachment.existing.sizeBytes)}</span>
-                  <button type="button" className="icon-button" aria-label={`Rename ${attachment.existing.fileName}`} title="Rename file" disabled={savingRename} onClick={() => {
-                    setRenameFileName(attachment.existing?.fileName ?? "");
-                    setRenameError("");
-                    setRenamingAttachmentId(attachment.id);
-                  }}><Pencil size={14} /></button>
-                </>}
-            </div>}
-          </div>
-          <button type="button" className="icon-button" aria-label={`Remove attachment row ${index + 1}`} title="Remove attachment" disabled={savingRename} onClick={() =>
-            setAttachmentDrafts((current) => current.filter((entry) => entry.id !== attachment.id))
-          }><Trash2 size={14} /></button>
-        </div>)}</div>
+        <div className="document-attachments-heading"><span className="field-label">Attachments <span className="attachment-count">{attachmentDrafts.length}</span></span><Button type="button" size="sm" variant="outline" disabled={attachmentDrafts.length >= MAX_DOCUMENT_ATTACHMENTS} onClick={() => setAttachmentDrafts((current) => [...current, { id: createId() }])}><Plus size={13} />Add file</Button></div>
+        <div className="document-attachment-drafts attachment-list">{attachmentDrafts.map((attachment, index) => {
+          const fileName = attachment.file?.name ?? attachment.existing?.fileName ?? "";
+          const sizeBytes = attachment.file?.size ?? attachment.existing?.sizeBytes ?? 0;
+          const renaming = renamingAttachmentId === attachment.id && !attachment.file && Boolean(attachment.existing);
+          const pickFile = (picked?: File) => {
+            if (!picked) return;
+            setAttachmentDrafts((current) => current.map((entry) => entry.id === attachment.id ? { id: entry.id, file: picked } : entry));
+          };
+          return <div className="attachment-row" key={attachment.id}>
+            {fileName ? <>
+              <span className="attachment-icon" aria-hidden="true"><AttachmentFileIcon name={fileName} /></span>
+              {renaming && attachment.existing ? <div className="attachment-rename">
+                <Input autoFocus aria-label={`Rename ${attachment.existing.fileName}`} maxLength={255} value={renameFileName} onChange={(event) => setRenameFileName(event.target.value)} />
+                <button type="button" className="icon-button" aria-label="Save attachment name" title="Save name" disabled={savingRename} onClick={() => { if (attachment.existing) void saveAttachmentName(attachment.existing); }}><Check size={14} /></button>
+                <button type="button" className="icon-button" aria-label="Cancel attachment rename" title="Cancel" disabled={savingRename} onClick={() => { setRenamingAttachmentId(null); setRenameError(""); }}><X size={14} /></button>
+                {renameError && <span className="document-attachment-rename-error" role="alert">{renameError}</span>}
+              </div> : <div className="attachment-info"><span className="attachment-name" title={fileName}>{fileName}</span><span className="attachment-meta">{attachmentExtension(fileName)} · {formatFileSize(sizeBytes)}{attachment.file && <span className="attachment-badge">New</span>}</span></div>}
+              {!renaming && <div className="attachment-actions">
+                {attachment.existing && !attachment.file && <button type="button" className="icon-button" aria-label={`Rename ${attachment.existing.fileName}`} title="Rename file" disabled={savingRename} onClick={() => { setRenameFileName(attachment.existing?.fileName ?? ""); setRenameError(""); setRenamingAttachmentId(attachment.id); }}><Pencil size={14} /></button>}
+                <label className="icon-button attachment-replace" title={attachment.file ? "Choose a different file" : "Replace file (the old file is removed when you save)"}><Upload size={14} /><input className="sr-only" type="file" accept={accept} aria-label={`${attachment.file ? "Change" : "Replace"} attachment ${index + 1}`} onChange={(event) => pickFile(event.currentTarget.files?.[0])} /></label>
+                <button type="button" className="icon-button" aria-label={`Remove attachment row ${index + 1}`} title="Remove attachment" disabled={savingRename} onClick={() => setAttachmentDrafts((current) => current.filter((entry) => entry.id !== attachment.id))}><Trash2 size={14} /></button>
+              </div>}
+            </> : <>
+              <label className="attachment-empty"><Upload size={15} /><span>Choose a file to attach</span><input className="sr-only" type="file" accept={accept} aria-label={`Choose attachment ${index + 1}`} onChange={(event) => pickFile(event.currentTarget.files?.[0])} /></label>
+              <div className="attachment-actions"><button type="button" className="icon-button" aria-label={`Remove attachment row ${index + 1}`} title="Remove attachment" disabled={savingRename} onClick={() => setAttachmentDrafts((current) => current.filter((entry) => entry.id !== attachment.id))}><Trash2 size={14} /></button></div>
+            </>}
+          </div>;
+        })}</div>
         <span className="section-description">Supported: PDF, images, CSV (.csv), plain text (.txt, .text), Word, Excel, PowerPoint, and RTF. Maximum 13 MB per file. Existing attachments stay unless their rows are removed.</span>
       </div>
       <Field className="full" label="External document link (optional)"><ExternalLinkInput maxLength={2048} placeholder="URL or local path" value={externalLink} onChange={(event) => setExternalLink(event.target.value)} /><span className="section-description">You can add an HTTP(S), FTP, or local path link, upload a file, or include both.</span></Field>

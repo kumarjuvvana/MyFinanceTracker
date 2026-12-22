@@ -5437,3 +5437,25 @@ button.fleet-bar-row:disabled{cursor:default}
 :is(.app-shell.dark,.app-shell.design-modern-dark) .student-plan-matrix tbody td{color:#d3dbd2;background:transparent;border-color:#343d35}
 :is(.app-shell.dark,.app-shell.design-modern-dark) .student-plan-matrix tbody tr:hover td{background:#2d3830}
 .student-plan-matrix tbody td:last-child,.student-plan-matrix tfoot th:last-child{font-weight:700}
+
+/* Documents: compact attachment rows */
+.attachment-count{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:4px;padding:0 5px;border-radius:999px;background:#e3f2e6;color:#1f7a4d;font-size:10px;font-weight:700}
+.document-attachments-picker .attachment-list{display:grid;gap:6px;max-height:300px;overflow-y:auto;padding-right:2px}
+.attachment-row{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 8px;border:1px solid var(--panel-line,#e8ece6);border-radius:9px;background:transparent}
+.attachment-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:8px;background:#eaf3ec;color:#1f7a4d}
+.attachment-info{display:grid;gap:1px;min-width:0;flex:1}
+.attachment-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:600}
+.attachment-meta{display:flex;align-items:center;gap:6px;font-size:11px;color:#6b756c}
+.attachment-badge{padding:1px 6px;border-radius:999px;background:#e3f2e6;color:#1f7a4d;font-size:10px;font-weight:700}
+.attachment-rename{display:flex;align-items:center;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.attachment-rename>.field{flex:1;min-width:140px;height:30px;padding:0 8px;font-size:12px}
+.attachment-actions{display:flex;align-items:center;gap:2px;flex:none}
+.attachment-row .icon-button,.attachment-replace{display:inline-grid;place-items:center;width:30px;height:30px;cursor:pointer}
+.attachment-empty{display:flex;align-items:center;gap:8px;flex:1;min-height:32px;padding:0 10px;border:1px dashed #b9c8bb;border-radius:8px;cursor:pointer;font-size:12px;color:#5e675f}
+.attachment-empty:hover{background:#f3f8f4}
+.attachment-empty:focus-within,.attachment-replace:focus-within{outline:2px solid #85a78a;outline-offset:1px}
+.app-shell.dark .attachment-row{border-color:#2f3a33}
+.app-shell.dark .attachment-icon,.app-shell.dark .attachment-count,.app-shell.dark .attachment-badge{background:#1f3a2b;color:#7fd1a0}
+.app-shell.dark .attachment-meta{color:#9fb0a3}
+.app-shell.dark .attachment-empty{border-color:#46544a;color:#b5c2b6}
+.app-shell.dark .attachment-empty:hover{background:#1c2a21}
