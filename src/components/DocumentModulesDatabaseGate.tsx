@@ -39,6 +39,7 @@ function isAssignedProfile(profile: DatabaseConnectionProfile): boolean {
 export function DocumentModulesDatabaseGate({
   children,
   onDataChange,
+  onFileAccess,
 }: {
   children: (controls: {
     data: DocumentModulesData;
@@ -49,6 +50,8 @@ export function DocumentModulesDatabaseGate({
     loadStorageUsage: () => Promise<DocumentStorageUsage>;
   }) => ReactNode;
   onDataChange?: (data: DocumentModulesData | null) => void;
+  /** Shares the signed-URL helper with other screens (read access to the same documents bucket; nothing is copied). */
+  onFileAccess?: (createFileUrl: ((storagePath: string, downloadName?: string) => Promise<string>) | null) => void;
 }) {
   const [vaultLoading, setVaultLoading] = useState(true);
   const [vault, setVault] = useState<Awaited<ReturnType<typeof loadDatabaseConnectionVault>>>(null);
@@ -69,6 +72,13 @@ export function DocumentModulesDatabaseGate({
   const uploadFile = (file: File) => uploadProfileDocumentFile(file, requireStorageProfile());
   const createFileUrl = (storagePath: string, downloadName?: string) =>
     createProfileDocumentSignedUrl(requireStorageProfile(), storagePath, downloadName);
+  const hasData = data !== null;
+  const fileAccessRef = useRef(onFileAccess);
+  fileAccessRef.current = onFileAccess;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    fileAccessRef.current?.(hasData && profileId && passphrase ? (storagePath, downloadName) => createProfileDocumentSignedUrl({ profileId, passphrase }, storagePath, downloadName) : null);
+  }, [hasData, profileId, passphrase]);
   const deleteFile = (storagePath: string) => deleteProfileDocumentFile(requireStorageProfile(), storagePath);
   const loadStorageUsage = () => loadProfileDocumentStorageUsage(requireStorageProfile());
 

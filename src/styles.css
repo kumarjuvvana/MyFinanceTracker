@@ -5546,3 +5546,4 @@ button.fleet-bar-row:disabled{cursor:default}
 .career-doc-picker button.is-linked{opacity:.6}
 .career-doc-picker strong{display:block;font-size:13px;overflow-wrap:anywhere}
 .career-doc-picker small{display:block;font-size:11px;color:var(--muted,#758177)}
+.career-doc-error{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
