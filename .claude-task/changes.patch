@@ -67,7 +67,7 @@ diff --git a/src/App.tsx b/src/App.tsx
 -        ? documentModulesPassphraseCleared
 -          ? familyDatabasePassphraseCleared
 -            ? ""
--            : "Signed out, but the remembered Family database passphrase could not be cleared. Close this browser tab to remember it."
+-            : "Signed out, but the remembered Family database passphrase could not be cleared. Close this browser tab to remove it."
 -          : "Signed out, but the remembered document database passphrase could not be cleared. Close this browser tab to remove it."
 -        : "Signed out, but the remembered Vehicles passphrase could not be cleared. Close this browser tab to remove it.");
 +      setError(masterKeyCleared
@@ -138,3 +138,219 @@ diff --git a/src/components/DatabaseConnectionsPage.tsx b/src/components/Databas
 @@ -425 +450 @@ export function DatabaseConnectionsPage() {
 -            <Field className="full" label="Connection vault passphrase"><Input type="password" autoComplete={vault ? "current-password" : "new-password"} minLength={vault ? undefined : 16} maxLength={256} required value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
 +            <Field className="full" label="Master key (connection vault passphrase)"><Input type="password" autoComplete={vault ? "current-password" : "new-password"} minLength={vault ? undefined : 16} maxLength={256} required value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
+diff --git a/src/components/DocumentModulesDatabaseGate.tsx b/src/components/DocumentModulesDatabaseGate.tsx
+--- a/src/components/DocumentModulesDatabaseGate.tsx
++++ b/src/components/DocumentModulesDatabaseGate.tsx
+@@ -10,0 +11 @@ import { loadDatabaseConnectionVault } from "../lib/databaseConnectionsApi";
++import { clearMasterKey, readMasterKey, saveMasterKey } from "../lib/masterKey";
+@@ -21,2 +21,0 @@ import type { UploadPreparation } from "../lib/documentApi";
+-const DOCUMENT_MODULES_SESSION_PASSPHRASE_KEY = "myfinance-tracker.document-modules-profile-passphrase";
+-const DOCUMENT_MODULES_REMEMBER_KEY = "myfinance-tracker.document-modules-profile-passphrase.remembered";
+@@ -25,25 +23,0 @@ const REQUIRED_MODULES = ["Documents", "Personal Documents", "Account credential
+-/** Clears both the tab-session passphrase and the passphrase remembered on this device. */
+-export function clearDocumentModulesSessionPassphrase(): boolean {
+-  let cleared = true;
+-  for (const storage of ["sessionStorage", "localStorage"] as const) {
+-    try {
+-      window[storage].removeItem(storage === "sessionStorage" ? DOCUMENT_MODULES_SESSION_PASSPHRASE_KEY : DOCUMENT_MODULES_REMEMBER_KEY);
+-    } catch {
+-      cleared = false;
+-    }
+-  }
+-  return cleared;
+-}
+-
+-function readSavedPassphrase(): { value: string | null; remembered: boolean } {
+-  try {
+-    const session = window.sessionStorage.getItem(DOCUMENT_MODULES_SESSION_PASSPHRASE_KEY);
+-    if (session) return { value: session, remembered: false };
+-  } catch { /* fall through to the device copy */ }
+-  try {
+-    const device = window.localStorage.getItem(DOCUMENT_MODULES_REMEMBER_KEY);
+-    if (device) return { value: device, remembered: true };
+-  } catch { /* storage unavailable */ }
+-  return { value: null, remembered: false };
+-}
+-
+@@ -65 +39 @@ export function DocumentModulesBackgroundLoader({ loaded, onDataChange, onFileAc
+-    const key = readSavedPassphrase().value;
++    const key = readMasterKey().value;
+@@ -143,8 +117,2 @@ export function DocumentModulesDatabaseGate({
+-    if (remember) {
+-      try {
+-        window.sessionStorage.setItem(DOCUMENT_MODULES_SESSION_PASSPHRASE_KEY, key);
+-        if (rememberOnDevice) window.localStorage.setItem(DOCUMENT_MODULES_REMEMBER_KEY, key);
+-        else window.localStorage.removeItem(DOCUMENT_MODULES_REMEMBER_KEY);
+-      } catch {
+-        setNotice("Connected, but this browser could not remember the passphrase for this tab session.");
+-      }
++    if (remember && !saveMasterKey(key, rememberOnDevice)) {
++      setNotice("Connected, but this browser could not remember the master key for this tab session.");
+@@ -173 +141 @@ export function DocumentModulesDatabaseGate({
+-    const saved = readSavedPassphrase();
++    const saved = readMasterKey();
+@@ -180,6 +148,13 @@ export function DocumentModulesDatabaseGate({
+-      .then((savedProfiles) => connect(savedPassphrase, savedProfiles, false))
+-      .catch((caught: unknown) => {
+-        clearDocumentModulesSessionPassphrase();
+-        setPassphrase("");
+-        setError(caught instanceof Error ? caught.message : "Could not reconnect to the document database.");
+-      })
++      .then(
++        (savedProfiles) => connect(savedPassphrase, savedProfiles, false).catch((caught: unknown) => {
++          // The master key is fine (the vault opened); only this module could not connect, so keep the key for the others.
++          setPassphrase("");
++          setError(caught instanceof Error ? caught.message : "Could not reconnect to the document database.");
++        }),
++        (caught: unknown) => {
++          // The vault would not open with the saved key, so it is wrong or outdated everywhere.
++          clearMasterKey();
++          setPassphrase("");
++          setError(caught instanceof Error ? caught.message : "Could not reconnect to the document database.");
++        },
++      )
+@@ -222 +197 @@ export function DocumentModulesDatabaseGate({
+-    const cleared = clearDocumentModulesSessionPassphrase();
++    const cleared = clearMasterKey();
+@@ -228 +203 @@ export function DocumentModulesDatabaseGate({
+-    setError(cleared ? "" : "The remembered passphrase could not be cleared. Close this browser tab to remove it.");
++    setError(cleared ? "" : "The remembered master key could not be cleared. Close this browser tab to remove it.");
+@@ -236 +211 @@ export function DocumentModulesDatabaseGate({
+-        <Button type="button" size="sm" variant="ghost" onClick={lock}><LockKeyhole size={13} /> Lock database</Button>
++        <Button type="button" size="sm" variant="ghost" onClick={lock}><LockKeyhole size={13} /> Lock all</Button>
+@@ -247 +222 @@ export function DocumentModulesDatabaseGate({
+-      <Field className="full" label="Database connection vault passphrase"><Input type="password" autoComplete="current-password" maxLength={256} required value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
++      <Field className="full" label="Master key (database connection vault passphrase)"><Input type="password" autoComplete="current-password" maxLength={256} required value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
+@@ -250 +225 @@ export function DocumentModulesDatabaseGate({
+-        <span>Keep me connected on this device<small>Skips this step next time. Use “Lock database” or Sign out to forget it.</small></span>
++        <span>Keep me connected on this device<small>One master key for Data Manager, Documents, Family, Vehicles and Bank analytics. Use “Lock all” or Sign out to forget it.</small></span>
+diff --git a/src/components/FamilyDatabaseGate.tsx b/src/components/FamilyDatabaseGate.tsx
+--- a/src/components/FamilyDatabaseGate.tsx
++++ b/src/components/FamilyDatabaseGate.tsx
+@@ -5,0 +6 @@ import { decryptDatabaseConnectionProfiles, type DatabaseConnectionProfile } fro
++import { clearMasterKey, readMasterKey, saveMasterKey } from "../lib/masterKey";
+@@ -9,29 +9,0 @@ const FAMILY_PROFILE_NAME = "kiran-families-manager";
+-const FAMILY_SESSION_PASSPHRASE_KEY = "myfinance-tracker.family-profile-passphrase";
+-
+-const FAMILY_REMEMBER_KEY = "myfinance-tracker.family-profile-passphrase.remembered";
+-
+-/** Clears both the tab-session passphrase and the passphrase remembered on this device. */
+-export function clearFamilyDatabaseSessionPassphrase(): boolean {
+-  let cleared = true;
+-  for (const storage of ["sessionStorage", "localStorage"] as const) {
+-    try {
+-      window[storage].removeItem(storage === "sessionStorage" ? FAMILY_SESSION_PASSPHRASE_KEY : FAMILY_REMEMBER_KEY);
+-    } catch {
+-      cleared = false;
+-    }
+-  }
+-  return cleared;
+-}
+-
+-function readSavedFamilyPassphrase(): { value: string | null; remembered: boolean } {
+-  try {
+-    const session = window.sessionStorage.getItem(FAMILY_SESSION_PASSPHRASE_KEY);
+-    if (session) return { value: session, remembered: false };
+-  } catch { /* fall through to the device copy */ }
+-  try {
+-    const device = window.localStorage.getItem(FAMILY_REMEMBER_KEY);
+-    if (device) return { value: device, remembered: true };
+-  } catch { /* storage unavailable */ }
+-  return { value: null, remembered: false };
+-}
+-
+@@ -81,8 +53,2 @@ export function FamilyDatabaseGate({
+-    if (remember) {
+-      try {
+-        window.sessionStorage.setItem(FAMILY_SESSION_PASSPHRASE_KEY, key);
+-        if (rememberOnDevice) window.localStorage.setItem(FAMILY_REMEMBER_KEY, key);
+-        else window.localStorage.removeItem(FAMILY_REMEMBER_KEY);
+-      } catch {
+-        setNotice("Connected, but this browser could not remember the passphrase.");
+-      }
++    if (remember && !saveMasterKey(key, rememberOnDevice)) {
++      setNotice("Connected, but this browser could not remember the master key.");
+@@ -109 +75 @@ export function FamilyDatabaseGate({
+-    const saved = readSavedFamilyPassphrase();
++    const saved = readMasterKey();
+@@ -116,6 +82,13 @@ export function FamilyDatabaseGate({
+-      .then((savedProfiles) => connect(savedPassphrase, savedProfiles, false))
+-      .catch((caught: unknown) => {
+-        clearFamilyDatabaseSessionPassphrase();
+-        setPassphrase("");
+-        setError(caught instanceof Error ? caught.message : "Could not reconnect to the Family database.");
+-      })
++      .then(
++        (savedProfiles) => connect(savedPassphrase, savedProfiles, false).catch((caught: unknown) => {
++          // The master key is fine (the vault opened); only this module could not connect, so keep the key for the others.
++          setPassphrase("");
++          setError(caught instanceof Error ? caught.message : "Could not reconnect to the Family database.");
++        }),
++        (caught: unknown) => {
++          // The vault would not open with the saved key, so it is wrong or outdated everywhere.
++          clearMasterKey();
++          setPassphrase("");
++          setError(caught instanceof Error ? caught.message : "Could not reconnect to the Family database.");
++        },
++      )
+@@ -183 +156 @@ export function FamilyDatabaseGate({
+-    const cleared = clearFamilyDatabaseSessionPassphrase();
++    const cleared = clearMasterKey();
+@@ -191 +164 @@ export function FamilyDatabaseGate({
+-    setError(cleared ? "" : "The remembered passphrase could not be cleared. Close this browser tab to remove it.");
++    setError(cleared ? "" : "The remembered master key could not be cleared. Close this browser tab to remove it.");
+@@ -200 +173 @@ export function FamilyDatabaseGate({
+-        <Button type="button" size="sm" variant="ghost" onClick={lock}><LockKeyhole size={13} /> Lock database</Button>
++        <Button type="button" size="sm" variant="ghost" onClick={lock}><LockKeyhole size={13} /> Lock all</Button>
+@@ -219 +192 @@ export function FamilyDatabaseGate({
+-        <Field className="full" label="Database connection vault passphrase">
++        <Field className="full" label="Master key (database connection vault passphrase)">
+@@ -225 +198 @@ export function FamilyDatabaseGate({
+-          <span>Keep me connected on this device<small>Skips this step next time. Use “Lock database” or Sign out to forget it.</small></span>
++          <span>Keep me connected on this device<small>One master key for Data Manager, Documents, Family, Vehicles and Bank analytics. Use “Lock all” or Sign out to forget it.</small></span>
+diff --git a/src/components/VehiclesProfilePage.tsx b/src/components/VehiclesProfilePage.tsx
+--- a/src/components/VehiclesProfilePage.tsx
++++ b/src/components/VehiclesProfilePage.tsx
+@@ -8,0 +9 @@ import { VehicleFleetIntelligence } from "./VehicleFleetIntelligence";
++import { clearMasterKey, readMasterKey, saveMasterKey } from "../lib/masterKey";
+@@ -34,11 +34,0 @@ const FLEET_MODULES: { id: FleetModuleId; label: string; icon: typeof Car; entri
+-const VEHICLES_SESSION_PASSPHRASE_KEY = "myfinance-tracker.vehicles-profile-passphrase";
+-
+-export function clearVehiclesProfileSessionPassphrase(): boolean {
+-  try {
+-    window.sessionStorage.removeItem(VEHICLES_SESSION_PASSPHRASE_KEY);
+-    return true;
+-  } catch {
+-    return false;
+-  }
+-}
+-
+@@ -258,7 +248 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
+-    let savedPassphrase: string | null;
+-    try {
+-      savedPassphrase = window.sessionStorage.getItem(VEHICLES_SESSION_PASSPHRASE_KEY);
+-    } catch {
+-      setError("Browser session storage is unavailable. Enter the vault passphrase to connect.");
+-      return;
+-    }
++    const savedPassphrase = readMasterKey().value;
+@@ -314,3 +298 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
+-        if (restoringSession && !clearVehiclesProfileSessionPassphrase()) {
+-          setError("No saved profile is assigned to Vehicles, and the remembered passphrase could not be cleared. Close this browser tab.");
+-        }
++        // The master key opened the vault, so keep it for the other modules.
+@@ -319,6 +301,2 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
+-      if (rememberForSession) {
+-        try {
+-          window.sessionStorage.setItem(VEHICLES_SESSION_PASSPHRASE_KEY, key);
+-        } catch {
+-          storageWarning = "Connected, but this browser could not remember the passphrase for this tab session.";
+-        }
++      if (rememberForSession && !saveMasterKey(key, readMasterKey().remembered)) {
++        storageWarning = "Connected, but this browser could not remember the master key for this tab session.";
+@@ -333 +311 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
+-      const cleared = restoringSession ? clearMasterKey() : true;
++      const cleared = restoringSession ? clearMasterKey() : true;
+@@ -350 +328 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
+-    const cleared = clearVehiclesProfileSessionPassphrase();
++    const cleared = clearMasterKey();
