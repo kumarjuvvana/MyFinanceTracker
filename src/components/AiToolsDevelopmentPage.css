@@ -198,3 +198,20 @@
 .app-shell.dark .ai-registry-modal select,.app-shell.dark .ai-registry-modal textarea,.app-shell.dark .ai-registry-modal input{background:#19251d;color:#eef4ee;border-color:#405345;color-scheme:dark}
 .app-shell.dark .ai-registry-resource-chip small{color:#aebbab}
 .app-shell.dark .ai-registry-record-name span,.app-shell.dark .ai-registry-tree-count{color:#aebbab}
+
+/* Inline toolbar controls */
+/* Same height for search, dropdowns, multi-select and checkbox so the row lines up */
+.ai-registry-toolbar .search-wrap input,.ai-registry-toolbar-actions select,.ai-registry-toolbar-actions .ms-trigger{height:34px;min-height:0;box-sizing:border-box}
+.ai-registry-toolbar-actions .ms-trigger{padding-top:0;padding-bottom:0}
+.ai-registry-toolbar-actions .ms-root{flex:none}
+.ai-registry-toolbar-actions>.field-wrap{align-items:center}
+.ai-registry-hide-limit{min-height:34px}
+@media(min-width:761px){
+  .ai-registry-toolbar{flex-wrap:wrap;align-items:center;gap:8px 12px}
+  .ai-registry-toolbar>.search-wrap{flex:1 1 190px;min-width:160px;max-width:300px}
+  .ai-registry-toolbar-actions{flex:1 1 auto;flex-wrap:wrap;justify-content:flex-start;gap:8px 12px;margin-left:0;width:auto}
+  .ai-registry-toolbar-actions>.field-wrap{flex:none;min-width:0}
+  .ai-registry-toolbar-actions select{width:auto;min-width:0;max-width:158px;text-overflow:ellipsis}
+  .ai-registry-toolbar-actions .ms-trigger{width:auto;min-width:120px;max-width:170px}
+  .ai-registry-toolbar-actions>span{flex:none;margin-left:auto;font-size:11px}
+}
