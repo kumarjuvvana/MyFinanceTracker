@@ -179,7 +179,7 @@ const DASHBOARD_WIDGET_OPTIONS: { id: DashboardWidget; label: string; descriptio
   { id: "devotional", label: "Devotional", description: "Recent devotional entries and prayer requests" },
   { id: "cooking", label: "Cooking", description: "Recently logged dishes and cooking lessons" },
   { id: "issues", label: "Issues & maintenance", description: "Open issues, repairs, and tasks" },
-  { id: "career", label: "Education & career", description: "Qualifications, experience, and skills" },
+  { id: "career", label: "Education & careers", description: "Qualifications, experience, and skills" },
   { id: "family", label: "Family", description: "Family directory highlights" },
   { id: "schools", label: "Schools & Colleges", description: "Recent student education records" },
   { id: "vehicles", label: "Vehicles", description: "Vehicles and recent maintenance" },
@@ -227,7 +227,7 @@ const navigation: NavigationItem[] = [
   { name: "Devotional", icon: Heart, group: "Personal growth" },
   { name: "Cooking", icon: CookingPot, group: "Cooking" },
   { name: "Issues & maintenance", icon: Wrench, group: "Home & family" },
-  { name: "Education & career", icon: Briefcase, group: "Home & family" },
+  { name: "Education & careers", icon: Briefcase, group: "Home & family" },
   { name: "Family", icon: UsersRound, group: "Home & family" },
   { name: "Schools & Colleges", icon: GraduationCap, group: "Home & family" },
   { name: "Vehicles", icon: Car, group: "Home & family" },
@@ -421,7 +421,7 @@ const PAGE_ICONS: Record<string, ReactNode> = {
   "Morning exercise": <Sunrise size={20} />, "Hosting & storage": <HardDrive size={20} />, "Database manager": <Database size={20} />,
   "Training & classes": <Dumbbell size={20} />, "Vehicle management": <Car size={20} />, "Electricity readings": <Zap size={20} />,
   "Devotional": <Cross size={20} />, "Cooking": <CookingPot size={20} />, "Issues & maintenance": <Wrench size={20} />,
-  "Education & career": <Briefcase size={20} />, "Family": <UsersRound size={20} />, "Personal documents": <FileText size={20} />,
+  "Education & careers": <Briefcase size={20} />, "Family": <UsersRound size={20} />, "Personal documents": <FileText size={20} />,
   "Documents": <FolderOpen size={20} />, "Bank accounts": <Landmark size={20} />, "Account credentials": <KeyRound size={20} />,
   "Data management": <Settings2 size={20} />, "R&D / Test Connectors": <Plug size={20} />, "Test access password": <LockKeyhole size={20} />,
   "AI Tools & Development": <Cpu size={20} />,
@@ -994,7 +994,7 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
       entries: [...(data.issueRecords ?? [])].filter((entry) => entry.status !== "Resolved" && entry.status !== "Closed").sort((a, b) => b.dateReported.localeCompare(a.dateReported)).slice(0, 4).map((entry) => ({ title: entry.title, detail: `${entry.area === "Other" ? entry.customArea : entry.area} · ${entry.status} · ${entry.priority}` })),
     },
     career: {
-      title: "Education & career", page: "Education & career", emptyMessage: "No career or professional records yet.",
+      title: "Education & careers", page: "Education & careers", emptyMessage: "No career or professional records yet.",
       entries: [
         ...(data.professionalQualifications ?? []).map((entry) => ({ title: entry.name, detail: entry.issuer ? `Qualification · ${entry.issuer}` : "Qualification" })),
         ...(data.workExperiences ?? []).map((entry) => ({ title: `${entry.jobTitle} · ${entry.company}`, detail: entry.current ? "Current role" : "Work experience" })),
@@ -17077,7 +17077,7 @@ function EducationCareerPage({ education, qualifications, experience, skills, on
   }
 
   return <>
-    <PageHeading eyebrow="Personal profile" title="Education & career" subtitle="Keep your education, credentials, work history, and professional skills together in one private profile." action={<Button onClick={() => setEditor({ type: activeSection === "education" ? "education" : activeSection === "qualifications" ? "qualification" : activeSection === "experience" ? "experience" : "skill", record: null })}><Plus size={15} />Add {activeSection === "education" ? "education" : activeSection === "qualifications" ? "qualification" : activeSection === "experience" ? "work history" : "skill"}</Button>} />
+    <PageHeading eyebrow="Personal profile" title="Education & careers" subtitle="Keep your education, credentials, work history, and professional skills together in one private profile." action={<Button onClick={() => setEditor({ type: activeSection === "education" ? "education" : activeSection === "qualifications" ? "qualification" : activeSection === "experience" ? "experience" : "skill", record: null })}><Plus size={15} />Add {activeSection === "education" ? "education" : activeSection === "qualifications" ? "qualification" : activeSection === "experience" ? "work history" : "skill"}</Button>} />
     <div className="career-summary">
       {([["education", "Education", education.length, <GraduationCap size={16} />], ["qualifications", "Qualifications", qualifications.length, <Award size={16} />], ["experience", "Work roles", experience.length, <Briefcase size={16} />], ["skills", "Skills", skills.length, <Sparkles size={16} />]] as const).map(([id, label, count, icon]) =>
         <button type="button" key={id} className={`career-stat is-${id}${activeSection === id ? " is-active" : ""}`} onClick={() => setActiveSection(id)} aria-label={`Show ${label}`}><span className="career-stat-icon">{icon}</span><span className="career-stat-label">{label}</span><strong>{count}</strong></button>)}
@@ -22887,7 +22887,7 @@ export default function App() {
       onSave={saveIssueRecord}
       onDelete={deleteIssueRecord}
     />,
-    "Education & career": <EducationCareerPage education={data.personalEducation ?? []} qualifications={data.professionalQualifications ?? []} experience={data.workExperiences ?? []} skills={data.professionalSkills ?? []} onSaveEducation={savePersonalEducation} onDeleteEducation={deletePersonalEducation} onSaveQualification={saveProfessionalQualification} onDeleteQualification={deleteProfessionalQualification} onSaveExperience={saveWorkExperience} onDeleteExperience={deleteWorkExperience} onSaveSkill={saveProfessionalSkill} onDeleteSkill={deleteProfessionalSkill} careerLinks={data.careerLinks ?? []} documents={documentModulesData?.documents ?? []} documentsLoaded={documentModulesData !== null} onSaveLink={saveCareerLink} onDeleteLink={deleteCareerLink} onOpenDocuments={() => changePage("Documents")} createDocumentFileUrl={documentFileAccess?.createFileUrl} />,
+    "Education & careers": <EducationCareerPage education={data.personalEducation ?? []} qualifications={data.professionalQualifications ?? []} experience={data.workExperiences ?? []} skills={data.professionalSkills ?? []} onSaveEducation={savePersonalEducation} onDeleteEducation={deletePersonalEducation} onSaveQualification={saveProfessionalQualification} onDeleteQualification={deleteProfessionalQualification} onSaveExperience={saveWorkExperience} onDeleteExperience={deleteWorkExperience} onSaveSkill={saveProfessionalSkill} onDeleteSkill={deleteProfessionalSkill} careerLinks={data.careerLinks ?? []} documents={documentModulesData?.documents ?? []} documentsLoaded={documentModulesData !== null} onSaveLink={saveCareerLink} onDeleteLink={deleteCareerLink} onOpenDocuments={() => changePage("Documents")} createDocumentFileUrl={documentFileAccess?.createFileUrl} />,
     Family: <FamilyDatabaseGate>{({ data: familyData, save }) => <FamilyPage
       members={familyData.members}
       relationships={familyData.relationships}
