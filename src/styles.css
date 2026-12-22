@@ -5483,7 +5483,7 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .exercise-compact-row{border-color:#2f3a33}
 .app-shell.dark .exercise-compact-meta,.app-shell.dark .exercise-compact-notes{color:#9fb0a3}
 
-/* Education & career */
+/* Education & careers */
 .career-summary{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important;margin-bottom:8px!important}
 .career-stat{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:10px 14px 10px 16px;border-radius:14px;border:1px solid var(--line,#e4e9e1);background:var(--surface,#fff);color:inherit;text-align:left;cursor:pointer;overflow:hidden;transition:box-shadow .15s ease,border-color .15s ease}
 .career-stat::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--user-accent,#4a8b5a)}

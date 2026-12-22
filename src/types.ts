@@ -36,7 +36,7 @@ export type Page =
   | "Devotional"
   | "Cooking"
   | "Issues & maintenance"
-  | "Education & career"
+  | "Education & careers"
   | "Family"
   | "Schools & Colleges"
   | "Vehicles"
@@ -57,7 +57,7 @@ export const FAVORITABLE_PAGES: Page[] = [
   "Dashboard", "External apps", "Global search", "Shopping list", "Shopping trips", "Purchase history",
   "Price history", "Reports", "Reports & Analytics", "Notes & reminders", "Important dates", "Master data", "Stocks", "Asset manager", "Bank accounts",
   "Learning", "Mind & habits", "Activities", "Morning exercise", "Training & classes", "Devotional", "Cooking",
-  "Issues & maintenance", "Education & career", "Family", "Schools & Colleges", "Vehicles",
+  "Issues & maintenance", "Education & careers", "Family", "Schools & Colleges", "Vehicles",
   "Electricity", "Subscriptions & bills", "Personal documents", "Documents", "AI Prompts",
   "Database manager", "Database connections", "AI Tools & Development", "Hosting & storage", "Archive", "Account credentials",
   "Data management", "R&D / Test Connectors",
