@@ -22,6 +22,7 @@ import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPag
 import { ExternalPaymentHistoryPage } from "./components/ExternalPaymentHistoryPage";
 import { ExerciseBarChart, ExerciseConsistencyCalendar } from "./components/MorningExerciseAnalytics";
 import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
+import { saveBlobAsFile } from "./lib/downloadFile";
 import { TextDocumentViewer } from "./components/TextDocumentViewer";
 import { PdfDocumentViewer } from "./components/PdfDocumentViewer";
 import { DocumentAnalysisPanel } from "./components/DocumentAnalysisPanel";
@@ -17037,7 +17038,7 @@ function EducationCareerPage({ education, qualifications, experience, skills, on
   ];
   const linkedFor = (section: CareerLinkSection, recordId: string) => {
     const items = careerLinks.filter((link) => link.section === section && link.recordId === recordId);
-    return { count: items.length, node: items.length ? <LinkedItems links={items} documents={documents} documentsLoaded={documentsLoaded} onOpenDocuments={onOpenDocuments} onPreview={(id) => void openLinkedDocument(id)} onDelete={(link) => { if (window.confirm("Remove this link? The document itself is not deleted.")) onDeleteLink(link); }} /> : null };
+    return { count: items.length, node: items.length ? <LinkedItems links={items} documents={documents} documentsLoaded={documentsLoaded} onOpenDocuments={onOpenDocuments} onPreview={(id) => void openLinkedDocument(id)} onDownload={(id) => void downloadLinkedDocument(id)} onDelete={(link) => { if (window.confirm("Remove this link? The document itself is not deleted.")) onDeleteLink(link); }} /> : null };
   };
   const [docViewer, setDocViewer] = useState<{ document: DocumentAttachment; attachment?: DocumentFileAttachment; source?: string } | null>(null);
   const [docError, setDocError] = useState("");
@@ -17048,6 +17049,29 @@ function EducationCareerPage({ education, qualifications, experience, skills, on
       setDocViewer({ document, attachment, source: await createDocumentFileUrl(attachment.storagePath) });
     } catch (caught) {
       setDocError(caught instanceof Error ? caught.message : "The document could not be opened.");
+    }
+  }
+  async function downloadLinkedFile(attachment: DocumentFileAttachment) {
+    if (!createDocumentFileUrl) { setDocError("Unlock the Documents screen once in this session to download files here."); return; }
+    setDocError("");
+    try {
+      const response = await fetch(await createDocumentFileUrl(attachment.storagePath), { cache: "no-store" });
+      if (!response.ok) throw new Error(`The attached file could not be downloaded (HTTP ${response.status}).`);
+      const blob = await readDocumentResponse(response, MAX_DOCUMENT_FILE_BYTES);
+      saveBlobAsFile(blob.slice(0, blob.size, attachment.contentType || blob.type), attachment.fileName);
+    } catch (caught) {
+      setDocError(caught instanceof Error ? caught.message : "The download could not start.");
+    }
+  }
+  async function downloadLinkedDocument(documentId: string) {
+    setDocError("");
+    const document = documents.find((entry) => entry.id === documentId);
+    if (!document) { setDocError(documentsLoaded ? "That document is no longer in the Documents screen." : "Documents are not loaded in this session. Open the Documents screen and unlock it, then try again."); return; }
+    const attachments = getDocumentAttachments(document);
+    if (!attachments.length) { setDocError("This document has no file attached."); return; }
+    for (const attachment of attachments) {
+      await downloadLinkedFile(attachment);
+      if (attachments.length > 1) await new Promise((resolve) => window.setTimeout(resolve, 400));
     }
   }
   async function openLinkedDocument(documentId: string) {
@@ -17126,7 +17150,7 @@ function EducationCareerPage({ education, qualifications, experience, skills, on
       {((activeSection === "education" && educationStatus !== "All statuses") || (activeSection === "experience" && experienceStatus !== "All roles") || (activeSection === "skills" && skillProficiency !== "All levels") || (activeSection !== "skills" && (fromMonth || toMonth)) || sortBy !== "recent") && <Button type="button" size="sm" variant="outline" onClick={() => { setEducationStatus("All statuses"); setExperienceStatus("All roles"); setSkillProficiency("All levels"); setFromMonth(""); setToMonth(""); setSortBy("recent"); }}>Clear filters</Button>}
     </FilterDrawer><Field className="career-group-control" label="Group by"><Select aria-label={`Group ${activeSection} records by`} value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="none">No grouping</option><option value="group">{careerGroupByLabel}</option></Select></Field><RecordViewToggle value={view} onChange={setView} label="Education and career records" screen="education-career" settings={{ search, activeSection, sortBy, groupBy, fromMonth, toMonth, educationStatus, experienceStatus, skillProficiency }} /><Badge>{activeSection === "education" ? filteredEducation.length : activeSection === "qualifications" ? filteredQualifications.length : activeSection === "experience" ? filteredExperience.length : filteredSkills.length} records</Badge></div>
     </>}
-    {activeSection === "links" && <CareerLinksTab targets={targets} links={careerLinks} documents={documents} documentsLoaded={documentsLoaded} onAdd={setLinkEditor} onDelete={(link) => { if (window.confirm("Remove this link? The document itself is not deleted.")) onDeleteLink(link); }} onOpenDocuments={onOpenDocuments} onPreview={(id) => void openLinkedDocument(id)} />}
+    {activeSection === "links" && <CareerLinksTab targets={targets} links={careerLinks} documents={documents} documentsLoaded={documentsLoaded} onAdd={setLinkEditor} onDelete={(link) => { if (window.confirm("Remove this link? The document itself is not deleted.")) onDeleteLink(link); }} onOpenDocuments={onOpenDocuments} onPreview={(id) => void openLinkedDocument(id)} onDownload={(id) => void downloadLinkedDocument(id)} />}
     {activeSection !== "links" && totalItems === 0 && !query ? <Card><EmptyState icon={<Briefcase size={18} />} title="Start your professional profile" description="Add your education, qualifications, work history, and professional skills below." /></Card> : null}
     <div className="career-sections" hidden={activeSection === "links"}>
       {activeSection === "education" &&
@@ -17147,7 +17171,7 @@ function EducationCareerPage({ education, qualifications, experience, skills, on
       </CareerSection>}
     </div>
     {docError && <div className="alert career-doc-error" role="alert"><span>{docError}</span><button type="button" className="icon-button" aria-label="Dismiss" onClick={() => setDocError("")}><X size={13} /></button></div>}
-    {docViewer && <DocumentViewer document={docViewer.document} attachment={docViewer.attachment} source={docViewer.source} onClose={() => setDocViewer(null)} onBack={() => setDocViewer({ document: docViewer.document })} onOpenFile={(attachment) => void openLinkedFile(docViewer.document, attachment)} onDownload={(attachment) => { if (!createDocumentFileUrl) return; void createDocumentFileUrl(attachment.storagePath, attachment.fileName).then((url) => window.open(url, "_blank", "noopener,noreferrer")).catch((caught) => setDocError(caught instanceof Error ? caught.message : "The download could not start.")); }} />}
+    {docViewer && <DocumentViewer document={docViewer.document} attachment={docViewer.attachment} source={docViewer.source} onClose={() => setDocViewer(null)} onBack={() => setDocViewer({ document: docViewer.document })} onOpenFile={(attachment) => void openLinkedFile(docViewer.document, attachment)} onDownload={(attachment) => void downloadLinkedFile(attachment)} />}
     {linkEditor && <CareerLinkModal targets={targets} documents={documents} documentsLoaded={documentsLoaded} initialTarget={linkEditor} existing={careerLinks} onClose={() => setLinkEditor(null)} onSave={(link) => { onSaveLink(link); setLinkEditor(null); }} />}
     {editor?.type === "education" && <PersonalEducationModal key={editor.record?.id ?? "new-personal-education"} initial={editor.record} onClose={() => setEditor(null)} onSave={(record) => { onSaveEducation(record, editor.record?.id); setEditor(null); }} />}
     {editor?.type === "qualification" && <ProfessionalQualificationModal key={editor.record?.id ?? "new-professional-qualification"} initial={editor.record} onClose={() => setEditor(null)} onSave={(record) => { onSaveQualification(record, editor.record?.id); setEditor(null); }} />}
@@ -21020,15 +21044,7 @@ function readLegacyBrowserPreferences(): TrackerPreferences | null {
   };
 }
 function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.style.display = "none";
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveBlobAsFile(blob, filename);
 }
 
 function emptyTrackerData(): TrackerData {

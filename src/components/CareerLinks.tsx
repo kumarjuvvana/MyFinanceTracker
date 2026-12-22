@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Eye, ExternalLink, FileText, Link2, NotebookText, Plus, Search, Trash2 } from "lucide-react";
+import { Download, Eye, ExternalLink, FileText, Link2, NotebookText, Plus, Search, Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Select } from "./ui";
 import type { CareerLink, CareerLinkSection, DocumentAttachment } from "../types";
 
@@ -35,12 +35,13 @@ function safeHref(url: string): string {
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
-export function LinkedItems({ links, documents, documentsLoaded, onOpenDocuments, onPreview, onDelete }: {
+export function LinkedItems({ links, documents, documentsLoaded, onOpenDocuments, onPreview, onDownload, onDelete }: {
   links: CareerLink[];
   documents: DocumentAttachment[];
   documentsLoaded: boolean;
   onOpenDocuments: () => void;
   onPreview: (documentId: string) => void;
+  onDownload?: (documentId: string) => void;
   onDelete?: (link: CareerLink) => void;
 }) {
   if (!links.length) return null;
@@ -61,6 +62,7 @@ export function LinkedItems({ links, documents, documentsLoaded, onOpenDocuments
       </div>
       <div className="career-link-actions">
         {link.kind === "document" && <button type="button" className="icon-button" aria-label={`Preview ${title}`} title="Preview here (read from your Documents storage, nothing is copied)" onClick={() => onPreview(link.documentId)}><Eye size={14} /></button>}
+        {link.kind === "document" && onDownload && !missing && <button type="button" className="icon-button" aria-label={`Download ${title}`} title="Download the attached file" onClick={() => onDownload(link.documentId)}><Download size={14} /></button>}
         {link.kind === "document" && <button type="button" className="icon-button" aria-label={`Show ${title} in the Documents screen`} title="Go to the Documents screen" onClick={onOpenDocuments}><ExternalLink size={14} /></button>}
         {link.kind === "url" && link.url && <a className="icon-button" href={safeHref(link.url)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${title}`}><ExternalLink size={14} /></a>}
         {onDelete && <button type="button" className="icon-button" aria-label={`Remove link ${title}`} title="Remove this link (the document itself is not deleted)" onClick={() => onDelete(link)}><Trash2 size={14} /></button>}
@@ -153,7 +155,7 @@ export function CareerLinkModal({ targets, documents, documentsLoaded, initialTa
   </Modal>;
 }
 
-export function CareerLinksTab({ targets, links, documents, documentsLoaded, onAdd, onDelete, onOpenDocuments, onPreview }: {
+export function CareerLinksTab({ targets, links, documents, documentsLoaded, onAdd, onDelete, onOpenDocuments, onPreview, onDownload }: {
   targets: CareerTarget[];
   links: CareerLink[];
   documents: DocumentAttachment[];
@@ -162,6 +164,7 @@ export function CareerLinksTab({ targets, links, documents, documentsLoaded, onA
   onDelete: (link: CareerLink) => void;
   onOpenDocuments: () => void;
   onPreview: (documentId: string) => void;
+  onDownload?: (documentId: string) => void;
 }) {
   const [sectionFilter, setSectionFilter] = useState<"all" | CareerLinkSection>("all");
   const [search, setSearch] = useState("");
@@ -186,7 +189,7 @@ export function CareerLinksTab({ targets, links, documents, documentsLoaded, onA
     </div>
     {rows.length ? <div className="career-link-groups">{rows.map(({ entry, items }) => <Card className="career-link-group" key={targetKey(entry.section, entry.recordId)}>
       <div className="career-link-group-head"><div><Badge>{SECTION_LABELS[entry.section]}</Badge><h3>{entry.title}</h3>{entry.subtitle && <p>{entry.subtitle}</p>}</div><Button size="sm" variant="outline" onClick={() => onAdd({ section: entry.section, recordId: entry.recordId })}><Plus size={13} /> Link</Button></div>
-      {items.length ? <LinkedItems links={items} documents={documents} documentsLoaded={documentsLoaded} onOpenDocuments={onOpenDocuments} onPreview={onPreview} onDelete={onDelete} /> : <p className="career-link-hint">Nothing linked yet.</p>}
+      {items.length ? <LinkedItems links={items} documents={documents} documentsLoaded={documentsLoaded} onOpenDocuments={onOpenDocuments} onPreview={onPreview} onDownload={onDownload} onDelete={onDelete} /> : <p className="career-link-hint">Nothing linked yet.</p>}
     </Card>)}</div> : <Card><EmptyState icon={<Link2 size={18} />} title="No links yet" description="Link certificates, mark sheets, offer letters or any document from your Documents screen to an education, qualification, work or skill record." /></Card>}
   </section>;
 }
