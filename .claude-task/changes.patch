@@ -1,0 +1,140 @@
+diff --git a/src/App.tsx b/src/App.tsx
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -38,3 +38,4 @@ import { ExternalAppsPage } from "./components/ExternalAppsPage";
+-import { clearVehiclesProfileSessionPassphrase, VehiclesProfilePage } from "./components/VehiclesProfilePage";
+-import { clearDocumentModulesSessionPassphrase, DocumentModulesBackgroundLoader, DocumentModulesDatabaseGate } from "./components/DocumentModulesDatabaseGate";
+-import { clearFamilyDatabaseSessionPassphrase, FamilyDatabaseGate } from "./components/FamilyDatabaseGate";
++import { VehiclesProfilePage } from "./components/VehiclesProfilePage";
++import { clearMasterKey, readMasterKey, saveMasterKey } from "./lib/masterKey";
++import { DocumentModulesBackgroundLoader, DocumentModulesDatabaseGate } from "./components/DocumentModulesDatabaseGate";
++import { FamilyDatabaseGate } from "./components/FamilyDatabaseGate";
+@@ -13084 +13085 @@ function HostingStoragePage() {
+-  const [profilePassphrase, setProfilePassphrase] = useState("");
++  const [profilePassphrase, setProfilePassphrase] = useState(() => readMasterKey().value ?? "");
+@@ -13118,0 +13120 @@ function HostingStoragePage() {
++      saveMasterKey(profilePassphrase, readMasterKey().remembered);
+@@ -13120 +13121,0 @@ function HostingStoragePage() {
+-      setProfilePassphrase("");
+@@ -13160 +13161 @@ function HostingStoragePage() {
+-        <Field className="full" label="Database connection vault passphrase"><Input type="password" autoComplete="current-password" maxLength={256} required value={profilePassphrase} onChange={(event) => setProfilePassphrase(event.target.value)} /></Field>
++        <Field className="full" label="Master key (database connection vault passphrase)"><Input type="password" autoComplete="current-password" maxLength={256} required value={profilePassphrase} onChange={(event) => setProfilePassphrase(event.target.value)} /></Field>
+@@ -13198 +13199,2 @@ function DatabaseManagerPage() {
+-  const [vaultPassphrase, setVaultPassphrase] = useState("");
++  const [vaultPassphrase, setVaultPassphrase] = useState(() => readMasterKey().value ?? "");
++  const masterKeyTried = useRef(false);
+@@ -13324,0 +13327,21 @@ function DatabaseManagerPage() {
++  // Unlock automatically when the master key is already known (entered on another screen or remembered on this device).
++  useEffect(() => {
++    if (vaultLoading || !savedVault || savedProfiles !== null || masterKeyTried.current) return;
++    masterKeyTried.current = true;
++    const saved = readMasterKey().value;
++    if (!saved) return;
++    void decryptDatabaseConnectionProfiles(savedVault, saved).then(
++      (profiles) => {
++        setVaultPassphrase(saved);
++        setSavedProfiles(profiles);
++        setSelectedProfileId(profiles[0]?.id ?? "");
++        setNotice(profiles.length ? "Connection vault unlocked with your master key." : "The connection vault has no saved profiles yet.");
++      },
++      () => {
++        clearMasterKey();
++        setVaultPassphrase("");
++        setVaultError("The saved master key no longer opens the connection vault. Enter the passphrase to unlock it.");
++      },
++    );
++  }, [vaultLoading, savedVault, savedProfiles]);
++
+@@ -13329 +13352 @@ function DatabaseManagerPage() {
+-  async function unlockSavedProfiles() {
++  async function unlockSavedProfiles(key = vaultPassphrase) {
+@@ -13338 +13361,2 @@ function DatabaseManagerPage() {
+-      const profiles = await decryptDatabaseConnectionProfiles(savedVault, vaultPassphrase);
++      const profiles = await decryptDatabaseConnectionProfiles(savedVault, key);
++      saveMasterKey(key, readMasterKey().remembered);
+@@ -13349,0 +13374 @@ function DatabaseManagerPage() {
++    clearMasterKey();
+@@ -13371 +13396 @@ function DatabaseManagerPage() {
+-            <Field className="full" label="Connection vault passphrase"><Input type="password" autoComplete="current-password" maxLength={256} required value={vaultPassphrase} onChange={(event) => setVaultPassphrase(event.target.value)} /></Field>
++            <Field className="full" label="Master key (connection vault passphrase)"><Input type="password" autoComplete="current-password" maxLength={256} required value={vaultPassphrase} onChange={(event) => setVaultPassphrase(event.target.value)} /></Field>
+@@ -21366,3 +21391 @@ export default function App() {
+-      const vehiclesPassphraseCleared = clearVehiclesProfileSessionPassphrase();
+-      const documentModulesPassphraseCleared = clearDocumentModulesSessionPassphrase();
+-      const familyDatabasePassphraseCleared = clearFamilyDatabaseSessionPassphrase();
++      const masterKeyCleared = clearMasterKey();
+@@ -21375,7 +21398,3 @@ export default function App() {
+-      setError(vehiclesPassphraseCleared
+-        ? documentModulesPassphraseCleared
+-          ? familyDatabasePassphraseCleared
+-            ? ""
+-            : "Signed out, but the remembered Family database passphrase could not be cleared. Close this browser tab to remember it."
+-          : "Signed out, but the remembered document database passphrase could not be cleared. Close this browser tab to remove it."
+-        : "Signed out, but the remembered Vehicles passphrase could not be cleared. Close this browser tab to remove it.");
++      setError(masterKeyCleared
++        ? ""
++        : "Signed out, but the remembered master key could not be cleared. Close this browser tab to remove it.");
+diff --git a/src/components/BankAnalytics.tsx b/src/components/BankAnalytics.tsx
+--- a/src/components/BankAnalytics.tsx
++++ b/src/components/BankAnalytics.tsx
+@@ -7,0 +8 @@ import type { BankAccount } from "../types";
++import { forgetMasterKeyOnDevice, readMasterKey, saveMasterKey } from "../lib/masterKey";
+@@ -296,2 +297 @@ const STORE_KEY = "mft.bankAnalytics.v1";
+-const PASS_KEY = "mft.bankAnalytics.pass";
+-const readPass = () => { try { return window.localStorage.getItem(PASS_KEY) ?? ""; } catch { return ""; } };
++const readPass = () => readMasterKey().value ?? "";
+@@ -360 +360 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
+-  const [rememberPass, setRememberPass] = useState(() => readPass().length >= 16);
++  const [rememberPass, setRememberPass] = useState(() => readMasterKey().remembered);
+@@ -367 +367 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
+-      try { if (rememberPass) window.localStorage.setItem(PASS_KEY, secret); else window.localStorage.removeItem(PASS_KEY); } catch { /* ignore */ }
++      saveMasterKey(secret, rememberPass);
+@@ -427 +427 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
+-        {scanner ? <div className="bank-an-source-ok"><Badge tone="green">Connected</Badge><span>{scanner.profileName} · {scanner.cube.reduce((sum, entry) => sum + entry.count, 0).toLocaleString("en-IN")} transactions · loaded {new Date(scanner.loadedAt).toLocaleString()}</span><Button type="button" size="sm" variant="outline" onClick={() => setScanner(null)}>Reload</Button>{rememberPass && <Button type="button" size="sm" variant="ghost" onClick={() => { setRememberPass(false); try { window.localStorage.removeItem(PASS_KEY); } catch { /* ignore */ } }}>Forget saved passphrase</Button>}</div> :
++        {scanner ? <div className="bank-an-source-ok"><Badge tone="green">Connected</Badge><span>{scanner.profileName} · {scanner.cube.reduce((sum, entry) => sum + entry.count, 0).toLocaleString("en-IN")} transactions · loaded {new Date(scanner.loadedAt).toLocaleString()}</span><Button type="button" size="sm" variant="outline" onClick={() => setScanner(null)}>Reload</Button>{rememberPass && <Button type="button" size="sm" variant="ghost" onClick={() => { setRememberPass(false); forgetMasterKeyOnDevice(); }}>Forget on this device</Button>}</div> :
+@@ -429,2 +429,2 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
+-            <Field label="Database vault passphrase"><Input type="password" autoComplete="current-password" minLength={16} maxLength={256} required placeholder="Same passphrase as Database connections" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
+-            <label className="bank-an-lock"><input type="checkbox" checked={rememberPass} onChange={(event) => { setRememberPass(event.target.checked); if (!event.target.checked) { try { window.localStorage.removeItem(PASS_KEY); } catch { /* ignore */ } } }} /> Remember on this device (loads automatically)</label>
++            <Field label="Master key (database vault passphrase)"><Input type="password" autoComplete="current-password" minLength={16} maxLength={256} required placeholder="Same passphrase as Database connections" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
++            <label className="bank-an-lock"><input type="checkbox" checked={rememberPass} onChange={(event) => { setRememberPass(event.target.checked); if (!event.target.checked) forgetMasterKeyOnDevice(); }} /> Keep me connected on this device (one master key for all modules)</label>
+diff --git a/src/components/DatabaseConnectionsPage.tsx b/src/components/DatabaseConnectionsPage.tsx
+--- a/src/components/DatabaseConnectionsPage.tsx
++++ b/src/components/DatabaseConnectionsPage.tsx
+@@ -1 +1 @@
+-import { useEffect, useState, type FormEvent } from "react";
++import { useEffect, useRef, useState, type FormEvent } from "react";
+@@ -16,0 +17 @@ import { loadDatabaseConnectionVault, saveDatabaseConnectionVault } from "../lib
++import { clearMasterKey, readMasterKey, saveMasterKey } from "../lib/masterKey";
+@@ -141,0 +143,21 @@ export function DatabaseConnectionsPage() {
++  const masterKeyTried = useRef(false);
++
++  // Unlock automatically when the master key is already known (entered on another screen or remembered on this device).
++  useEffect(() => {
++    if (loading || !vault || profiles !== null || masterKeyTried.current) return;
++    masterKeyTried.current = true;
++    const saved = readMasterKey().value;
++    if (!saved) return;
++    void decryptDatabaseConnectionProfiles(vault, saved).then(
++      (unlockedProfiles) => {
++        setPassphrase(saved);
++        setProfiles(unlockedProfiles);
++        setNotice("Connection profiles unlocked with your master key.");
++      },
++      () => {
++        // The saved key no longer opens this vault, so it is wrong everywhere.
++        clearMasterKey();
++        setError("The saved master key no longer opens the connection vault. Enter the passphrase to unlock it.");
++      },
++    );
++  }, [loading, vault, profiles]);
+@@ -186,0 +209 @@ export function DatabaseConnectionsPage() {
++        saveMasterKey(passphrase, readMasterKey().remembered);
+@@ -188 +211 @@ export function DatabaseConnectionsPage() {
+-        setNotice("Connection profiles unlocked for this screen.");
++        setNotice("Connection profiles unlocked. This is now your master key for Documents, Family, Vehicles and the other modules.");
+@@ -237,0 +261 @@ export function DatabaseConnectionsPage() {
++    saveMasterKey(passphrase, readMasterKey().remembered);
+@@ -341,0 +366 @@ export function DatabaseConnectionsPage() {
++    clearMasterKey();
+@@ -425 +450 @@ export function DatabaseConnectionsPage() {
+-            <Field className="full" label="Connection vault passphrase"><Input type="password" autoComplete={vault ? "current-password" : "new-password"} minLength={vault ? undefined : 16} maxLength={256} required value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
++            <Field className="full" label="Master key (connection vault passphrase)"><Input type="password" autoComplete={vault ? "current-password" : "new-password"} minLength={vault ? undefined : 16} maxLength={256} required value={passphrase} onChange={(event) => setPassphrase(event.target.value)} /></Field>
