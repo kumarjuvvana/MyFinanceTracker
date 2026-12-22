@@ -5459,3 +5459,26 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .attachment-meta{color:#9fb0a3}
 .app-shell.dark .attachment-empty{border-color:#46544a;color:#b5c2b6}
 .app-shell.dark .attachment-empty:hover{background:#1c2a21}
+
+/* Morning exercise: compact toolbar, compact list/grid rows, tighter summary cards */
+.reminder-filter-toolbar.compact-wrap-toolbar{flex-wrap:wrap!important}
+.reminder-filter-toolbar.compact-wrap-toolbar>.search-wrap{flex:1 1 200px;min-width:160px;max-width:320px}
+.reminder-filter-toolbar.compact-wrap-toolbar .ms-root{min-width:104px;max-width:170px}
+.exercise-summary-grid>*{padding:10px 14px!important;min-height:0!important;gap:2px!important}
+.exercise-summary-grid>* strong{font-size:20px!important;line-height:1.2}
+.exercise-summary-grid>* span{font-size:11px}
+.exercise-compact-list{list-style:none;margin:0;padding:0;display:grid}
+.exercise-compact-row{display:flex;align-items:flex-start;gap:10px;padding:8px 4px;border-top:1px solid var(--panel-line,#e8ece6)}
+.exercise-compact-row:first-child{border-top:0}
+.exercise-dot{flex:none;width:9px;height:9px;margin-top:5px;border-radius:50%;background:#2f9e63}
+.exercise-dot.is-partial{background:#d97706}
+.exercise-compact-main{display:grid;gap:1px;min-width:0;flex:1}
+.exercise-compact-activity{font-size:13px;font-weight:600}
+.exercise-compact-meta,.exercise-compact-notes{font-size:11.5px;color:#6b756c;overflow-wrap:anywhere}
+.exercise-day-list.record-grid-layout .exercise-compact-notes{display:none}
+.exercise-day-list.record-grid-layout .exercise-day-head{flex-wrap:wrap;gap:6px}
+.exercise-day-list.record-grid-layout .exercise-day-head h2{font-size:14px}
+.exercise-day-list.record-grid-layout .exercise-day-head .button{height:28px;padding:0 8px;font-size:11px}
+.exercise-days-pager .modern-pager-range::after{content:" days"}
+.app-shell.dark .exercise-compact-row{border-color:#2f3a33}
+.app-shell.dark .exercise-compact-meta,.app-shell.dark .exercise-compact-notes{color:#9fb0a3}
