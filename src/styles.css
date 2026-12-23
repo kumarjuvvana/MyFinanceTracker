@@ -5661,3 +5661,23 @@ button.fleet-bar-row:disabled{cursor:default}
 .training-group-control select{min-width:130px}
 .training-session-card{padding:14px 16px;border-radius:14px}
 .app-shell.dark .training-stat{background:#222a24;border-color:#343d35}
+
+/* Exercise report — dark mode legibility, paging */
+.exercise-print-only{display:none}
+.exercise-print-report{border-radius:12px}
+.exercise-print-report>.eyebrow{margin:0}
+.app-shell.dark .exercise-print-report h1,.app-shell.dark .exercise-print-report h2{color:#e8efe7}
+.app-shell.dark .exercise-print-report>p,.app-shell.dark .exercise-print-report li{color:#b6c0b5}
+.app-shell.dark .exercise-print-report table{color:#e3e8e2}
+.app-shell.dark .exercise-print-report th,.app-shell.dark .exercise-print-report td{border-color:#343d35}
+.app-shell.dark .exercise-print-report th{background:#2b352d;color:#cfe0cf}
+.app-shell.dark .exercise-print-report tbody tr:nth-child(even) td{background:#222a24}
+.exercise-print-report tbody tr:nth-child(even) td{background:#f8faf7}
+.exercise-print-report .exercise-report-table-wrap{border-radius:10px}
+@media print{
+  .exercise-screen-only{display:none!important}
+  .exercise-print-only{display:block!important}
+  .exercise-print-report tbody tr:nth-child(even) td,.app-shell.dark .exercise-print-report tbody tr:nth-child(even) td{background:#fff!important}
+  .app-shell.dark .exercise-print-report th{background:#f0f4ee!important;color:#344536!important}
+  .app-shell.dark .exercise-print-report table,.app-shell.dark .exercise-print-report td{color:#111!important;border-color:#cfd6cc!important}
+}
