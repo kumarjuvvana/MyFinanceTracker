@@ -11647,7 +11647,7 @@ function EducationRecordsPage({ records, profiles, educationPlans, archivedRecor
           : <div className="student-interest-empty"><Heart size={20} /><strong>No hobbies or interests yet</strong><span>Add one above, or pick a suggestion below.</span></div>}
         <InterestSuggestions existing={shownProfile?.interests ?? []} onAdd={(interest) => saveInterest(interest)} />
       </Card>}
-      {activeSection === "notes" && <StudentNotesLog key={selectedEntry.key} studentName={selectedEntry.name} legacyNotes={shownProfile?.notes ?? ""} entries={shownProfile?.noteEntries ?? []} onChange={(noteEntries, notes) => saveStudentNotes(notes, noteEntries)} />}
+      {activeSection === "notes" && <StudentNotesLog key={selectedEntry.key} studentName={selectedEntry.name} studentId={selectedEntry.profile?.id ?? null} legacyNotes={shownProfile?.notes ?? ""} entries={shownProfile?.noteEntries ?? []} onChange={(noteEntries, notes) => saveStudentNotes(notes, noteEntries)} />}
       {activeSection === "marks-attendance" && <StudentMarksAttendance studentName={selectedEntry.name} records={profileRecords} />}
       {activeSection === "reports" && <StudentAcademicReport studentName={selectedEntry.name} records={profileRecords} />}
       {activeSection === "plans" && <StudentEducationPlans

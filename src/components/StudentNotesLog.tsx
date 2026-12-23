@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, Check, FileText, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { CalendarDays, Check, FileText, LineChart, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Field, FilterDrawer, Input, Modal, RecordViewToggle, Select, useSavedScreenView, type RecordViewMode } from "./ui";
 import { MultiSelect, parseMultiFilter } from "./MultiSelect";
 import { PaginationControls } from "./PaginationControls";
 import { createId, today } from "../lib/data";
 import type { StudentNoteEntry } from "../types";
+import { setNoteTrackerLinks, type StudentTracker } from "../lib/studentTrackersApi";
+import { applyNoteTracking, NoteTrackerPicker, TrackerDetailModal, TrackerFormModal, TrackingPanel, useStudentTracking, type NoteTrackingChoice } from "./StudentNoteTracking";
 
 const NOTE_CATEGORIES = ["General", "Studies", "Behaviour", "Health", "Activities", "Parent / teacher meeting", "Achievement", "Reminder", "Other"];
 const SORTS = ["date-desc", "date-asc", "updated-desc", "category"];
@@ -26,12 +28,13 @@ const stamp = (value: string) => new Date(value).toLocaleString("en-IN", { day: 
 
 type Props = {
   studentName: string;
+  studentId: string | null;
   legacyNotes: string;
   entries: StudentNoteEntry[];
   onChange: (entries: StudentNoteEntry[], legacyNotes: string) => void;
 };
 
-export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }: Props) {
+export function StudentNotesLog({ studentName, studentId, legacyNotes, entries, onChange }: Props) {
   const saved = useSavedScreenView("student-notes");
   const [search, setSearch] = useState(saved.search ?? "");
   const [categoryFilter, setCategoryFilter] = useState<string[]>(() => parseMultiFilter(saved.category, "All categories"));
@@ -42,6 +45,10 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(15);
   const [editor, setEditor] = useState<{ mode: "add" | "edit" | "convert"; id?: string } | null>(null);
+  const tracking = useStudentTracking(studentId);
+  const [trackerView, setTrackerView] = useState<string | null>(null);
+  const [trackerForm, setTrackerForm] = useState<{ initial: StudentTracker | null } | null>(null);
+  const [choices, setChoices] = useState<Record<string, NoteTrackingChoice>>({});
   const [draft, setDraft] = useState({ date: today(), category: "General", text: "" });
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -70,18 +77,26 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
   const pageRows = filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const activeFilters = [categoryFilter.length > 0, Boolean(fromDate), Boolean(toDate), sortBy !== "date-desc"].filter(Boolean).length;
 
+  const linkedTrackers = (noteId: string) => tracking.data.links
+    .filter((link) => link.noteId === noteId)
+    .map((link) => tracking.data.trackers.find((tracker) => tracker.id === link.trackerId))
+    .filter((tracker): tracker is StudentTracker => Boolean(tracker));
+
   function openAdd() {
+    setChoices({});
     setConfirmDeleteId(null);
     setDraft({ date: today(), category: "General", text: "" });
     setEditor({ mode: "add" });
   }
 
   function openConvert() {
+    setChoices({});
     setDraft({ date: today(), category: "General", text: legacyNotes.trim() });
     setEditor({ mode: "convert" });
   }
 
   function openEdit(entry: StudentNoteEntry) {
+    setChoices(Object.fromEntries(linkedTrackers(entry.id).map((tracker) => [tracker.id, { checked: true, value: "" }])));
     setConfirmDeleteId(null);
     setDraft({ date: entry.date, category: entry.category, text: entry.text });
     setEditor({ mode: "edit", id: entry.id });
@@ -91,15 +106,19 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
     const text = draft.text.trim();
     if (!editor || !text || !draft.date) return;
     const now = new Date().toISOString();
+    const noteId = editor.mode === "edit" && editor.id ? editor.id : createId();
     if (editor.mode === "edit") {
       onChange(entries.map((entry) => entry.id === editor.id ? { ...entry, date: draft.date, category: draft.category, text, updatedAt: now } : entry), legacyNotes);
     } else {
-      onChange([...entries, { id: createId(), date: draft.date, category: draft.category, text, createdAt: now, updatedAt: now }], editor.mode === "convert" ? "" : legacyNotes);
+      onChange([...entries, { id: noteId, date: draft.date, category: draft.category, text, createdAt: now, updatedAt: now }], editor.mode === "convert" ? "" : legacyNotes);
     }
+    const touchedTracking = Object.values<NoteTrackingChoice>(choices).some((choice) => choice.checked) || linkedTrackers(noteId).length > 0;
+    if (studentId && touchedTracking) void applyNoteTracking(tracking, studentId, { id: noteId, date: draft.date, text }, tracking.data.trackers, choices);
     setEditor(null);
   }
 
   function removeEntry(id: string) {
+    if (studentId && linkedTrackers(id).length > 0) void tracking.run(async () => { await setNoteTrackerLinks(studentId, id, []); await tracking.reload(); });
     onChange(entries.filter((entry) => entry.id !== id), legacyNotes);
     setConfirmDeleteId(null);
   }
@@ -117,6 +136,11 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
       {long && !open ? `${entry.text.slice(0, PREVIEW_LENGTH).trimEnd()}…` : entry.text}
       {long && <button type="button" className="text-button" onClick={() => toggleExpanded(entry.id)}> {open ? "Show less" : "Show more"}</button>}
     </div>;
+  };
+
+  const trackerChips = (noteId: string) => {
+    const linked = linkedTrackers(noteId);
+    return linked.length ? <div className="st-track-chips">{linked.map((tracker) => <button type="button" key={tracker.id} className="st-track-chip" onClick={() => setTrackerView(tracker.id)} title="Open this tracker"><LineChart size={10} />{tracker.name}</button>)}</div> : null;
   };
 
   const actions = (entry: StudentNoteEntry) => confirmDeleteId === entry.id
@@ -137,7 +161,7 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
         {pageRows.map((entry) => <tr key={entry.id}>
             <td data-label="Date"><strong className="student-note-date">{shortDate(entry.date)}</strong><div className="table-secondary">{weekday(entry.date)}</div></td>
             <td data-label="Category"><Badge>{entry.category}</Badge></td>
-            <td data-label="Note" className="student-note-cell">{noteText(entry)}</td>
+            <td data-label="Note" className="student-note-cell">{noteText(entry)}{trackerChips(entry.id)}</td>
             <td data-label="Updated">{stamp(entry.updatedAt)}</td>
             <td data-label="Actions">{actions(entry)}</td>
           </tr>)}
@@ -151,7 +175,7 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
         <div className="student-note-date-block" aria-label={fullDate(entry.date)}><strong>{dayNumber(entry.date)}</strong><span>{monthYear(entry.date)}</span></div>
         <div className="student-note-card-meta"><Badge>{entry.category}</Badge><small>{weekday(entry.date)}</small></div>
       </div>
-      <div className="student-note-card-body">{noteText(entry)}</div>
+      <div className="student-note-card-body">{noteText(entry)}{trackerChips(entry.id)}</div>
       <div className="student-note-card-foot"><span>Updated {stamp(entry.updatedAt)}</span>{actions(entry)}</div>
     </Card>)}
   </div>;
@@ -169,6 +193,8 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
       <div><strong>Earlier notes</strong><span>Written before notes were dated.</span><p>{legacyNotes}</p></div>
       <Button type="button" size="sm" variant="outline" onClick={openConvert}><CalendarDays size={14} />Turn into a dated note</Button>
     </div>}
+
+    <TrackingPanel tracking={tracking} studentId={studentId} notes={entries} onOpen={(id) => id === "new" ? setTrackerForm({ initial: null }) : setTrackerView(id)} />
 
     <div className="toolbar filter-toolbar student-education-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search notes" placeholder="Search notes…" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
@@ -202,6 +228,12 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
         {view === "table" ? tableView : cardView}
         <PaginationControls page={currentPage} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} />
       </>}
+    {studentId && trackerView && <TrackerDetailModal trackerId={trackerView} studentId={studentId} tracking={tracking} notes={entries} onClose={() => setTrackerView(null)} onEdit={(tracker) => setTrackerForm({ initial: tracker })} />}
+    {studentId && trackerForm && <TrackerFormModal studentId={studentId} initial={trackerForm.initial} tracking={tracking} onClose={() => setTrackerForm(null)} onSaved={(tracker) => {
+      tracking.setData((current) => ({ ...current, trackers: [...current.trackers.filter((item) => item.id !== tracker.id), tracker].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) }));
+      setTrackerForm(null);
+      if (!trackerForm.initial) setTrackerView(tracker.id);
+    }} />}
     {editor && <Modal title={editor.mode === "edit" ? "Edit note" : editor.mode === "convert" ? "Turn earlier notes into a dated note" : "Add note"} onClose={() => setEditor(null)} wide>
       <form className="student-note-form" onSubmit={(event) => { event.preventDefault(); saveDraft(); }}>
         <p className="student-note-form-for">For <strong>{studentName}</strong></p>
@@ -222,6 +254,7 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
             onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") saveDraft(); }}
           />
         </Field>
+        {studentId && <NoteTrackerPicker trackers={tracking.data.trackers} choices={choices} onChange={setChoices} />}
         <div className="student-note-form-foot">
           <small>{draft.text.length.toLocaleString()} / {MAX_NOTE_LENGTH.toLocaleString()}</small>
           <div className="student-note-form-actions">
