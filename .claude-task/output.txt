@@ -1,10 +1,185 @@
-api/database.ts 034174dfc9b1af0245e0de4a6d1aa9bd9ef3617b043df4a47df048d723326620
-src/components/VehiclesProfilePage.tsx a620993e3757002f2e30bd6264f37e0ce783f5aee4fc2c999ddd27ade01f57f6
-src/components/VehicleFleetIntelligence.tsx 46ccd8d7c72249ee0acff20fdc6fee1f67bef5c01dd025951fa4b9dc85507ead
-src/lib/databaseApi.ts 58dff3b2c5e4b6a0f11b7d3c05cfe6dff8a409a1cbcaa8dddeecc005e45118ad
-src/lib/vehicleAnalytics.ts 3fa3f7a88a53cd9aa0a29bb527cfed3016db6cd3ac626d738a3b1ea66d437b15
-src/lib/vehicleProfilePresentation.ts 5852d737ca1590842ee342c09857fc9f2805bb38b2afab4492d70984df87b386
-TASK_OK
+education toolbar line 11636
+----- FULL line 11636
+        <div className="toolbar filter-toolbar student-education-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search education records" placeholder="Search school, subject, exam, fees..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[levelFilter.length > 0, gradeFilter.length > 0, statusFilter.length > 0, sortBy !== "student-year"].filter(Boolean).length}><Field label="Education level"><MultiSelect ariaLabel="Filter education level" allLabel="All levels" options={[...EDUCATION_LEVELS]} value={levelFilter} onChange={setLevelFilter} /></Field><Field label="Class or grade"><MultiSelect ariaLabel="Filter class or grade" allLabel="All classes / grades" options={grades} value={gradeFilter} onChange={setGradeFilter} /></Field><Field label="Status"><MultiSelect ariaLabel="Filter education status" allLabel="All statuses" options={["Current", "Completed", "On hold"]} value={statusFilter} onChange={setStatusFilter} /></Field><Field label="Sort by"><Select aria-label="Sort education records" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="student-year">Newest year</option><option value="academic-newest">Academic year (newest)</option><option value="academic-oldest">Academic year (oldest)</option><option value="payment-recent">Recent payment</option><option value="paid-highest">Fees paid (highest)</option><option value="balance-highest">Fee balance (highest)</option><option value="institution">Institution (A–Z)</option></Select></Field></FilterDrawer><SaveScreenViewButton screen="student-education" settings={{ search, level: levelFilter.join("||"), grade: gradeFilter.join("||"), status: statusFilter.join("||"), sortBy }} label="education search, filters and sorting" /><Badge>{visible.length} {visible.length === 1 ? "year" : "years"}</Badge></div>
+## saveStudentNotes lines 11559,11650
+----- saveStudentNotes def 11557-11573
+11557:   }
+11558: 
+11559:   function saveStudentNotes(notes: string) {
+11560:     if (!selectedEntry) return;
+11561:     const existing = selectedEntry.profile ?? {
+11562:       id: createId(), name: selectedEntry.name, dateOfBirth: "", fatherName: "", motherName: "",
+11563:       bloodGroup: "", contactNumber: "", address: "", photoStoragePath: "", interests: [], notes: "",
+11564:     };
+11565:     const profileId = selectedEntry.profile?.id ?? existing.id;
+11566:     onSaveProfile({ ...existing, notes }, profileId, selectedEntry.name);
+11567:     setSelectedStudent(`profile:${profileId}`);
+11568:   }
+11569: 
+11570:   function ensureProfileForPlans(): string {
+11571:     if (!selectedEntry) return "";
+11572:     if (selectedEntry.profile) return selectedEntry.profile.id;
+11573:     const profileId = createId();
+## saveProfile / ensure profile helpers 11538,11546,11570
+----- saveInterest def 11545-11560
+11545: 
+11546:   function saveInterest(interest: string, remove = false) {
+11547:     if (!selectedEntry) return;
+11548:     const existing = selectedEntry.profile ?? {
+11549:       id: createId(), name: selectedEntry.name, dateOfBirth: "", fatherName: "", motherName: "",
+11550:       bloodGroup: "", contactNumber: "", address: "", photoStoragePath: "", interests: [], notes: "",
+11551:     };
+11552:     const interests = existing.interests.filter((item) => item.toLocaleLowerCase() !== interest.toLocaleLowerCase());
+11553:     const updated = remove ? interests : [...interests, interest];
+11554:     const profileId = selectedEntry.profile?.id ?? existing.id;
+11555:     onSaveProfile({ ...existing, interests: updated }, profileId, selectedEntry.name);
+11556:     setSelectedStudent(`profile:${profileId}`);
+11557:   }
+11558: 
+11559:   function saveStudentNotes(notes: string) {
+11560:     if (!selectedEntry) return;
+activeSection state line 11387
+----- student component state 11362-11427
+11362: 
+11363: function EducationRecordsPage({ records, profiles, educationPlans, archivedRecords, onSave, onDelete, onSaveProfile, onSavePlan, onArchivePlan, onRestoreArchive, onDeleteArchive }: {
+11364:   records: EducationRecord[];
+11365:   profiles: StudentProfile[];
+11366:   educationPlans: StudentEducationPlan[];
+11367:   archivedRecords: ArchivedRecord[];
+11368:   onSave: (record: Omit<EducationRecord, "id">, id?: string) => void;
+11369:   onDelete: (record: EducationRecord) => void;
+11370:   onSaveProfile: (profile: Omit<StudentProfile, "id">, id?: string, previousName?: string) => void;
+11371:   onSavePlan: (plan: StudentEducationPlanDraft, id?: string) => void;
+11372:   onArchivePlan: (plan: StudentEducationPlan) => void;
+11373:   onRestoreArchive: (id: string) => void;
+11374:   onDeleteArchive: (id: string) => void;
+11375: }) {
+11376:   const [editor, setEditor] = useState<{
+11377:     record: EducationRecord | null;
+11378:     mode: "new" | "edit" | "copy";
+11379:   } | null>(null);
+11380:   const [profileEditor, setProfileEditor] = useState<{ profile: StudentProfile | null; existingId?: string; previousName?: string } | null>(null);
+11381:   const savedEducationView = useSavedScreenView("student-education");
+11382:   const [search, setSearch] = useState(() => savedEducationView.search ?? "");
+11383:   const [levelFilter, setLevelFilter] = useState<string[]>(() => parseMultiFilter(savedEducationView.level, "All levels"));
+11384:   const [gradeFilter, setGradeFilter] = useState<string[]>(() => parseMultiFilter(savedEducationView.grade, "All classes / grades"));
+11385:   const [statusFilter, setStatusFilter] = useState<string[]>(() => parseMultiFilter(savedEducationView.status, "All statuses"));
+11386:   const [selectedStudent, setSelectedStudent] = useState<string | null>(null);
+11387:   const [activeSection, setActiveSection] = useState<"overview" | "education" | "interests" | "notes" | "marks-attendance" | "reports" | "plans">("overview");
+11388:   const [planProfileId, setPlanProfileId] = useState("");
+11389:   const [sortBy, setSortBy] = useState(() => savedScreenSetting(savedEducationView, "sortBy", "student-year", ["student-year", "academic-newest", "academic-oldest", "payment-recent", "paid-highest", "balance-highest", "institution"]));
+11390:   const [directorySort, setDirectorySort] = useState("name");
+11391:   const grades = [...new Set(records.map((record) => record.gradeCourse.trim()).filter(Boolean))]
+11392:     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+11393:   const query = search.trim().toLocaleLowerCase();
+11394:   const normalizeStudentName = (name: string) => name.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+11395:   const profileIds = new Set(profiles.map((profile) => profile.id));
+11396:   const studentEntries: { key: string; name: string; profile: StudentProfile | null; records: EducationRecord[] }[] = profiles.map((profile) => ({
+11397:     key: `profile:${profile.id}`,
+11398:     name: profile.name,
+11399:     profile,
+11400:     records: records.filter((record) => record.studentProfileId === profile.id ||
+11401:       (!record.studentProfileId && normalizeStudentName(record.studentName) === normalizeStudentName(profile.name))),
+11402:   }));
+11403:   const profilesByName = new Set(profiles.map((profile) => normalizeStudentName(profile.name)));
+11404:   const legacyStudents = new Map<string, EducationRecord[]>();
+11405:   for (const record of records) {
+11406:     if (record.studentProfileId && profileIds.has(record.studentProfileId)) continue;
+11407:     const key = normalizeStudentName(record.studentName);
+11408:     if (!key || profilesByName.has(key)) continue;
+11409:     legacyStudents.set(key, [...(legacyStudents.get(key) ?? []), record]);
+11410:   }
+11411:   for (const [key, studentRecords] of legacyStudents) {
+11412:     studentEntries.push({ key: `legacy:${key}`, name: studentRecords[0].studentName.trim(), profile: null, records: studentRecords });
+11413:   }
+11414:   studentEntries.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+11415:   const selectedEntry = studentEntries.find((student) => student.key === selectedStudent) ?? null;
+11416: 
+11417:   function academicYearValue(value: string) {
+11418:     const year = value.match(/\b(?:19|20|21)\d{2}\b/);
+11419:     return year ? Number(year[0]) : null;
+11420:   }
+11421: 
+11422:   function compareAcademicYears(a: EducationRecord, b: EducationRecord, direction: "ascending" | "descending") {
+11423:     const yearA = academicYearValue(a.academicYear);
+11424:     const yearB = academicYearValue(b.academicYear);
+11425:     if (yearA === null && yearB !== null) return 1;
+11426:     if (yearA !== null && yearB === null) return -1;
+11427:     if (yearA !== null && yearB !== null && yearA !== yearB) {
+## ui.tsx signatures
+----- ui sig 29-51
+29: export function useSavedScreenView(screen: string): ScreenViewSettings {
+30:   return useContext(ScreenViewPreferencesContext).views[screen] ?? EMPTY_SCREEN_VIEW_SETTINGS;
+31: }
+32: 
+33: export function SaveScreenViewButton({ screen, settings, label }: {
+34:   screen: string;
+35:   settings: ScreenViewSettings;
+36:   label: string;
+37: }) {
+38:   const { save } = useContext(ScreenViewPreferencesContext);
+39:   const [saving, setSaving] = useState(false);
+40:   const [saved, setSaved] = useState(false);
+41:   const [feedback, setFeedback] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+42:   const timer = useRef<number | undefined>(undefined);
+43:   const settingsKey = JSON.stringify(settings);
+44:   useEffect(() => setSaved(false), [screen, settingsKey]);
+45:   useEffect(() => () => window.clearTimeout(timer.current), []);
+46:   function showFeedback(tone: "ok" | "error", text: string) {
+47:     window.clearTimeout(timer.current);
+48:     setFeedback({ tone, text });
+49:     timer.current = window.setTimeout(() => setFeedback(null), tone === "ok" ? 4000 : 8000);
+50:   }
+51:   async function saveDefaultView() {
+----- ui sig 76-98
+76: export function RecordViewToggle({ value, onChange, label, screen, settings }: {
+77:   value: RecordViewMode;
+78:   onChange: (value: RecordViewMode) => void;
+79:   label: string;
+80:   screen?: string;
+81:   settings?: ScreenViewSettings;
+82: }) {
+83:   return <div className="document-view-switch" role="group" aria-label={`${label} display mode`}>
+84:     <Button type="button" size="sm" variant={value === "grid" ? "primary" : "outline"} aria-pressed={value === "grid"} title="Grid view" onClick={() => onChange("grid")}><Grid2X2 size={14} />Grid</Button>
+85:     <Button type="button" size="sm" variant={value === "list" ? "primary" : "outline"} aria-pressed={value === "list"} title="List view" onClick={() => onChange("list")}><List size={14} />List</Button>
+86:     <Button type="button" size="sm" variant={value === "table" ? "primary" : "outline"} aria-pressed={value === "table"} title="Table view" onClick={() => onChange("table")}><Table2 size={14} />Table</Button>
+87:     {screen && settings && <SaveScreenViewButton screen={screen} settings={{ ...settings, view: value }} label={`${label} filters, sorting, and display`} />}
+88:   </div>;
+89: }
+90: 
+91: export function Input({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
+92:   return <input className={`field ${className}`} {...props} />;
+93: }
+94: 
+95: type ExternalLinkInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value"> & { value: string };
+96: 
+97: export function ExternalLinkInput({ value, ...props }: ExternalLinkInputProps) {
+98:   const safeLink = isSafeActivityLink(value);
+----- ui sig 258-280
+258: export function FilterDrawer({ children, activeCount = 0, label = "Filters", closeOnChange = true, closeOnButtonClick = true }: { children: ReactNode; activeCount?: number; label?: string; closeOnChange?: boolean; closeOnButtonClick?: boolean }) {
+259:   const [open, setOpen] = useState(false);
+260: 
+261:   useEffect(() => {
+262:     if (!open) return;
+263:     function closeOnEscape(event: KeyboardEvent) {
+264:       if (event.key === "Escape") setOpen(false);
+265:     }
+266:     window.addEventListener("keydown", closeOnEscape);
+267:     return () => window.removeEventListener("keydown", closeOnEscape);
+268:   }, [open]);
+269: 
+270:   return <>
+271:     <Button type="button" variant="outline" className="filter-drawer-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+272:       <Filter size={14} />{label}{activeCount > 0 && <span className="filter-drawer-count">{activeCount}</span>}
+273:     </Button>
+274:     {open && <div className="filter-drawer-layer">
+275:       <button type="button" className="filter-drawer-backdrop" aria-label="Close filters" onClick={() => setOpen(false)} />
+276:       <aside className="filter-drawer" role="dialog" aria-modal="true" aria-label={label} onChangeCapture={(event) => {
+277:         if (!closeOnChange) return;
+278:         const target = event.target;
+279:         if (target instanceof Element && target.closest("[data-multiselect]")) return;
+280:         if (!(target instanceof HTMLElement && target.closest(".date-input-mobile"))) setOpen(false);
+## ui.tsx Save default 68
 
 > daily-shopping-tracker@1.0.0 build
 > tsc -b && vite build
@@ -35,5 +210,5 @@ computing gzip size...
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
-[32m✓ built in 18.19s[39m
+[32m✓ built in 13.24s[39m
 BUILD_OK
