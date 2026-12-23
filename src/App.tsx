@@ -10990,6 +10990,7 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
   const academicYears = [...new Set(records.map((record) => record.academicYear.trim()).filter(Boolean))]
     .sort((a, b) => b.localeCompare(a, undefined, { numeric: true, sensitivity: "base" }));
   const [selectedYear, setSelectedYear] = useState("all");
+  const [marksLayout, setMarksLayout] = useState<"overview" | "details">("overview");
   const [search, setSearch] = useState("");
   const [selectedSubject, setSelectedSubject] = useState<string[]>([]);
   const [monthLabels, setMonthLabels] = useState<string[]>([]);
@@ -11076,7 +11077,50 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
         <Card><span>Average score</span><strong>{averageScore === null ? "—" : `${averageScore.toFixed(1)}%`}</strong></Card>
         <Card><span>Attendance</span><strong>{overallPresence === null ? "—" : `${overallPresence.toFixed(1)}%`}</strong></Card>
       </div>
-      <div className="student-marks-year-grid">{yearRecords.map((record) => {
+      <div className="student-marks-layout-switch" role="tablist" aria-label="Marks view">
+        <button type="button" role="tab" aria-selected={marksLayout === "overview"} className={marksLayout === "overview" ? "active" : ""} onClick={() => setMarksLayout("overview")}><BarChart3 size={14} />Overview</button>
+        <button type="button" role="tab" aria-selected={marksLayout === "details"} className={marksLayout === "details" ? "active" : ""} onClick={() => setMarksLayout("details")}><ClipboardList size={14} />Year details</button>
+      </div>
+      {marksLayout === "overview" && (() => {
+        const rows = [...yearRecords].sort((a, b) => b.academicYear.localeCompare(a.academicYear)).map((record) => ({
+          record, score: scoreOf(record), presence: presenceOf(record),
+          exams: record.exams?.length ?? 0, months: record.monthlyAttendance?.length ?? 0, days: record.dailyAttendance?.length ?? 0,
+        }));
+        const subjectMap = new Map<string, { sum: number; n: number }>();
+        for (const record of yearRecords) for (const exam of record.exams ?? []) {
+          if (exam.marksObtained === null || exam.maximumMarks === null || exam.maximumMarks <= 0) continue;
+          const key = exam.subject.trim() || "Other";
+          const entry = subjectMap.get(key) ?? { sum: 0, n: 0 };
+          entry.sum += exam.marksObtained / exam.maximumMarks * 100; entry.n += 1; subjectMap.set(key, entry);
+        }
+        const subjects = [...subjectMap.entries()].map(([name, { sum, n }]) => ({ name, avg: sum / n, n })).sort((a, b) => b.avg - a.avg);
+        const tone = (value: number) => value >= 75 ? "good" : value >= 50 ? "mid" : "low";
+        const openYear = (year: string) => { setSelectedYear(year); setMarksLayout("details"); };
+        return <div className="student-marks-overview">
+          <Card className="student-marks-overview-card">
+            <h3>Year by year</h3>
+            <div className="student-marks-year-table-wrap"><table className="student-marks-year-table">
+              <thead><tr><th>Academic year</th><th>School · class</th><th>Exams</th><th>Score</th><th>Attendance</th><th><span className="sr-only">Open</span></th></tr></thead>
+              <tbody>{rows.map(({ record, score, presence, exams, months, days }) => <tr key={record.id} onClick={() => openYear(record.academicYear)}>
+                <td><strong>{record.academicYear}</strong></td>
+                <td>{[record.institution, record.gradeCourse].filter(Boolean).join(" · ") || "—"}</td>
+                <td>{exams}<small>{months + days} attendance records</small></td>
+                <td>{score === null ? "—" : <div className={`student-marks-meter ${tone(score)}`}><span style={{ width: `${Math.min(100, score)}%` }} /><b>{score.toFixed(1)}%</b></div>}</td>
+                <td>{presence === null ? "—" : <div className={`student-marks-meter ${tone(presence)}`}><span style={{ width: `${Math.min(100, presence)}%` }} /><b>{presence.toFixed(1)}%</b></div>}</td>
+                <td><button type="button" className="icon-button" aria-label={`Open ${record.academicYear} details`} onClick={(event) => { event.stopPropagation(); openYear(record.academicYear); }}><ChevronRight size={15} /></button></td>
+              </tr>)}</tbody>
+            </table></div>
+          </Card>
+          <Card className="student-marks-overview-card">
+            <h3>Subject performance</h3>
+            {subjects.length ? <div className="student-marks-subjects">{subjects.map((subject) => <div className="student-marks-subject" key={subject.name}>
+              <span>{subject.name}<small>{subject.n} {subject.n === 1 ? "exam" : "exams"}</small></span>
+              <div className={`student-marks-meter ${tone(subject.avg)}`}><span style={{ width: `${Math.min(100, subject.avg)}%` }} /><b>{subject.avg.toFixed(1)}%</b></div>
+            </div>)}</div> : <p className="education-empty">No scored exams match the current filters.</p>}
+          </Card>
+        </div>;
+      })()}
+      {marksLayout === "details" && <div className="student-marks-year-grid">{yearRecords.map((record) => {
         const summary = record.reportSummary;
         const recordMatches = !searchTerm || [record.academicYear, record.institution, record.gradeCourse, record.boardUniversity]
           .some((value) => value.toLocaleLowerCase().includes(searchTerm));
@@ -11148,7 +11192,7 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
             {!monthlyAttendance.length && !dailyAttendance.length && <p className="education-empty">No attendance recorded for this academic year.</p>}
           </section>
         </Card>;
-      })}</div>
+      })}</div>}
       {(searchTerm || selectedSubject.length > 0 || selectedMonth.length > 0 || selectedMarks.length > 0 || selectedDays.length > 0) &&
         !yearRecords.some((record) => {
           const recordMatches = !searchTerm || [record.academicYear, record.institution, record.gradeCourse, record.boardUniversity]

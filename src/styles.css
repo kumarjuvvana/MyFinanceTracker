@@ -5712,3 +5712,31 @@ button.fleet-bar-row:disabled{cursor:default}
 .student-marks-section .record-group-actions .button{height:26px;padding:0 8px;font-size:10px}
 .student-marks-entry{background:color-mix(in srgb,currentColor 3%,transparent)}
 .student-marks-result>strong{font-size:11px}
+
+/* Marks overview */
+.student-marks-layout-switch{display:inline-flex;gap:4px;padding:3px;border:1px solid var(--line,#e4e8e2);border-radius:12px;width:fit-content;background:var(--surface,#fff)}
+.student-marks-layout-switch button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:inherit;font:600 12px inherit;cursor:pointer}
+.student-marks-layout-switch button.active{background:var(--user-accent,#356a4a);color:#fff}
+.app-shell.dark .student-marks-layout-switch{background:#222a24;border-color:#343d35}
+.student-marks-overview{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px;align-items:start}
+@media(max-width:1000px){.student-marks-overview{grid-template-columns:1fr}}
+.student-marks-overview-card{padding:14px 16px}
+.student-marks-overview-card h3{margin:0 0 10px;font-size:14px}
+.student-marks-year-table-wrap{overflow-x:auto}
+.student-marks-year-table{width:100%;border-collapse:collapse;font-size:12px}
+.student-marks-year-table th{padding:6px 8px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted,#858d83);border-bottom:1px solid var(--line,#e4e8e2)}
+.student-marks-year-table td{padding:9px 8px;border-bottom:1px solid var(--line,#eef0ec);vertical-align:middle}
+.student-marks-year-table td small{display:block;color:var(--text-muted,#858d83);font-size:10px}
+.student-marks-year-table tbody tr{cursor:pointer;transition:background .15s}
+.student-marks-year-table tbody tr:hover{background:var(--user-accent-soft,#f3f7f3)}
+.app-shell.dark .student-marks-year-table tbody tr:hover{background:#252d26}
+.app-shell.dark .student-marks-year-table th,.app-shell.dark .student-marks-year-table td{border-color:#343d35}
+.student-marks-meter{position:relative;min-width:110px;height:22px;border-radius:999px;background:var(--line,#e4e8e2);overflow:hidden}
+.student-marks-meter>span{position:absolute;inset:0 auto 0 0;border-radius:inherit;background:var(--user-accent,#356a4a);opacity:.85}
+.student-marks-meter.mid>span{background:#3f7bc4}
+.student-marks-meter.low>span{background:#c98a2b}
+.student-marks-meter>b{position:relative;display:block;padding:0 10px;line-height:22px;font-size:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.app-shell.dark .student-marks-meter{background:#343d35}
+.student-marks-subjects{display:grid;gap:9px}
+.student-marks-subject{display:grid;grid-template-columns:minmax(90px,.8fr) minmax(0,1.2fr);align-items:center;gap:10px;font-size:12px;font-weight:600}
+.student-marks-subject small{display:block;font-weight:400;font-size:10px;color:var(--text-muted,#858d83)}
