@@ -20,6 +20,11 @@ const TABLE_LABELS: Record<VehicleProfileTableName, string> = {
   services: "Services",
   travel_logs: "Travel logs",
 };
+// Table view only: these columns are left out to avoid sideways scrolling. They stay available in Grid, List, the record details and the filter/sort options.
+const TABLE_VIEW_HIDDEN_COLUMNS: Partial<Record<VehicleProfileTableName, string[]>> = {
+  services: ["payment_mode", "distance_since_last_service"],
+};
+const NOTES_COLUMN_NAMES = ["notes", "note", "remarks", "comments", "description"];
 type FleetModuleId = "overview" | "vehicles" | "operations" | "maintenance" | "finance" | "compliance" | "reports";
 type VehicleView = "grid" | "table" | "list";
 type FleetPage = "overview" | "reports" | "fleet-intelligence" | VehicleProfileTableName;
@@ -559,6 +564,11 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
   const visibleRecordColumns = activeTableData?.columns.filter((column) =>
     !activeTableData.primaryKey.includes(column.name) && !isTechnicalTimestampColumn(column) &&
     !isHiddenFleetDisplayColumn(activeTableData.name, column)) ?? [];
+  const hiddenInTableView = activeTableData ? TABLE_VIEW_HIDDEN_COLUMNS[activeTableData.name] ?? [] : [];
+  const tableViewColumns = (() => {
+    const kept = visibleRecordColumns.filter((column) => !hiddenInTableView.includes(column.name.toLocaleLowerCase()));
+    return kept.length ? kept : visibleRecordColumns;
+  })();
   const selectedSortColumn = visibleRecordColumns.find((column) => column.name === sortColumn) ?? visibleRecordColumns[0];
   const sortedRows = selectedSortColumn
     ? [...matchingRows].sort((left, right) => {
@@ -784,7 +794,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
             <Badge>{matchingRows.length} {matchingRows.length === 1 ? "record" : "records"}</Badge>
           </div>
           {pageRows.length ? vehicleView === "table"
-            ? <div className="rider-fleet-table-wrap"><table className="rider-fleet-table"><thead><tr>{visibleRecordColumns.map((column) => <th key={column.name}>{columnLabel(column.name)}</th>)}<th><span className="sr-only">Actions</span></th></tr></thead><tbody>{pageRows.map((row) => <tr key={String(row.id)}>{visibleRecordColumns.map((column) => <td key={column.name}>{displayFleetTableValue(row, column, vehicles, activeTableData.name)}</td>)}<td><VehicleRecordActions entityLabel={TABLE_LABELS[activeTableData.name].toLocaleLowerCase()} row={row} busy={busy} onView={(record) => setViewingRecord({ table: activeTableData, row: record })} onEdit={(record) => setEditor({ table: activeTableData, row: record, mode: "edit" })} onCopy={(record) => setEditor({ table: activeTableData, row: record, mode: "copy" })} onDelete={(record) => void deleteRecord(activeTableData, record)} /></td></tr>)}</tbody></table></div>
+            ? <div className="rider-fleet-table-wrap"><table className="rider-fleet-table"><thead><tr>{tableViewColumns.map((column) => <th key={column.name}>{columnLabel(column.name)}</th>)}<th><span className="sr-only">Actions</span></th></tr></thead><tbody>{pageRows.map((row) => <tr key={String(row.id)}>{tableViewColumns.map((column) => { const text = displayFleetTableValue(row, column, vehicles, activeTableData.name); return NOTES_COLUMN_NAMES.includes(column.name.toLocaleLowerCase()) ? <td key={column.name} className="fleet-notes-cell"><div className="fleet-notes-clamp" title={text}>{text}</div></td> : <td key={column.name}>{text}</td>; })}<td><VehicleRecordActions entityLabel={TABLE_LABELS[activeTableData.name].toLocaleLowerCase()} row={row} busy={busy} onView={(record) => setViewingRecord({ table: activeTableData, row: record })} onEdit={(record) => setEditor({ table: activeTableData, row: record, mode: "edit" })} onCopy={(record) => setEditor({ table: activeTableData, row: record, mode: "copy" })} onDelete={(record) => void deleteRecord(activeTableData, record)} /></td></tr>)}</tbody></table></div>
             : vehicleView === "list"
               ? <div className="rider-fleet-data-list">{pageRows.map((row) => {
                 const summaryColumns = visibleRecordColumns.slice(0, 3);
