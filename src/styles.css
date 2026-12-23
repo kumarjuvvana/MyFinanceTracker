@@ -5681,3 +5681,11 @@ button.fleet-bar-row:disabled{cursor:default}
   .app-shell.dark .exercise-print-report th{background:#f0f4ee!important;color:#344536!important}
   .app-shell.dark .exercise-print-report table,.app-shell.dark .exercise-print-report td{color:#111!important;border-color:#cfd6cc!important}
 }
+
+/* Devotional — compact pager row */
+.devotional-toolbar>.report-pagination{flex:1 1 100%;order:5;margin:0;padding:8px 0 0;border:0;border-top:1px dashed var(--line,#e4e9e1);justify-content:flex-start;gap:10px 14px}
+.devotional-toolbar>.devotional-group-actions{order:4;margin-left:auto}
+.devotional-section-head,.devotional-reading-section>.devotional-section-head{padding:2px 2px 0}
+.devotional-section-head h2{font-size:14px}
+.devotional-section-head p{display:inline-block;margin-top:5px;padding:2px 9px;border-radius:999px;background:var(--user-accent-soft,#edf4ee);color:var(--user-accent,#356a4a)!important;font-weight:700}
+.app-shell.dark .devotional-toolbar>.report-pagination{border-top-color:#343d35}
