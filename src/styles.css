@@ -5915,3 +5915,5 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 .rider-fleet-table td.fleet-notes-cell{min-width:210px;max-width:340px}
 .fleet-notes-clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.45;overflow-wrap:anywhere}
 .rider-fleet-table .rider-fleet-record-actions{flex-wrap:nowrap}
+
+.rider-fleet-inline-field .ms-root{min-width:190px;max-width:260px}
