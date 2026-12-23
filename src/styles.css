@@ -5908,3 +5908,10 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 .rider-fleet-inline-field>span{font-size:.78rem;font-weight:700;color:var(--muted,#94a3b8);white-space:nowrap}
 .rider-fleet-inline-field select{min-width:170px}
 @media(max-width:640px){.rider-fleet-inline-field{width:100%}.rider-fleet-inline-field select{flex:1;min-width:0}}
+
+/* Fleet data tables: fit without sideways scrolling; long notes clamp to 3 lines (full text in View) */
+.rider-fleet-table-wrap{overflow-x:auto}
+.rider-fleet-table th,.rider-fleet-table td{padding-left:12px;padding-right:12px}
+.rider-fleet-table td.fleet-notes-cell{min-width:210px;max-width:340px}
+.fleet-notes-clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.45;overflow-wrap:anywhere}
+.rider-fleet-table .rider-fleet-record-actions{flex-wrap:nowrap}
