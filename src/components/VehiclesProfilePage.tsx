@@ -4,7 +4,7 @@ import { Badge, Button, Card, DateInput, EmptyState, Field, FilterDrawer, Input,
 import { loadSavedProfileVehicleData, mutateSavedProfileVehicleRecord, type VehicleProfileColumn, type VehicleProfileData, type VehicleProfileRow, type VehicleProfileTable, type VehicleProfileTableName } from "../lib/databaseApi";
 import { loadDatabaseConnectionVault } from "../lib/databaseConnectionsApi";
 import { decryptDatabaseConnectionProfiles, type DatabaseConnectionProfile } from "../lib/databaseConnectionProfiles";
-import { fleetCategoryLabel, isUserIdColumn, monthTargetLabel, vehicleDisplayName, vehicleNameForId, vehicleTypeLabel } from "../lib/vehicleProfilePresentation";
+import { codeOptions, configureCodeLabels, fleetCategoryLabel, hasHiddenCodedColumns, isCodedColumnHidden, isUserIdColumn, monthTargetLabel, vehicleDisplayName, vehicleNameForId, vehicleTypeLabel } from "../lib/vehicleProfilePresentation";
 import { VehicleFleetIntelligence } from "./VehicleFleetIntelligence";
 import { clearMasterKey, readMasterKey, saveMasterKey } from "../lib/masterKey";
 
@@ -70,7 +70,7 @@ function isTechnicalTimestampColumn(column: VehicleProfileColumn): boolean {
 }
 
 function isHiddenFleetDisplayColumn(tableName: VehicleProfileTableName | undefined, column: VehicleProfileColumn): boolean {
-  return isUserIdColumn(column) || (tableName === "alerts" && column.name.toLocaleLowerCase() === "alert_type");
+  return isUserIdColumn(column) || (tableName === "alerts" && column.name.toLocaleLowerCase() === "alert_type") || isCodedColumnHidden(tableName, column.name);
 }
 
 function displayProfileValue(row: VehicleProfileRow, column: VehicleProfileColumn, vehicles: VehicleProfileRow[] = []): string {
@@ -429,6 +429,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
     }
   }
 
+  configureCodeLabels(data);
   const tableData = data?.tables ?? [];
   const tableRows = (table: VehicleProfileTableName) => tableData.find((entry) => entry.name === table)?.rows ?? [];
   const vehicles = tableRows("vehicles");
@@ -442,7 +443,8 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
   const alerts = tableRows("alerts");
   const vehiclesTable = tableData.find((table) => table.name === "vehicles");
   const vehicleManufacturerColumn = findProfileColumn(vehiclesTable, ["manufacturer", "make", "brand"]);
-  const vehicleTypeColumn = findProfileColumn(vehiclesTable, ["vehicle_type", "type", "category", "vehicle_category"]);
+  const vehicleTypeColumnFound = findProfileColumn(vehiclesTable, ["vehicle_type", "type", "category", "vehicle_category"]);
+  const vehicleTypeColumn = vehicleTypeColumnFound && !isCodedColumnHidden("vehicles", vehicleTypeColumnFound.name) ? vehicleTypeColumnFound : undefined;
   const vehiclePurchaseColumn = findProfileColumn(vehiclesTable, ["purchase_date", "purchased_on", "purchase_on", "acquisition_date"]);
   const vehicleStatusColumn = findProfileColumn(vehiclesTable, ["status", "vehicle_status"]);
   const vehicleStatusValue = (row: VehicleProfileRow) => vehicleStatusColumn ? String(row[vehicleStatusColumn.name] ?? "").trim().toLocaleLowerCase() : "";
@@ -894,7 +896,8 @@ function VehicleRegistryView({
   const registrationColumn = findProfileColumn(table, ["registration_number", "registration_no", "registration", "reg_number", "plate_number"]);
   const manufacturerColumn = findProfileColumn(table, ["manufacturer", "make", "brand"]);
   const modelColumn = findProfileColumn(table, ["model", "model_name"]);
-  const typeColumn = findProfileColumn(table, ["vehicle_type", "type", "category", "vehicle_category"]);
+  const typeColumnFound = findProfileColumn(table, ["vehicle_type", "type", "category", "vehicle_category"]);
+  const typeColumn = typeColumnFound && !isCodedColumnHidden("vehicles", typeColumnFound.name) ? typeColumnFound : undefined;
   const purchaseColumn = findProfileColumn(table, ["purchase_date", "purchased_on", "purchase_on", "acquisition_date"]);
   const statusColumn = findProfileColumn(table, ["status", "vehicle_status"]);
   const odometerTable = tables.find((entry) => entry.name === "odometer_logs");
@@ -925,7 +928,7 @@ function VehicleRegistryView({
     .filter((column, index, list): column is VehicleProfileColumn => Boolean(column) && list.findIndex((entry) => entry?.name === column?.name) === index);
   const tableColumns = vehicleColumns.length
     ? vehicleColumns
-    : (table?.columns ?? []).filter((column) => !table?.primaryKey.includes(column.name) && !isTechnicalTimestampColumn(column) && !isUserIdColumn(column));
+    : (table?.columns ?? []).filter((column) => !table?.primaryKey.includes(column.name) && !isTechnicalTimestampColumn(column) && !isUserIdColumn(column) && !isCodedColumnHidden("vehicles", column.name));
   const displayVehicleColumn = (row: VehicleProfileRow, column: VehicleProfileColumn) =>
     typeColumn?.name === column.name ? vehicleTypeLabel(row[column.name]) : displayProfileValue(row, column, vehicles);
   const countValue = table?.totalRows ?? "0";
@@ -951,10 +954,10 @@ function VehicleRegistryView({
           {typeColumn && <Field label="Vehicle type"><Select value={vehicleType} onChange={(event) => onVehicleTypeChange(event.target.value)}><option value="all">All types</option>{typeOptions.map((option) => <option key={option} value={option}>{option}</option>)}</Select></Field>}
           {manufacturerColumn && <Field label="Manufacturer"><Select value={vehicleManufacturer} onChange={(event) => onVehicleManufacturerChange(event.target.value)}><option value="all">All manufacturers</option>{manufacturerOptions.map((option) => <option key={option} value={option}>{option}</option>)}</Select></Field>}
           {purchaseColumn && <Field label="Purchase year"><Select value={vehicleYear} onChange={(event) => onVehicleYearChange(event.target.value)}><option value="all">All years</option>{yearOptions.map((option) => <option key={option} value={option}>{option}</option>)}</Select></Field>}
-          <Field label="Filter field"><Select value={filterColumn} onChange={(event) => onFilterColumnChange(event.target.value)}><option value="">Any field</option>{(table?.columns ?? []).filter((column) => !table?.primaryKey.includes(column.name) && column.name !== typeColumn?.name && !isUserIdColumn(column)).map((column) => <option key={column.name} value={column.name}>{columnLabel(column.name)}</option>)}</Select></Field>
+          <Field label="Filter field"><Select value={filterColumn} onChange={(event) => onFilterColumnChange(event.target.value)}><option value="">Any field</option>{(table?.columns ?? []).filter((column) => !table?.primaryKey.includes(column.name) && column.name !== typeColumn?.name && !isUserIdColumn(column) && !isCodedColumnHidden("vehicles", column.name)).map((column) => <option key={column.name} value={column.name}>{columnLabel(column.name)}</option>)}</Select></Field>
           <Field label="Field value"><Input value={filterValue} onChange={(event) => onFilterValueChange(event.target.value)} placeholder="Enter a value" /></Field>
           <Field label="Match"><Select value={filterMatch} onChange={(event) => onFilterMatchChange(event.target.value as "contains" | "exact")}><option value="contains">Contains</option><option value="exact">Exact match</option></Select></Field>
-          <Field label="Sort by"><Select value={sortColumn} onChange={(event) => onSortColumnChange(event.target.value)}>{(table?.columns ?? []).filter((column) => !table?.primaryKey.includes(column.name) && !isUserIdColumn(column)).map((column) => <option key={column.name} value={column.name}>{columnLabel(column.name)}</option>)}</Select></Field>
+          <Field label="Sort by"><Select value={sortColumn} onChange={(event) => onSortColumnChange(event.target.value)}>{(table?.columns ?? []).filter((column) => !table?.primaryKey.includes(column.name) && !isUserIdColumn(column) && !isCodedColumnHidden("vehicles", column.name)).map((column) => <option key={column.name} value={column.name}>{columnLabel(column.name)}</option>)}</Select></Field>
           <Field label="Sort order"><Select value={sortDirection} onChange={(event) => onSortDirectionChange(event.target.value as "asc" | "desc")}><option value="asc">Ascending</option><option value="desc">Descending</option></Select></Field>
           <Button type="button" variant="outline" size="sm" onClick={onClearFilters}>Clear filters</Button>
         </FilterDrawer>
@@ -987,7 +990,7 @@ function VehicleRegistryView({
                   <div className="rider-fleet-vehicle-metadata">
                     <div><span>Manufacturer</span><strong>{manufacturerColumn ? rowValue(row[manufacturerColumn.name]) : "Not recorded"}</strong></div>
                     <div><span>Model</span><strong>{modelColumn ? rowValue(row[modelColumn.name]) : "Not recorded"}</strong></div>
-                    <div><span>Vehicle type</span><strong>{typeColumn ? vehicleTypeLabel(row[typeColumn.name]) : "Not recorded"}</strong></div>
+                    {typeColumn && <div><span>Vehicle type</span><strong>{vehicleTypeLabel(row[typeColumn.name])}</strong></div>}
                     <div><span>Purchase date</span><strong>{purchaseColumn ? displayProfileValue(row, purchaseColumn) : "Not recorded"}</strong></div>
                   </div>
                   {((odometerColumn && odometerRow) || ((serviceDateColumn || serviceTypeColumn) && serviceRow)) && <div className="rider-fleet-vehicle-extras">
@@ -1121,11 +1124,13 @@ function VehicleProfileRecordEditor({ table, initial, mode, vehicles, busy, onCl
           if (isDate) return <Field key={column.name} label={label}><DateInput required={required} value={values[column.name] ?? ""} onValueChange={(value) => setValues((current) => ({ ...current, [column.name]: value }))} /></Field>;
           if (isBoolean) return <Field key={column.name} label={label}><Select required={required} value={values[column.name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [column.name]: event.target.value }))}><option value="">Choose...</option><option value="true">Yes</option><option value="false">No</option></Select></Field>;
           if (options.length || column.name === "vehicle_id") return <Field key={column.name} label={label}><Select required={required} value={values[column.name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [column.name]: event.target.value }))}><option value="">{column.nullable ? "None" : "Choose a vehicle"}</option>{options.map((vehicle) => <option key={String(vehicle.id)} value={String(vehicle.id)}>{vehicleDisplayName(vehicle)}</option>)}</Select></Field>;
+          const linkedOptions = codeOptions(table.name, column.name);
+          if (linkedOptions.length) return <Field key={column.name} label={label}><Select required={required} value={values[column.name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [column.name]: event.target.value }))}><option value="">Choose...</option>{linkedOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</Select></Field>;
           if (isNumeric) return <Field key={column.name} label={`${label} · ${column.dataType}`}><Input type="number" step={["smallint", "integer", "bigint"].includes(column.dataType) ? "1" : "any"} required={required} value={values[column.name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [column.name]: event.target.value }))} /></Field>;
           if (column.dataType === "text" || column.dataType.startsWith("character varying")) return <Field key={column.name} label={label}><textarea className="field textarea" rows={column.dataType === "text" ? 3 : 1} maxLength={column.dataType.startsWith("character varying") ? Number(column.dataType.match(/\d+/)?.[0] ?? 5000) : 5000} required={required} value={values[column.name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [column.name]: event.target.value }))} /></Field>;
           return <Field key={column.name} label={`${label} · ${column.dataType}`}><Input required={required} value={values[column.name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [column.name]: event.target.value }))} /></Field>;
         })}
-        <p className="section-description full">Numeric type codes are stored and shown as-is; RiderTracker does not expose a label map for them.</p>
+        {hasHiddenCodedColumns(table.name) && <p className="section-description full">Some numeric code fields have no linked text in the database. They are hidden from the lists and kept as plain numbers here so saving still works.</p>}
       </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
         <div className="modal-actions"><Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? "Saving..." : mode === "edit" ? "Save changes" : mode === "copy" ? "Create copy" : "Add record"}</Button></div>
       </form>

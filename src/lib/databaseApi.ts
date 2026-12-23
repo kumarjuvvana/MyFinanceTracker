@@ -100,6 +100,8 @@ export interface VehicleProfileTable {
 export interface VehicleProfileData {
   profileId: string;
   tables: VehicleProfileTable[];
+  /** Linked text for numeric code columns, keyed "table.column" then by code. */
+  lookups?: Record<string, Record<string, string>>;
 }
 
 export interface DocumentModulesData {

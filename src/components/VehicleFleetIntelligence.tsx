@@ -11,7 +11,7 @@ import {
   type VehicleProfileRow,
   type VehicleProfileTableName,
 } from "../lib/databaseApi";
-import { fleetCategoryLabel, isUserIdColumn, monthTargetLabel, vehicleDisplayName, vehicleNameForId, vehicleTypeLabel } from "../lib/vehicleProfilePresentation";
+import { configureCodeLabels, fleetCategoryLabel, isCodedColumnHidden, isUserIdColumn, monthTargetLabel, vehicleDisplayName, vehicleNameForId, vehicleTypeLabel } from "../lib/vehicleProfilePresentation";
 
 const LABELS: Record<VehicleProfileTableName, string> = {
   vehicles: "Vehicles",
@@ -176,7 +176,8 @@ export function VehicleFleetIntelligence({ data, onOpenTable, onSaveMarketValue 
   const sourceRows = (name: VehicleProfileTableName) => tables.get(name)?.rows ?? [];
   const vehiclesAll = sourceRows("vehicles");
   const manufacturerColumn = tables.get("vehicles")?.columns.find((column) => ["manufacturer", "make", "brand"].includes(column.name));
-  const categoryColumn = tables.get("vehicles")?.columns.find((column) => ["category", "type", "vehicle_type"].includes(column.name));
+  configureCodeLabels(data);
+  const categoryColumn = tables.get("vehicles")?.columns.find((column) => ["category", "type", "vehicle_type"].includes(column.name) && !isCodedColumnHidden("vehicles", column.name));
   const modelColumn = tables.get("vehicles")?.columns.find((column) => ["model", "vehicle_model"].includes(column.name));
   const manufacturerOptions = manufacturerColumn
     ? [...new Set(vehiclesAll.map((vehicle) => valueText(vehicle[manufacturerColumn.name])).filter((value) => value !== "—"))].sort()
@@ -303,7 +304,7 @@ export function VehicleFleetIntelligence({ data, onOpenTable, onSaveMarketValue 
     row,
   })).filter((item) => {
     const term = search.trim().toLocaleLowerCase();
-    const searchableColumns = (reportTable?.columns ?? []).filter((column) => !reportTable?.primaryKey.includes(column.name) && !column.name.endsWith("_at") && !isUserIdColumn(column));
+    const searchableColumns = (reportTable?.columns ?? []).filter((column) => !reportTable?.primaryKey.includes(column.name) && !column.name.endsWith("_at") && !isUserIdColumn(column) && !isCodedColumnHidden(reportSource, column.name));
     const matchesSearch = !term || searchableColumns.some((column) => {
       const value = column.name.toLocaleLowerCase() === "vehicle_id"
         ? vehicleNameForId(vehiclesAll, item.row[column.name])
@@ -323,7 +324,7 @@ export function VehicleFleetIntelligence({ data, onOpenTable, onSaveMarketValue 
     const matchesColumn = !filterValue || Boolean(reportFilterColumn) && fieldValue.includes(filterValue);
     return matchesSearch && matchesColumn;
   });
-  const allReportColumns = reportTable?.columns.filter((column) => !reportTable.primaryKey.includes(column.name) && !column.name.endsWith("_at") && !isUserIdColumn(column)) ?? [];
+  const allReportColumns = reportTable?.columns.filter((column) => !reportTable.primaryKey.includes(column.name) && !column.name.endsWith("_at") && !isUserIdColumn(column) && !isCodedColumnHidden(reportSource, column.name)) ?? [];
   const reportColumnLabel = (name: string) => name.toLocaleLowerCase() === "vehicle_id" ? "Vehicle" : humanize(name);
   const reportColumnValue = (row: VehicleProfileRow, name: string) => name.toLocaleLowerCase() === "vehicle_id"
     ? vehicleNameForId(vehiclesAll, row[name])
