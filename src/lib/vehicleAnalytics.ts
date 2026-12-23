@@ -1,5 +1,5 @@
 import type { VehicleProfileData, VehicleProfileRow, VehicleProfileTableName } from "./databaseApi";
-import { fleetCategoryLabel, vehicleDisplayName, vehicleTypeLabel } from "./vehicleProfilePresentation";
+import { configureCodeLabels, fleetCategoryLabel, isCodedColumnHidden, vehicleDisplayName, vehicleTypeLabel } from "./vehicleProfilePresentation";
 
 /*
   Vehicle analytics model
@@ -284,7 +284,7 @@ function readCosts(data: VehicleProfileData, table: "services" | "expenses"): Co
     vehicleId: vehicleKey(row),
     date: rowDate(row, table === "services" ? "service_date" : "date"),
     cost: num(pick(row, columns)) ?? 0,
-    type: table === "expenses" ? fleetCategoryLabel("expenses", "expense_type", row.expense_type) ?? (row.expense_type === undefined || row.expense_type === null || row.expense_type === "" ? undefined : String(row.expense_type)) : undefined,
+    type: table === "expenses" ? (() => { const label = fleetCategoryLabel("expenses", "expense_type", row.expense_type); return label && label !== "—" ? label : undefined; })() : undefined,
   }));
 }
 
@@ -397,7 +397,7 @@ function buildScores(
 ): VehicleScore[] {
   const vehicles = rowsOf(data, "vehicles").filter((vehicle) => !scope.vehicleIds || scope.vehicleIds.has(String(vehicle.id)));
   const valueColumn = data.tables.find((table) => table.name === "vehicles")?.columns.find((column) => VALUE_COLUMNS.includes(column.name));
-  const typeColumn = data.tables.find((table) => table.name === "vehicles")?.columns.find((column) => ["category", "type", "vehicle_type"].includes(column.name));
+  const typeColumn = data.tables.find((table) => table.name === "vehicles")?.columns.find((column) => ["category", "type", "vehicle_type"].includes(column.name) && !isCodedColumnHidden("vehicles", column.name));
   const lastServiceByVehicle = new Map<string, string>();
   for (const service of services) {
     if (!service.date) continue;
@@ -633,6 +633,7 @@ function buildInsights(
 // ---------------------------------------------------------------------------
 
 export function computeVehicleAnalytics(data: VehicleProfileData, scope: AnalyticsScope): VehicleAnalytics {
+  configureCodeLabels(data);
   const today = scope.today ?? todayIso();
   const fuel = readFuel(data);
   const services = readCosts(data, "services");

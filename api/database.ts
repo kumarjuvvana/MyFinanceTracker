@@ -279,6 +279,116 @@ function validProfileCredentials(body: Record<string, unknown>): body is Record<
     typeof body.passphrase === "string" && body.passphrase.length >= 16 && body.passphrase.length <= 256;
 }
 
+const CODE_COLUMN_PATTERN = /(^|_)(type|category|kind|status|mode|method|class|state|priority|unit)(_id|_code)?$/;
+const CODE_COLUMN_TYPES = new Set(["smallint", "integer", "bigint", "text", "character varying", "character"]);
+const LOOKUP_LABEL_COLUMNS = ["name", "title", "label", "display_name", "type_name", "description", "text", "value"];
+const LOOKUP_KEY_COLUMNS = ["id", "code", "key"];
+const MAX_LOOKUP_TABLES = 40;
+const MAX_LOOKUP_ROWS = 500;
+
+async function readLookupTable(client: pg.PoolClient | pg.Client, table: string, keyColumn?: string): Promise<Record<string, string> | null> {
+  await client.query("savepoint vehicle_lookup");
+  try {
+    const columns = await client.query(
+      "select column_name, data_type from information_schema.columns where table_schema = 'public' and table_name = $1 order by ordinal_position",
+      [table],
+    );
+    const list = columns.rows as { column_name: string; data_type: string }[];
+    const names = new Set(list.map((column) => column.column_name));
+    const isText = (type: string) => type === "text" || type.startsWith("character");
+    const key = keyColumn && names.has(keyColumn) ? keyColumn : LOOKUP_KEY_COLUMNS.find((name) => names.has(name));
+    const label = LOOKUP_LABEL_COLUMNS.find((name) => name !== key && list.some((column) => column.column_name === name && isText(column.data_type)))
+      ?? list.find((column) => isText(column.data_type) && column.column_name !== key)?.column_name;
+    if (!key || !label) {
+      await client.query("release savepoint vehicle_lookup");
+      return null;
+    }
+    const result = await client.query(
+      `select ${quoteIdentifier(key)} as code, ${quoteIdentifier(label)} as label from public.${quoteIdentifier(table)} limit ${MAX_LOOKUP_ROWS}`,
+    );
+    await client.query("release savepoint vehicle_lookup");
+    const map: Record<string, string> = {};
+    for (const row of result.rows as { code: unknown; label: unknown }[]) {
+      if (row.code !== null && row.code !== undefined && typeof row.label === "string" && row.label.trim()) map[String(row.code).trim()] = row.label.trim();
+    }
+    return map;
+  } catch {
+    console.error("Vehicles lookup table read skipped.");
+    try {
+      await client.query("rollback to savepoint vehicle_lookup");
+    } catch {
+      console.error("Vehicles lookup savepoint rollback failed.");
+    }
+    return null;
+  }
+}
+
+async function loadVehicleProfileLookups(
+  client: pg.PoolClient | pg.Client,
+  tables: { name: string; columns: { name: string; dataType: string }[] }[],
+): Promise<Record<string, Record<string, string>>> {
+  const mainTables = new Set<string>(VEHICLE_PROFILE_TABLES);
+  const candidates = tables.flatMap((table) => table.columns
+    .filter((column) => CODE_COLUMN_PATTERN.test(column.name.toLowerCase()) && CODE_COLUMN_TYPES.has(column.dataType))
+    .map((column) => ({ table: table.name, column: column.name, key: `${table.name}.${column.name}`.toLowerCase() })));
+  if (!candidates.length) return {};
+  const foreignKeys = await client.query(
+    `select src.relname as table_name, att.attname as column_name, ref.relname as ref_table, refatt.attname as ref_column
+     from pg_catalog.pg_constraint con
+     join pg_catalog.pg_class src on src.oid = con.conrelid
+     join pg_catalog.pg_namespace srcns on srcns.oid = src.relnamespace
+     join pg_catalog.pg_class ref on ref.oid = con.confrelid
+     join pg_catalog.pg_namespace refns on refns.oid = ref.relnamespace
+     join pg_catalog.pg_attribute att on att.attrelid = con.conrelid and att.attnum = con.conkey[1]
+     join pg_catalog.pg_attribute refatt on refatt.attrelid = con.confrelid and refatt.attnum = con.confkey[1]
+     where con.contype = 'f' and cardinality(con.conkey) = 1
+       and srcns.nspname = 'public' and refns.nspname = 'public' and src.relname = any($1::text[])`,
+    [tables.map((table) => table.name)],
+  );
+  const foreignTargets = new Map<string, { table: string; column: string }>();
+  for (const row of foreignKeys.rows as { table_name: string; column_name: string; ref_table: string; ref_column: string }[]) {
+    foreignTargets.set(`${row.table_name}.${row.column_name}`.toLowerCase(), { table: row.ref_table, column: row.ref_column });
+  }
+  const guessesByKey = new Map<string, string[]>();
+  const allGuesses = new Set<string>();
+  for (const candidate of candidates) {
+    if (foreignTargets.has(candidate.key)) continue;
+    const base = candidate.column.toLowerCase().replace(/(_id|_code)$/, "");
+    const owner = candidate.table.replace(/s$/, "");
+    const guesses = [`${base}s`, `${base}es`, `${base}_master`, `${base}_lookup`, base, `${owner}_${base}s`, `${owner}_${base}`]
+      .filter((name) => !mainTables.has(name));
+    guessesByKey.set(candidate.key, guesses);
+    guesses.forEach((name) => allGuesses.add(name));
+  }
+  const existing = new Set<string>();
+  if (allGuesses.size) {
+    const found = await client.query(
+      "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' and table_name = any($1::text[])",
+      [[...allGuesses]],
+    );
+    for (const row of found.rows as { table_name: string }[]) existing.add(row.table_name);
+  }
+  const plans: { key: string; table: string; keyColumn?: string }[] = [];
+  for (const candidate of candidates) {
+    const target = foreignTargets.get(candidate.key);
+    if (target) {
+      if (!mainTables.has(target.table)) plans.push({ key: candidate.key, table: target.table, keyColumn: target.column });
+      continue;
+    }
+    const table = guessesByKey.get(candidate.key)?.find((name) => existing.has(name));
+    if (table) plans.push({ key: candidate.key, table });
+  }
+  const lookups: Record<string, Record<string, string>> = {};
+  const cache = new Map<string, Record<string, string> | null>();
+  for (const plan of plans.slice(0, MAX_LOOKUP_TABLES)) {
+    const cacheKey = `${plan.table}|${plan.keyColumn ?? ""}`;
+    if (!cache.has(cacheKey)) cache.set(cacheKey, await readLookupTable(client, plan.table, plan.keyColumn));
+    const map = cache.get(cacheKey);
+    if (map && Object.keys(map).length) lookups[plan.key] = map;
+  }
+  return lookups;
+}
+
 async function readSavedProfileVehicleModule(body: Record<string, unknown>, response: ApiResponse) {
   if (!validProfileCredentials(body)) {
     respond(response, 400, { error: "Unlock the saved database profile to load the Vehicles module." });
@@ -329,9 +439,17 @@ async function readSavedProfileVehicleModule(body: Record<string, unknown>, resp
         rows: result.rows.slice(0, MAX_VEHICLE_PROFILE_ROWS),
       });
     }
+    let lookups: Record<string, Record<string, string>> = {};
+    try {
+      lookups = await loadVehicleProfileLookups(profileClient, tables);
+    } catch {
+      console.error("Vehicles linked-label lookup skipped.");
+      await profileClient.query("rollback");
+      await profileClient.query("begin read only");
+    }
     await profileClient.query("commit");
     transactionOpen = false;
-    respond(response, 200, { profileId: body.profileId, tables });
+    respond(response, 200, { profileId: body.profileId, tables, lookups });
   } finally {
     if (transactionOpen) {
       try {
