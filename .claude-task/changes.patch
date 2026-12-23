@@ -1,0 +1,76 @@
+diff --git a/src/App.tsx b/src/App.tsx
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -41 +41 @@ import { VehiclesProfilePage } from "./components/VehiclesProfilePage";
+-import { clearMasterKey, readMasterKey, saveMasterKey } from "./lib/masterKey";
++import { clearMasterKey, readMasterKey, saveMasterKey, useMasterKey } from "./lib/masterKey";
+@@ -13198 +13198,4 @@ function HostingStoragePage() {
+-  const [profilePassphrase, setProfilePassphrase] = useState(() => readMasterKey().value ?? "");
++  const [profilePassphrase, setProfilePassphrase] = useState("");
++  const [useCustomKey, setUseCustomKey] = useState(false);
++  const masterKey = useMasterKey();
++  const autoMeasured = useRef(false);
+@@ -13226,2 +13229,13 @@ function HostingStoragePage() {
+-  async function measureSavedProfileUsage(event: FormEvent<HTMLFormElement>) {
+-    event.preventDefault();
++  const usingMasterKey = Boolean(masterKey.key) && !useCustomKey;
++
++  // The master key is already known (entered once for any module), so measure straight away instead of asking again.
++  useEffect(() => {
++    if (!masterKey.key || autoMeasured.current) return;
++    autoMeasured.current = true;
++    void measureSavedProfileUsage();
++  }, [masterKey.key]);
++
++  async function measureSavedProfileUsage(event?: FormEvent<HTMLFormElement>) {
++    event?.preventDefault();
++    const secret = usingMasterKey ? (masterKey.key ?? "") : profilePassphrase;
++    if (!secret) return;
+@@ -13232,2 +13246,4 @@ function HostingStoragePage() {
+-      const profiles = await loadSavedProfilesHostingUsage(profilePassphrase);
+-      saveMasterKey(profilePassphrase, readMasterKey().remembered);
++      const profiles = await loadSavedProfilesHostingUsage(secret);
++      saveMasterKey(secret, readMasterKey().remembered);
++      setUseCustomKey(false);
++      setProfilePassphrase("");
+@@ -13274,2 +13290,4 @@ function HostingStoragePage() {
+-        <Field className="full" label="Master key (database connection vault passphrase)"><Input type="password" autoComplete="current-password" maxLength={256} required value={profilePassphrase} onChange={(event) => setProfilePassphrase(event.target.value)} /></Field>
+-        <div className="full"><Button type="submit" disabled={profileUsageLoading}>{profileUsageLoading ? "Measuring profiles..." : "Measure saved profiles"}</Button></div>
++        {usingMasterKey
++          ? <div className="full master-key-status" role="status"><LockKeyhole size={14} /><span>Using your master key, unlocked {masterKey.remembered ? "on this device" : "for this tab"}. No passphrase needed.</span><Button type="button" size="sm" variant="ghost" onClick={() => setUseCustomKey(true)}>Use a different key</Button></div>
++          : <Field className="full" label="Master key (database connection vault passphrase)"><Input type="password" autoComplete="current-password" maxLength={256} required value={profilePassphrase} onChange={(event) => setProfilePassphrase(event.target.value)} /></Field>}
++        <div className="full"><Button type="submit" disabled={profileUsageLoading}>{profileUsageLoading ? "Measuring profiles..." : profileUsage ? "Measure again" : "Measure saved profiles"}</Button></div>
+diff --git a/src/components/ui.tsx b/src/components/ui.tsx
+--- a/src/components/ui.tsx
++++ b/src/components/ui.tsx
+@@ -2 +2 @@ import { createContext, useContext, useEffect, useRef, useState, type ButtonHTML
+-import { Check, Filter, Grid2X2, List, Save, Table2, X } from "lucide-react";
++import { AlertCircle, Check, Filter, Grid2X2, List, Save, Table2, X } from "lucide-react";
+@@ -40,0 +41,2 @@ export function SaveScreenViewButton({ screen, settings, label }: {
++  const [feedback, setFeedback] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
++  const timer = useRef<number | undefined>(undefined);
+@@ -42,0 +45,6 @@ export function SaveScreenViewButton({ screen, settings, label }: {
++  useEffect(() => () => window.clearTimeout(timer.current), []);
++  function showFeedback(tone: "ok" | "error", text: string) {
++    window.clearTimeout(timer.current);
++    setFeedback({ tone, text });
++    timer.current = window.setTimeout(() => setFeedback(null), tone === "ok" ? 4000 : 8000);
++  }
+@@ -46,0 +55 @@ export function SaveScreenViewButton({ screen, settings, label }: {
++    setFeedback(null);
+@@ -49,0 +59,3 @@ export function SaveScreenViewButton({ screen, settings, label }: {
++      showFeedback("ok", "Default view saved. It will open like this next time.");
++    } catch (caught) {
++      showFeedback("error", caught instanceof Error ? caught.message : "Could not save this view. Please try again.");
+@@ -54,3 +66,8 @@ export function SaveScreenViewButton({ screen, settings, label }: {
+-  return <Button type="button" size="sm" variant="outline" aria-label={`Save ${label} as default`} title={`Save ${label} as your default`} disabled={saving} onClick={() => void saveDefaultView().catch(() => undefined)}>
+-    {saved ? <Check size={14} /> : <Save size={14} />}{saving ? "Saving…" : saved ? "Saved" : "Save default"}
+-  </Button>;
++  return <span className="save-view-wrap">
++    <Button type="button" size="sm" variant="outline" aria-label={`Save ${label} as default`} title={`Save ${label} as your default`} disabled={saving} onClick={() => void saveDefaultView()}>
++      {saved ? <Check size={14} /> : <Save size={14} />}{saving ? "Saving…" : saved ? "Saved" : "Save default"}
++    </Button>
++    {feedback && <span className={`save-view-toast ${feedback.tone}`} role={feedback.tone === "error" ? "alert" : "status"}>
++      {feedback.tone === "ok" ? <Check size={13} aria-hidden="true" /> : <AlertCircle size={13} aria-hidden="true" />}{feedback.text}
++    </span>}
++  </span>;

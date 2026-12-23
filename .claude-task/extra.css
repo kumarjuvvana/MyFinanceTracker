@@ -1,0 +1,10 @@
+
+/* Save-default feedback and master-key status */
+.save-view-wrap{position:relative;display:inline-flex;align-items:center}
+.save-view-toast{position:absolute;top:calc(100% + 8px);right:0;z-index:60;display:flex;align-items:flex-start;gap:6px;width:max-content;max-width:min(300px,86vw);padding:8px 10px;border-radius:10px;border:1px solid #9fcfae;background:#e8f6ed;color:#14532d;font-size:12px;font-weight:600;line-height:1.35;box-shadow:0 8px 22px rgba(20,32,24,.22)}
+.save-view-toast>svg{flex:none;margin-top:1px}
+.save-view-toast.error{border-color:#e5a3a3;background:#fdecec;color:#8a1c1c}
+.master-key-status{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--border-color,#d7e2da);background:var(--hover-background,#edf4ef);font-size:13px}
+.master-key-status>svg{flex:none}
+.master-key-status>span{flex:1 1 220px}
+@media (max-width:560px){.save-view-toast{position:fixed;left:12px;right:12px;top:auto;bottom:max(14px,env(safe-area-inset-bottom));max-width:none;width:auto}}
