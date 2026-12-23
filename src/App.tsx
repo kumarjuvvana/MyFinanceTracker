@@ -24,6 +24,7 @@ import { ExerciseBarChart, ExerciseConsistencyCalendar } from "./components/Morn
 import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
 import { saveBlobAsFile } from "./lib/downloadFile";
 import { TextDocumentViewer } from "./components/TextDocumentViewer";
+import { StudentNotes } from "./components/StudentNotes";
 import { PdfDocumentViewer } from "./components/PdfDocumentViewer";
 import { DocumentAnalysisPanel } from "./components/DocumentAnalysisPanel";
 import { activityLinkHref, createId, exportCsv, exportCsvRows, formatCurrency as formatMoney, isSafeActivityLink, isSafeExternalLink, isValidFamilyDateOnly, monthKey, normalizeTrackerData, STORAGE_KEY, today, validateData } from "./lib/data";
@@ -9869,7 +9870,7 @@ function EducationAssignmentsSection({ record, onUpdate }: {
   const savedView = useSavedScreenView("schools-colleges-assignments");
   const [view, setView] = useState<RecordViewMode>(() =>
     savedScreenSetting<RecordViewMode>(savedView, "view", "list", ["grid", "list", "table"]));
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const [editor, setEditor] = useState<{ initial: EducationAssignment | null; copyMode: boolean } | null>(null);
   const assignments = record.assignments ?? [];
   const subjects = [...new Set([...(record.subjects ?? []).map((subject) => subject.name), ...(record.assignmentSubjects ?? [])])]
@@ -11645,10 +11646,7 @@ function EducationRecordsPage({ records, profiles, educationPlans, archivedRecor
           : <div className="student-interest-empty"><Heart size={20} /><strong>No hobbies or interests yet</strong><span>Add one above, or pick a suggestion below.</span></div>}
         <InterestSuggestions existing={shownProfile?.interests ?? []} onAdd={(interest) => saveInterest(interest)} />
       </Card>}
-      {activeSection === "notes" && <Card className="student-notes-card">
-        <div className="card-head"><div><h2 className="section-title">{selectedEntry.name}'s notes</h2><p className="section-description">Save details, reminders, or other information specific to this student. Notes sync automatically across devices.</p></div><FileText size={17} /></div>
-        <Field label="Student notes"><textarea className="field textarea student-notes-input" maxLength={20000} aria-label={`Notes for ${selectedEntry.name}`} placeholder="Write any details you want to keep for this student..." value={shownProfile?.notes ?? ""} onChange={(event) => saveStudentNotes(event.target.value)} /></Field>
-      </Card>}
+      {activeSection === "notes" && <StudentNotes studentName={selectedEntry.name} notes={shownProfile?.notes ?? ""} onChange={saveStudentNotes} />}
       {activeSection === "marks-attendance" && <StudentMarksAttendance studentName={selectedEntry.name} records={profileRecords} />}
       {activeSection === "reports" && <StudentAcademicReport studentName={selectedEntry.name} records={profileRecords} />}
       {activeSection === "plans" && <StudentEducationPlans
