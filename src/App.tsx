@@ -13604,8 +13604,17 @@ function TrainingClassesPage({ sessions, onSave, onDelete }: {
   }
 
   return <>
-    <PageHeading eyebrow="Build your skills" title="Training & classes" subtitle="Keep a dated journal of institute classes, online or virtual training, and self-study sessions." action={<Button onClick={() => setEditor(null)}><Plus size={15} /> Log a session</Button>} />
-    <div className="alert"><BookOpen size={15} style={{ flex: "none", marginTop: 1 }} /><span>This log is separate from daily Learning. Add one entry for each class or study date to track the subject, format, materials, and what you learned.</span></div>
+    <PageHeading eyebrow="Build your skills" title="Training & classes" subtitle="A dated journal of classes, online training and self-study, separate from daily Learning." action={<Button onClick={() => setEditor(null)}><Plus size={15} /> Log a session</Button>} />
+    {(() => {
+      const month = today().slice(0, 7);
+      const stats = [
+        { label: "Sessions", value: sessions.length, icon: <BookOpen size={15} /> },
+        { label: "This month", value: sessions.filter((session) => session.date.startsWith(month)).length, icon: <CalendarDays size={15} /> },
+        { label: "Courses", value: new Set(sessions.map((session) => session.courseName)).size, icon: <GraduationCap size={15} /> },
+        { label: "Latest", value: sessions.length ? dateLabel([...sessions].sort((a, b) => b.date.localeCompare(a.date))[0].date) : "—", icon: <Clock3 size={15} /> },
+      ];
+      return <div className="training-stats">{stats.map((stat) => <div className="training-stat" key={stat.label}><span className="training-stat-icon">{stat.icon}</span><div><strong>{stat.value}</strong><small>{stat.label}</small></div></div>)}</div>;
+    })()}
     <div className="toolbar filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search training sessions" placeholder="Search course, date, topic, learning..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[modeFilter.length > 0, courseFilter.length > 0, dateFrom, dateTo].filter(Boolean).length}>
       <Field label="Training format"><MultiSelect ariaLabel="Filter training format" allLabel="All formats" options={[...TRAINING_DELIVERY_MODES]} value={modeFilter} onChange={setModeFilter} /></Field>
       <Field label="Course / class"><MultiSelect ariaLabel="Filter by course" allLabel="All courses" options={[...new Set(sessions.map((session) => session.courseName))].sort((a, b) => a.localeCompare(b))} value={courseFilter} onChange={setCourseFilter} /></Field>

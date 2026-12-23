@@ -5649,3 +5649,15 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .exercise-entry-compact .connector-actions{background:#222a24}
 .exercise-entry-more>summary{display:none}
 .exercise-entry-compact .exercise-entry-more>summary{display:block}
+
+/* Training & classes — compact */
+.training-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 12px}
+.training-stat{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line,#e4e8e2);border-radius:12px;background:var(--surface,#fff)}
+.training-stat-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--user-accent-soft,#edf4ee);color:var(--user-accent,#356a4a);flex:none}
+.training-stat strong{display:block;font-size:16px;line-height:1.1}
+.training-stat small{color:var(--text-muted,#858d83);font-size:10px;text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+.training-group-control{flex-direction:row;align-items:center;gap:6px}
+.training-group-control>label,.training-group-control>span{margin:0;white-space:nowrap}
+.training-group-control select{min-width:130px}
+.training-session-card{padding:14px 16px;border-radius:14px}
+.app-shell.dark .training-stat{background:#222a24;border-color:#343d35}
