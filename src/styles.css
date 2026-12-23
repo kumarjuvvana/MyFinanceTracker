@@ -5901,3 +5901,10 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 .st-track-modal{width:min(100%,860px)}
 @media(max-width:700px){.st-track-entry-form{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.st-track-card{transition:none}.st-track-card:hover{transform:none}}
+
+/* Fleet toolbars: "Vehicle name" label sits inline, level with the search box and buttons */
+.rider-fleet-toolbar,.vehicle-profile-table-toolbar{align-items:center}
+.rider-fleet-inline-field{display:flex;align-items:center;gap:8px;min-width:0}
+.rider-fleet-inline-field>span{font-size:.78rem;font-weight:700;color:var(--muted,#94a3b8);white-space:nowrap}
+.rider-fleet-inline-field select{min-width:170px}
+@media(max-width:640px){.rider-fleet-inline-field{width:100%}.rider-fleet-inline-field select{flex:1;min-width:0}}
