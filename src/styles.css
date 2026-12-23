@@ -6054,3 +6054,10 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
   /* keep the money column readable */
   .mt-cards tbody td[data-label="Amount"],.mt-cards tbody td[data-label="Total"]{font-weight:700}
 }
+
+/* Mobile table cards use the same surface/border as every other card */
+@media screen and (max-width:760px){
+  .mt-cards tbody tr{background:var(--surface,#fff)!important;border:1px solid #e6ebe3!important;box-shadow:var(--shadow,0 2px 8px #27332405)}
+  .app-shell.dark .mt-cards tbody tr{background:var(--surface)!important;border-color:#37483c!important;box-shadow:0 8px 20px #07110b30}
+  .mt-cards tbody tr.selected,.mt-cards tbody tr:hover{background:color-mix(in srgb,var(--user-accent,#356a4a) 8%,var(--surface,#fff))!important}
+}
