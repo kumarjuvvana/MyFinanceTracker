@@ -10915,7 +10915,7 @@ function StudentEducationPlans({ studentName, studentProfileId, profile, plans, 
     </div>}
     {selectedPlans.length && selectedFeeTypes.length && currencies.length ? <div className="student-plan-matrices">{currencies.map((planCurrency) => <div className="student-plan-matrix-section" key={planCurrency}>
       <h3>{planCurrency} · year-wise estimate</h3>
-      <div className="student-plan-matrix-scroll"><table className="data-table student-plan-matrix">
+      <div className="student-plan-matrix-scroll"><table className="data-table student-plan-matrix" data-no-cards>
         <thead><tr><th>Academic year</th>{selectedFeeTypes.map((feeType) => <th key={feeType}>{feeType}</th>)}<th>Year total</th></tr></thead>
         <tbody>{academicYears.filter((year) => selectedYearSet.has(year)).map((year) => <tr key={year}>
           <td>{year}</td>{selectedFeeTypes.map((feeType) => {

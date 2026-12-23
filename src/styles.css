@@ -5941,3 +5941,71 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 .fleet-record-more[open] summary{margin-bottom:8px}
 .fleet-record-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:auto;padding-top:8px;border-top:1px solid var(--fleet-line)}
 .app-shell.dark .fleet-record-card,.app-shell.design-modern-dark .fleet-record-card,.app-shell.design-premium-fintech .fleet-record-card{border-color:var(--fleet-line);border-top-color:var(--fleet-accent);background:var(--fleet-card)}
+
+/* ===== Mobile layout pass (screens up to 760px only; desktop untouched) ===== */
+@media screen and (max-width:760px){
+  html,body{max-width:100vw;overflow-x:hidden}
+  .main-area{min-width:0;max-width:100vw}
+  .main-content{padding:16px 12px 28px;min-width:0}
+  .main-content>*,.card,.card>*{min-width:0;max-width:100%}
+  img,svg,video,canvas{max-width:100%}
+  .page-heading{flex-wrap:wrap;gap:10px}
+  .page-heading h1,.page-title{font-size:22px;line-height:1.15;overflow-wrap:anywhere}
+  .card{padding-left:14px;padding-right:14px}
+  .card-head{flex-wrap:wrap;gap:8px}
+
+  /* toolbars and filters */
+  .toolbar,.filter-toolbar{gap:8px}
+  .toolbar>*{min-width:0}
+  .toolbar>.search-wrap{flex:1 1 100%;min-width:0}
+  .toolbar>.field-wrap,.toolbar>.select-wrap{flex:1 1 calc(50% - 8px);min-width:120px}
+  .toolbar>.button,.toolbar>button{flex:1 1 auto}
+  .toolbar .document-view-switch{flex:1 1 100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
+  .report-filter-toolbar,.asset-analytics-filters,.reports-hub-page .report-filter-toolbar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  .report-filter-toolbar>.search-wrap,.report-filter-toolbar>.report-quick-filters,.asset-analytics-filters>.search-wrap{grid-column:1/-1}
+  .report-filter-toolbar .field-wrap,.asset-analytics-filters .field-wrap{min-width:0}
+  .report-actions-row,.saved-view-controls{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+  .report-actions-row>.button,.report-actions-row>button{flex:1 1 calc(50% - 6px);justify-content:center}
+  .shopping-quick-filters{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .shopping-quick-filters>*{flex:none}
+
+  /* stat / KPI grids */
+  .stat-grid,.stock-kpi-grid,.exercise-summary-grid,.reports-hub-stats,.reports-hub-grid,.reports-hub-foot-grid,[class*="-kpis"],.asset-analytics-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  .reports-hub-grid,.reports-hub-foot-grid{grid-template-columns:1fr!important}
+  .stat-card,.reports-hub-source{padding:10px 12px}
+
+  /* tabs scroll sideways instead of overflowing the page */
+  .reports-hub-tabs,.reports-hub-page .reports-hub-tabs,.report-subnav,.reports-hub-page .report-subnav{flex-wrap:nowrap!important;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .reports-hub-tabs::-webkit-scrollbar,.report-subnav::-webkit-scrollbar{display:none}
+  .reports-hub-tab{flex:none;white-space:nowrap}
+
+  /* charts fit the card instead of scrolling the page */
+  .asset-analytics-chart{min-width:0}
+  .asset-analytics-chart-wrap,.bank-an-chart-wrap{overflow-x:visible}
+  .bank-an-chart text,.asset-analytics-chart text{font-size:17px}
+  .asset-analytics-display-controls{gap:8px}
+  .bank-an-chart-head{gap:6px}
+  .an-tip{min-width:140px;max-width:min(260px,80vw)}
+
+  /* pagination */
+  .report-pagination.modern-pager{justify-content:center;gap:8px}
+  .modern-pager-range{width:100%;text-align:center}
+  .modern-pager-btn{min-width:30px;height:30px;padding:0 6px}
+
+  /* tables → cards */
+  table.mt-cards{display:block!important;width:100%!important;min-width:0!important;border:0!important}
+  .mt-cards thead{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .mt-cards tbody{display:grid;gap:10px;padding:10px 0}
+  .mt-cards tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;padding:8px 12px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:12px;background:color-mix(in srgb,currentColor 4%,transparent)}
+  .mt-cards tbody td{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-width:0;width:auto!important;padding:7px 0!important;border:0!important;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent)!important;white-space:normal!important;overflow-wrap:anywhere;text-align:left!important;background:transparent!important}
+  .mt-cards tbody td::before{content:attr(data-label);font-size:9px;font-weight:700;letter-spacing:.55px;text-transform:uppercase;opacity:.62}
+  .mt-cards tbody td[data-label=""]::before{content:none}
+  .mt-cards tbody td:first-child,.mt-cards tbody td.mt-span{grid-column:1/-1;font-weight:700}
+  .mt-cards tbody td:first-child::before{opacity:.5}
+  .mt-cards tbody td:last-child{border-bottom:0!important}
+  .mt-cards tbody td:has(button):last-child,.mt-cards tbody td.table-actions{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;justify-content:flex-end}
+  .mt-cards tbody td:has(button):last-child::before{content:none}
+  .mt-cards tfoot,.mt-cards tfoot tr,.mt-cards tfoot td{display:block;width:100%}
+  .mt-cards tbody tr.selected,.mt-cards tbody tr:hover{background:color-mix(in srgb,var(--user-accent,#356a4a) 10%,transparent)}
+  .table-card,.document-table-wrap,.student-marks-year-table-wrap,.exercise-report-table-wrap{overflow-x:visible}
+}
