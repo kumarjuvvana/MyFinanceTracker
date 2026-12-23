@@ -10992,7 +10992,7 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
   const academicYears = [...new Set(records.map((record) => record.academicYear.trim()).filter(Boolean))]
     .sort((a, b) => b.localeCompare(a, undefined, { numeric: true, sensitivity: "base" }));
   const savedView = useSavedScreenView("student-marks-attendance");
-  const [selectedYear, setSelectedYear] = useState(() => savedView.year && academicYears.includes(savedView.year) ? savedView.year : "all");
+  const [selectedYears, setSelectedYears] = useState<string[]>(() => parseMultiFilter(savedView.year, "all").filter((year) => academicYears.includes(year)));
   const [marksLayout, setMarksLayout] = useState<"overview" | "details">(() => savedView.layout === "details" ? "details" : "overview");
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [selectedSubject, setSelectedSubject] = useState<string[]>(() => parseMultiFilter(savedView.subject, "All subjects"));
@@ -11001,7 +11001,7 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
   const [daysLabels, setDaysLabels] = useState<string[]>(() => parseMultiFilter(savedView.days, "All days"));
   const [onlyWithRecords, setOnlyWithRecords] = useState(() => savedView.onlyWithRecords === "true");
   const searchTerm = search.trim().toLocaleLowerCase();
-  const yearRecords = records.filter((record) => selectedYear === "all" || record.academicYear.trim() === selectedYear)
+  const yearRecords = records.filter((record) => selectedYears.length === 0 || selectedYears.includes(record.academicYear.trim()))
     .sort((a, b) => a.institution.localeCompare(b.institution, undefined, { sensitivity: "base" }));
   const subjectOptions = [...new Set(yearRecords.flatMap((record) => (record.exams ?? [])
     .map((exam) => exam.subject.trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b));
@@ -11054,7 +11054,7 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
   const overallPresence = allWorking > 0 ? allMonths.reduce((sum, entry) => sum + entry.daysPresent, 0) / allWorking * 100 : null;
   const examCount = yearRecords.reduce((total, record) => total + (record.exams?.length ?? 0), 0);
   const [detailView, setDetailView] = useState<RecordViewMode>(() => savedView.view === "list" || savedView.view === "table" ? savedView.view : "grid");
-  const viewSettings = { layout: marksLayout, year: selectedYear, search, subject: selectedSubject.join("||"), month: monthLabels.join("||"), marks: marksLabels.join("||"), days: daysLabels.join("||"), onlyWithRecords: String(onlyWithRecords) };
+  const viewSettings = { layout: marksLayout, year: selectedYears.join("||"), search, subject: selectedSubject.join("||"), month: monthLabels.join("||"), marks: marksLabels.join("||"), days: daysLabels.join("||"), onlyWithRecords: String(onlyWithRecords) };
   const [detailPage, setDetailPage] = useState(0);
   type MarksTableRow = { key: string; kind: string; year: string; when: string; title: string; result: string; detail: string };
   const tableRows: MarksTableRow[] = [];
@@ -11065,13 +11065,13 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
         <div><h2 className="section-title">{studentName}'s marks & attendance</h2><p className="section-description">All academic years are shown by default. Choose a year or search the records.</p></div>
         <div className="student-marks-controls">
           <div className="search-wrap"><Search size={15} /><Input aria-label="Search marks and attendance" placeholder="Search marks, subjects, attendance..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-          <Field label="Academic year" className="student-marks-year-filter"><Select aria-label="Select academic year" value={selectedYear} onChange={(event) => {
-            setSelectedYear(event.target.value);
+          <Field label="Academic years" className="student-marks-year-filter"><MultiSelect ariaLabel="Select academic years" allLabel="All academic years" options={academicYears} value={selectedYears} onChange={(years) => {
+            setSelectedYears(years);
             setSelectedSubject([]);
             setMonthLabels([]);
             setMarksLabels([]);
             setDaysLabels([]);
-          }}><option value="all">All academic years (all records)</option>{academicYears.map((year) => <option key={year} value={year}>{year}</option>)}</Select></Field>
+          }} /></Field>
           <Field label="Subject"><MultiSelect ariaLabel="Filter by subject" allLabel="All subjects" options={subjectOptions} value={selectedSubject} onChange={setSelectedSubject} /></Field>
           <Field label="Month"><MultiSelect ariaLabel="Filter by month" allLabel="All months" options={monthOptions.map((month) => formatMonth(month))} value={monthLabels} onChange={setMonthLabels} /></Field>
           <Field label="Marks"><MultiSelect ariaLabel="Filter by marks" allLabel="All marks" options={marksOptions.map((marks) => marks.replace("/", " / "))} value={marksLabels} onChange={setMarksLabels} /></Field>
@@ -11086,7 +11086,7 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
         <Card><span>Attendance</span><strong>{overallPresence === null ? "—" : `${overallPresence.toFixed(1)}%`}</strong></Card>
       </div>
       <div className="student-marks-layout-switch" role="tablist" aria-label="Marks view">
-        <button type="button" role="tab" aria-selected={marksLayout === "overview"} className={marksLayout === "overview" ? "active" : ""} onClick={() => { setSelectedYear("all"); setSelectedSubject([]); setMonthLabels([]); setMarksLabels([]); setDaysLabels([]); setMarksLayout("overview"); }}><BarChart3 size={14} />Overview</button>
+        <button type="button" role="tab" aria-selected={marksLayout === "overview"} className={marksLayout === "overview" ? "active" : ""} onClick={() => { setSelectedYears([]); setSelectedSubject([]); setMonthLabels([]); setMarksLabels([]); setDaysLabels([]); setMarksLayout("overview"); }}><BarChart3 size={14} />Overview</button>
         <button type="button" role="tab" aria-selected={marksLayout === "details"} className={marksLayout === "details" ? "active" : ""} onClick={() => setMarksLayout("details")}><ClipboardList size={14} />Year details</button>
       
         {marksLayout === "details"
@@ -11107,7 +11107,7 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
         }
         const subjects = [...subjectMap.entries()].map(([name, { sum, n }]) => ({ name, avg: sum / n, n })).sort((a, b) => b.avg - a.avg);
         const tone = (value: number) => value >= 75 ? "good" : value >= 50 ? "mid" : "low";
-        const openYear = (year: string) => { setSelectedYear(year); setMarksLayout("details"); };
+        const openYear = (year: string) => { setSelectedYears([year]); setMarksLayout("details"); };
         return <div className="student-marks-overview">
           <Card className="student-marks-overview-card">
             <h3>Year by year</h3>
@@ -11264,7 +11264,7 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
               selectedMarks.includes(`${summary.totalMarksObtained}/${summary.totalMaximumMarks}`)));
           return matchingExams || matchingMonthlyAttendance || matchingDailyAttendance || matchingSummary;
         }) && <p className="student-marks-attendance-footnote">No marks or attendance records match the selected filters.</p>}
-      {!searchTerm && !marksCount && !attendanceCount && <p className="student-marks-attendance-footnote">There are no marks or attendance entries {selectedYear !== "all" ? `for ${selectedYear}` : "for these academic years"} yet. Add them in the Education tab.</p>}
+      {!searchTerm && !marksCount && !attendanceCount && <p className="student-marks-attendance-footnote">There are no marks or attendance entries {selectedYears.length ? `for ${selectedYears.join(", ")}` : "for these academic years"} yet. Add them in the Education tab.</p>}
     </> : <Card><EmptyState icon={<ClipboardList size={18} />} title="No academic years yet" description={`Add education records for ${studentName} to view marks and attendance by year.`} /></Card>}
   </div>;
 }
@@ -11273,11 +11273,22 @@ function StudentAcademicReport({ studentName, records }: { studentName: string; 
   const academicRecords = [...records].filter((record) => record.academicYear.trim())
     .sort((a, b) => b.academicYear.localeCompare(a.academicYear, undefined, { numeric: true, sensitivity: "base" }));
   const academicYears = [...new Set(academicRecords.map((record) => record.academicYear.trim()))];
-  const [selectedYear, setSelectedYear] = useState(academicYears[0] ?? "");
-  const reportRecord = academicRecords.find((record) => record.academicYear.trim() === selectedYear) ?? academicRecords[0];
-  if (!reportRecord) {
+  const [selectedYears, setSelectedYears] = useState<string[]>(() => academicYears.slice(0, 1));
+  const chosenYears = academicYears.filter((year) => selectedYears.includes(year));
+  const shownYears = chosenYears.length ? chosenYears : academicYears.slice(0, 1);
+  if (!academicRecords.length) {
     return <Card><EmptyState icon={<FileText size={18} />} title="No academic reports yet" description={`Add an education record and enter marks or monthly attendance for ${studentName} to generate a report.`} /></Card>;
   }
+  return <div className="student-report">
+    <div className="student-report-toolbar">
+      <div><h2 className="section-title">{studentName} · Academic report</h2><p className="section-description">Subject-wise marks, overall performance, and monthly attendance. Choose one or more academic years.</p></div>
+      <Field label="Academic years"><MultiSelect ariaLabel="Report academic years" allLabel="Latest year" options={academicYears} value={selectedYears} onChange={setSelectedYears} /></Field>
+    </div>
+    {shownYears.map((year) => <StudentAcademicReportPaper key={year} studentName={studentName} reportRecord={academicRecords.find((record) => record.academicYear.trim() === year) ?? academicRecords[0]} />)}
+  </div>;
+}
+
+function StudentAcademicReportPaper({ studentName, reportRecord }: { studentName: string; reportRecord: EducationRecord }) {
 
   const subjectSummaries = new Map<string, { subject: string; obtained: number; maximum: number; assessments: number }>();
   for (const exam of reportRecord.exams ?? []) {
@@ -11312,12 +11323,7 @@ function StudentAcademicReport({ studentName, records }: { studentName: string; 
   }), { present: 0, working: 0 });
   const formatMonth = (month: string) => new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
 
-  return <div className="student-report">
-    <div className="student-report-toolbar">
-      <div><h2 className="section-title">{studentName} · Academic report</h2><p className="section-description">Subject-wise marks, overall performance, and monthly attendance.</p></div>
-      <Field label="Academic year"><Select aria-label="Report academic year" value={reportRecord.academicYear.trim()} onChange={(event) => setSelectedYear(event.target.value)}>{academicYears.map((year) => <option key={year} value={year}>{year}</option>)}</Select></Field>
-    </div>
-    <Card className="student-report-paper">
+  return <Card className="student-report-paper">
       <header className="student-report-header">
         <div><p className="student-report-eyebrow">Student academic report</p><h2>{studentName}</h2><p>{[reportRecord.institution, reportRecord.gradeCourse, reportRecord.academicYear].filter(Boolean).join(" · ")}</p></div>
         <FileText size={22} />
@@ -11358,8 +11364,7 @@ function StudentAcademicReport({ studentName, records }: { studentName: string; 
           </table></div>
         </> : <p className="student-report-empty">No monthly attendance summaries are recorded for this academic year.</p>}
       </section>
-    </Card>
-  </div>;
+  </Card>;
 }
 
 function EducationRecordsPage({ records, profiles, educationPlans, archivedRecords, onSave, onDelete, onSaveProfile, onSavePlan, onArchivePlan, onRestoreArchive, onDeleteArchive }: {
@@ -11385,11 +11390,17 @@ function EducationRecordsPage({ records, profiles, educationPlans, archivedRecor
   const [levelFilter, setLevelFilter] = useState<string[]>(() => parseMultiFilter(savedEducationView.level, "All levels"));
   const [gradeFilter, setGradeFilter] = useState<string[]>(() => parseMultiFilter(savedEducationView.grade, "All classes / grades"));
   const [statusFilter, setStatusFilter] = useState<string[]>(() => parseMultiFilter(savedEducationView.status, "All statuses"));
+  const [yearFilter, setYearFilter] = useState<string[]>(() => parseMultiFilter(savedEducationView.year, "All academic years"));
+  const [institutionFilter, setInstitutionFilter] = useState<string[]>(() => parseMultiFilter(savedEducationView.institution, "All schools / colleges"));
   const [selectedStudent, setSelectedStudent] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<"overview" | "education" | "interests" | "notes" | "marks-attendance" | "reports" | "plans">("overview");
   const [planProfileId, setPlanProfileId] = useState("");
   const [sortBy, setSortBy] = useState(() => savedScreenSetting(savedEducationView, "sortBy", "student-year", ["student-year", "academic-newest", "academic-oldest", "payment-recent", "paid-highest", "balance-highest", "institution"]));
   const [directorySort, setDirectorySort] = useState("name");
+  const yearOptions = [...new Set(records.map((record) => record.academicYear.trim()).filter(Boolean))]
+    .sort((a, b) => b.localeCompare(a, undefined, { numeric: true, sensitivity: "base" }));
+  const institutionOptions = [...new Set(records.map((record) => record.institution.trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   const grades = [...new Set(records.map((record) => record.gradeCourse.trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
   const query = search.trim().toLocaleLowerCase();
@@ -11473,6 +11484,8 @@ function EducationRecordsPage({ records, profiles, educationPlans, archivedRecor
     (levelFilter.length === 0 || levelFilter.includes(record.level)) &&
     (gradeFilter.length === 0 || gradeFilter.includes(record.gradeCourse.trim())) &&
     (statusFilter.length === 0 || statusFilter.includes(record.status)) &&
+    (yearFilter.length === 0 || yearFilter.includes(record.academicYear.trim())) &&
+    (institutionFilter.length === 0 || institutionFilter.includes(record.institution.trim())) &&
     [record.studentName, record.institution, record.level, record.gradeCourse,
       record.academicYear, record.boardUniversity, record.contactName, record.contact, record.notes,
       ...(record.subjects ?? []).flatMap((subject) => [subject.name, subject.code, subject.notes]),
@@ -11635,7 +11648,7 @@ function EducationRecordsPage({ records, profiles, educationPlans, archivedRecor
       </Card>}
       {activeSection === "education" && <>
         <div className="education-section-head student-education-heading"><div><h2 className="section-title">Education timeline</h2><p className="section-description">Each entry represents one academic year or course; student ID-card images are optional.</p></div><Button onClick={() => setEditor({ record: null, mode: "new" })}><Plus size={14} />Add education record</Button></div>
-        <div className="toolbar filter-toolbar student-education-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search education records" placeholder="Search school, subject, exam, fees..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[levelFilter.length > 0, gradeFilter.length > 0, statusFilter.length > 0, sortBy !== "student-year"].filter(Boolean).length}><Field label="Education level"><MultiSelect ariaLabel="Filter education level" allLabel="All levels" options={[...EDUCATION_LEVELS]} value={levelFilter} onChange={setLevelFilter} /></Field><Field label="Class or grade"><MultiSelect ariaLabel="Filter class or grade" allLabel="All classes / grades" options={grades} value={gradeFilter} onChange={setGradeFilter} /></Field><Field label="Status"><MultiSelect ariaLabel="Filter education status" allLabel="All statuses" options={["Current", "Completed", "On hold"]} value={statusFilter} onChange={setStatusFilter} /></Field><Field label="Sort by"><Select aria-label="Sort education records" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="student-year">Newest year</option><option value="academic-newest">Academic year (newest)</option><option value="academic-oldest">Academic year (oldest)</option><option value="payment-recent">Recent payment</option><option value="paid-highest">Fees paid (highest)</option><option value="balance-highest">Fee balance (highest)</option><option value="institution">Institution (A–Z)</option></Select></Field></FilterDrawer><SaveScreenViewButton screen="student-education" settings={{ search, level: levelFilter.join("||"), grade: gradeFilter.join("||"), status: statusFilter.join("||"), sortBy }} label="education search, filters and sorting" /><Badge>{visible.length} {visible.length === 1 ? "year" : "years"}</Badge></div>
+        <div className="toolbar filter-toolbar student-education-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search education records" placeholder="Search school, subject, exam, fees..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[levelFilter.length > 0, gradeFilter.length > 0, statusFilter.length > 0, yearFilter.length > 0, institutionFilter.length > 0, sortBy !== "student-year"].filter(Boolean).length}><Field label="Education level"><MultiSelect ariaLabel="Filter education level" allLabel="All levels" options={[...EDUCATION_LEVELS]} value={levelFilter} onChange={setLevelFilter} /></Field><Field label="Class or grade"><MultiSelect ariaLabel="Filter class or grade" allLabel="All classes / grades" options={grades} value={gradeFilter} onChange={setGradeFilter} /></Field><Field label="Status"><MultiSelect ariaLabel="Filter education status" allLabel="All statuses" options={["Current", "Completed", "On hold"]} value={statusFilter} onChange={setStatusFilter} /></Field><Field label="Academic year"><MultiSelect ariaLabel="Filter academic year" allLabel="All academic years" options={yearOptions} value={yearFilter} onChange={setYearFilter} /></Field><Field label="School / college"><MultiSelect ariaLabel="Filter school or college" allLabel="All schools / colleges" options={institutionOptions} value={institutionFilter} onChange={setInstitutionFilter} /></Field><Field label="Sort by"><Select aria-label="Sort education records" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="student-year">Newest year</option><option value="academic-newest">Academic year (newest)</option><option value="academic-oldest">Academic year (oldest)</option><option value="payment-recent">Recent payment</option><option value="paid-highest">Fees paid (highest)</option><option value="balance-highest">Fee balance (highest)</option><option value="institution">Institution (A–Z)</option></Select></Field></FilterDrawer><SaveScreenViewButton screen="student-education" settings={{ search, level: levelFilter.join("||"), grade: gradeFilter.join("||"), status: statusFilter.join("||"), year: yearFilter.join("||"), institution: institutionFilter.join("||"), sortBy }} label="education search, filters and sorting" /><Badge>{visible.length} {visible.length === 1 ? "year" : "years"}</Badge></div>
         <div className="education-list student-education-list">{visible.map((record, index) => <EducationRecordCard key={record.id} record={record} allRecords={records} defaultExpanded={index === 0} onEdit={() => setEditor({ record, mode: "edit" })} onCopy={() => copyRecord(record)} onDelete={() => deleteRecord(record)} onUpdate={updateRecord} />)}</div>
         {!visible.length && <Card><EmptyState icon={<GraduationCap size={18} />} title={profileRecords.length ? "No matching records" : "No education records yet"} description={profileRecords.length ? "Try another search or filter." : "Add an academic year or course to start this student's education timeline."} /></Card>}
       </>}
