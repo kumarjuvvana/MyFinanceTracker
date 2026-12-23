@@ -11082,7 +11082,7 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
         <Card><span>Attendance</span><strong>{overallPresence === null ? "—" : `${overallPresence.toFixed(1)}%`}</strong></Card>
       </div>
       <div className="student-marks-layout-switch" role="tablist" aria-label="Marks view">
-        <button type="button" role="tab" aria-selected={marksLayout === "overview"} className={marksLayout === "overview" ? "active" : ""} onClick={() => setMarksLayout("overview")}><BarChart3 size={14} />Overview</button>
+        <button type="button" role="tab" aria-selected={marksLayout === "overview"} className={marksLayout === "overview" ? "active" : ""} onClick={() => { setSelectedYear("all"); setSelectedSubject([]); setMonthLabels([]); setMarksLabels([]); setDaysLabels([]); setMarksLayout("overview"); }}><BarChart3 size={14} />Overview</button>
         <button type="button" role="tab" aria-selected={marksLayout === "details"} className={marksLayout === "details" ? "active" : ""} onClick={() => setMarksLayout("details")}><ClipboardList size={14} />Year details</button>
       
         {marksLayout === "details" && <RecordViewToggle value={detailView} onChange={(next) => { setDetailView(next); setDetailPage(0); }} label="Marks and attendance" />}
