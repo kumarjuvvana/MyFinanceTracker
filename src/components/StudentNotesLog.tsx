@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, Check, FileText, Pencil, Plus, Search, Trash2, X } from "lucide-react";
-import { Badge, Button, Card, EmptyState, Field, FilterDrawer, Input, RecordViewToggle, Select, useSavedScreenView, type RecordViewMode } from "./ui";
+import { Badge, Button, Card, EmptyState, Field, FilterDrawer, Input, Modal, RecordViewToggle, Select, useSavedScreenView, type RecordViewMode } from "./ui";
 import { MultiSelect, parseMultiFilter } from "./MultiSelect";
 import { PaginationControls } from "./PaginationControls";
 import { createId, today } from "../lib/data";
@@ -11,6 +11,13 @@ const SORTS = ["date-desc", "date-asc", "updated-desc", "category"];
 const MAX_NOTE_LENGTH = 20000;
 const PREVIEW_LENGTH = 240;
 
+const toneFor = (category: string) => {
+  let hash = 0;
+  for (const character of category) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  return hash % 8;
+};
+const dayNumber = (value: string) => parseDay(value).toLocaleDateString("en-IN", { day: "2-digit" });
+const monthYear = (value: string) => parseDay(value).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
 const parseDay = (value: string) => new Date(`${value}T00:00:00`);
 const shortDate = (value: string) => parseDay(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 const weekday = (value: string) => parseDay(value).toLocaleDateString("en-IN", { weekday: "long" });
@@ -34,12 +41,8 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
   const [view, setView] = useState<RecordViewMode>(saved.view === "grid" || saved.view === "list" ? saved.view : "table");
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(15);
-  const [composerDate, setComposerDate] = useState(today());
-  const [composerCategory, setComposerCategory] = useState("General");
-  const [composerText, setComposerText] = useState("");
-  const [converting, setConverting] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [draft, setDraft] = useState({ date: "", category: "General", text: "" });
+  const [editor, setEditor] = useState<{ mode: "add" | "edit" | "convert"; id?: string } | null>(null);
+  const [draft, setDraft] = useState({ date: today(), category: "General", text: "" });
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
@@ -67,32 +70,33 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
   const pageRows = filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const activeFilters = [categoryFilter.length > 0, Boolean(fromDate), Boolean(toDate), sortBy !== "date-desc"].filter(Boolean).length;
 
-  function addEntry() {
-    const text = composerText.trim();
-    if (!text || !composerDate) return;
-    const now = new Date().toISOString();
-    onChange([...entries, { id: createId(), date: composerDate, category: composerCategory, text, createdAt: now, updatedAt: now }], converting ? "" : legacyNotes);
-    setComposerText("");
-    setConverting(false);
+  function openAdd() {
+    setConfirmDeleteId(null);
+    setDraft({ date: today(), category: "General", text: "" });
+    setEditor({ mode: "add" });
   }
 
-  function startConvert() {
-    setComposerText(legacyNotes.trim());
-    setConverting(true);
+  function openConvert() {
+    setDraft({ date: today(), category: "General", text: legacyNotes.trim() });
+    setEditor({ mode: "convert" });
   }
 
-  function startEdit(entry: StudentNoteEntry) {
+  function openEdit(entry: StudentNoteEntry) {
     setConfirmDeleteId(null);
     setDraft({ date: entry.date, category: entry.category, text: entry.text });
-    setEditingId(entry.id);
+    setEditor({ mode: "edit", id: entry.id });
   }
 
-  function saveEdit() {
+  function saveDraft() {
     const text = draft.text.trim();
-    if (!editingId || !text || !draft.date) return;
+    if (!editor || !text || !draft.date) return;
     const now = new Date().toISOString();
-    onChange(entries.map((entry) => entry.id === editingId ? { ...entry, date: draft.date, category: draft.category, text, updatedAt: now } : entry), legacyNotes);
-    setEditingId(null);
+    if (editor.mode === "edit") {
+      onChange(entries.map((entry) => entry.id === editor.id ? { ...entry, date: draft.date, category: draft.category, text, updatedAt: now } : entry), legacyNotes);
+    } else {
+      onChange([...entries, { id: createId(), date: draft.date, category: draft.category, text, createdAt: now, updatedAt: now }], editor.mode === "convert" ? "" : legacyNotes);
+    }
+    setEditor(null);
   }
 
   function removeEntry(id: string) {
@@ -122,27 +126,15 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
       <Button type="button" size="sm" variant="outline" onClick={() => setConfirmDeleteId(null)}>Keep</Button>
     </div>
     : <div className="table-actions">
-      <button type="button" className="icon-button" aria-label={`Edit note dated ${shortDate(entry.date)}`} onClick={() => startEdit(entry)}><Pencil size={14} /></button>
+      <button type="button" className="icon-button" aria-label={`Edit note dated ${shortDate(entry.date)}`} onClick={() => openEdit(entry)}><Pencil size={14} /></button>
       <button type="button" className="icon-button" aria-label={`Delete note dated ${shortDate(entry.date)}`} onClick={() => setConfirmDeleteId(entry.id)}><Trash2 size={14} /></button>
     </div>;
-
-  const editForm = <div className="student-note-edit">
-    <Field label="Date"><Input type="date" aria-label="Edit note date" value={draft.date} onChange={(event) => setDraft({ ...draft, date: event.target.value })} /></Field>
-    <Field label="Category"><Select aria-label="Edit note category" value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })}>{categories.map((category) => <option key={category}>{category}</option>)}</Select></Field>
-    <Field label="Note"><textarea className="field textarea" rows={3} maxLength={MAX_NOTE_LENGTH} aria-label="Edit note text" value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} /></Field>
-    <div className="student-note-edit-actions">
-      <Button type="button" size="sm" disabled={!draft.text.trim() || !draft.date} onClick={saveEdit}><Check size={14} />Save changes</Button>
-      <Button type="button" size="sm" variant="outline" onClick={() => setEditingId(null)}><X size={14} />Cancel</Button>
-    </div>
-  </div>;
 
   const tableView = <div className="table-scroll">
     <table className="data-table mobile-card-table student-notes-table">
       <thead><tr><th>Date</th><th>Category</th><th>Note</th><th>Updated</th><th>Actions</th></tr></thead>
       <tbody>
-        {pageRows.map((entry) => editingId === entry.id
-          ? <tr key={entry.id}><td colSpan={5}>{editForm}</td></tr>
-          : <tr key={entry.id}>
+        {pageRows.map((entry) => <tr key={entry.id}>
             <td data-label="Date"><strong className="student-note-date">{shortDate(entry.date)}</strong><div className="table-secondary">{weekday(entry.date)}</div></td>
             <td data-label="Category"><Badge>{entry.category}</Badge></td>
             <td data-label="Note" className="student-note-cell">{noteText(entry)}</td>
@@ -153,13 +145,14 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
     </table>
   </div>;
 
-  const cardView = <div className={view === "grid" ? "record-grid-layout" : "record-list-layout"}>
-    {pageRows.map((entry) => <Card className="student-note-card" key={entry.id}>
-      {editingId === entry.id ? editForm : <>
-        <div className="student-note-card-head"><span className="student-note-date-chip"><CalendarDays size={13} />{fullDate(entry.date)}</span><Badge>{entry.category}</Badge></div>
-        {noteText(entry)}
-        <div className="student-note-card-foot"><span>Updated {stamp(entry.updatedAt)}</span>{actions(entry)}</div>
-      </>}
+  const cardView = <div className={`${view === "grid" ? "record-grid-layout student-notes-grid" : "record-list-layout student-notes-list"}`}>
+    {pageRows.map((entry) => <Card className={`student-note-card note-tone-${toneFor(entry.category)}${view === "grid" ? " student-note-card-grid" : ""}`} key={entry.id}>
+      <div className="student-note-card-head">
+        <div className="student-note-date-block" aria-label={fullDate(entry.date)}><strong>{dayNumber(entry.date)}</strong><span>{monthYear(entry.date)}</span></div>
+        <div className="student-note-card-meta"><Badge>{entry.category}</Badge><small>{weekday(entry.date)}</small></div>
+      </div>
+      <div className="student-note-card-body">{noteText(entry)}</div>
+      <div className="student-note-card-foot"><span>Updated {stamp(entry.updatedAt)}</span>{actions(entry)}</div>
     </Card>)}
   </div>;
 
@@ -169,34 +162,13 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
         <h2 className="section-title">{studentName}'s notes</h2>
         <p className="section-description">Add a note whenever something comes up. Every note keeps its own date, so you can look back by date.</p>
       </div>
-      <FileText size={17} />
+      <Button type="button" onClick={openAdd}><Plus size={14} />Add note</Button>
     </div>
 
-    {legacyNotes.trim() && !converting && <div className="student-notes-legacy">
+    {legacyNotes.trim() && <div className="student-notes-legacy">
       <div><strong>Earlier notes</strong><span>Written before notes were dated.</span><p>{legacyNotes}</p></div>
-      <Button type="button" size="sm" variant="outline" onClick={startConvert}><CalendarDays size={14} />Turn into a dated note</Button>
+      <Button type="button" size="sm" variant="outline" onClick={openConvert}><CalendarDays size={14} />Turn into a dated note</Button>
     </div>}
-
-    <div className="student-note-composer">
-      <Field label="Date"><Input type="date" aria-label="Note date" value={composerDate} onChange={(event) => setComposerDate(event.target.value)} /></Field>
-      <Field label="Category"><Select aria-label="Note category" value={composerCategory} onChange={(event) => setComposerCategory(event.target.value)}>{categories.map((category) => <option key={category}>{category}</option>)}</Select></Field>
-      <Field label={converting ? "Earlier notes (edit if needed)" : "New note"}>
-        <textarea
-          className="field textarea student-note-input"
-          rows={3}
-          maxLength={MAX_NOTE_LENGTH}
-          aria-label={`New note for ${studentName}`}
-          placeholder="What happened, what you observed, a reminder or an update… (Ctrl+Enter to add)"
-          value={composerText}
-          onChange={(event) => setComposerText(event.target.value)}
-          onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") addEntry(); }}
-        />
-      </Field>
-      <div className="student-note-composer-actions">
-        <Button type="button" disabled={!composerText.trim() || !composerDate} onClick={addEntry}><Plus size={14} />{converting ? "Save as dated note" : "Add note"}</Button>
-        {converting && <Button type="button" variant="outline" onClick={() => { setConverting(false); setComposerText(""); }}>Cancel</Button>}
-      </div>
-    </div>
 
     <div className="toolbar filter-toolbar student-education-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search notes" placeholder="Search notes…" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
@@ -230,5 +202,34 @@ export function StudentNotesLog({ studentName, legacyNotes, entries, onChange }:
         {view === "table" ? tableView : cardView}
         <PaginationControls page={currentPage} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} />
       </>}
+    {editor && <Modal title={editor.mode === "edit" ? "Edit note" : editor.mode === "convert" ? "Turn earlier notes into a dated note" : "Add note"} onClose={() => setEditor(null)} wide>
+      <form className="student-note-form" onSubmit={(event) => { event.preventDefault(); saveDraft(); }}>
+        <p className="student-note-form-for">For <strong>{studentName}</strong></p>
+        <div className="student-note-form-row">
+          <Field label="Date"><Input type="date" aria-label="Note date" value={draft.date} onChange={(event) => setDraft({ ...draft, date: event.target.value })} /></Field>
+          <Field label="Category"><Select aria-label="Note category" value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })}>{categories.map((category) => <option key={category}>{category}</option>)}</Select></Field>
+        </div>
+        <Field label="Note">
+          <textarea
+            className="field textarea student-note-input"
+            rows={8}
+            autoFocus
+            maxLength={MAX_NOTE_LENGTH}
+            aria-label={`Note for ${studentName}`}
+            placeholder="What happened, what you observed, a reminder or an update… (Ctrl+Enter to save)"
+            value={draft.text}
+            onChange={(event) => setDraft({ ...draft, text: event.target.value })}
+            onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") saveDraft(); }}
+          />
+        </Field>
+        <div className="student-note-form-foot">
+          <small>{draft.text.length.toLocaleString()} / {MAX_NOTE_LENGTH.toLocaleString()}</small>
+          <div className="student-note-form-actions">
+            <Button type="button" variant="outline" onClick={() => setEditor(null)}><X size={14} />Cancel</Button>
+            <Button type="submit" disabled={!draft.text.trim() || !draft.date}><Check size={14} />{editor.mode === "edit" ? "Save changes" : "Save note"}</Button>
+          </div>
+        </div>
+      </form>
+    </Modal>}
   </Card>;
 }

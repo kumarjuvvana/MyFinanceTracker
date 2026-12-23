@@ -5814,3 +5814,37 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 .student-note-date-chip{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12px}
 .student-note-confirm{font-size:11px;font-weight:600}
 @media(max-width:900px){.student-note-composer,.student-note-edit{grid-template-columns:1fr}.student-notes-legacy{flex-direction:column}}
+
+/* Student notes: modal editor and styled grid cards */
+.student-note-form{display:grid;gap:14px}
+.student-note-form-for{margin:0;color:var(--muted,#758177);font-size:12px}
+.student-note-form-for strong{color:var(--ink,#202b25)}
+.student-note-form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.student-note-form .student-note-input{min-height:190px;resize:vertical;line-height:1.55;padding:12px}
+.student-note-form-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.student-note-form-foot small{color:var(--muted,#758177);font-size:11px}
+.student-note-form-actions{display:flex;gap:8px}
+@media(max-width:560px){.student-note-form-row{grid-template-columns:1fr}}
+.student-notes-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))!important;gap:14px}
+.student-note-card{--tone:#2f8f5b;position:relative;display:flex;flex-direction:column;gap:12px;padding:16px 16px 12px 19px;overflow:hidden}
+.student-note-card::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--tone)}
+.student-note-card.note-tone-0{--tone:#2f8f5b}.student-note-card.note-tone-1{--tone:#3b82c4}.student-note-card.note-tone-2{--tone:#d9822b}.student-note-card.note-tone-3{--tone:#c4558a}
+.student-note-card.note-tone-4{--tone:#7c5cc4}.student-note-card.note-tone-5{--tone:#d1a31d}.student-note-card.note-tone-6{--tone:#2aa0a4}.student-note-card.note-tone-7{--tone:#c5503f}
+.student-note-card-head{display:flex;align-items:center;gap:12px}
+.student-note-date-block{display:grid;place-items:center;flex:none;width:52px;padding:6px 0 5px;border-radius:10px;background:color-mix(in srgb,var(--tone) 14%,transparent);color:var(--tone);line-height:1.05;text-align:center}
+.student-note-date-block strong{font:800 20px Manrope,sans-serif}
+.student-note-date-block span{margin-top:2px;font-size:9px;font-weight:700;letter-spacing:.4px;text-transform:uppercase}
+.student-note-card-meta{display:grid;gap:4px;justify-items:start;min-width:0}
+.student-note-card-meta small{color:var(--muted,#758177);font-size:11px}
+.student-note-card-body{flex:1;min-width:0}
+.student-note-card-grid .student-note-card-body .student-note-text{font-size:12px;line-height:1.6;color:var(--ink,#202b25)}
+.student-note-card .student-note-card-foot{padding-top:9px;border-top:1px solid var(--line,#e4e9e1);align-items:center}
+.student-note-card-grid{transition:transform .15s,box-shadow .15s}
+.student-note-card-grid:hover{transform:translateY(-2px);box-shadow:0 10px 26px color-mix(in srgb,var(--tone) 18%,transparent)}
+.student-notes-list .student-note-card{flex-direction:row;align-items:center;flex-wrap:wrap}
+.student-notes-list .student-note-card-body{flex:1 1 300px}
+.student-notes-list .student-note-card .student-note-card-foot{flex:1 1 100%}
+@media(prefers-reduced-motion:reduce){.student-note-card-grid{transition:none}.student-note-card-grid:hover{transform:none}}
+.student-notes-grid,.student-notes-list{display:grid}
+.record-grid-layout.student-notes-grid>.student-note-card{border-left:1px solid var(--line,#e4e9e1)!important;border-radius:14px}
+.student-notes-list>.student-note-card{border-left:1px solid var(--line,#e4e9e1)}
