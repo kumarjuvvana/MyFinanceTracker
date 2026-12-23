@@ -12908,9 +12908,10 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
     </Card>)}</div>;
   }
 
-  const exerciseEntryForm = <Card className="mindful-habits-card">
+  const popupForm = Boolean(editingDate || copyingDate);
+  const entryFormBody = <>
     <div className="card-head"><div><h2 className="section-title">{editingDate ? `Edit exercises · ${dateLabel(editingDate)}` : copyingDate ? `Copy exercises from ${dateLabel(copyingDate)}` : "Log exercises for one day"}</h2><p className="section-description">Choose the date once, add each activity as a row below, then save them together. Each row defaults to Morning; time is optional.</p></div><Dumbbell size={17} /></div>
-    <form onSubmit={submit}>
+    <form onSubmit={submit} className={popupForm ? "exercise-entry-compact" : undefined}>
       <div className="form-grid">
         <Field label="Exercise date"><DateInput required disabled={Boolean(editingDate)} value={exerciseDate} onValueChange={setExerciseDate} /></Field>
       </div>
@@ -12924,16 +12925,19 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
           <Field label="Repetitions / count (optional)"><Input type="number" min={1} max={1000000} step={1} placeholder="e.g. 20" value={row.count ?? ""} onChange={(event) => updateDraftRow(index, { count: event.target.value ? Number(event.target.value) : null })} /></Field>
           <Field label="Intensity"><Select value={row.intensity} onChange={(event) => updateDraftRow(index, { intensity: event.target.value as ExerciseIntensity })}>{EXERCISE_INTENSITIES.map((intensity) => <option key={intensity}>{intensity}</option>)}</Select></Field>
           <Field label="Completion status"><Select value={row.status ?? "completed"} onChange={(event) => updateDraftRow(index, { status: event.target.value as "completed" | "partial" })}><option value="completed">Completed</option><option value="partial">Partial</option></Select></Field>
+          <details className="full exercise-entry-more" open={!popupForm}><summary>More details (energy, body condition, notes, discomfort)</summary><div className="form-grid">
           <Field label="Energy level (optional, 1–5)"><Select value={row.energyLevel ?? ""} onChange={(event) => updateDraftRow(index, { energyLevel: event.target.value ? Number(event.target.value) : undefined })}><option value="">Not recorded</option>{[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>{level}{level === 1 ? " · Very low" : level === 5 ? " · Excellent" : ""}</option>)}</Select></Field>
           <Field label="Body condition (optional)"><Input maxLength={200} placeholder="e.g. Good, tired, sore" value={row.bodyCondition ?? ""} onChange={(event) => updateDraftRow(index, { bodyCondition: event.target.value })} /></Field>
           <Field className="full" label="Notes (optional)"><textarea className="field textarea" rows={2} maxLength={5000} placeholder="How did it feel? Add any detail you want to remember." value={row.notes} onChange={(event) => updateDraftRow(index, { notes: event.target.value })} /></Field>
           <Field className="full" label="Pain or discomfort (optional)"><textarea className="field textarea" rows={2} maxLength={5000} placeholder="Record any pain, strain, or discomfort." value={row.discomfortNotes ?? ""} onChange={(event) => updateDraftRow(index, { discomfortNotes: event.target.value })} /></Field>
+          </div></details>
         </div>
       </div>)}</div>
       {exerciseError && <div className="alert alert-error" style={{ marginTop: 12 }} role="alert">{exerciseError}</div>}
       <div className="connector-actions"><Button type="button" variant="outline" onClick={addDraftRow}><Plus size={14} />Add exercise row</Button><Button type="submit">{editingDate ? "Save day record" : copyingDate ? "Save copied exercises" : "Save all exercises for this day"}</Button>{(editingDate || copyingDate) && <Button type="button" variant="outline" onClick={resetForm}>{editingDate ? "Cancel edit" : "Cancel copy"}</Button>}</div>
     </form>
-  </Card>;
+  </>;
+  const exerciseEntryForm = <Card className="mindful-habits-card">{entryFormBody}</Card>;
 
   return <>
     <PageHeading eyebrow="Personal growth" title="Morning exercise" subtitle="Keep a simple record of your morning movement, duration or repetitions, and how it felt." />
@@ -12968,7 +12972,7 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
       <Button variant={activeTab === "activities" ? "primary" : "outline"} aria-pressed={activeTab === "activities"} onClick={() => setActiveTab("activities")}><Dumbbell size={14} />Activities <Badge>{activities.length}</Badge></Button>
     </nav>
     {activeTab === "log" && <>
-    {exerciseEntryForm}
+    {!popupForm && exerciseEntryForm}
     </>}
     {activeTab === "activities" && <>
     <Card className="mindful-habits-card exercise-activities-card">
@@ -13036,7 +13040,7 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
       </Card>
     </>}
     {activeTab === "records" && <>
-    {(editingDate || copyingDate) && exerciseEntryForm}
+    {popupForm && <Modal title={editingDate ? `Edit day · ${dateLabel(editingDate)}` : `Copy day · ${dateLabel(copyingDate as string)}`} onClose={resetForm} wide className="exercise-entry-modal">{entryFormBody}</Modal>}
     <div id="exercise-records-top" className="toolbar filter-toolbar reminder-filter-toolbar compact-wrap-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search exercise logs" placeholder="Search date, activity, notes, wellbeing..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
       <FilterDrawer activeCount={[activityFilter.length > 0, daypartFilter.length > 0, intensityFilter.length > 0, dateFrom, dateTo].filter(Boolean).length}>

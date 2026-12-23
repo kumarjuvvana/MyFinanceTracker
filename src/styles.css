@@ -5632,3 +5632,20 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .activity-task:hover{background:#252d26;border-color:#343d35}
 .app-shell.dark .activity-session-progress{background:#343d35}
 @media (max-width:720px){.activity-checklist-summary{flex-direction:column;align-items:stretch}.activity-summary-actions{justify-content:flex-start}}
+
+/* Exercise copy/edit day popup — compact */
+.exercise-entry-modal .card-head{margin-bottom:8px}
+.exercise-entry-modal .section-title{font-size:14px}
+.exercise-entry-modal .section-description{font-size:11px;margin:2px 0 0}
+.exercise-entry-compact .form-grid{gap:8px}
+.exercise-entry-compact .exercise-entry-row{padding:10px 12px;margin-bottom:8px;gap:8px}
+.exercise-entry-compact .exercise-entry-row .field,.exercise-entry-compact .exercise-entry-row select{height:32px;font-size:12px}
+.exercise-entry-compact .field-wrap>label,.exercise-entry-compact .field-wrap>span{font-size:10px}
+.exercise-entry-compact .exercise-entry-row>.form-grid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.exercise-entry-compact .exercise-entry-more{border-top:1px dashed var(--line,#e4e8e2);padding-top:6px}
+.exercise-entry-compact .exercise-entry-more>summary{cursor:pointer;font-size:11px;font-weight:700;color:var(--user-accent,#356a4a)}
+.exercise-entry-compact .exercise-entry-more>.form-grid{margin-top:8px}
+.exercise-entry-compact .connector-actions{position:sticky;bottom:0;padding:10px 0 2px;background:var(--surface,#fff)}
+.app-shell.dark .exercise-entry-compact .connector-actions{background:#222a24}
+.exercise-entry-more>summary{display:none}
+.exercise-entry-compact .exercise-entry-more>summary{display:block}
