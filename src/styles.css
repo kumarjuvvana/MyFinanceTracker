@@ -5689,3 +5689,28 @@ button.fleet-bar-row:disabled{cursor:default}
 .devotional-section-head h2{font-size:14px}
 .devotional-section-head p{display:inline-block;margin-top:5px;padding:2px 9px;border-radius:999px;background:var(--user-accent-soft,#edf4ee);color:var(--user-accent,#356a4a)!important;font-weight:700}
 .app-shell.dark .devotional-toolbar>.report-pagination{border-top-color:#343d35}
+
+/* Student marks & attendance — compact filters, masonry cards */
+.student-marks-attendance{gap:10px}
+.student-marks-attendance-toolbar{gap:8px}
+.student-marks-attendance-toolbar .section-title{font-size:15px;margin:0}
+.student-marks-attendance-toolbar .section-description{margin:2px 0 0;font-size:11px}
+.student-marks-controls{grid-template-columns:minmax(220px,1.6fr) repeat(5,minmax(120px,1fr));gap:8px}
+.student-marks-controls>.search-wrap{grid-column:auto}
+.student-marks-controls .field-wrap>label,.student-marks-controls .field-wrap>span:first-child{font-size:10px}
+.student-marks-controls .field,.student-marks-controls select,.student-marks-controls .multi-select-trigger{height:36px;font-size:12px}
+@media(max-width:1100px){.student-marks-controls{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.student-marks-controls>.search-wrap{grid-column:1/-1}}
+.student-marks-toggle{font-size:11px;color:var(--text-muted,#858d83)}
+.student-marks-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.student-marks-stats>.card{padding:10px 12px;gap:2px;border-radius:12px;border-top-width:2px}
+.student-marks-stats strong{font-size:18px}
+.student-marks-stats span{font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+@media(max-width:700px){.student-marks-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.student-marks-year-grid{display:block;column-width:420px;column-gap:12px}
+.student-marks-year-card{display:block;break-inside:avoid;margin:0 0 12px;padding:14px 16px}
+.student-marks-year-heading{padding-bottom:8px}
+.student-marks-year-heading h3{font-size:14px}
+.student-marks-section{padding:10px 0}
+.student-marks-section .record-group-actions .button{height:26px;padding:0 8px;font-size:10px}
+.student-marks-entry{background:color-mix(in srgb,currentColor 3%,transparent)}
+.student-marks-result>strong{font-size:11px}
