@@ -38,7 +38,7 @@ import { DatabaseConnectionsPage } from "./components/DatabaseConnectionsPage";
 import { AiToolsDevelopmentPage } from "./components/AiToolsDevelopmentPage";
 import { ExternalAppsPage } from "./components/ExternalAppsPage";
 import { VehiclesProfilePage } from "./components/VehiclesProfilePage";
-import { clearMasterKey, readMasterKey, saveMasterKey } from "./lib/masterKey";
+import { clearMasterKey, readMasterKey, saveMasterKey, useMasterKey } from "./lib/masterKey";
 import { DocumentModulesBackgroundLoader, DocumentModulesDatabaseGate } from "./components/DocumentModulesDatabaseGate";
 import { FamilyDatabaseGate } from "./components/FamilyDatabaseGate";
 import { loadDatabaseConnectionVault } from "./lib/databaseConnectionsApi";
@@ -13195,7 +13195,10 @@ function HostingStoragePage() {
   const [cloudUsage, setCloudUsage] = useState<CloudUsage | null>(null);
   const [deploymentUsage, setDeploymentUsage] = useState<DeploymentUsage | null>(null);
   const [profileUsage, setProfileUsage] = useState<SavedProfileHostingUsage[] | null>(null);
-  const [profilePassphrase, setProfilePassphrase] = useState(() => readMasterKey().value ?? "");
+  const [profilePassphrase, setProfilePassphrase] = useState("");
+  const [useCustomKey, setUseCustomKey] = useState(false);
+  const masterKey = useMasterKey();
+  const autoMeasured = useRef(false);
   const [cloudError, setCloudError] = useState("");
   const [deploymentError, setDeploymentError] = useState("");
   const [profileUsageError, setProfileUsageError] = useState("");
@@ -13223,14 +13226,27 @@ function HostingStoragePage() {
     void refreshUsage();
   }, []);
 
-  async function measureSavedProfileUsage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const usingMasterKey = Boolean(masterKey.key) && !useCustomKey;
+
+  // The master key is already known (entered once for any module), so measure straight away instead of asking again.
+  useEffect(() => {
+    if (!masterKey.key || autoMeasured.current) return;
+    autoMeasured.current = true;
+    void measureSavedProfileUsage();
+  }, [masterKey.key]);
+
+  async function measureSavedProfileUsage(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    const secret = usingMasterKey ? (masterKey.key ?? "") : profilePassphrase;
+    if (!secret) return;
     setProfileUsageLoading(true);
     setProfileUsageError("");
     setProfileUsage(null);
     try {
-      const profiles = await loadSavedProfilesHostingUsage(profilePassphrase);
-      saveMasterKey(profilePassphrase, readMasterKey().remembered);
+      const profiles = await loadSavedProfilesHostingUsage(secret);
+      saveMasterKey(secret, readMasterKey().remembered);
+      setUseCustomKey(false);
+      setProfilePassphrase("");
       setProfileUsage(profiles);
       if (!profiles.length) setProfileUsageError("No saved database profiles are available.");
     } catch (caught) {
@@ -13271,8 +13287,10 @@ function HostingStoragePage() {
     {deploymentUsage && <p className="usage-measured-at">Build output measured {measuredTime(deploymentUsage.measuredAt)}.</p>}
     <Card className="connector-card saved-profiles-usage-panel"><div className="card-head"><div><h2 className="section-title">Saved database profile usage</h2><p className="section-description">Measure PostgreSQL size and, when configured, actual usage for each profile’s private Storage bucket. The profile passphrase is sent only to the authenticated API for this measurement.</p></div><Database size={16} /></div>
       <form className="connector-form" onSubmit={(event) => void measureSavedProfileUsage(event)}>
-        <Field className="full" label="Master key (database connection vault passphrase)"><Input type="password" autoComplete="current-password" maxLength={256} required value={profilePassphrase} onChange={(event) => setProfilePassphrase(event.target.value)} /></Field>
-        <div className="full"><Button type="submit" disabled={profileUsageLoading}>{profileUsageLoading ? "Measuring profiles..." : "Measure saved profiles"}</Button></div>
+        {usingMasterKey
+          ? <div className="full master-key-status" role="status"><LockKeyhole size={14} /><span>Using your master key, unlocked {masterKey.remembered ? "on this device" : "for this tab"}. No passphrase needed.</span><Button type="button" size="sm" variant="ghost" onClick={() => setUseCustomKey(true)}>Use a different key</Button></div>
+          : <Field className="full" label="Master key (database connection vault passphrase)"><Input type="password" autoComplete="current-password" maxLength={256} required value={profilePassphrase} onChange={(event) => setProfilePassphrase(event.target.value)} /></Field>}
+        <div className="full"><Button type="submit" disabled={profileUsageLoading}>{profileUsageLoading ? "Measuring profiles..." : profileUsage ? "Measure again" : "Measure saved profiles"}</Button></div>
       </form>
       {profileUsageError && <div className="alert alert-error" role="alert" style={{ marginTop: 12 }}>{profileUsageError}</div>}
       {measuredStorageProfiles?.map((profile) => <div className="saved-profile-usage" key={profile.profileId}>

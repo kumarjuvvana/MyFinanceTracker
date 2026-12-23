@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
-import { Check, Filter, Grid2X2, List, Save, Table2, X } from "lucide-react";
+import { AlertCircle, Check, Filter, Grid2X2, List, Save, Table2, X } from "lucide-react";
 import { activityLinkHref, isSafeActivityLink } from "../lib/data";
 import type { TrackerPreferences } from "../types";
 
@@ -38,22 +38,39 @@ export function SaveScreenViewButton({ screen, settings, label }: {
   const { save } = useContext(ScreenViewPreferencesContext);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [feedback, setFeedback] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const timer = useRef<number | undefined>(undefined);
   const settingsKey = JSON.stringify(settings);
   useEffect(() => setSaved(false), [screen, settingsKey]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  function showFeedback(tone: "ok" | "error", text: string) {
+    window.clearTimeout(timer.current);
+    setFeedback({ tone, text });
+    timer.current = window.setTimeout(() => setFeedback(null), tone === "ok" ? 4000 : 8000);
+  }
   async function saveDefaultView() {
     if (saving) return;
     setSaving(true);
     setSaved(false);
+    setFeedback(null);
     try {
       await save(screen, settings);
       setSaved(true);
+      showFeedback("ok", "Default view saved. It will open like this next time.");
+    } catch (caught) {
+      showFeedback("error", caught instanceof Error ? caught.message : "Could not save this view. Please try again.");
     } finally {
       setSaving(false);
     }
   }
-  return <Button type="button" size="sm" variant="outline" aria-label={`Save ${label} as default`} title={`Save ${label} as your default`} disabled={saving} onClick={() => void saveDefaultView().catch(() => undefined)}>
-    {saved ? <Check size={14} /> : <Save size={14} />}{saving ? "Saving…" : saved ? "Saved" : "Save default"}
-  </Button>;
+  return <span className="save-view-wrap">
+    <Button type="button" size="sm" variant="outline" aria-label={`Save ${label} as default`} title={`Save ${label} as your default`} disabled={saving} onClick={() => void saveDefaultView()}>
+      {saved ? <Check size={14} /> : <Save size={14} />}{saving ? "Saving…" : saved ? "Saved" : "Save default"}
+    </Button>
+    {feedback && <span className={`save-view-toast ${feedback.tone}`} role={feedback.tone === "error" ? "alert" : "status"}>
+      {feedback.tone === "ok" ? <Check size={13} aria-hidden="true" /> : <AlertCircle size={13} aria-hidden="true" />}{feedback.text}
+    </span>}
+  </span>;
 }
 
 export function RecordViewToggle({ value, onChange, label, screen, settings }: {
