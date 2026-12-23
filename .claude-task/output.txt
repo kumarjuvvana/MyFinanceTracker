@@ -1,0 +1,53 @@
+INTEGRITY_OK
+From https://github.com/kumarjuvvana/MyFinanceTracker
+ * branch            main       -> FETCH_HEAD
+ * [new branch]      main       -> origin/main
+Switched to a new branch 'publish-tmp'
+branch 'publish-tmp' set up to track 'origin/main'.
+npm warn deprecated rimraf@2.7.1: Rimraf versions prior to v4 are no longer supported
+npm warn deprecated lodash.isequal@4.5.0: This package is deprecated. Use require('node:util').isDeepStrictEqual instead.
+npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm warn deprecated fstream@1.0.12: This package is no longer supported.
+npm warn deprecated uuid@8.3.2: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+
+added 403 packages in 7s
+[publish-tmp 3aa7762] feat: usage panel uses the master key; clear message after saving a default view
+ 3 files changed, 57 insertions(+), 12 deletions(-)
+To https://github.com/kumarjuvvana/MyFinanceTracker
+   11d41e2..3aa7762  publish-tmp -> main
+PUSHED_TO_MAIN
+Switched to branch 'claude/save-feedback'
+Your branch is up to date with 'origin/claude/save-feedback'.
+
+> daily-shopping-tracker@1.0.0 build
+> tsc -b && vite build
+
+[36mvite v6.4.5 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 2267 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                                    [39m[1m[2m    0.86 kB[22m[1m[22m[2m │ gzip:   0.45 kB[22m
+[2mdist/[22m[2massets/[22m[32mpdf.worker.min-yatZIOMy.mjs            [39m[1m[2m1,375.84 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[35mindex-Bi3MRwJQ.css                     [39m[1m[2m  551.20 kB[22m[1m[22m[2m │ gzip:  88.91 kB[22m
+[2mdist/[22m[2massets/[22m[36mpdf.worker.min-ocdtAcA3.js             [39m[1m[2m    0.07 kB[22m[1m[22m[2m │ gzip:   0.09 kB[22m
+[2mdist/[22m[2massets/[22m[36m_commonjs-dynamic-modules-TDtrdbi3.js  [39m[1m[2m    0.24 kB[22m[1m[22m[2m │ gzip:   0.19 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-DPcJr7TE.js                      [39m[1m[2m   15.73 kB[22m[1m[22m[2m │ gzip:   6.78 kB[22m
+[2mdist/[22m[2massets/[22m[36mjspdf.plugin.autotable-C84yQAbb.js     [39m[1m[2m   31.52 kB[22m[1m[22m[2m │ gzip:  10.06 kB[22m
+[2mdist/[22m[2massets/[22m[36mpurify.es-BKvm9NlY.js                  [39m[1m[2m   31.55 kB[22m[1m[22m[2m │ gzip:  12.23 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex.es-D82QGfh7.js                   [39m[1m[2m  169.72 kB[22m[1m[22m[2m │ gzip:  57.54 kB[22m
+[2mdist/[22m[2massets/[22m[36mhtml2canvas.esm-QH1iLAAe.js            [39m[1m[2m  202.38 kB[22m[1m[22m[2m │ gzip:  48.04 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-DOeQC2BJ.js                      [39m[1m[2m  310.90 kB[22m[1m[22m[2m │ gzip:  99.63 kB[22m
+[2mdist/[22m[2massets/[22m[36mpdf-CcZYcL52.js                        [39m[1m[2m  365.12 kB[22m[1m[22m[2m │ gzip: 107.61 kB[22m
+[2mdist/[22m[2massets/[22m[36mjspdf.es.min-gqhur92n.js               [39m[1m[2m  390.84 kB[22m[1m[22m[2m │ gzip: 128.84 kB[22m
+[2mdist/[22m[2massets/[22m[36mxlsx-D9UGuzH6.js                       [39m[1m[33m  500.05 kB[39m[22m[2m │ gzip: 163.12 kB[22m
+[2mdist/[22m[2massets/[22m[36mexceljs.min-DzxCDUkv.js                [39m[1m[33m  940.03 kB[39m[22m[2m │ gzip: 271.24 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-DdLcMIUY.js                      [39m[1m[33m2,055.60 kB[39m[22m[2m │ gzip: 514.79 kB[22m
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 19.71s[39m
+BUILD_OK
