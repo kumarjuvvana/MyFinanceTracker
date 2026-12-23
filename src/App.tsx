@@ -11050,6 +11050,10 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
   const allWorking = allMonths.reduce((sum, entry) => sum + entry.workingDays, 0);
   const overallPresence = allWorking > 0 ? allMonths.reduce((sum, entry) => sum + entry.daysPresent, 0) / allWorking * 100 : null;
   const examCount = yearRecords.reduce((total, record) => total + (record.exams?.length ?? 0), 0);
+  const [detailView, setDetailView] = useState<RecordViewMode>("grid");
+  const [detailPage, setDetailPage] = useState(0);
+  type MarksTableRow = { key: string; kind: string; year: string; when: string; title: string; result: string; detail: string };
+  const tableRows: MarksTableRow[] = [];
 
   return <div className="student-marks-attendance">
     {academicYears.length ? <>
@@ -11080,6 +11084,8 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
       <div className="student-marks-layout-switch" role="tablist" aria-label="Marks view">
         <button type="button" role="tab" aria-selected={marksLayout === "overview"} className={marksLayout === "overview" ? "active" : ""} onClick={() => setMarksLayout("overview")}><BarChart3 size={14} />Overview</button>
         <button type="button" role="tab" aria-selected={marksLayout === "details"} className={marksLayout === "details" ? "active" : ""} onClick={() => setMarksLayout("details")}><ClipboardList size={14} />Year details</button>
+      
+        {marksLayout === "details" && <RecordViewToggle value={detailView} onChange={(next) => { setDetailView(next); setDetailPage(0); }} label="Marks and attendance" />}
       </div>
       {marksLayout === "overview" && (() => {
         const rows = [...yearRecords].sort((a, b) => b.academicYear.localeCompare(a.academicYear)).map((record) => ({
@@ -11120,7 +11126,7 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
           </Card>
         </div>;
       })()}
-      {marksLayout === "details" && <div className="student-marks-year-grid">{yearRecords.map((record) => {
+      {marksLayout === "details" && <div className={`student-marks-year-grid is-${detailView}`}>{yearRecords.map((record) => {
         const summary = record.reportSummary;
         const recordMatches = !searchTerm || [record.academicYear, record.institution, record.gradeCourse, record.boardUniversity]
           .some((value) => value.toLocaleLowerCase().includes(searchTerm));
@@ -11160,6 +11166,18 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
         if (onlyWithRecords && !hasMarks && !monthlyAttendance.length && !dailyAttendance.length) return null;
         const cardScore = scoreOf(record);
         const cardPresence = presenceOf(record);
+        if (detailView === "table") {
+          for (const exam of exams) tableRows.push({ key: exam.id, kind: "Exam", year: record.academicYear, when: exam.date, title: exam.name || exam.assessmentType || "Exam",
+            result: exam.marksObtained !== null && exam.maximumMarks !== null ? `${exam.marksObtained} / ${exam.maximumMarks}${exam.maximumMarks > 0 ? ` · ${(exam.marksObtained / exam.maximumMarks * 100).toFixed(1)}%` : ""}` : exam.resultStatus ?? "—",
+            detail: [exam.subject, exam.assessmentType, exam.grade && `Grade ${exam.grade}`, exam.teacherRemark].filter(Boolean).join(" · ") });
+          for (const entry of monthlyAttendance) tableRows.push({ key: `m-${entry.month}-${record.id}`, kind: "Monthly attendance", year: record.academicYear, when: entry.month, title: formatMonth(entry.month),
+            result: `${entry.daysPresent} / ${entry.workingDays} days${entry.workingDays > 0 ? ` · ${(entry.daysPresent / entry.workingDays * 100).toFixed(1)}%` : ""}`, detail: entry.notes ?? "" });
+          for (const entry of dailyAttendance) tableRows.push({ key: `d-${entry.date}-${record.id}`, kind: "Daily attendance", year: record.academicYear, when: entry.date, title: dateLabel(entry.date),
+            result: String(entry.status ?? "—"), detail: entry.notes ?? "" });
+          if (summaryMatches && summary) tableRows.push({ key: `s-${record.id}`, kind: "Year summary", year: record.academicYear, when: "", title: "Year summary",
+            result: [summary.percentage !== null && `${summary.percentage}%`, summary.grade && `Grade ${summary.grade}`, summary.result].filter(Boolean).join(" · ") || "—", detail: [summary.rank && `Rank ${summary.rank}`, summary.teacherRemark].filter(Boolean).join(" · ") });
+          return null;
+        }
         return <Card className="student-marks-year-card" key={record.id}>
           <div className="student-marks-year-heading"><h3>{record.academicYear}</h3><span>{[record.institution, record.gradeCourse].filter(Boolean).join(" · ")}</span>{(cardScore !== null || cardPresence !== null) && <div className="student-marks-badges">{cardScore !== null && <Badge tone={cardScore >= 75 ? "green" : cardScore >= 50 ? "blue" : "amber"}>Score {cardScore.toFixed(1)}%</Badge>}{cardPresence !== null && <Badge tone={cardPresence >= 90 ? "green" : cardPresence >= 75 ? "blue" : "amber"}>Attendance {cardPresence.toFixed(1)}%</Badge>}</div>}</div>
           <section className="student-marks-section" aria-label={`${record.academicYear} marks`}>
@@ -11193,6 +11211,19 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
           </section>
         </Card>;
       })}</div>}
+      {marksLayout === "details" && detailView === "table" && (() => {
+        const sorted = [...tableRows].sort((x, y) => y.year.localeCompare(x.year) || y.when.localeCompare(x.when));
+        const size = 25;
+        const page = Math.min(detailPage, Math.max(0, Math.ceil(sorted.length / size) - 1));
+        return sorted.length ? <Card className="table-card student-marks-flat-card"><div className="student-marks-year-table-wrap"><table className="student-marks-year-table student-marks-flat-table">
+          <thead><tr><th>Year</th><th>Type</th><th>Date / month</th><th>Name</th><th>Result</th><th>Details</th></tr></thead>
+          <tbody>{sorted.slice(page * size, (page + 1) * size).map((row) => <tr key={row.key}>
+            <td><strong>{row.year}</strong></td><td><Badge tone={row.kind === "Exam" ? "green" : row.kind === "Year summary" ? "blue" : "amber"}>{row.kind}</Badge></td>
+            <td>{row.when ? (row.when.length === 7 ? formatMonth(row.when) : dateLabel(row.when)) : "—"}</td><td>{row.title}</td><td><strong>{row.result}</strong></td><td>{row.detail || "—"}</td>
+          </tr>)}</tbody>
+        </table></div>{sorted.length > size && <ReportPagination count={sorted.length} page={page} pageSize={size} onPageChange={setDetailPage} />}</Card>
+          : <Card><EmptyState icon={<ClipboardList size={18} />} title="No matching records" description="Try another search or filter." /></Card>;
+      })()}
       {(searchTerm || selectedSubject.length > 0 || selectedMonth.length > 0 || selectedMarks.length > 0 || selectedDays.length > 0) &&
         !yearRecords.some((record) => {
           const recordMatches = !searchTerm || [record.academicYear, record.institution, record.gradeCourse, record.boardUniversity]
