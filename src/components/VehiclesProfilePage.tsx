@@ -6,6 +6,7 @@ import { loadDatabaseConnectionVault } from "../lib/databaseConnectionsApi";
 import { decryptDatabaseConnectionProfiles, type DatabaseConnectionProfile } from "../lib/databaseConnectionProfiles";
 import { codeOptions, configureCodeLabels, fleetCategoryLabel, hasHiddenCodedColumns, isCodedColumnHidden, isUserIdColumn, monthTargetLabel, vehicleDisplayName, vehicleNameForId, vehicleTypeLabel } from "../lib/vehicleProfilePresentation";
 import { VehicleFleetIntelligence } from "./VehicleFleetIntelligence";
+import { MultiSelect, parseMultiFilter } from "./MultiSelect";
 import { clearMasterKey, readMasterKey, saveMasterKey } from "../lib/masterKey";
 
 const TABLE_LABELS: Record<VehicleProfileTableName, string> = {
@@ -165,11 +166,11 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
   const savedView = useSavedScreenView(screenId);
   const [vehicleView, setVehicleView] = useState<VehicleView>(() =>
     savedView.view === "grid" || savedView.view === "list" || savedView.view === "table" ? savedView.view : "table");
-  const [vehicleStatus, setVehicleStatus] = useState("all");
-  const [vehicleType, setVehicleType] = useState("all");
-  const [vehicleManufacturer, setVehicleManufacturer] = useState("all");
-  const [vehicleYear, setVehicleYear] = useState("all");
-  const [relatedVehicleId, setRelatedVehicleId] = useState("all");
+  const [vehicleStatus, setVehicleStatus] = useState<string[]>([]);
+  const [vehicleType, setVehicleType] = useState<string[]>([]);
+  const [vehicleManufacturer, setVehicleManufacturer] = useState<string[]>([]);
+  const [vehicleYear, setVehicleYear] = useState<string[]>([]);
+  const [relatedVehicleId, setRelatedVehicleId] = useState<string[]>([]);
   const [viewingRecord, setViewingRecord] = useState<{ table: VehicleProfileTable; row: VehicleProfileRow } | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -196,11 +197,11 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
     setFilterMatch(savedView.filterMatch === "exact" ? "exact" : "contains");
     setSortColumn(savedView.sortColumn ?? "id");
     setSortDirection(savedView.sortDirection === "desc" ? "desc" : "asc");
-    setRelatedVehicleId(savedView.relatedVehicleId ?? "all");
-    setVehicleStatus(savedView.vehicleStatus ?? "all");
-    setVehicleType(savedView.vehicleType ?? "all");
-    setVehicleManufacturer(savedView.vehicleManufacturer ?? "all");
-    setVehicleYear(savedView.vehicleYear ?? "all");
+    setRelatedVehicleId(parseMultiFilter(savedView.relatedVehicleId, "all"));
+    setVehicleStatus(parseMultiFilter(savedView.vehicleStatus, "all"));
+    setVehicleType(parseMultiFilter(savedView.vehicleType, "all"));
+    setVehicleManufacturer(parseMultiFilter(savedView.vehicleManufacturer, "all"));
+    setVehicleYear(parseMultiFilter(savedView.vehicleYear, "all"));
     setPage(0);
   }, [screenId, savedView]);
   const [page, setPage] = useState(0);
@@ -215,11 +216,11 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
     setSortColumn("id");
     setSortDirection("asc");
     setPage(0);
-    setVehicleStatus("all");
-    setVehicleType("all");
-    setVehicleManufacturer("all");
-    setVehicleYear("all");
-    setRelatedVehicleId("all");
+    setVehicleStatus([]);
+    setVehicleType([]);
+    setVehicleManufacturer([]);
+    setVehicleYear([]);
+    setRelatedVehicleId([]);
   }
 
   function openFleetModule(module: FleetModuleId) {
@@ -471,6 +472,10 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
     ? [...new Set(vehicles.map((row) => dateValue(row[vehiclePurchaseColumn.name]).slice(0, 4)).filter((value) => /^\d{4}$/.test(value)))].sort((a, b) => b.localeCompare(a))
     : [];
 
+  const vehicleNameOptions = [...new Set(vehicles.map((vehicle) => vehicleDisplayName(vehicle)))].sort((a, b) => a.localeCompare(b));
+  const selectedVehicleNames = [...new Set(vehicles.filter((vehicle) => relatedVehicleId.includes(String(vehicle.id))).map((vehicle) => vehicleDisplayName(vehicle)))];
+  const changeVehicleNames = (names: string[]) => { setRelatedVehicleId(vehicles.filter((vehicle) => names.includes(vehicleDisplayName(vehicle))).map((vehicle) => String(vehicle.id))); setPage(0); };
+
   const analytics = useMemo(() => {
     const costByMonth = new Map<string, { expenses: number; fuel: number; services: number }>();
     const addMonthlyCost = (date: unknown, key: "expenses" | "fuel" | "services", amount: unknown) => {
@@ -549,14 +554,14 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
       ? displayFleetTableValue(row, filterDefinition, vehicles, activeTableData.name).toLocaleLowerCase()
       : rowValue(cell).toLocaleLowerCase();
     const matchesField = !fieldFilter || !filterColumn || (filterMatch === "exact" ? filterText === fieldFilter : filterText.includes(fieldFilter));
-    const matchesRelatedVehicle = relatedVehicleId === "all" || (activeTable === "vehicles"
-      ? String(row.id) === relatedVehicleId
-      : String(row.vehicle_id) === relatedVehicleId);
+    const matchesRelatedVehicle = relatedVehicleId.length === 0 || (activeTable === "vehicles"
+      ? relatedVehicleId.includes(String(row.id))
+      : relatedVehicleId.includes(String(row.vehicle_id)));
     const matchesVehicleFilters = activeTable !== "vehicles" ||
-      ((!vehicleStatusColumn || vehicleStatus === "all" || rowValue(row[vehicleStatusColumn.name]) === vehicleStatus) &&
-        (!vehicleTypeColumn || vehicleType === "all" || vehicleTypeLabel(row[vehicleTypeColumn.name]) === vehicleType) &&
-        (!vehicleManufacturerColumn || vehicleManufacturer === "all" || rowValue(row[vehicleManufacturerColumn.name]) === vehicleManufacturer) &&
-        (!vehiclePurchaseColumn || vehicleYear === "all" || dateValue(row[vehiclePurchaseColumn.name]).startsWith(vehicleYear)));
+      ((!vehicleStatusColumn || vehicleStatus.length === 0 || vehicleStatus.includes(rowValue(row[vehicleStatusColumn.name]))) &&
+        (!vehicleTypeColumn || vehicleType.length === 0 || vehicleType.includes(vehicleTypeLabel(row[vehicleTypeColumn.name]))) &&
+        (!vehicleManufacturerColumn || vehicleManufacturer.length === 0 || vehicleManufacturer.includes(rowValue(row[vehicleManufacturerColumn.name]))) &&
+        (!vehiclePurchaseColumn || vehicleYear.length === 0 || vehicleYear.some((year) => dateValue(row[vehiclePurchaseColumn.name]).startsWith(year))));
     return matchesSearch && matchesField && matchesRelatedVehicle && matchesVehicleFilters;
   });
   const relatedVehicleFilterAvailable = Boolean(activeTableData) &&
@@ -585,11 +590,11 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
   const activeFilterCount = [
     Boolean(searchTerm),
     Boolean(filterColumn && fieldFilter),
-    Boolean(activeTable === "vehicles" && vehicleStatus !== "all"),
-    Boolean(activeTable === "vehicles" && vehicleType !== "all"),
-    Boolean(activeTable === "vehicles" && vehicleManufacturer !== "all"),
-    Boolean(activeTable === "vehicles" && vehicleYear !== "all"),
-    Boolean(relatedVehicleFilterAvailable && relatedVehicleId !== "all"),
+    Boolean(activeTable === "vehicles" && vehicleStatus.length > 0),
+    Boolean(activeTable === "vehicles" && vehicleType.length > 0),
+    Boolean(activeTable === "vehicles" && vehicleManufacturer.length > 0),
+    Boolean(activeTable === "vehicles" && vehicleYear.length > 0),
+    Boolean(relatedVehicleFilterAvailable && relatedVehicleId.length > 0),
     sortColumn !== "id",
     sortDirection !== "asc",
   ].filter(Boolean).length;
@@ -772,7 +777,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
         <Card className="database-browser"><div className="database-table-select"><div><h2 className="section-title">{TABLE_LABELS[activeTableData.name]}</h2><p className="section-description">{activeTableData.totalRows} record(s) in RiderTracker</p></div><Button type="button" disabled={busy} onClick={() => setEditor({ table: activeTableData, row: null, mode: "add" })}><Plus size={14} />Add record</Button></div>
           <div className="toolbar filter-toolbar vehicle-profile-table-toolbar">
             <div className="search-wrap"><Input aria-label={`Search ${TABLE_LABELS[activeTableData.name]}`} placeholder={`Search ${TABLE_LABELS[activeTableData.name].toLocaleLowerCase()}...`} value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></div>
-            {relatedVehicleFilterAvailable && <div className="rider-fleet-inline-field"><span>Vehicle name</span><Select aria-label="Vehicle name" value={relatedVehicleId} onChange={(event) => { setRelatedVehicleId(event.target.value); setPage(0); }}><option value="all">All vehicles</option>{vehicles.map((vehicle) => <option key={String(vehicle.id)} value={String(vehicle.id)}>{vehicleDisplayName(vehicle)}</option>)}</Select></div>}
+            {relatedVehicleFilterAvailable && <div className="rider-fleet-inline-field"><span>Vehicle name</span><MultiSelect ariaLabel="Vehicle name" allLabel="All vehicles" options={vehicleNameOptions} value={selectedVehicleNames} onChange={changeVehicleNames} /></div>}
             <FilterDrawer activeCount={activeFilterCount} label={`Filter and sort ${TABLE_LABELS[activeTableData.name]}`} closeOnChange={false}>
               <Field label="Filter field"><Select value={filterColumn} onChange={(event) => { setFilterColumn(event.target.value); setPage(0); }}><option value="">Choose a field</option>{activeTableData.columns.filter((column) => !activeTableData.primaryKey.includes(column.name) && column.name.toLocaleLowerCase() !== "vehicle_id" && !isHiddenFleetDisplayColumn(activeTableData.name, column)).map((column) => <option value={column.name} key={column.name}>{columnLabel(column.name)}</option>)}</Select></Field>
               <Field label="Filter value"><Input value={filterValue} onChange={(event) => { setFilterValue(event.target.value); setPage(0); }} placeholder="Enter a value" /></Field>
@@ -786,11 +791,11 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
                 setFilterMatch("contains");
                 setSortColumn("id");
                 setSortDirection("asc");
-                setRelatedVehicleId("all");
+                setRelatedVehicleId([]);
                 setPage(0);
               }}>Clear filters</Button>
             </FilterDrawer>
-            <RecordViewToggle value={vehicleView} onChange={setVehicleView} label={TABLE_LABELS[activeTableData.name]} screen={screenId} settings={{ search, filterColumn, filterValue, filterMatch, sortColumn, sortDirection, relatedVehicleId, vehicleStatus, vehicleType, vehicleManufacturer, vehicleYear }} />
+            <RecordViewToggle value={vehicleView} onChange={setVehicleView} label={TABLE_LABELS[activeTableData.name]} screen={screenId} settings={{ search, filterColumn, filterValue, filterMatch, sortColumn, sortDirection, relatedVehicleId: relatedVehicleId.join("||"), vehicleStatus: vehicleStatus.join("||"), vehicleType: vehicleType.join("||"), vehicleManufacturer: vehicleManufacturer.join("||"), vehicleYear: vehicleYear.join("||") }} />
             <Badge>{matchingRows.length} {matchingRows.length === 1 ? "record" : "records"}</Badge>
           </div>
           {pageRows.length ? vehicleView === "table"
@@ -863,8 +868,8 @@ function VehicleRegistryView({
   lastVisibleRow: number;
   busy: boolean;
   vehicles: VehicleProfileRow[];
-  relatedVehicleId: string;
-  onRelatedVehicleChange: (value: string) => void;
+  relatedVehicleId: string[];
+  onRelatedVehicleChange: (value: string[]) => void;
   search: string;
   onSearchChange: (value: string) => void;
   activeFilterCount: number;
@@ -878,14 +883,14 @@ function VehicleRegistryView({
   onFilterMatchChange: (value: "contains" | "exact") => void;
   onSortColumnChange: (value: string) => void;
   onSortDirectionChange: (value: "asc" | "desc") => void;
-  vehicleStatus: string;
-  vehicleType: string;
-  vehicleManufacturer: string;
-  vehicleYear: string;
-  onVehicleStatusChange: (value: string) => void;
-  onVehicleTypeChange: (value: string) => void;
-  onVehicleManufacturerChange: (value: string) => void;
-  onVehicleYearChange: (value: string) => void;
+  vehicleStatus: string[];
+  vehicleType: string[];
+  vehicleManufacturer: string[];
+  vehicleYear: string[];
+  onVehicleStatusChange: (value: string[]) => void;
+  onVehicleTypeChange: (value: string[]) => void;
+  onVehicleManufacturerChange: (value: string[]) => void;
+  onVehicleYearChange: (value: string[]) => void;
   statusOptions: string[];
   typeOptions: string[];
   manufacturerOptions: string[];
@@ -941,6 +946,9 @@ function VehicleRegistryView({
     : (table?.columns ?? []).filter((column) => !table?.primaryKey.includes(column.name) && !isTechnicalTimestampColumn(column) && !isUserIdColumn(column) && !isCodedColumnHidden("vehicles", column.name));
   const displayVehicleColumn = (row: VehicleProfileRow, column: VehicleProfileColumn) =>
     typeColumn?.name === column.name ? vehicleTypeLabel(row[column.name]) : displayProfileValue(row, column, vehicles);
+  const vehicleNameOptions = [...new Set(vehicles.map((vehicle) => vehicleDisplayName(vehicle)))].sort((a, b) => a.localeCompare(b));
+  const selectedVehicleNames = [...new Set(vehicles.filter((vehicle) => relatedVehicleId.includes(String(vehicle.id))).map((vehicle) => vehicleDisplayName(vehicle)))];
+  const changeVehicleNames = (names: string[]) => onRelatedVehicleChange(vehicles.filter((vehicle) => names.includes(vehicleDisplayName(vehicle))).map((vehicle) => String(vehicle.id)));
   const countValue = table?.totalRows ?? "0";
   const dataScopeNote = table?.truncated ? "Status totals use the first 1,000 loaded vehicle records." : "Vehicle status counts use recorded values.";
 
@@ -958,12 +966,12 @@ function VehicleRegistryView({
     <Card className="rider-fleet-registry-panel">
       <div className="rider-fleet-toolbar">
         <div className="search-wrap"><Search size={15} /><Input aria-label="Search vehicles" placeholder="Search name, registration, make, model..." value={search} onChange={(event) => onSearchChange(event.target.value)} /></div>
-        <div className="rider-fleet-inline-field"><span>Vehicle name</span><Select aria-label="Vehicle name" value={relatedVehicleId} onChange={(event) => onRelatedVehicleChange(event.target.value)}><option value="all">All vehicle names</option>{vehicles.map((vehicle) => <option key={String(vehicle.id)} value={String(vehicle.id)}>{vehicleDisplayName(vehicle)}</option>)}</Select></div>
+        <div className="rider-fleet-inline-field"><span>Vehicle name</span><MultiSelect ariaLabel="Vehicle name" allLabel="All vehicle names" options={vehicleNameOptions} value={selectedVehicleNames} onChange={changeVehicleNames} /></div>
         <FilterDrawer activeCount={activeFilterCount} label="Advanced filters" closeOnChange={false}>
-          {statusColumn && <Field label="Status"><Select value={vehicleStatus} onChange={(event) => onVehicleStatusChange(event.target.value)}><option value="all">All statuses</option>{statusOptions.map((option) => <option key={option} value={option}>{option}</option>)}</Select></Field>}
-          {typeColumn && <Field label="Vehicle type"><Select value={vehicleType} onChange={(event) => onVehicleTypeChange(event.target.value)}><option value="all">All types</option>{typeOptions.map((option) => <option key={option} value={option}>{option}</option>)}</Select></Field>}
-          {manufacturerColumn && <Field label="Manufacturer"><Select value={vehicleManufacturer} onChange={(event) => onVehicleManufacturerChange(event.target.value)}><option value="all">All manufacturers</option>{manufacturerOptions.map((option) => <option key={option} value={option}>{option}</option>)}</Select></Field>}
-          {purchaseColumn && <Field label="Purchase year"><Select value={vehicleYear} onChange={(event) => onVehicleYearChange(event.target.value)}><option value="all">All years</option>{yearOptions.map((option) => <option key={option} value={option}>{option}</option>)}</Select></Field>}
+          {statusColumn && <Field label="Status"><MultiSelect ariaLabel="Status" allLabel="All statuses" options={statusOptions} value={vehicleStatus} onChange={onVehicleStatusChange} /></Field>}
+          {typeColumn && <Field label="Vehicle type"><MultiSelect ariaLabel="Vehicle type" allLabel="All types" options={typeOptions} value={vehicleType} onChange={onVehicleTypeChange} /></Field>}
+          {manufacturerColumn && <Field label="Manufacturer"><MultiSelect ariaLabel="Manufacturer" allLabel="All manufacturers" options={manufacturerOptions} value={vehicleManufacturer} onChange={onVehicleManufacturerChange} /></Field>}
+          {purchaseColumn && <Field label="Purchase year"><MultiSelect ariaLabel="Purchase year" allLabel="All years" options={yearOptions} value={vehicleYear} onChange={onVehicleYearChange} /></Field>}
           <Field label="Filter field"><Select value={filterColumn} onChange={(event) => onFilterColumnChange(event.target.value)}><option value="">Any field</option>{(table?.columns ?? []).filter((column) => !table?.primaryKey.includes(column.name) && column.name !== typeColumn?.name && !isUserIdColumn(column) && !isCodedColumnHidden("vehicles", column.name)).map((column) => <option key={column.name} value={column.name}>{columnLabel(column.name)}</option>)}</Select></Field>
           <Field label="Field value"><Input value={filterValue} onChange={(event) => onFilterValueChange(event.target.value)} placeholder="Enter a value" /></Field>
           <Field label="Match"><Select value={filterMatch} onChange={(event) => onFilterMatchChange(event.target.value as "contains" | "exact")}><option value="contains">Contains</option><option value="exact">Exact match</option></Select></Field>
@@ -971,7 +979,7 @@ function VehicleRegistryView({
           <Field label="Sort order"><Select value={sortDirection} onChange={(event) => onSortDirectionChange(event.target.value as "asc" | "desc")}><option value="asc">Ascending</option><option value="desc">Descending</option></Select></Field>
           <Button type="button" variant="outline" size="sm" onClick={onClearFilters}>Clear filters</Button>
         </FilterDrawer>
-        <RecordViewToggle value={view} onChange={onViewChange} label="Vehicle registry" screen="vehicles-profile-vehicles" settings={{ search, vehicleStatus, vehicleType, vehicleManufacturer, vehicleYear, relatedVehicleId, filterColumn, filterValue, filterMatch, sortColumn, sortDirection }} />
+        <RecordViewToggle value={view} onChange={onViewChange} label="Vehicle registry" screen="vehicles-profile-vehicles" settings={{ search, vehicleStatus: vehicleStatus.join("||"), vehicleType: vehicleType.join("||"), vehicleManufacturer: vehicleManufacturer.join("||"), vehicleYear: vehicleYear.join("||"), relatedVehicleId: relatedVehicleId.join("||"), filterColumn, filterValue, filterMatch, sortColumn, sortDirection }} />
         <Badge>{totalRows} {totalRows === 1 ? "vehicle" : "vehicles"}</Badge>
       </div>
       {!table
