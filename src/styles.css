@@ -5783,3 +5783,24 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 .student-education-list .education-result-tabs{margin-top:8px}
 .student-education-list .education-result-tabs button{padding:6px 10px}
 .student-education-list .education-results-table th,.student-education-list .education-results-table td{padding:7px 9px;min-width:100px}
+
+/* Student notes: dated timeline */
+.student-dated-notes{display:grid;gap:12px}
+.student-note-add{display:grid;grid-template-columns:170px minmax(0,1fr) auto;gap:10px;align-items:end;padding:10px;border:1px solid var(--panel-line,#e8ece6);border-radius:10px}
+.student-note-add .field-wrap{margin:0}
+.student-note-add textarea{min-height:64px;resize:vertical}
+.student-note-search{max-width:360px}
+.student-note-timeline{display:grid;gap:12px}
+.student-note-group{display:grid;gap:6px}
+.student-note-group>h3{margin:0;color:var(--text-muted,#858d83);font:700 11px Manrope,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.student-note-entry{padding:9px 12px;border:1px solid var(--panel-line,#e8ece6);border-left:3px solid var(--user-accent,#56815d);border-radius:9px}
+.student-note-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.student-note-date{display:inline-flex;align-items:center;gap:5px;color:var(--user-accent,#56815d);font-size:11px;font-weight:700}
+.student-note-actions{display:inline-flex;align-items:center;gap:6px}
+.student-note-entry p{margin:0;color:var(--text-main,#414a42);font-size:12.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.student-note-edit{display:grid;gap:8px}
+.student-note-edit input[type=date]{max-width:180px}
+.app-shell.dark .student-note-entry p{color:#e3e8e2}
+.app-shell.dark .student-note-add,.app-shell.dark .student-note-entry{border-color:#343d35}
+.app-shell.dark .student-note-entry{border-left-color:var(--user-accent,#56815d)}
+@media(max-width:700px){.student-note-add{grid-template-columns:1fr}}
