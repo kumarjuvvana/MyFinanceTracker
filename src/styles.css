@@ -5756,3 +5756,30 @@ button.fleet-bar-row:disabled{cursor:default}
 .student-marks-year-grid.is-list .student-marks-section{border-top:0;padding-top:0}
 @media(max-width:900px){.student-marks-year-grid.is-list .student-marks-year-card{grid-template-columns:1fr}}
 .student-marks-flat-table td:last-child{max-width:340px;color:var(--text-muted,#858d83)}
+
+/* Schools & Colleges: compact tabs, filter toolbar and education grid */
+nav.student-profile-tabs[aria-label="Student profile sections"]{gap:6px;margin-bottom:8px!important}
+nav.student-profile-tabs[aria-label="Student profile sections"] .button{height:34px;padding:0 11px;gap:6px;font-size:12px}
+nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width:18px;height:18px;padding:0 6px;font-size:10px}
+.student-education-heading{margin:2px 0 8px}
+.student-education-heading .section-title{font-size:15px}
+.student-education-heading .section-description{margin-top:2px}
+.student-education-heading .button{height:34px;padding:0 12px}
+.student-education-toolbar{gap:7px;margin-bottom:10px}
+.student-education-toolbar .search-wrap input{height:36px;min-height:36px;font-size:12px}
+.student-education-toolbar .button,.student-education-toolbar .filter-drawer-trigger{height:36px;padding:0 11px;gap:6px;font-size:12px}
+.student-education-toolbar .badge{height:24px;font-size:10px}
+.student-education-list{gap:8px}
+.student-education-list .education-card{padding:8px 12px}
+.student-education-list .education-icon{width:30px;height:30px;border-radius:9px}
+.student-education-list .education-card-title h2{font-size:12.5px}
+.student-education-list .education-card-actions{gap:4px}
+.student-education-list .education-toggle{height:26px}
+.student-education-list .education-card-actions .icon-button{width:26px;height:26px}
+.student-education-list .education-section{margin-top:8px;padding-top:8px}
+.student-education-list .education-details{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px;margin-top:8px}
+.student-education-list .education-details>div{gap:2px;padding:6px 9px;border-radius:7px}
+.student-education-list .education-details strong{line-height:1.3}
+.student-education-list .education-result-tabs{margin-top:8px}
+.student-education-list .education-result-tabs button{padding:6px 10px}
+.student-education-list .education-results-table th,.student-education-list .education-results-table td{padding:7px 9px;min-width:100px}
