@@ -7,37 +7,52 @@ let css = fs.readFileSync(CSS, 'utf8');
 const fail = (m) => { console.log('PATCH_FAILED: ' + m); process.exit(0); };
 const count = (hay, needle) => hay.split(needle).length - 1;
 
-if (s.includes('rider-fleet-inline-field')) { console.log('ALREADY_APPLIED'); process.exit(0); }
+if (s.includes('TABLE_VIEW_HIDDEN_COLUMNS')) { console.log('ALREADY_APPLIED'); process.exit(0); }
 
-// 1) Vehicle registry toolbar
-const reg1 = '<Field label="Vehicle name"><Select value={relatedVehicleId} onChange={(event) => onRelatedVehicleChange(event.target.value)}>';
-const reg1New = '<div className="rider-fleet-inline-field"><span>Vehicle name</span><Select aria-label="Vehicle name" value={relatedVehicleId} onChange={(event) => onRelatedVehicleChange(event.target.value)}>';
-const reg2 = '</option>)}</Select></Field>\n        <FilterDrawer activeCount={activeFilterCount} label="Advanced filters"';
-const reg2New = '</option>)}</Select></div>\n        <FilterDrawer activeCount={activeFilterCount} label="Advanced filters"';
-if (count(s, reg1) !== 1) fail('registry opening count ' + count(s, reg1));
-if (count(s, reg2) !== 1) fail('registry closing count ' + count(s, reg2));
-s = s.replace(reg1, () => reg1New).replace(reg2, () => reg2New);
-
-// 2) Other fleet tables toolbar (same label)
-const tbl1 = '<Field label="Vehicle name"><Select value={relatedVehicleId} onChange={(event) => { setRelatedVehicleId(event.target.value); setPage(0); }}>';
-const tbl1New = '<div className="rider-fleet-inline-field"><span>Vehicle name</span><Select aria-label="Vehicle name" value={relatedVehicleId} onChange={(event) => { setRelatedVehicleId(event.target.value); setPage(0); }}>';
-const tbl2 = '</option>)}</Select></Field>}\n            <FilterDrawer activeCount={activeFilterCount} label={`Filter and sort ${TABLE_LABELS[activeTableData.name]}`}';
-const tbl2New = '</option>)}</Select></div>}\n            <FilterDrawer activeCount={activeFilterCount} label={`Filter and sort ${TABLE_LABELS[activeTableData.name]}`}';
-if (count(s, tbl1) !== 1) fail('table opening count ' + count(s, tbl1));
-if (count(s, tbl2) !== 1) fail('table closing count ' + count(s, tbl2));
-s = s.replace(tbl1, () => tbl1New).replace(tbl2, () => tbl2New);
-
-// 3) CSS: label inline with the control, level with the search box and buttons
-const cssAdd = `
-/* Fleet toolbars: "Vehicle name" label sits inline, level with the search box and buttons */
-.rider-fleet-toolbar,.vehicle-profile-table-toolbar{align-items:center}
-.rider-fleet-inline-field{display:flex;align-items:center;gap:8px;min-width:0}
-.rider-fleet-inline-field>span{font-size:.78rem;font-weight:700;color:var(--muted,#94a3b8);white-space:nowrap}
-.rider-fleet-inline-field select{min-width:170px}
-@media(max-width:640px){.rider-fleet-inline-field{width:100%}.rider-fleet-inline-field select{flex:1;min-width:0}}
+// 1) Constants (hidden columns in table view, notes-like columns)
+const anchor1 = 'type FleetModuleId =';
+if (count(s, anchor1) !== 1) fail('anchor1 count ' + count(s, anchor1));
+const consts = `// Table view only: these columns are left out to avoid sideways scrolling. They stay available in Grid, List, the record details and the filter/sort options.
+const TABLE_VIEW_HIDDEN_COLUMNS: Partial<Record<VehicleProfileTableName, string[]>> = {
+  services: ["payment_mode", "distance_since_last_service"],
+};
+const NOTES_COLUMN_NAMES = ["notes", "note", "remarks", "comments", "description"];
 `;
-if (!css.includes('.rider-fleet-inline-field')) css += cssAdd;
+s = s.replace(anchor1, () => consts + anchor1);
+
+// 2) tableViewColumns, defined right before selectedSortColumn
+const anchor2 = '  const selectedSortColumn = visibleRecordColumns.find(';
+if (count(s, anchor2) !== 1) fail('anchor2 count ' + count(s, anchor2));
+const defs = `  const hiddenInTableView = activeTableData ? TABLE_VIEW_HIDDEN_COLUMNS[activeTableData.name] ?? [] : [];
+  const tableViewColumns = (() => {
+    const kept = visibleRecordColumns.filter((column) => !hiddenInTableView.includes(column.name.toLocaleLowerCase()));
+    return kept.length ? kept : visibleRecordColumns;
+  })();
+`;
+s = s.replace(anchor2, () => defs + anchor2);
+
+// 3) Table header
+const th = '<thead><tr>{visibleRecordColumns.map((column) => <th key={column.name}>{columnLabel(column.name)}</th>)}';
+if (count(s, th) !== 1) fail('header count ' + count(s, th));
+s = s.replace(th, () => '<thead><tr>{tableViewColumns.map((column) => <th key={column.name}>{columnLabel(column.name)}</th>)}');
+
+// 4) Table cells: clamp long notes to 3 lines (full text in the title tooltip and the View dialog)
+const td = '{visibleRecordColumns.map((column) => <td key={column.name}>{displayFleetTableValue(row, column, vehicles, activeTableData.name)}</td>)}';
+if (count(s, td) !== 1) fail('cell count ' + count(s, td));
+const tdNew = '{tableViewColumns.map((column) => { const text = displayFleetTableValue(row, column, vehicles, activeTableData.name); return NOTES_COLUMN_NAMES.includes(column.name.toLocaleLowerCase()) ? <td key={column.name} className="fleet-notes-cell"><div className="fleet-notes-clamp" title={text}>{text}</div></td> : <td key={column.name}>{text}</td>; })}';
+s = s.replace(td, () => tdNew);
+
+// 5) CSS
+const cssAdd = `
+/* Fleet data tables: fit without sideways scrolling; long notes clamp to 3 lines (full text in View) */
+.rider-fleet-table-wrap{overflow-x:auto}
+.rider-fleet-table th,.rider-fleet-table td{padding-left:12px;padding-right:12px}
+.rider-fleet-table td.fleet-notes-cell{min-width:210px;max-width:340px}
+.fleet-notes-clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.45;overflow-wrap:anywhere}
+.rider-fleet-table .rider-fleet-record-actions{flex-wrap:nowrap}
+`;
+if (!css.includes('.fleet-notes-clamp')) css += cssAdd;
 
 fs.writeFileSync(FILE, s);
 fs.writeFileSync(CSS, css);
-console.log('PATCH_APPLIED: registry + table toolbars now use inline label; css appended');
+console.log('PATCH_APPLIED: notes clamp + services table columns trimmed + css appended');
