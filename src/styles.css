@@ -6034,3 +6034,23 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
   .modal-backdrop,.modal-overlay{align-items:flex-end;padding:0}
   .data-table:not(.mt-cards):not(.mobile-card-table){font-size:12px}
 }
+
+/* ===== Mobile pass 3: tidy card-style table rows ===== */
+@media screen and (max-width:760px){
+  .main-content .table-card{padding-left:0;padding-right:0}
+  .table-card:has(>table.mt-cards){background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible}
+  .table-card>table.mt-cards,.data-table.mt-cards{padding:0!important}
+  .mt-cards tbody{gap:8px;padding:4px 0}
+  .mt-cards tbody tr{position:relative;gap:0 12px;padding:6px 12px}
+  .mt-cards tbody td{padding:5px 0!important;gap:2px;font-size:12px;height:auto!important;min-height:0!important}
+  .mt-cards tbody td::before{font-size:8.5px}
+  .mt-cards .table-primary{font-size:13px}
+  .mt-cards .table-secondary{margin-top:1px;font-size:10.5px}
+  .mt-cards tbody td:first-child{padding-right:44px!important}
+  /* edit / row actions float in the card corner instead of taking their own row */
+  .mt-cards tbody td:last-child:has(button),.mt-cards tbody td.table-actions{position:absolute;top:4px;right:6px;grid-column:auto;display:flex;flex-direction:row;flex-wrap:nowrap;gap:2px;width:auto!important;padding:0!important;border:0!important}
+  .mt-cards tbody td:last-child:has(button)::before{content:none}
+  .mt-cards tbody td:last-child:has(button) .table-actions{width:auto}
+  /* keep the money column readable */
+  .mt-cards tbody td[data-label="Amount"],.mt-cards tbody td[data-label="Total"]{font-weight:700}
+}

@@ -8,7 +8,7 @@
 const QUERY = "(max-width: 760px)";
 
 function enhance(table: HTMLTableElement) {
-  if (table.hasAttribute("data-no-cards") || table.classList.contains("mobile-card-table")) return;
+  if (table.hasAttribute("data-no-cards")) return;
   const headRows = table.tHead?.rows;
   if (!headRows || headRows.length !== 1) return;
   const headers = Array.from(headRows[0].cells);
