@@ -10989,14 +10989,15 @@ function InterestSuggestions({ existing, onAdd }: { existing: string[]; onAdd: (
 function StudentMarksAttendance({ studentName, records }: { studentName: string; records: EducationRecord[] }) {
   const academicYears = [...new Set(records.map((record) => record.academicYear.trim()).filter(Boolean))]
     .sort((a, b) => b.localeCompare(a, undefined, { numeric: true, sensitivity: "base" }));
-  const [selectedYear, setSelectedYear] = useState("all");
-  const [marksLayout, setMarksLayout] = useState<"overview" | "details">("overview");
-  const [search, setSearch] = useState("");
-  const [selectedSubject, setSelectedSubject] = useState<string[]>([]);
-  const [monthLabels, setMonthLabels] = useState<string[]>([]);
-  const [marksLabels, setMarksLabels] = useState<string[]>([]);
-  const [daysLabels, setDaysLabels] = useState<string[]>([]);
-  const [onlyWithRecords, setOnlyWithRecords] = useState(false);
+  const savedView = useSavedScreenView("student-marks-attendance");
+  const [selectedYear, setSelectedYear] = useState(() => savedView.year && academicYears.includes(savedView.year) ? savedView.year : "all");
+  const [marksLayout, setMarksLayout] = useState<"overview" | "details">(() => savedView.layout === "details" ? "details" : "overview");
+  const [search, setSearch] = useState(() => savedView.search ?? "");
+  const [selectedSubject, setSelectedSubject] = useState<string[]>(() => parseMultiFilter(savedView.subject, "All subjects"));
+  const [monthLabels, setMonthLabels] = useState<string[]>(() => parseMultiFilter(savedView.month, "All months"));
+  const [marksLabels, setMarksLabels] = useState<string[]>(() => parseMultiFilter(savedView.marks, "All marks"));
+  const [daysLabels, setDaysLabels] = useState<string[]>(() => parseMultiFilter(savedView.days, "All days"));
+  const [onlyWithRecords, setOnlyWithRecords] = useState(() => savedView.onlyWithRecords === "true");
   const searchTerm = search.trim().toLocaleLowerCase();
   const yearRecords = records.filter((record) => selectedYear === "all" || record.academicYear.trim() === selectedYear)
     .sort((a, b) => a.institution.localeCompare(b.institution, undefined, { sensitivity: "base" }));
@@ -11050,7 +11051,8 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
   const allWorking = allMonths.reduce((sum, entry) => sum + entry.workingDays, 0);
   const overallPresence = allWorking > 0 ? allMonths.reduce((sum, entry) => sum + entry.daysPresent, 0) / allWorking * 100 : null;
   const examCount = yearRecords.reduce((total, record) => total + (record.exams?.length ?? 0), 0);
-  const [detailView, setDetailView] = useState<RecordViewMode>("grid");
+  const [detailView, setDetailView] = useState<RecordViewMode>(() => savedView.view === "list" || savedView.view === "table" ? savedView.view : "grid");
+  const viewSettings = { layout: marksLayout, year: selectedYear, search, subject: selectedSubject.join("||"), month: monthLabels.join("||"), marks: marksLabels.join("||"), days: daysLabels.join("||"), onlyWithRecords: String(onlyWithRecords) };
   const [detailPage, setDetailPage] = useState(0);
   type MarksTableRow = { key: string; kind: string; year: string; when: string; title: string; result: string; detail: string };
   const tableRows: MarksTableRow[] = [];
@@ -11085,7 +11087,9 @@ function StudentMarksAttendance({ studentName, records }: { studentName: string;
         <button type="button" role="tab" aria-selected={marksLayout === "overview"} className={marksLayout === "overview" ? "active" : ""} onClick={() => { setSelectedYear("all"); setSelectedSubject([]); setMonthLabels([]); setMarksLabels([]); setDaysLabels([]); setMarksLayout("overview"); }}><BarChart3 size={14} />Overview</button>
         <button type="button" role="tab" aria-selected={marksLayout === "details"} className={marksLayout === "details" ? "active" : ""} onClick={() => setMarksLayout("details")}><ClipboardList size={14} />Year details</button>
       
-        {marksLayout === "details" && <RecordViewToggle value={detailView} onChange={(next) => { setDetailView(next); setDetailPage(0); }} label="Marks and attendance" />}
+        {marksLayout === "details"
+          ? <RecordViewToggle value={detailView} onChange={(next) => { setDetailView(next); setDetailPage(0); }} label="Marks and attendance" screen="student-marks-attendance" settings={viewSettings} />
+          : <SaveScreenViewButton screen="student-marks-attendance" settings={{ ...viewSettings, view: detailView }} label="Marks and attendance filters and display" />}
       </div>
       {marksLayout === "overview" && (() => {
         const rows = [...yearRecords].sort((a, b) => b.academicYear.localeCompare(a.academicYear)).map((record) => ({
