@@ -1,18 +1,174 @@
-## files mentioning "Student notes" / "notes sync automatically"
-src/App.tsx 11565,11566,11567
------ types.ts StudentProfile 0
-file:///home/runner/work/MyFinanceTracker/MyFinanceTracker/.claude-task/task.mjs:4
-const cut = (s, n = 700) => s.slice(0, n);
-                              ^
-
-TypeError: Cannot read properties of undefined (reading 'slice')
-    at cut (file:///home/runner/work/MyFinanceTracker/MyFinanceTracker/.claude-task/task.mjs:4:31)
-    at file:///home/runner/work/MyFinanceTracker/MyFinanceTracker/.claude-task/task.mjs:20:85
-    at ModuleJob.run (node:internal/modules/esm/module_job:325:25)
-    at async ModuleLoader.import (node:internal/modules/esm/loader:606:24)
-    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
-
-Node.js v20.20.2
+TOTAL app lines 23285
+## student notes lines 11566,11567
+----- App.tsx notes tab 11522-11589
+11522:           {!!student.profile?.interests.length && <div className="student-interest-list">{student.profile.interests.slice(0, 3).map((interest) => <Badge key={interest}>{interest}</Badge>)}</div>}
+11523:           <span className="student-directory-link">View profile <ChevronRight size={14} /></span>
+11524:         </button>
+11525:       </Card>)}</div> : <Card><EmptyState icon={<UsersRound size={18} />} title="No students found" description={studentEntries.length ? "Try another search." : "Add a student profile or add an education record to start the directory."} /></Card>}
+11526:     </> : <>
+11527:       <nav className="student-profile-tabs" aria-label="Student profile sections">
+11528:         <Button variant={activeSection === "overview" ? "primary" : "outline"} aria-pressed={activeSection === "overview"} onClick={() => setActiveSection("overview")}><UsersRound size={14} />Profile</Button>
+11529:         <Button variant={activeSection === "education" ? "primary" : "outline"} aria-pressed={activeSection === "education"} onClick={() => setActiveSection("education")}><GraduationCap size={14} />Education <Badge>{profileRecords.length}</Badge></Button>
+11530:         <Button variant={activeSection === "interests" ? "primary" : "outline"} aria-pressed={activeSection === "interests"} onClick={() => setActiveSection("interests")}><Heart size={14} />Hobbies & interests</Button>
+11531:         <Button variant={activeSection === "notes" ? "primary" : "outline"} aria-pressed={activeSection === "notes"} onClick={() => setActiveSection("notes")}><FileText size={14} />Notes</Button>
+11532:         <Button variant={activeSection === "marks-attendance" ? "primary" : "outline"} aria-pressed={activeSection === "marks-attendance"} onClick={() => setActiveSection("marks-attendance")}><ClipboardList size={14} />Marks & Attendances</Button>
+11533:         <Button variant={activeSection === "reports" ? "primary" : "outline"} aria-pressed={activeSection === "reports"} onClick={() => setActiveSection("reports")}><FileText size={14} />Reports</Button>
+11534:         <Button variant={activeSection === "plans" ? "primary" : "outline"} aria-pressed={activeSection === "plans"} onClick={() => setActiveSection("plans")}><CalendarDays size={14} />Plan for education</Button>
+11535:       </nav>
+11536:       {activeSection === "overview" && <Card className="student-profile-card">
+11537:         <div className="student-profile-heading">
+11538:           {shownProfile?.photoStoragePath ? <img src={`/api/documents?path=${encodeURIComponent(shownProfile.photoStoragePath)}`} alt={`${selectedEntry.name} profile`} /> : <span className="student-directory-avatar"><UsersRound size={26} /></span>}
+11539:           <div><h2>{selectedEntry.name}</h2><p>{firstProfileRecord ? `${firstProfileRecord.institution}${firstProfileRecord.gradeCourse ? ` · ${firstProfileRecord.gradeCourse}` : ""}` : "Student profile"}</p></div>
+11540:         </div>
+11541:         {shownProfile ? <div className="student-profile-details">
+11542:           {shownProfile.dateOfBirth && <div><span>Date of birth</span><strong>{dateLabel(shownProfile.dateOfBirth)}</strong></div>}
+11543:           {shownProfile.fatherName && <div><span>Father</span><strong>{shownProfile.fatherName}</strong></div>}
+11544:           {shownProfile.motherName && <div><span>Mother</span><strong>{shownProfile.motherName}</strong></div>}
+11545:           {shownProfile.bloodGroup && <div><span>Blood group</span><strong>{shownProfile.bloodGroup}</strong></div>}
+11546:           {shownProfile.contactNumber && <div><span>Contact number</span><strong>{shownProfile.contactNumber}</strong></div>}
+11547:           {shownProfile.address && <div className="full"><span>Address</span><strong>{shownProfile.address}</strong></div>}
+11548:         </div> : <EmptyState icon={<UsersRound size={18} />} title="Profile details not added" description="Add date of birth, parent names, contact details, photo, or interests to complete this student's profile." />}
+11549:         <div className="student-profile-links"><Button variant="outline" onClick={() => setActiveSection("education")}><GraduationCap size={14} />Open education records</Button><Button variant="outline" onClick={() => setActiveSection("interests")}><Heart size={14} />Open hobbies & interests</Button></div>
+11550:       </Card>}
+11551:       {activeSection === "education" && <>
+11552:         <div className="education-section-head student-education-heading"><div><h2 className="section-title">Education timeline</h2><p className="section-description">Each entry represents one academic year or course; student ID-card images are optional.</p></div><Button onClick={() => setEditor({ record: null, mode: "new" })}><Plus size={14} />Add education record</Button></div>
+11553:         <div className="toolbar filter-toolbar"><div className="search-wrap"><Search size={15} /><Input aria-label="Search education records" placeholder="Search school, subject, exam, fees..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><FilterDrawer activeCount={[levelFilter.length > 0, gradeFilter.length > 0, statusFilter.length > 0, sortBy !== "student-year"].filter(Boolean).length}><Field label="Education level"><MultiSelect ariaLabel="Filter education level" allLabel="All levels" options={[...EDUCATION_LEVELS]} value={levelFilter} onChange={setLevelFilter} /></Field><Field label="Class or grade"><MultiSelect ariaLabel="Filter class or grade" allLabel="All classes / grades" options={grades} value={gradeFilter} onChange={setGradeFilter} /></Field><Field label="Status"><MultiSelect ariaLabel="Filter education status" allLabel="All statuses" options={["Cu
+11554:         <div className="education-list">{visible.map((record, index) => <EducationRecordCard key={record.id} record={record} allRecords={records} defaultExpanded={index === 0} onEdit={() => setEditor({ record, mode: "edit" })} onCopy={() => copyRecord(record)} onDelete={() => deleteRecord(record)} onUpdate={updateRecord} />)}</div>
+11555:         {!visible.length && <Card><EmptyState icon={<GraduationCap size={18} />} title={profileRecords.length ? "No matching records" : "No education records yet"} description={profileRecords.length ? "Try another search or filter." : "Add an academic year or course to start this student's education timeline."} /></Card>}
+11556:       </>}
+11557:       {activeSection === "interests" && <Card className="student-interests-card">
+11558:         <div className="card-head"><div><h2 className="section-title">Hobbies & interests</h2><p className="section-description">Keep hobbies and interests as individual tags for this student.</p></div><span className="student-interest-count" aria-label={`${shownProfile?.interests.length ?? 0} hobbies and interests`}><Heart size={15} />{shownProfile?.interests.length ?? 0}</span></div>
+11559:         <InterestQuickAdd existing={shownProfile?.interests ?? []} onAdd={(interest) => saveInterest(interest)} />
+11560:         {shownProfile?.interests.length
+11561:           ? <div className="student-interest-list">{shownProfile.interests.map((interest) => <span key={interest} className={`student-interest-chip tone-${[...interest].reduce((total, char) => total + char.charCodeAt(0), 0) % 5}`}>{interest}<button type="button" aria-label={`Remove ${interest}`} onClick={() => saveInterest(interest, true)}><X size={12} /></button></span>)}</div>
+11562:           : <div className="student-interest-empty"><Heart size={20} /><strong>No hobbies or interests yet</strong><span>Add one above, or pick a suggestion below.</span></div>}
+11563:         <InterestSuggestions existing={shownProfile?.interests ?? []} onAdd={(interest) => saveInterest(interest)} />
+11564:       </Card>}
+11565:       {activeSection === "notes" && <Card className="student-notes-card">
+11566:         <div className="card-head"><div><h2 className="section-title">{selectedEntry.name}'s notes</h2><p className="section-description">Save details, reminders, or other information specific to this student. Notes sync automatically across devices.</p></div><FileText size={17} /></div>
+11567:         <Field label="Student notes"><textarea className="field textarea student-notes-input" maxLength={20000} aria-label={`Notes for ${selectedEntry.name}`} placeholder="Write any details you want to keep for this student..." value={shownProfile?.notes ?? ""} onChange={(event) => saveStudentNotes(event.target.value)} /></Field>
+11568:       </Card>}
+11569:       {activeSection === "marks-attendance" && <StudentMarksAttendance studentName={selectedEntry.name} records={profileRecords} />}
+11570:       {activeSection === "reports" && <StudentAcademicReport studentName={selectedEntry.name} records={profileRecords} />}
+11571:       {activeSection === "plans" && <StudentEducationPlans
+11572:         studentName={selectedEntry.name}
+11573:         studentProfileId={shownProfile?.id ?? (planProfileId || undefined)}
+11574:         profile={shownProfile ?? undefined}
+11575:         plans={educationPlans.filter((plan) => plan.studentProfileId === (shownProfile?.id ?? planProfileId))}
+11576:         archivedRecords={archivedRecords}
+11577:         onEnsureProfile={ensureProfileForPlans}
+11578:         onSave={onSavePlan}
+11579:         onSaveProfile={onSaveProfile}
+11580:         onArchive={onArchivePlan}
+11581:         onRestoreArchive={onRestoreArchive}
+11582:         onDeleteArchive={onDeleteArchive}
+11583:       />}
+11584:     </>}
+11585:     {editor && <EducationRecordModal key={`${editor.mode}-${editor.record?.id ?? "new-education-record"}`} initial={editor.record} initialStudentName={editor.mode === "new" ? selectedEntry?.name ?? "" : ""} initialStudentProfileId={editor.mode === "new" ? selectedEntry?.profile?.id : undefined} copyMode={editor.mode === "copy"} onClose={() => setEditor(null)} onSave={(record) => { onSave({ ...record, studentProfileId: record.studentProfileId ?? selectedEntry?.profile?.id }, editor.mode === "edit" ? editor.record?.id : undefined); setEditor(null); }} />}
+11586:     {profileEditor && <StudentProfileModal key={profileEditor.existingId ?? "new-student-profile"} initial={profileEditor.profile} onClose={() => setProfileEditor(null)} onSave={saveProfile} />}
+11587:   </>;
+11588: }
+11589: 
+## types: student profile
+StudentProfile at 510
+----- types.ts StudentProfile 510-555
+510: export interface StudentProfile {
+511:   id: string;
+512:   name: string;
+513:   dateOfBirth: string;
+514:   fatherName: string;
+515:   motherName: string;
+516:   bloodGroup: string;
+517:   contactNumber: string;
+518:   address: string;
+519:   photoStoragePath: string;
+520:   interests: string[];
+521:   notes?: string;
+522:   educationPlanFilters?: StudentEducationPlanFilterPreference;
+523: }
+524: 
+525: export interface StudentEducationPlanFilterPreference {
+526:   academicYears: string[];
+527:   feeTypes: string[];
+528:   knownAcademicYears: string[];
+529:   knownFeeTypes: string[];
+530: }
+531: 
+532: export const EDUCATION_PLAN_COST_CATEGORIES = [
+533:   "Tuition",
+534:   "Admission",
+535:   "Transport",
+536:   "Hostel / accommodation",
+537:   "Books / learning materials",
+538:   "Exams / activities",
+539:   "Other",
+540: ] as const;
+541: 
+542: export interface StudentEducationPlanCost {
+543:   id: string;
+544:   category: string;
+545:   description: string;
+546:   amount: number;
+547: }
+548: 
+549: export interface StudentEducationPlan {
+550:   id: string;
+551:   studentProfileId: string;
+552:   level: EducationLevel;
+553:   institution: string;
+554:   gradeCourse: string;
+555:   academicYear: string;
+## types lines with "notes"
+25:   | "Notes & reminders"
+58:   "Price history", "Reports", "Reports & Analytics", "Notes & reminders", "Important dates", "Master data", "Stocks", "Asset manager", "Bank accounts",
+93:   notes: string;
+315:   notes: string;
+341:   notes: string;
+356:   notes: string;
+376:   notes: string;
+383:   notes: string;
+392:   notes: string;
+423:   notes: string;
+434:   notes: string;
+450:   notes: string;
+466:   notes: string;
+492:   notes: string;
+521:   notes?: string;
+559:   notes: string;
+577:   notes: string;
+621:   personalNotes?: string;
+654:   notes: string;
+657:   discomfortNotes?: string;
+693:   notes: string;
+704:   notes: string;
+716:   notes: string;
+729:   notes: string;
+745:   notes: string;
+760:   notes: string;
+778:   notes: string;
+789:   notes: string;
+799:   prayerNotes: string;
+818:   notes: string;
+830:   prayerNotes: string;
+875:   nutritionNotes: string;
+876:   healthNotes: string;
+879:   notes: string;
+935:   notes: string;
+960:   notes: string;
+1003:   notes: string;
+1014:   notes: string;
+1036:   notes: string;
+1053:   notes: string;
+1113:   notes: string;
+1140:   notes: string;
+1163:   notes: string;
+1206:   notes: string;
+1231:   notes: string;
+## data.ts student-related validation lines
+1466:     studentProfiles: (data.studentProfiles ?? []).map((profile) => ({ ...profile, notes: profile.notes ?? "" })),
+## saved view usage for students in App.tsx
+17040:   const savedView = useSavedScreenView("education-career");
+## Save default button usages near students
 
 > daily-shopping-tracker@1.0.0 build
 > tsc -b && vite build
@@ -43,5 +199,5 @@ computing gzip size...
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
-[32m✓ built in 14.84s[39m
+[32m✓ built in 16.81s[39m
 BUILD_OK
