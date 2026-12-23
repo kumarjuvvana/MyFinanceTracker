@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, CalendarDays, Check, LineChart, Minus, Pencil, Plus, Target, Trash2, X } from "lucide-react";
-import { Badge, Button, Card, EmptyState, Field, Input, Modal, Select } from "./ui";
+import { Badge, Button, EmptyState, Field, Input, Modal, Select } from "./ui";
 import { today } from "../lib/data";
 import {
   deleteTracker, deleteTrackerEntry, formatTrackerValue, loadStudentTracking, saveTracker, saveTrackerEntry, setNoteTrackerLinks,
