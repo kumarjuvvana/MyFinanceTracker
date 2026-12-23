@@ -1,24 +1,51 @@
+import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 
-const cut = (s = '', n = 1200) => s.slice(0, n);
-const app = fs.readFileSync('src/App.tsx', 'utf8').split('\n');
-const ui = fs.readFileSync('src/components/ui.tsx', 'utf8').split('\n');
-const find = (arr, re) => { const o = []; arr.forEach((l, i) => { if (re.test(l)) o.push(i + 1); }); return o; };
-const show = (arr, a, b, n, label) => { console.log(`----- ${label} ${a}-${b}`); for (let i = Math.max(1, a); i <= Math.min(arr.length, b); i++) console.log(`${i}: ${cut(arr[i - 1], n)}`); };
+const BRANCH = 'claude/student-notes-log2';
+const FILES = ['src/App.tsx', 'src/types.ts', 'src/lib/data.ts', 'src/styles.css', 'src/components/StudentNotesLog.tsx'];
 
-const edu = find(app, /Search education records/)[0];
-console.log('education toolbar line', edu);
-if (edu) { console.log(`----- FULL line ${edu}`); console.log(app[edu - 1]); }
+const log = [];
+const run = (cmd) => {
+  try {
+    return execSync(cmd + ' 2>&1', { encoding: 'utf8', maxBuffer: 200 * 1024 * 1024 }).trim();
+  } catch (error) {
+    throw new Error(`${cmd}\n${String(error.stdout || '').slice(-3500)}${String(error.stderr || '').slice(-3500)}`);
+  }
+};
 
-console.log('## saveStudentNotes lines', find(app, /saveStudentNotes/).join(','));
-find(app, /function saveStudentNotes|const saveStudentNotes/).forEach((i) => show(app, i - 2, i + 14, 400, 'saveStudentNotes def'));
-console.log('## saveProfile / ensure profile helpers', find(app, /function saveProfile|const saveProfile|function saveInterest|const saveInterest|function ensureProfile/).join(','));
-find(app, /function saveInterest|const saveInterest/).forEach((i) => show(app, i - 1, i + 14, 400, 'saveInterest def'));
+try {
+  run('git config user.name "github-actions"');
+  run('git config user.email "actions@github.com"');
+  run('cp claude-assets/patch.mjs claude-assets/StudentNotesLog.tsx /tmp/');
+  run('git fetch origin main');
+  const mainSha = run('git rev-parse origin/main');
+  log.push(`main ${mainSha}`);
 
-const act = find(app, /const \[activeSection, setActiveSection\]/)[0];
-console.log('activeSection state line', act);
-if (act) show(app, act - 25, act + 40, 400, 'student component state');
+  run('git checkout -f -B claude-merge origin/main');
+  const patchOut = run('node /tmp/patch.mjs');
+  log.push(patchOut);
+  if (!patchOut.includes('PATCH_OK')) throw new Error('Patch did not apply cleanly; nothing pushed.');
 
-console.log('## ui.tsx signatures');
-find(ui, /export function (FilterDrawer|RecordViewToggle|useSavedScreenView|SaveDefault|PaginationControls)/).forEach((i) => show(ui, i, i + 22, 400, 'ui sig'));
-console.log('## ui.tsx Save default', find(ui, /Save default/).join(','));
+  run('npm ci');
+  const buildOut = run('npm run build');
+  log.push('BUILD_OK ' + buildOut.slice(-160).replace(/\s+/g, ' '));
+
+  run(`git add ${FILES.join(' ')}`);
+  log.push('changed:\n' + run('git status --short'));
+  run('git commit -m "feat(students): dated notes log with filters, sorting, views and saved default view"');
+
+  run('git fetch origin main');
+  if (run('git rev-parse origin/main') !== mainSha) throw new Error('main moved during the build; nothing pushed.');
+  log.push(run('git push origin claude-merge:main'));
+  log.push('MERGE_OK ' + run('git rev-parse HEAD'));
+} catch (error) {
+  log.push('MERGE_FAIL ' + String(error.message || error));
+}
+
+try {
+  run('git checkout -f ' + BRANCH);
+} catch (error) {
+  log.push('RESTORE_FAIL ' + String(error.message || error));
+}
+fs.mkdirSync('.claude-task', { recursive: true });
+fs.writeFileSync('.claude-task/merge-log.txt', log.join('\n') + '\n');
