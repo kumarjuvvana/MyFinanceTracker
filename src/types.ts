@@ -507,6 +507,16 @@ export interface EducationRecord {
   feeCharges?: EducationFeeCharge[];
 }
 
+export interface StudentNoteEntry {
+  id: string;
+  /** Calendar date the note is about (YYYY-MM-DD). */
+  date: string;
+  category: string;
+  text: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StudentProfile {
   id: string;
   name: string;
@@ -519,6 +529,7 @@ export interface StudentProfile {
   photoStoragePath: string;
   interests: string[];
   notes?: string;
+  noteEntries?: StudentNoteEntry[];
   educationPlanFilters?: StudentEducationPlanFilterPreference;
 }
 

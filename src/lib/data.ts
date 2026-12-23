@@ -731,6 +731,14 @@ export function validateData(value: unknown): value is TrackerData {
     typeof profile.address === "string" && typeof profile.photoStoragePath === "string" &&
     (profile.photoStoragePath === "" || isDocumentStoragePath(profile.photoStoragePath)) &&
     (profile.notes === undefined || typeof profile.notes === "string" && profile.notes.length <= 20000) &&
+    (profile.noteEntries === undefined || (Array.isArray(profile.noteEntries) && profile.noteEntries.length <= 3000 &&
+      profile.noteEntries.every((entry) => isRecord(entry) && typeof entry.id === "string" && entry.id.length > 0 &&
+        typeof entry.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && !Number.isNaN(Date.parse(entry.date)) &&
+        typeof entry.category === "string" && entry.category.length <= 60 &&
+        typeof entry.text === "string" && entry.text.trim().length > 0 && entry.text.length <= 20000 &&
+        typeof entry.createdAt === "string" && !Number.isNaN(Date.parse(entry.createdAt)) &&
+        typeof entry.updatedAt === "string" && !Number.isNaN(Date.parse(entry.updatedAt))) &&
+      new Set(profile.noteEntries.map((entry) => isRecord(entry) ? entry.id : null)).size === profile.noteEntries.length)) &&
     (profile.educationPlanFilters === undefined || (isRecord(profile.educationPlanFilters) &&
       Array.isArray(profile.educationPlanFilters.academicYears) &&
       profile.educationPlanFilters.academicYears.every((year) => typeof year === "string" && year.length <= 40) &&

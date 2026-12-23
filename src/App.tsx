@@ -50,6 +50,8 @@ import type { BankTransaction } from "./types";
 import type { EncryptedVault } from "./types";
 import type { DocumentFileAttachment } from "./types";
 import { MultiSelect, parseMultiFilter } from "./components/MultiSelect";
+import { StudentNotesLog } from "./components/StudentNotesLog";
+import type { StudentNoteEntry } from "./types";
 import { ACCENT_COLORS, ASSET_MANAGER_VISIBLE_TYPES, ASSET_TYPES, CATEGORIES, CURRENCIES, DARK_THEMES, DEFAULT_TRACKER_PREFERENCES, EDUCATION_EXPENSE_TYPES, EDUCATION_FEE_TYPES, EDUCATION_LEVELS, EXERCISE_DAYPARTS, EXERCISE_INTENSITIES, FAMILY_RELATIONSHIP_CATEGORIES, FAVORITABLE_PAGES, FONT_FAMILIES, ITEM_UNITS, MAX_EXTERNAL_APPS, MORNING_EXERCISE_OPTIONS, REMINDER_CATEGORIES, VISUAL_THEMES, type AccentColor, type ActivityChecklistItem, type ActivityChecklistLink, type ActivityChecklistSession, type ArchivedRecord, type ArchiveSnapshot, type AssetManagerVisibleType, type AssetPriceHistoryRecord, type AssetPriceSchedule, type AssetPriceUpdateRun, type AssetRecord, type AssetType, type BankAccount, type Category, type CareerLink, type CareerLinkSection, type CookingInventoryItem, type CookingLog, type CookingRecipe, type CookingRecipeIngredient, type CookingStockMeasure, type CookedDish, type CredentialRecord, type Currency, type DailyPrayerLog, type DailyPrayerType, type DarkTheme, type DashboardWidget, type DevotionalEntry, type DevotionalResource, type DevotionalSong, type DocumentAttachment, type DocumentCategory, type EducationAssignment, type EducationAssignmentDetail, type EducationAttendanceStatus, type EducationAward, type EducationDailyAttendance, type EducationExam, type EducationExpense, type EducationExpenseType, type EducationFeeCharge, type EducationFeeType, type EducationHoliday, type EducationLeave, type EducationLevel, type EducationMonthlyAttendance, type EducationPayment, type EducationRecord, type EducationStatus, type EducationSubject, type ElectricityReading, type EncryptedCredentialVault, type ExerciseDaypart, type ExerciseIntensity, type ExternalAppLink, type FamilyMember, type FamilyRelationship, type FamilyRelationshipCategory, type FamilyRelationshipLink, type FontFamily, type FontSize, type FontStyle, type ImportantDate, type ImportantDateCategory, type ImportantDateFeeling, type IssueArea, type IssueKind, type IssuePriority, type IssueRecord, type IssueStatus, type LearningLevel, type LearningRecord, type LearningStatus, type MenuSortOrder, type MindfulHabit, type MindfulnessEmotion, type MindfulnessLog, type MorningExerciseLog, type MutualFundNavSnapshot, type NpsNavSnapshot, type Page, type PersonalEducationRecord, type PersonalRecord, type PersonalRecordField, type PersonalRecordType, type PrayerPeriod, type PrayerRequest, type PrayerRequestStatus, type ProfessionalQualification, type ProfessionalSkill, type Product, type PromptRecord, type PromptType, type Purchase, type Reminder, type SavedReportSection, type SavedReportView, type ShoppingItem, type ShoppingTrip, type StockExchange, type StockQuoteSnapshot, type Store, type SubscriptionAccount, type SubscriptionBillingType, type SubscriptionCategory, type SubscriptionTransaction, type SubscriptionTransactionType, type TrackedStock, type TrackerData, type TrackerPreferences, type TrainingDeliveryMode, type TrainingSession, type Vehicle, type VehicleJourney, type VehicleMaintenance, type VisualTheme, type WorkExperience } from "./types";
 import { DESIGN_THEMES, type DesignTheme } from "./types";
 import { EDUCATION_PLAN_COST_CATEGORIES, type StudentEducationPlan, type StudentProfile } from "./types";
@@ -11556,14 +11558,14 @@ function EducationRecordsPage({ records, profiles, educationPlans, archivedRecor
     setSelectedStudent(`profile:${profileId}`);
   }
 
-  function saveStudentNotes(notes: string) {
+  function saveStudentNotes(notes: string, noteEntries?: StudentNoteEntry[]) {
     if (!selectedEntry) return;
     const existing = selectedEntry.profile ?? {
       id: createId(), name: selectedEntry.name, dateOfBirth: "", fatherName: "", motherName: "",
       bloodGroup: "", contactNumber: "", address: "", photoStoragePath: "", interests: [], notes: "",
     };
     const profileId = selectedEntry.profile?.id ?? existing.id;
-    onSaveProfile({ ...existing, notes }, profileId, selectedEntry.name);
+    onSaveProfile({ ...existing, notes, ...(noteEntries ? { noteEntries } : {}) }, profileId, selectedEntry.name);
     setSelectedStudent(`profile:${profileId}`);
   }
 
@@ -11645,10 +11647,7 @@ function EducationRecordsPage({ records, profiles, educationPlans, archivedRecor
           : <div className="student-interest-empty"><Heart size={20} /><strong>No hobbies or interests yet</strong><span>Add one above, or pick a suggestion below.</span></div>}
         <InterestSuggestions existing={shownProfile?.interests ?? []} onAdd={(interest) => saveInterest(interest)} />
       </Card>}
-      {activeSection === "notes" && <Card className="student-notes-card">
-        <div className="card-head"><div><h2 className="section-title">{selectedEntry.name}'s notes</h2><p className="section-description">Save details, reminders, or other information specific to this student. Notes sync automatically across devices.</p></div><FileText size={17} /></div>
-        <Field label="Student notes"><textarea className="field textarea student-notes-input" maxLength={20000} aria-label={`Notes for ${selectedEntry.name}`} placeholder="Write any details you want to keep for this student..." value={shownProfile?.notes ?? ""} onChange={(event) => saveStudentNotes(event.target.value)} /></Field>
-      </Card>}
+      {activeSection === "notes" && <StudentNotesLog key={selectedEntry.key} studentName={selectedEntry.name} legacyNotes={shownProfile?.notes ?? ""} entries={shownProfile?.noteEntries ?? []} onChange={(noteEntries, notes) => saveStudentNotes(notes, noteEntries)} />}
       {activeSection === "marks-attendance" && <StudentMarksAttendance studentName={selectedEntry.name} records={profileRecords} />}
       {activeSection === "reports" && <StudentAcademicReport studentName={selectedEntry.name} records={profileRecords} />}
       {activeSection === "plans" && <StudentEducationPlans

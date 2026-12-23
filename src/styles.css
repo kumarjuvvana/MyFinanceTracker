@@ -5793,3 +5793,24 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 .master-key-status>svg{flex:none}
 .master-key-status>span{flex:1 1 220px}
 @media (max-width:560px){.save-view-toast{position:fixed;left:12px;right:12px;top:auto;bottom:max(14px,env(safe-area-inset-bottom));max-width:none;width:auto}}
+
+/* Students > Notes: dated notes log */
+.student-notes-log{display:grid;gap:12px}
+.student-notes-legacy{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:10px 12px;border:1px dashed var(--border-color,#c9d3cb);border-radius:10px;background:rgba(127,140,127,.06);font-size:12px}
+.student-notes-legacy strong{display:block}
+.student-notes-legacy span{color:var(--text-muted,#778077);font-size:11px}
+.student-notes-legacy p{margin:6px 0 0;white-space:pre-wrap;max-height:96px;overflow:auto}
+.student-note-composer{display:grid;grid-template-columns:minmax(150px,190px) minmax(170px,230px) minmax(0,1fr) auto;gap:10px;align-items:end;padding:12px;border:1px solid var(--border-color,#e1e8e2);border-radius:12px;background:rgba(127,140,127,.06)}
+.student-note-composer textarea,.student-note-edit textarea{min-height:44px;resize:vertical}
+.student-note-composer-actions{display:flex;gap:8px;align-items:center}
+.student-note-edit{display:grid;grid-template-columns:minmax(150px,190px) minmax(170px,230px) minmax(0,1fr);gap:10px;align-items:end}
+.student-note-edit-actions{grid-column:1/-1;display:flex;gap:8px}
+.student-notes-table .student-note-date{white-space:nowrap}
+.student-notes-table .student-note-cell{white-space:pre-wrap;min-width:260px;max-width:560px}
+.student-note-text{white-space:pre-wrap;word-break:break-word;line-height:1.5}
+.student-note-card{display:grid;gap:8px}
+.student-note-card-head,.student-note-card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.student-note-card-foot{font-size:10.5px;color:var(--text-muted,#778077)}
+.student-note-date-chip{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12px}
+.student-note-confirm{font-size:11px;font-weight:600}
+@media(max-width:900px){.student-note-composer,.student-note-edit{grid-template-columns:1fr}.student-notes-legacy{flex-direction:column}}
