@@ -598,9 +598,11 @@ function ActivitiesPage({ sessions, completedItemIds, onSave, onToggleItem, onSe
   return <>
     <PageHeading eyebrow="Your reusable routine" title="Activities" subtitle="Your checklist and completion marks are saved to Supabase until you reset them." />
     <Card className="activity-checklist-summary">
-      <div><h2 className="section-title">Checklist progress</h2><p className="section-description">Completion marks remain saved until you clear them. Drag the handle to reorder activities within a session.</p></div>
+      <div className="activity-summary-main">
+        <div className="activity-summary-ring" style={{ ["--pct" as string]: `${taskCount ? Math.round((completedCount / taskCount) * 100) : 0}%` }}><strong>{taskCount ? Math.round((completedCount / taskCount) * 100) : 0}%</strong></div>
+        <div><h2 className="section-title">Checklist progress</h2><p className="section-description">{completedCount} of {taskCount} done across {sessions.length} sessions. Drag the handle to reorder.</p></div>
+      </div>
       <div className="activity-summary-actions">
-        <Badge>{completedCount} / {taskCount} done</Badge>
         <Button type="button" variant="outline" size="sm" disabled={!taskCount || completedCount === taskCount} onClick={() => onSetAllChecked(true)}><Check size={13} />Check all</Button>
         <Button type="button" variant="outline" size="sm" disabled={!completedCount} onClick={() => onSetAllChecked(false)}><X size={13} />Uncheck all</Button>
         <Button type="button" variant="outline" size="sm" disabled={sessions.every((session) => expandedSessionIds.has(session.id))} onClick={() => setExpandedSessionIds(new Set(sessions.map((session) => session.id)))}><ChevronDown size={13} />Expand all</Button>
@@ -663,6 +665,7 @@ function ActivitiesPage({ sessions, completedItemIds, onSave, onToggleItem, onSe
             }}><Trash2 size={15} /></button>
           </div>
         </div>
+        <div className="activity-session-progress" aria-hidden="true"><span style={{ width: `${session.items.length ? Math.round((sessionDone / session.items.length) * 100) : 0}%` }} /></div>
         {expanded && <>
         <div className="activity-session-bulk-actions" aria-label={`${session.name} checklist actions`}>
           <Button type="button" variant="outline" size="sm" disabled={!session.items.length || sessionDone === session.items.length} onClick={() => onSetSessionChecked(session.id, true)}><Check size={13} />Check all</Button>

@@ -5605,3 +5605,30 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .student-interest-suggestion{border-color:#4a5f4d;color:#a8d1ad}
 .app-shell.dark .student-interest-suggestion:hover{background:#2b3d30}
 @media(max-width:520px){.student-interest-form .student-interest-editor{flex-wrap:wrap}.student-interest-form .student-interest-editor>.button{flex:1 1 100%}}
+
+/* Activities — compact redesign */
+.activity-checklist-summary{padding:14px 16px;gap:14px;border-radius:14px}
+.activity-summary-main{display:flex;align-items:center;gap:14px;min-width:0;flex:1}
+.activity-summary-main .section-title{margin:0;font-size:15px}
+.activity-summary-main .section-description{margin:2px 0 0;font-size:11px}
+.activity-summary-ring{--pct:0%;flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--user-accent,#356a4a) var(--pct),var(--line,#e4e8e2) 0)}
+.activity-summary-ring strong{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--surface,#fff);font-size:12px}
+.app-shell.dark .activity-summary-ring strong{background:#222a24}
+.activity-summary-actions{gap:6px}
+.activity-filter-controls{gap:8px}
+.activity-add-session{max-width:520px;margin:0 0 12px}
+.activity-session-card{padding:12px 14px;border-radius:14px}
+.activity-session-head{margin-bottom:8px}
+.activity-session-title>.field{height:34px;font-size:13px}
+.activity-session-title>span{padding:2px 8px;border-radius:999px;background:var(--user-accent-soft,#edf4ee);color:var(--user-accent,#356a4a);font-weight:700;font-size:10px}
+.activity-session-progress{height:4px;border-radius:999px;background:var(--line,#e4e8e2);overflow:hidden;margin:0 0 10px}
+.activity-session-progress>span{display:block;height:100%;border-radius:inherit;background:var(--user-accent,#356a4a);transition:width .25s}
+.activity-session-bulk-actions{margin:0 0 8px}
+.activity-task-list{gap:4px}
+.activity-task{padding:3px 6px;border:1px solid transparent;border-radius:10px;transition:background .15s,border-color .15s}
+.activity-task:hover{background:var(--user-accent-soft,#f3f7f3);border-color:var(--line,#e4e8e2)}
+.activity-task>.field{height:32px}
+.activity-task.completed>.field{text-decoration:line-through;color:var(--text-muted,#858d83);opacity:.8}
+.app-shell.dark .activity-task:hover{background:#252d26;border-color:#343d35}
+.app-shell.dark .activity-session-progress{background:#343d35}
+@media (max-width:720px){.activity-checklist-summary{flex-direction:column;align-items:stretch}.activity-summary-actions{justify-content:flex-start}}
