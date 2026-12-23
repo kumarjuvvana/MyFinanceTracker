@@ -7,6 +7,7 @@ import { decryptDatabaseConnectionProfiles, type DatabaseConnectionProfile } fro
 import { codeOptions, configureCodeLabels, fleetCategoryLabel, hasHiddenCodedColumns, isCodedColumnHidden, isUserIdColumn, monthTargetLabel, vehicleDisplayName, vehicleNameForId, vehicleTypeLabel } from "../lib/vehicleProfilePresentation";
 import { VehicleFleetIntelligence } from "./VehicleFleetIntelligence";
 import { MultiSelect, parseMultiFilter } from "./MultiSelect";
+import { FleetPager } from "./FleetPager";
 import { clearMasterKey, readMasterKey, saveMasterKey } from "../lib/masterKey";
 
 const TABLE_LABELS: Record<VehicleProfileTableName, string> = {
@@ -814,15 +815,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
                 {activeTableData.columns.some(isTechnicalTimestampColumn) && <details className="fleet-technical-details"><summary>Technical details</summary><div>{activeTableData.columns.filter(isTechnicalTimestampColumn).map((column) => <p key={column.name}><span>{columnLabel(column.name)}</span><strong>{displayProfileValue(row, column, vehicles)}</strong></p>)}</div></details>}
               </article>)}</div>
             : <EmptyState icon={<Database size={18} />} title={searchTerm || fieldFilter ? "No matching records" : "No records yet"} description={searchTerm || fieldFilter ? "Try changing the search or field filter." : `Add the first record to ${TABLE_LABELS[activeTableData.name]}.`} />}
-          <div className="database-pagination vehicle-profile-pagination">
-            <span aria-live="polite">Rows {firstVisibleRow}–{lastVisibleRow} of {sortedRows.length} matching · {activeTableData.totalRows} total</span>
-            <div>
-              <Field label="Rows"><Select aria-label={`${TABLE_LABELS[activeTableData.name]} rows per page`} value={String(pageSize)} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(0); }}><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></Select></Field>
-              <Button type="button" variant="outline" size="sm" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</Button>
-              <span aria-live="polite">{currentPage + 1} / {pageCount}</span>
-              <Button type="button" variant="outline" size="sm" disabled={currentPage >= pageCount - 1} onClick={() => setPage(currentPage + 1)}>Next</Button>
-            </div>
-          </div>
+          <FleetPager label={TABLE_LABELS[activeTableData.name]} total={sortedRows.length} totalAll={activeTableData.totalRows} first={firstVisibleRow} last={lastVisibleRow} page={currentPage} pageCount={pageCount} pageSize={pageSize} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(0); }} />
           {activeTableData.truncated && <p className="section-description">Filters, sorting, and paging use the first 1,000 loaded records. This table has {activeTableData.totalRows} records; use Database Manager to inspect records beyond that limit.</p>}
         </Card>
       </>}
@@ -1018,12 +1011,7 @@ function VehicleRegistryView({
                   <div className="rider-fleet-vehicle-card-footer"><VehicleRecordActions entityLabel={name} row={row} busy={busy} onView={onViewRow} onEdit={onEditRow} onCopy={onCopyRow} onDelete={onDeleteRow} /></div>
                 </article>;
               })}</div>}
-      {table && <div className="database-pagination vehicle-profile-pagination">
-        <span aria-live="polite">Rows {firstVisibleRow}–{lastVisibleRow} of {totalRows} matching · {table.totalRows} total</span>
-        <div><Field label="Rows"><Select aria-label="Vehicles rows per page" value={String(pageSize)} onChange={(event) => onPageSizeChange(Number(event.target.value))}><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></Select></Field>
-          <Button type="button" variant="outline" size="sm" disabled={page === 0} onClick={() => onPageChange(page - 1)}>Previous</Button><span aria-live="polite">{page + 1} / {pageCount}</span><Button type="button" variant="outline" size="sm" disabled={page >= pageCount - 1} onClick={() => onPageChange(page + 1)}>Next</Button>
-        </div>
-      </div>}
+      {table && <FleetPager label="Vehicles" total={totalRows} totalAll={table.totalRows} first={firstVisibleRow} last={lastVisibleRow} page={page} pageCount={pageCount} pageSize={pageSize} onPage={onPageChange} onPageSize={onPageSizeChange} />}
       {table?.truncated && <p className="section-description">Filters, sorting and pagination use the first 1,000 loaded vehicle records. The table contains {table.totalRows} records.</p>}
     </Card>
   </section>;

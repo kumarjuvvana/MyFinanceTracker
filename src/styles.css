@@ -5917,3 +5917,46 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 .rider-fleet-table .rider-fleet-record-actions{flex-wrap:nowrap}
 
 .rider-fleet-inline-field .ms-root{min-width:190px;max-width:260px}
+
+/* ===== Fleet Management: navigation and design polish ===== */
+/* Pager */
+.fleet-pager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 18px;margin-top:14px;padding-top:12px;border-top:1px solid var(--fleet-line,#eef0ec)}
+.fleet-pager-info{color:var(--fleet-muted,#858d83);font-size:11px}
+.fleet-pager-info strong{color:var(--fleet-ink,inherit);font-weight:650}
+.fleet-pager-controls{display:flex;align-items:center;flex-wrap:wrap;gap:12px 16px}
+.fleet-pager-size{display:flex;align-items:center;gap:7px;color:var(--fleet-muted,#858d83);font-size:11px}
+.fleet-pager-size select{width:72px;height:32px;padding:0 8px;font-size:11px}
+.fleet-pager-buttons{display:flex;align-items:center;gap:4px}
+.fleet-pager-btn{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 8px;border:1px solid var(--fleet-line,#e4eae2);border-radius:8px;background:transparent;color:var(--fleet-ink,inherit);font-size:11px;font-weight:650;cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.fleet-pager-btn:hover:not(:disabled){border-color:var(--fleet-teal,#0f766e);color:var(--fleet-teal,#0f766e)}
+.fleet-pager-btn:focus-visible{outline:2px solid var(--fleet-teal,#0f766e);outline-offset:2px}
+.fleet-pager-btn:disabled{opacity:.38;cursor:not-allowed}
+.fleet-pager-btn.is-current{border-color:var(--fleet-teal,#0f766e);background:var(--fleet-teal,#0f766e);color:#fff}
+.fleet-pager-gap{padding:0 3px;color:var(--fleet-muted,#858d83)}
+.app-shell.dark .fleet-pager-btn.is-current,.app-shell.design-modern-dark .fleet-pager-btn.is-current,.app-shell.design-premium-fintech .fleet-pager-btn.is-current{color:#042f2e}
+@media(max-width:640px){.fleet-pager{flex-direction:column;align-items:stretch}.fleet-pager-controls{justify-content:space-between}.fleet-pager-buttons{flex-wrap:wrap}}
+
+/* Toolbar: keep search, filters, view switch and count on one row on wide screens */
+@media(min-width:1101px){
+  .rider-fleet-toolbar>.search-wrap{flex:1 1 220px;min-width:170px}
+  .rider-fleet-toolbar>.badge,.vehicle-profile-table-toolbar>.badge{flex:none;margin-left:auto}
+}
+
+/* Tables: header stays visible while scrolling, subtle row banding */
+.rider-fleet-table-wrap{max-height:min(75vh,720px);overflow:auto}
+.rider-fleet-table thead th{position:sticky;top:0;z-index:2}
+.rider-fleet-table tbody tr:nth-child(even):not(:hover){background:color-mix(in srgb,var(--fleet-ink,#101c28) 2.5%,transparent)}
+.rider-fleet-table tbody tr{transition:background .12s}
+
+/* Navigation: hover and keyboard focus */
+.rider-fleet-primary-nav .button{transition:background .15s,border-color .15s,color .15s}
+.rider-fleet-primary-nav .button:not(.button-primary):hover{border-color:color-mix(in srgb,var(--fleet-teal,#0f766e) 40%,transparent);background:color-mix(in srgb,var(--fleet-teal,#0f766e) 10%,var(--fleet-card,transparent))}
+.rider-fleet-primary-nav .button:focus-visible,.rider-fleet-secondary-nav .button:focus-visible{outline:2px solid var(--fleet-teal,#0f766e);outline-offset:2px}
+.rider-fleet-secondary-nav .button:not(.is-current):hover{background:color-mix(in srgb,var(--fleet-teal,#0f766e) 8%,transparent);color:var(--fleet-ink,inherit)}
+
+/* Cards: KPI accent and consistent hover on every card style */
+.rider-fleet-kpis>.card{border-top:3px solid color-mix(in srgb,var(--fleet-teal,#0f766e) 60%,transparent);transition:transform .16s,box-shadow .16s}
+.rider-fleet-kpis>.card:hover{transform:translateY(-2px);box-shadow:0 10px 24px #101c2812}
+.rider-fleet-data-grid>.database-row,.rider-fleet-data-list-row,.rider-fleet-compact-row{transition:border-color .16s,box-shadow .16s,transform .16s}
+.rider-fleet-data-grid>.database-row:hover,.rider-fleet-data-list-row:hover,.rider-fleet-compact-row:hover{border-color:#8ccfc6;box-shadow:0 8px 20px #101c2810}
+.rider-fleet-data-grid>.database-row:hover{transform:translateY(-2px)}
