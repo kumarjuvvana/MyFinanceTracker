@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type C
 import { stockColumnsHiddenToFit, type StockColumnKey } from "./lib/stockColumnFit";
 import {
   Archive, ArrowDown, ArrowDownToLine, ArrowLeftRight, ArrowUp, Award, Bell, BarChart3, BookOpen, Briefcase, CalendarDays, Car, Check, CheckCircle2, Dumbbell, History, PieChart,
-  ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock3, Database, Download,
+  ChevronDown, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, ClipboardList, Clock3, Database, Download,
   Copy, Eye, EyeOff, ExternalLink, FileDown, FileJson2, FileText, Filter, GraduationCap, KeyRound, Landmark, LayoutDashboard, Leaf, ListChecks, LockKeyhole, Mail, MapPin, Maximize2, Menu, Minimize2, Palette, Pencil, PlayCircle,
   ImagePlus, LoaderCircle, Moon, Music2, Plus, Search, Settings2, ShoppingBag, ShoppingBasket, ShoppingCart, Sparkles, ListTree, GripVertical,
   RefreshCw, RotateCcw, ScanText, Star, Sun, Trash2, TrendingUp, Upload, Wallet, Wrench, X, Zap, Heart, CookingPot, Utensils, UsersRound, HardDrive,
@@ -6072,7 +6072,8 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
       window.removeEventListener("resize", measure);
     };
   }, [stockTab]);
-  const [collapsedStockGroups, setCollapsedStockGroups] = useState<Set<string>>(() => new Set());
+  // Groups start minimized; this set holds the ones the user has expanded.
+  const [expandedStockGroups, setExpandedStockGroups] = useState<Set<string>>(() => new Set());
   const importInputRef = useRef<HTMLInputElement>(null);
 
   const latestQuotes = latestStockQuotesById(quotes, stocks);
@@ -6681,7 +6682,8 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
         <div className="shopping-quick-filters">
           <Field label="Broker"><MultiSelect ariaLabel="Filter stocks by broker" allLabel="All brokers" options={["No broker", ...brokers]} value={stockBrokerFilter} onChange={setStockBrokerFilter} /></Field>
           <Field label="Exchange"><MultiSelect ariaLabel="Filter stocks by exchange" allLabel="All exchanges" options={["NSE", "BSE"]} value={stockExchangeFilter} onChange={setStockExchangeFilter} /></Field>
-          <Field label="Group by"><Select aria-label="Group stocks" value={stockGroupBy} onChange={(event) => { setStockGroupBy(event.target.value as typeof stockGroupBy); setCollapsedStockGroups(new Set()); }}><option value="none">No grouping</option><option value="broker">Broker</option><option value="exchange">Exchange</option></Select></Field>
+          <Field label="Group by"><Select aria-label="Group stocks" value={stockGroupBy} onChange={(event) => { setStockGroupBy(event.target.value as typeof stockGroupBy); setExpandedStockGroups(new Set()); }}><option value="none">No grouping</option><option value="broker">Broker</option><option value="exchange">Exchange</option></Select></Field>
+          {stockGroupBy !== "none" && <div className="stock-group-actions" role="group" aria-label="Expand or collapse all groups"><Button type="button" variant="outline" onClick={() => setExpandedStockGroups(new Set(stockGroups.map((group) => group.key)))} disabled={stockGroups.length === 0 || stockGroups.every((group) => expandedStockGroups.has(group.key))}><ChevronsDown size={14} />Expand all</Button><Button type="button" variant="outline" onClick={() => setExpandedStockGroups(new Set())} disabled={expandedStockGroups.size === 0}><ChevronsUp size={14} />Collapse all</Button></div>}
         </div>
         <FilterDrawer label="Apply filters" activeCount={[stockHoldingFilter !== "all", stockQuoteFilter !== "all", stockPerformanceFilter !== "all", stockSortBy !== "symbol", stockSortOrder !== "asc"].filter(Boolean).length}>
           <Field label="Position"><Select value={stockHoldingFilter} onChange={(event) => setStockHoldingFilter(event.target.value)}><option value="all">All stocks</option><option value="holdings">Holdings</option><option value="watchlist">Watchlist only</option></Select></Field>
@@ -6722,7 +6724,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
         <Badge>{filteredStocks.length} holdings</Badge>
       </div>
       {stocks.length ? filteredStocks.length ? <div className={`stock-list stock-density-${stockDensity}`} style={stockListStyle}><div className={`stock-list-header${stockGroupBy !== "none" ? " stock-list-header-grouped" : ""}`}><span className="stock-header-text">{stockSortHeading("Stock", "symbol")}</span>{visibleStockColumnOptions.map(({ key, label }) => <span className={key === "exchange" ? "stock-header-center" : key === "broker" || key === "updated" ? "stock-header-text" : "stock-header-number"} key={key}>{stockSortHeading(label, key)}</span>)}<span className="stock-header-center">Actions</span><span /></div>{stockGroups.map((group) => {
-        const collapsed = collapsedStockGroups.has(group.key);
+        const collapsed = !expandedStockGroups.has(group.key);
         const groupTotals = group.stocks.reduce((totals, stock) => {
           const latest = latestQuotes.get(stock.id);
           const quantity = stock.quantity ?? 0;
@@ -6763,7 +6765,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
           return <span className={"stock-group-cell" + tone} data-label={label} key={key}>{text}</span>;
         };
         return <div className={`stock-group ${stockGroupBy === "none" ? "stock-group-ungrouped" : ""}`} key={group.key}>
-          {stockGroupBy !== "none" && <button className="stock-group-heading stock-group-heading-grid" type="button" aria-expanded={!collapsed} onClick={() => setCollapsedStockGroups((current) => {
+          {stockGroupBy !== "none" && <button className="stock-group-heading stock-group-heading-grid" type="button" aria-expanded={!collapsed} onClick={() => setExpandedStockGroups((current) => {
             const next = new Set(current);
             if (next.has(group.key)) next.delete(group.key); else next.add(group.key);
             return next;

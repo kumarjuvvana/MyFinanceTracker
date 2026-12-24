@@ -6129,3 +6129,8 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 .page-head>.button,.page-head>.connector-actions,.page-head>.report-actions{margin-left:auto;flex:0 0 auto}
 .dashboard-page>.page-head{margin-bottom:22px}
 @media(max-width:760px){.page-head{gap:10px}.page-head .page-title{font-size:22px}.page-head .page-head-icon{width:36px;height:36px;border-radius:11px}.page-head>.button{margin-left:0}}
+
+/* Stocks: expand / collapse all groups */
+.stock-group-actions{display:flex;align-items:flex-end;gap:8px;align-self:flex-end}
+.stock-group-actions .button{white-space:nowrap}
+@media(max-width:600px){.stock-group-actions{width:100%}.stock-group-actions .button{flex:1}}
