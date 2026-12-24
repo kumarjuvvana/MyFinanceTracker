@@ -6294,3 +6294,28 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 /* Page titles: keep the gradient to light mode only so dark titles stay fully legible */
 .app-shell.dark .page-head h1{background:none;-webkit-text-fill-color:currentColor}
 .document-view-switch .button svg{flex:none}
+
+/* Fleet Reports & analytics */
+.fleet-reports{--an-grid:#e4e9e1;--an-ink2:#6b776e}
+.app-shell.dark .fleet-reports{--an-grid:#303b32;--an-ink2:#9aa79c}
+.fleet-reports .fleet-report-toolbar{flex-wrap:wrap;align-items:flex-end}
+.fleet-reports .fleet-report-toolbar .field{min-width:150px}
+.fleet-chart-switch{display:flex;flex-wrap:wrap;gap:6px}
+.fleet-dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.fleet-donut{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:18px}
+.fleet-donut svg{width:100%;height:auto}
+.fleet-donut-label{font-size:8px;fill:var(--an-ink2)}
+.fleet-donut-value{font-size:11px;font-weight:700;fill:currentColor}
+.fleet-donut-legend{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.fleet-donut-legend li{display:grid;grid-template-columns:12px 1fr auto 44px;align-items:center;gap:8px;font-size:13px}
+.fleet-donut-legend i{width:12px;height:12px;border-radius:4px}
+.fleet-donut-legend em{font-style:normal;color:var(--an-ink2);text-align:right;font-size:12px}
+.fleet-due-list{display:grid;gap:8px}
+.fleet-due-row{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--an-grid);border-radius:12px}
+.fleet-due-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--user-accent,#356a4a) 14%,transparent);color:var(--user-accent,#356a4a)}
+.fleet-due-main{display:grid;min-width:0}.fleet-due-main strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fleet-due-main span{font-size:12px;color:var(--an-ink2)}
+.fleet-reports tfoot td{border-top:2px solid var(--an-grid);background:color-mix(in srgb,var(--user-accent,#356a4a) 7%,transparent)}
+@media(max-width:760px){.fleet-donut{grid-template-columns:1fr}.fleet-donut svg{max-width:190px;margin:0 auto}.fleet-reports .fleet-report-toolbar .field{min-width:calc(50% - 6px);flex:1}}
+.fleet-reports .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:900px){.fleet-reports .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.fleet-reports .mobile-card-table tfoot{display:none}}

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { AlertTriangle, BarChart3, Bell, Car, ChevronDown, Copy, Database, Eye, Fuel, Gauge, LayoutDashboard, LockKeyhole, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, Wallet, Wrench, X } from "lucide-react";
+import { AlertTriangle, BarChart3, Bell, Car, ChevronDown, Copy, Database, Eye, Gauge, LayoutDashboard, LockKeyhole, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, Wallet, Wrench, X } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, Field, FilterDrawer, Input, RecordViewToggle, ScreenViewPreferencesContext, Select, useSavedScreenView } from "./ui";
 import { FleetRecordCard, buildFleetRecordCard } from "./FleetRecordCard";
 import { loadSavedProfileVehicleData, mutateSavedProfileVehicleRecord, type VehicleProfileColumn, type VehicleProfileData, type VehicleProfileRow, type VehicleProfileTable, type VehicleProfileTableName } from "../lib/databaseApi";
@@ -7,6 +7,7 @@ import { loadDatabaseConnectionVault } from "../lib/databaseConnectionsApi";
 import { decryptDatabaseConnectionProfiles, type DatabaseConnectionProfile } from "../lib/databaseConnectionProfiles";
 import { codeOptions, configureCodeLabels, fleetCategoryLabel, hasHiddenCodedColumns, isCodedColumnHidden, isUserIdColumn, monthTargetLabel, vehicleDisplayName, vehicleNameForId, vehicleTypeLabel } from "../lib/vehicleProfilePresentation";
 import { VehicleFleetIntelligence } from "./VehicleFleetIntelligence";
+import { FleetReportsView } from "./FleetReportsView";
 import { MultiSelect, parseMultiFilter } from "./MultiSelect";
 import { clearMasterKey, readMasterKey, saveMasterKey } from "../lib/masterKey";
 
@@ -118,10 +119,6 @@ function daysFromToday(days: number): string {
   const date = new Date();
   date.setDate(date.getDate() + days);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function monthLabel(month: string): string {
-  return new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" });
 }
 
 function getDefaultInput(column: VehicleProfileColumn): string {
@@ -648,7 +645,6 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
     sortColumn !== "id",
     sortDirection !== "asc",
   ].filter(Boolean).length;
-  const monthlyMax = Math.max(1, ...analytics.costByMonth.flatMap((month) => [month.expenses, month.fuel, month.services]));
   const selectedProfile = profiles.find((profile) => profile.id === selectedProfileId);
   const profileConnected = data !== null;
   const truncatedTables = tableData.filter((table) => table.truncated);
@@ -745,31 +741,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
           </div>
         </section>
       </> : activeTable === "reports" ? <>
-        <div className="electricity-summary vehicle-profile-summary">
-          <Card><span>Vehicles</span><strong>{vehicles.length}</strong></Card>
-          <Card><span>Expense records</span><strong>{currencyValue(analytics.expenseTotal)}</strong></Card>
-          <Card><span>Fuel spend · {analytics.fuelQuantity.toLocaleString()} L</span><strong>{currencyValue(analytics.fuelTotal)}</strong></Card>
-          <Card><span>Service costs</span><strong>{currencyValue(analytics.serviceTotal)}</strong></Card>
-          <Card><span>Travel distance</span><strong>{analytics.distanceTotal.toLocaleString()} km</strong></Card>
-          <Card><span>Latest odometer</span><strong>{analytics.latestOdometer.toLocaleString()} km</strong></Card>
-        </div>
-        <div className="vehicle-profile-report-grid">
-          <Card><div className="card-head"><div><h2 className="section-title">Monthly recorded costs</h2><p className="section-description">Expenses, fuel and services are shown separately to avoid double-counting.</p></div><BarChart3 size={16} /></div>
-            {analytics.costByMonth.length ? <div className="vehicle-profile-months">{analytics.costByMonth.map((month) => <div className="vehicle-profile-month" key={month.month}>
-              <strong>{monthLabel(month.month)}</strong>
-              {(["expenses", "fuel", "services"] as const).map((key) => <div className="vehicle-profile-bar-row" key={key}><span>{key === "expenses" ? "Expenses" : key === "fuel" ? "Fuel" : "Services"}</span><div className="vehicle-profile-bar-track"><div className={`vehicle-profile-bar vehicle-profile-bar-${key}`} style={{ width: `${Math.max(month[key] > 0 ? 2 : 0, month[key] / monthlyMax * 100)}%` }} /></div><strong>{currencyValue(month[key])}</strong></div>)}
-            </div>)}</div> : <EmptyState icon={<BarChart3 size={18} />} title="No cost history" description="Monthly reports will appear when expenses, fuel fills, or service records are entered." />}
-          </Card>
-          <Card><div className="card-head"><div><h2 className="section-title">Due dates · next 30 days</h2><p className="section-description">Alerts, certificates and insurance due dates from RiderTracker.</p></div><AlertTriangle size={16} /></div>
-            {analytics.dueSoon.length ? <div className="vehicle-profile-due-list">{analytics.dueSoon.map((entry, index) => <div className="vehicle-record" key={`${entry.kind}-${index}`}><div className="vehicle-record-main"><strong>{rowValue(entry.title)}</strong><span>{entry.kind} · {formatProfileDate(entry.date)}</span></div></div>)}</div> : <p className="section-description">No due dates in the next 30 days.</p>}
-          </Card>
-        </div>
-        <Card><div className="card-head"><div><h2 className="section-title">Per-vehicle summary</h2><p className="section-description">Costs and travel are derived from the linked RiderTracker records.</p></div><Car size={16} /></div>
-          {analytics.perVehicle.length ? <div className="database-sql-result-table"><table><thead><tr><th>Vehicle</th><th>Expenses</th><th>Fuel</th><th>Services</th><th>Travel distance</th></tr></thead><tbody>{analytics.perVehicle.map((vehicle) => <tr key={String(vehicle.id)}><td>{vehicle.name}</td><td>{currencyValue(vehicle.expenses)}</td><td>{currencyValue(vehicle.fuel)}</td><td>{currencyValue(vehicle.services)}</td><td>{vehicle.distance.toLocaleString()} km</td></tr>)}</tbody></table></div> : <EmptyState icon={<Car size={18} />} title="No vehicles" description="Add a vehicle record to start the fleet report." />}
-        </Card>
-        <Card><div className="card-head"><div><h2 className="section-title">Fuel analytics</h2><p className="section-description">Mileage values are displayed as recorded in RiderTracker.</p></div><Fuel size={16} /></div>
-          <p className="section-description">{fuel.filter((row) => row.mileage !== null && row.mileage !== undefined).length} fuel records include mileage · average recorded mileage: {analytics.averageMileage ? `${analytics.averageMileage.toFixed(2)} km/L` : "not available"}.</p>
-        </Card>
+        <FleetReportsView vehicles={vehicles} expenses={expenses} fuel={fuel} services={services} travel={travel} odometer={odometer} alerts={alerts} certificates={certificates} insurance={insurance} />
       </> : activeTable === "vehicles"
         ? <VehicleRegistryView
           table={activeTableData ?? undefined}
