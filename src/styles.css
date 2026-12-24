@@ -6061,3 +6061,18 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
   .app-shell.dark .mt-cards tbody tr{background:var(--surface)!important;border-color:#37483c!important;box-shadow:0 8px 20px #07110b30}
   .mt-cards tbody tr.selected,.mt-cards tbody tr:hover{background:color-mix(in srgb,var(--user-accent,#356a4a) 8%,var(--surface,#fff))!important}
 }
+
+/* Mobile pass 5: toolbars, tab strips, banners */
+@media screen and (max-width:760px){
+  .document-view-switch,.reminder-filter-toolbar .document-view-switch,.issues-filter-toolbar .document-view-switch,.compact-filter-toolbar>.document-view-switch{display:flex!important;flex-wrap:wrap!important;gap:6px;width:100%;max-width:100%;margin:0!important}
+  .document-view-switch>.button{flex:1 1 0;min-width:0;justify-content:center}
+  .document-view-switch>.save-view-wrap{flex:0 0 auto;min-width:0}
+  .save-view-wrap>.button{max-width:100%;justify-content:center}
+  .connector-actions{flex-wrap:wrap}
+  .connector-actions>.button{max-width:100%;min-width:0;white-space:normal;text-align:center;height:auto;min-height:36px;padding-top:6px;padding-bottom:6px}
+  .asset-type-tabs,.ai-registry-tabs{max-width:100%;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .asset-type-tabs::-webkit-scrollbar,.ai-registry-tabs::-webkit-scrollbar{display:none}
+  .asset-type-tabs>*,.ai-registry-tabs>*{flex:none}
+  .alert{font-size:12px;line-height:1.45;padding:10px 12px;border-radius:12px}
+  .alert svg{flex:none;width:16px;height:16px}
+}
