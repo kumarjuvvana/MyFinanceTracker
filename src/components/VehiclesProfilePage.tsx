@@ -177,6 +177,12 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // Success notices are informational; fade them out instead of keeping a full-width banner on screen.
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 6000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   const [showProfilePicker, setShowProfilePicker] = useState(false);
   const [search, setSearch] = useState("");
   const [editor, setEditor] = useState<{
@@ -614,7 +620,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
       </div>
     </div>
     {error && <div className="alert alert-error" role="alert">{error}</div>}
-    {notice && <div className="alert alert-success" role="status">{notice}</div>}
+    {notice && <div className="alert alert-success fleet-notice" role="status"><span>{notice}</span><button type="button" className="fleet-notice-close" aria-label="Dismiss message" onClick={() => setNotice("")}>×</button></div>}
     {vaultLoading
       ? <Card><p className="section-description">Loading the saved connection vault...</p></Card>
       : !profiles.length
