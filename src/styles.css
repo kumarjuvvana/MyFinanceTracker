@@ -6076,3 +6076,12 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
   .alert{font-size:12px;line-height:1.45;padding:10px 12px;border-radius:12px}
   .alert svg{flex:none;width:16px;height:16px}
 }
+
+/* Mobile pass 6: table-view rows match other card views, with an accent edge */
+@media screen and (max-width:760px){
+  .mt-cards tbody tr,.mobile-card-table tbody tr{background:var(--surface,#fff)!important;background-image:none!important;border:1px solid var(--line,#e4e9e1)!important;border-left:4px solid var(--user-accent,#356a4a)!important;border-radius:14px;box-shadow:var(--shadow,0 2px 8px #27332405)}
+  .mt-cards tbody tr>td,.mt-cards tbody tr>th,.mobile-card-table tbody tr>td,.table-card .mt-cards tbody tr>td,.reports-hub-page .mt-cards tbody tr>td,.bank-accounts-table.mt-cards tbody tr>td,.career-section .mt-cards tbody tr>td{background:transparent!important;box-shadow:none!important}
+  .app-shell.dark .mt-cards tbody tr,.app-shell.dark .mobile-card-table tbody tr{background:var(--surface)!important;border-color:var(--line,#37483c)!important;border-left-color:var(--user-accent,#6fb487)!important}
+  .mt-cards tbody tr:hover,.mt-cards tbody tr.selected{background:color-mix(in srgb,var(--user-accent,#356a4a) 6%,var(--surface,#fff))!important}
+  .mt-cards tbody tr:nth-child(even){background:var(--surface,#fff)!important}
+}
