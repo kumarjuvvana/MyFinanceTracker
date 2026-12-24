@@ -6321,3 +6321,22 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 .fleet-reports .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:900px){.fleet-reports .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.fleet-reports .mobile-card-table tfoot{display:none}}
+.fleet-reports .fleet-report-toolbar{gap:7px;padding:9px 10px;margin:0;border:1px solid var(--line,#e4e9e1);border-radius:12px;background:var(--surface,#fff)}
+.fleet-reports .fleet-report-toolbar>.field-wrap{flex:0 1 165px;min-width:140px;gap:4px;margin:0}
+.fleet-reports .fleet-report-toolbar .field-label{font-size:10px}
+.fleet-reports .fleet-report-toolbar .field{height:34px;padding-inline:9px;font-size:11px}
+.fleet-reports .fleet-report-toolbar .filter-drawer-trigger{height:34px;min-height:34px;padding-inline:10px;font-size:11px}
+.fleet-reports .fleet-report-toolbar>.badge{align-self:center;font-size:9px}
+.fleet-reports .report-actions-row{margin:0 0 4px}
+.fleet-reports .report-actions>.button{height:31px;padding-inline:10px;font-size:10px}
+.fleet-reports .stat-grid{gap:9px;margin-bottom:0}
+.fleet-reports .stat-card{min-height:112px;padding:13px 15px}
+.fleet-reports .stat-top{font-size:10px}
+.fleet-reports .stat-icon{width:30px;height:30px}
+.fleet-reports .stat-value{margin:8px 0 2px;font-size:22px}
+.fleet-reports .stat-foot{font-size:9px}
+@media(max-width:760px){
+  .fleet-reports .fleet-report-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+  .fleet-reports .fleet-report-toolbar>.field-wrap{flex:none;min-width:0;width:100%}
+  .fleet-reports .fleet-report-toolbar>.badge{justify-self:start}
+}
