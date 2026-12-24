@@ -436,7 +436,7 @@ export function DatabaseConnectionsPage() {
   }
 
   return <div className="database-connections-page">
-    <div className="page-head"><div><p className="eyebrow">Data & tools</p><h1 className="page-title">Database connections manager</h1><p className="page-subtitle">Manage saved database accounts, connection endpoints, module assignments, and private Storage settings in one place.</p></div></div>
+    <div className="page-head"><div className="page-head-with-icon"><span className="page-head-icon" aria-hidden="true"><Database size={20} /></span><div className="page-head-text"><p className="eyebrow">Data & tools</p><h1 className="page-title">Database connections manager</h1><p className="page-subtitle">Manage saved database accounts, connection endpoints, module assignments, and private Storage settings in one place.</p></div></div></div>
     <div className="alert alert-warning"><Database size={15} style={{ flex: "none", marginTop: 1 }} /><span>This manager stores its encrypted profiles in the connected myfinance-tracker Supabase project. Module assignments are labels and do not move or rewrite module data. Database passwords, secret keys, and certificates remain encrypted; this inventory shows masked connection details only.</span></div>
     {error && <div className="alert alert-error" role="alert">{error}</div>}
     {notice && <div className="alert alert-success" role="status">{notice}</div>}

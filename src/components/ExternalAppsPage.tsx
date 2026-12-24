@@ -594,7 +594,7 @@ export function ExternalAppsPage({ apps, categories: savedCategories, saving, on
 
   return <>
     <div className="external-app-hub-header">
-      <div><p className="eyebrow">Your workspace</p><h1 className="page-title">External Applications</h1><p className="page-subtitle">Manage and access your connected applications.</p></div>
+      <div className="page-head-with-icon"><span className="page-head-icon" aria-hidden="true"><AppWindow size={20} /></span><div className="page-head-text"><p className="eyebrow">Your workspace</p><h1 className="page-title">External Applications</h1><p className="page-subtitle">Manage and access your connected applications.</p></div></div>
       <Button type="button" disabled={saving || apps.length >= MAX_EXTERNAL_APPS} onClick={() => openEditor()}><Plus size={14} /> Add Application</Button>
     </div>
     {actionError && <div className="alert alert-error" role="alert">{actionError}</div>}
