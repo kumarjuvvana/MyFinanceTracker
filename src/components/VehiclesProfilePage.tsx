@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { AlertTriangle, BarChart3, Bell, Car, ChevronDown, Copy, Database, Eye, Fuel, Gauge, LayoutDashboard, LockKeyhole, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, Wallet, Wrench, X } from "lucide-react";
+import { AlertTriangle, BarChart3, Bell, Car, ChevronDown, Copy, Database, Eye, Gauge, LayoutDashboard, LockKeyhole, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, Wallet, Wrench, X } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, Field, FilterDrawer, Input, RecordViewToggle, ScreenViewPreferencesContext, Select, useSavedScreenView } from "./ui";
 import { FleetRecordCard, buildFleetRecordCard } from "./FleetRecordCard";
 import { loadSavedProfileVehicleData, mutateSavedProfileVehicleRecord, type VehicleProfileColumn, type VehicleProfileData, type VehicleProfileRow, type VehicleProfileTable, type VehicleProfileTableName } from "../lib/databaseApi";
@@ -7,8 +7,7 @@ import { loadDatabaseConnectionVault } from "../lib/databaseConnectionsApi";
 import { decryptDatabaseConnectionProfiles, type DatabaseConnectionProfile } from "../lib/databaseConnectionProfiles";
 import { codeOptions, configureCodeLabels, fleetCategoryLabel, hasHiddenCodedColumns, isCodedColumnHidden, isUserIdColumn, monthTargetLabel, vehicleDisplayName, vehicleNameForId, vehicleTypeLabel } from "../lib/vehicleProfilePresentation";
 import { VehicleFleetIntelligence } from "./VehicleFleetIntelligence";
-import { ColumnChart } from "./bankAnalyticsCharts";
-import { downloadReportCsv, downloadReportPdf, downloadReportWorkbook } from "../lib/reportExport";
+import { FleetReportsView } from "./FleetReportsView";
 import { MultiSelect, parseMultiFilter } from "./MultiSelect";
 import { clearMasterKey, readMasterKey, saveMasterKey } from "../lib/masterKey";
 
@@ -107,37 +106,6 @@ function displayFleetTableValue(row: VehicleProfileRow, column: VehicleProfileCo
   return fleetCategoryLabel(tableName, column.name, row[column.name]) ?? displayProfileValue(row, column, vehicles);
 }
 
-type FleetReportSheets = { vehicles: object[]; months: object[]; due: object[] };
-
-function FleetReportActions({ sheets, summary }: { sheets: FleetReportSheets; summary: string }) {
-  const [message, setMessage] = useState("");
-  async function run(kind: "csv" | "xlsx" | "pdf") {
-    if (!sheets.vehicles.length && !sheets.months.length) {
-      setMessage("There is no fleet data to export yet.");
-      return;
-    }
-    setMessage(kind === "csv" ? "Preparing CSV..." : kind === "xlsx" ? "Preparing Excel file..." : "Preparing PDF...");
-    try {
-      if (kind === "csv") downloadReportCsv("fleet-report", sheets.vehicles.length ? sheets.vehicles : sheets.months);
-      else if (kind === "pdf") await downloadReportPdf("fleet-report", sheets.vehicles.length ? sheets.vehicles : sheets.months, summary);
-      else await downloadReportWorkbook("fleet-report", "Fleet report", [
-        { name: "Per vehicle", rows: sheets.vehicles, note: "Costs and travel by vehicle." },
-        { name: "Monthly costs", rows: sheets.months, note: "Expenses, fuel and services are kept separate to avoid double-counting." },
-        { name: "Due dates", rows: sheets.due, note: "Alerts, certificates and insurance due in the next 30 days." },
-      ].filter((sheet) => sheet.rows.length), summary);
-      setMessage(kind === "csv" ? "CSV downloaded." : kind === "xlsx" ? "Excel file downloaded." : "PDF downloaded.");
-    } catch (caught) {
-      setMessage(caught instanceof Error ? `Export failed: ${caught.message}` : "Export failed.");
-    }
-  }
-  return <div className="report-actions-row"><div className="report-actions">
-    <Button type="button" size="sm" variant="outline" onClick={() => void run("csv")}>CSV</Button>
-    <Button type="button" size="sm" variant="outline" onClick={() => void run("xlsx")}>Excel</Button>
-    <Button type="button" size="sm" variant="outline" onClick={() => void run("pdf")}>PDF</Button>
-    {message && <span className="report-action-message" role="status">{message}</span>}
-  </div></div>;
-}
-
 function currencyValue(value: number): string {
   return `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }
@@ -151,10 +119,6 @@ function daysFromToday(days: number): string {
   const date = new Date();
   date.setDate(date.getDate() + days);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function monthLabel(month: string): string {
-  return new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" });
 }
 
 function getDefaultInput(column: VehicleProfileColumn): string {
@@ -777,49 +741,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
           </div>
         </section>
       </> : activeTable === "reports" ? <>
-        <FleetReportActions
-          summary={`${vehicles.length} vehicles; expenses, fuel and services are shown separately to avoid double-counting; ${analytics.dueSoon.length} due dates in the next 30 days. Source: RiderTracker records.`}
-          sheets={{
-            vehicles: analytics.perVehicle.map((vehicle) => ({ vehicle: vehicle.name, expenses: vehicle.expenses, fuel: vehicle.fuel, services: vehicle.services, travelDistanceKm: vehicle.distance })),
-            months: [...analytics.costByMonth].reverse().map((month) => ({ month: month.month, expenses: month.expenses, fuel: month.fuel, services: month.services })),
-            due: analytics.dueSoon.map((entry) => ({ type: entry.kind, item: rowValue(entry.title), dueDate: dateValue(entry.date) })),
-          }}
-        />
-        <div className="stat-grid reports-hub-stats">
-          <Card className="stat-card"><div className="stat-top"><span>Vehicles</span><span className="stat-icon icon-green"><Car size={16} /></span></div><p className="stat-value">{vehicles.length}</p><div className="stat-foot">Linked to this profile</div></Card>
-          <Card className="stat-card"><div className="stat-top"><span>Expense records</span><span className="stat-icon icon-peach"><Wallet size={16} /></span></div><p className="stat-value">{currencyValue(analytics.expenseTotal)}</p><div className="stat-foot">Expense table total</div></Card>
-          <Card className="stat-card"><div className="stat-top"><span>Fuel spend</span><span className="stat-icon icon-blue"><Fuel size={16} /></span></div><p className="stat-value">{currencyValue(analytics.fuelTotal)}</p><div className="stat-foot">{analytics.fuelQuantity.toLocaleString()} L recorded</div></Card>
-          <Card className="stat-card"><div className="stat-top"><span>Service costs</span><span className="stat-icon icon-purple"><Wrench size={16} /></span></div><p className="stat-value">{currencyValue(analytics.serviceTotal)}</p><div className="stat-foot">Maintenance and repairs</div></Card>
-          <Card className="stat-card"><div className="stat-top"><span>Travel distance</span><span className="stat-icon icon-green"><Gauge size={16} /></span></div><p className="stat-value">{`${analytics.distanceTotal.toLocaleString()} km`}</p><div className="stat-foot">From travel records</div></Card>
-          <Card className="stat-card"><div className="stat-top"><span>Latest odometer</span><span className="stat-icon icon-blue"><Gauge size={16} /></span></div><p className="stat-value">{`${analytics.latestOdometer.toLocaleString()} km`}</p><div className="stat-foot">Highest recorded reading</div></Card>
-        </div>
-        <div className="report-grid">
-          <Card><div className="card-head"><div><h2 className="section-title">Monthly recorded costs</h2><p className="section-description">Expenses, fuel and services are shown separately to avoid double-counting.</p></div><BarChart3 size={16} /></div>
-            {analytics.costByMonth.length ? <ColumnChart
-              label="Monthly recorded fleet costs"
-              height={300}
-              showValues={false}
-              categories={[...analytics.costByMonth].reverse().map((month) => monthLabel(month.month))}
-              series={[
-                { name: "Expenses", color: "#f59e0b", values: [...analytics.costByMonth].reverse().map((month) => month.expenses) },
-                { name: "Fuel", color: "#2563eb", values: [...analytics.costByMonth].reverse().map((month) => month.fuel) },
-                { name: "Services", color: "#7c3aed", values: [...analytics.costByMonth].reverse().map((month) => month.services) },
-              ]}
-              tooltip={(index) => monthLabel([...analytics.costByMonth].reverse()[index]?.month ?? "")}
-            /> : <EmptyState icon={<BarChart3 size={18} />} title="No cost history" description="Monthly reports will appear when expenses, fuel fills, or service records are entered." />}
-          </Card>
-          <Card><div className="card-head"><div><h2 className="section-title">Due dates · next 30 days</h2><p className="section-description">Alerts, certificates and insurance due dates from RiderTracker.</p></div><AlertTriangle size={16} /></div>
-            {analytics.dueSoon.length ? <div className="vehicle-profile-due-list">{analytics.dueSoon.map((entry, index) => <div className="vehicle-record" key={`${entry.kind}-${index}`}><div className="vehicle-record-main"><strong>{rowValue(entry.title)}</strong><span>{entry.kind} · {formatProfileDate(entry.date)}</span></div></div>)}</div> : <EmptyState icon={<ShieldCheck size={18} />} title="No upcoming due dates" description="No alert, certificate or insurance due dates in the next 30 days." />}
-          </Card>
-        </div>
-        <Card className="table-card"><div className="card-head"><div><h2 className="section-title">Per-vehicle summary</h2><p className="section-description">Costs and travel are derived from the linked RiderTracker records.</p></div><Car size={16} /></div>
-          {analytics.perVehicle.length ? <table className="data-table mobile-card-table"><thead><tr><th>Vehicle</th><th style={{ textAlign: "right" }}>Expenses</th><th style={{ textAlign: "right" }}>Fuel</th><th style={{ textAlign: "right" }}>Services</th><th style={{ textAlign: "right" }}>Travel distance</th></tr></thead>
-            <tbody>{analytics.perVehicle.map((vehicle) => <tr key={String(vehicle.id)}><td data-label="Vehicle"><span className="table-primary">{vehicle.name}</span></td><td data-label="Expenses" style={{ textAlign: "right" }}>{currencyValue(vehicle.expenses)}</td><td data-label="Fuel" style={{ textAlign: "right" }}>{currencyValue(vehicle.fuel)}</td><td data-label="Services" style={{ textAlign: "right" }}>{currencyValue(vehicle.services)}</td><td data-label="Travel distance" style={{ textAlign: "right" }}>{vehicle.distance.toLocaleString()} km</td></tr>)}</tbody></table>
-            : <EmptyState icon={<Car size={18} />} title="No vehicles" description="Add a vehicle record to start the fleet report." />}
-        </Card>
-        <Card><div className="card-head"><div><h2 className="section-title">Fuel analytics</h2><p className="section-description">Mileage values are displayed as recorded in RiderTracker.</p></div><Fuel size={16} /></div>
-          <p className="section-description">{fuel.filter((row) => row.mileage !== null && row.mileage !== undefined).length} fuel records include mileage · average recorded mileage: {analytics.averageMileage ? `${analytics.averageMileage.toFixed(2)} km/L` : "not available"}.</p>
-        </Card>
+        <FleetReportsView vehicles={vehicles} expenses={expenses} fuel={fuel} services={services} travel={travel} odometer={odometer} alerts={alerts} certificates={certificates} insurance={insurance} />
       </> : activeTable === "vehicles"
         ? <VehicleRegistryView
           table={activeTableData ?? undefined}
