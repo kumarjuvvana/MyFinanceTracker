@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import {
   AlertTriangle, BarChart3, Car, Database, Download, Fuel, Gauge, Printer, Route, ShieldCheck, Wrench,
 } from "lucide-react";
-import { Badge, Button, Card, DateInput, EmptyState, Field, Input, Select } from "./ui";
+import { Badge, Button, Card, DateInput, EmptyState, Field, FilterDrawer, Input, Select } from "./ui";
 import { VehicleMarketValuePanel } from "./VehicleMarketValuePanel";
 import { VehicleAnalyticsViews } from "./VehicleAnalyticsViews";
 import {
@@ -188,9 +188,9 @@ export function VehicleFleetIntelligence({ data, onOpenTable, onSaveMarketValue 
   const modelOptions = modelColumn
     ? [...new Set(vehiclesAll.map((vehicle) => valueText(vehicle[modelColumn.name])).filter((value) => value !== "—"))].sort()
     : [];
-  const inferredFrom = period === "all" ? "" : dateOffset(Number(period));
+  const inferredFrom = period === "all" || period === "today" ? "" : dateOffset(Number(period));
   const start = fromDate || inferredFrom;
-  const end = toDate;
+  const end = toDate || (period === "today" ? dateOffset(0) : "");
   const selectedVehicles = vehiclesAll.filter((vehicle) =>
     (vehicleId === "all" || String(vehicle.id) === vehicleId) &&
     (manufacturer === "all" || valueText(vehicle[manufacturerColumn?.name ?? ""]) === manufacturer) &&
@@ -377,27 +377,27 @@ export function VehicleFleetIntelligence({ data, onOpenTable, onSaveMarketValue 
   }
 
   return <div className="fleet-dashboard">
-    <section className="fleet-header">
-      <div><p className="eyebrow">RIDERTRACKER · FLEET INTELLIGENCE</p><h2>Advanced reports & analytics</h2><p>Management insights from records available in the connected profile. Missing measures are clearly marked rather than estimated.</p></div>
-      <div className="fleet-header-actions"><Badge tone="blue">{selectedVehicles.length} vehicles in scope</Badge><Button type="button" variant="outline" onClick={() => onOpenTable("vehicles")}><Database size={14} />Vehicle records</Button><Button type="button" variant="outline" onClick={() => window.print()}><Printer size={14} />Print / PDF</Button></div>
-    </section>
+    <div className="page-head fleet-intel-head">
+      <div className="page-head-with-icon"><span className="page-head-icon" aria-hidden="true"><BarChart3 size={20} /></span><div className="page-head-text"><p className="eyebrow">RiderTracker · Fleet workspace</p><h2 className="page-title">Fleet Intelligence</h2><p className="page-subtitle">Vehicle scorecards, trends, data coverage and a record-level report. For costs, charts and downloads, open <strong>Cost reports</strong>.</p></div></div>
+      <div className="fleet-header-actions"><Button type="button" variant="outline" onClick={() => onOpenTable("vehicles")}><Database size={14} />Vehicle records</Button><Button type="button" variant="outline" onClick={() => window.print()}><Printer size={14} />Print / PDF</Button></div>
+    </div>
 
-    <Card className="fleet-filter-panel">
-      <div className="fleet-filter-heading"><div><h3>Report filters</h3><p>Applied across the analytics and detailed report.</p></div><Button type="button" variant="ghost" size="sm" onClick={() => { setPeriod("all"); setFromDate(""); setToDate(""); setVehicleId("all"); setManufacturer("all"); setCategory("all"); setModel("all"); setPage(0); }}>Reset</Button></div>
-      <div className="fleet-filters">
-        <Field label="Period"><Select value={period} onChange={(event) => { setPeriod(event.target.value); setFromDate(""); setToDate(""); setPage(0); }}><option value="all">All available records</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></Select></Field>
+    <div className="toolbar filter-toolbar fleet-intel-toolbar">
+      <Field label="Period"><Select value={period} onChange={(event) => { setPeriod(event.target.value); setFromDate(""); setToDate(""); setPage(0); }}><option value="all">All records</option><option value="today">Till date (up to today)</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></Select></Field>
+      <Field label="Vehicle"><Select value={vehicleId} onChange={(event) => { setVehicleId(event.target.value); setPage(0); }}><option value="all">All vehicles</option>{vehiclesAll.map((vehicle) => <option key={String(vehicle.id)} value={String(vehicle.id)}>{vehicleDisplayName(vehicle)}</option>)}</Select></Field>
+      <FilterDrawer label="More filters" activeCount={[Boolean(fromDate), Boolean(toDate), manufacturer !== "all", category !== "all", model !== "all"].filter(Boolean).length}>
         <Field label="From"><DateInput value={fromDate} max={toDate || undefined} onValueChange={(value) => { setFromDate(value); setPeriod("all"); setPage(0); }} /></Field>
         <Field label="To"><DateInput value={toDate} min={fromDate || undefined} onValueChange={(value) => { setToDate(value); setPeriod("all"); setPage(0); }} /></Field>
-        <Field label="Vehicle"><Select value={vehicleId} onChange={(event) => { setVehicleId(event.target.value); setPage(0); }}><option value="all">All vehicles</option>{vehiclesAll.map((vehicle) => <option key={String(vehicle.id)} value={String(vehicle.id)}>{vehicleDisplayName(vehicle)}</option>)}</Select></Field>
         {manufacturerColumn && <Field label="Manufacturer"><Select value={manufacturer} onChange={(event) => { setManufacturer(event.target.value); setPage(0); }}><option value="all">All manufacturers</option>{manufacturerOptions.map((option) => <option key={option} value={option}>{option}</option>)}</Select></Field>}
         {categoryColumn && <Field label="Recorded type"><Select value={category} onChange={(event) => { setCategory(event.target.value); setPage(0); }}><option value="all">All recorded types</option>{categoryOptions.map((option) => <option key={option} value={option}>{option}</option>)}</Select></Field>}
         {modelColumn && <Field label="Model"><Select value={model} onChange={(event) => { setModel(event.target.value); setPage(0); }}><option value="all">All models</option>{modelOptions.map((option) => <option key={option} value={option}>{option}</option>)}</Select></Field>}
-        <p className="fleet-filter-note">Location, driver, and department filters are unavailable because these fields are not present in the selected profile.</p>
-      </div>
-    </Card>
+        <Button type="button" size="sm" variant="outline" onClick={() => { setPeriod("all"); setFromDate(""); setToDate(""); setVehicleId("all"); setManufacturer("all"); setCategory("all"); setModel("all"); setPage(0); }}>Clear filters</Button>
+      </FilterDrawer>
+      <Badge tone="blue">{selectedVehicles.length} vehicles in scope</Badge>
+    </div>
     {!activityRecordCount && <div className="fleet-period-empty" role="status"><AlertTriangle size={15} /><span>{period === "all" && !fromDate && !toDate
       ? "No dated activity records are available for this vehicle selection."
-      : <>No dated activity records match this period and vehicle selection. Choose <strong>All available records</strong> or set a custom date range to view historical activity.</>}</span></div>}
+      : <>No dated activity records match this period and vehicle selection. Choose <strong>All records</strong> or set a custom date range to view historical activity.</>}</span></div>}
 
     <div className="fleet-kpis">
       <Kpi icon={<Car size={17} />} label="Total vehicles" value={String(selectedVehicles.length)} note="Saved fleet records" color={BLUE} />
@@ -416,7 +416,7 @@ export function VehicleFleetIntelligence({ data, onOpenTable, onSaveMarketValue 
       marketValueColumnAvailable={(tables.get("vehicles")?.columns ?? []).some((column) => column.name.toLocaleLowerCase() === "market_value")}
       onSave={onSaveMarketValue}
     />
-    <p className="fleet-data-note">Fuel, services, and expense totals are shown separately; they may overlap in the source records and are not combined into a potentially double-counted total. No previous-period comparison or availability percentage is shown because the profile does not provide verified status history.</p>
+    <details className="fleet-data-note"><summary>About these numbers</summary>Fuel, services, and expense totals are shown separately; they may overlap in the source records and are not combined into a potentially double-counted total. No previous-period comparison or availability percentage is shown because the profile does not provide verified status history.</details>
 
     <VehicleAnalyticsViews
       data={data}
