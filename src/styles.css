@@ -6220,3 +6220,24 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
   .rider-fleet-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .rider-fleet-kpis>.card{padding:9px 10px 9px 14px}
 }
+
+/* Mobile pass 7: Vehicles / fleet screens */
+@media screen and (max-width:760px){
+  .fleet-detail-grid{grid-template-columns:minmax(0,1fr)!important}
+  .fleet-filters{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+  .fleet-filters>.field-wrap:first-child{grid-column:1/-1}
+  .va-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+  .va-tile{padding:10px 11px;gap:3px;border-radius:12px}
+  .va-tile strong,.va-tile .va-value{font-size:17px}
+  .fleet-kpis{gap:8px}
+  .fleet-insight{flex-direction:column;align-items:flex-start;gap:6px}
+  .fleet-market-row{flex-direction:column;align-items:stretch;gap:8px}
+  .fleet-market-editor{width:100%}
+  .fleet-market-editor .field{width:auto;flex:1 1 auto;min-width:0}
+  .fleet-report-controls .field-wrap,.fleet-report-extra-filters>*{min-width:0;flex:1 1 100%}
+  .va-tabs{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}.va-tabs::-webkit-scrollbar{display:none}.va-tabs>*{flex:none;white-space:nowrap}
+}
+@media screen and (max-width:760px){
+  .fleet-report-table.mt-cards tfoot{display:none}
+  .fleet-kpis .fleet-kpi,.va-tile{min-height:0}
+}
