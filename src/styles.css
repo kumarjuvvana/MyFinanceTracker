@@ -6340,3 +6340,17 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
   .fleet-reports .fleet-report-toolbar>.field-wrap{flex:none;min-width:0;width:100%}
   .fleet-reports .fleet-report-toolbar>.badge{justify-self:start}
 }
+
+/* Category trend: inline controls and paging */
+.card-head-controls{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px 16px}
+.card-head-controls .inline-controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;margin-left:auto}
+.inline-search input{width:170px;height:30px;font-size:11px}
+.compact-pagination{display:inline-flex;align-items:center;gap:8px;color:var(--muted,#7a847a);font-size:11px;white-space:nowrap}
+.compact-pagination select{height:30px;padding:0 8px;border:1px solid var(--border,#dce4dc);border-radius:8px;background:transparent;color:inherit;font-size:11px}
+.compact-pagination button{display:inline-grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid var(--border,#dce4dc);border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.compact-pagination button:disabled{opacity:.4;cursor:default}
+.compact-pagination-page{min-width:56px;text-align:center;font-weight:600;color:var(--text,inherit)}
+.shopping-trend-table th.is-number,.shopping-trend-table td.is-number{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.shopping-trend-table td:first-child{min-width:170px}
+.shopping-trend-table td.is-zero{opacity:.45}
+@media(max-width:700px){.card-head-controls .inline-controls{margin-left:0;width:100%}.inline-search{flex:1 1 140px}.inline-search input{width:100%}}

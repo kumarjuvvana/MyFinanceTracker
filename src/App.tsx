@@ -11,7 +11,7 @@ import {
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
 import { ExternalMasterData } from "./components/ExternalMasterData";
-import { PaginationControls } from "./components/PaginationControls";
+import { CompactPagination, PaginationControls } from "./components/PaginationControls";
 import { KeyDataModal } from "./components/KeyDataModal";
 import { BankAnalytics } from "./components/BankAnalytics";
 import { CareerLinkModal, CareerLinksTab, LinkedItems, type CareerTarget } from "./components/CareerLinks";
@@ -2229,6 +2229,9 @@ function ShoppingReports({ data, onSaveBudget, initialFilters, onSaveView }: {
       ? savedGroupBy : "month";
   });
   const [sourceFilter, setSourceFilter] = useState<string[]>(() => parseMultiFilter(initialFilters?.source, ALL_SHOPPING_SOURCES));
+  const [trendSearch, setTrendSearch] = useState("");
+  const [trendPage, setTrendPage] = useState(0);
+  const [trendPageSize, setTrendPageSize] = useState(10);
   const [paymentType, setPaymentType] = useState<string[]>(() => parseMultiFilter(initialFilters?.paymentType, "All types"));
   const [reportCurrency, setReportCurrency] = useState(() => initialFilters?.currency ?? currency);
   const [externalPayments, setExternalPayments] = useState<ExternalShoppingPayment[]>([]);
@@ -2316,6 +2319,10 @@ function ShoppingReports({ data, onSaveBudget, initialFilters, onSaveView }: {
     name,
     totals: categoryTrendGroups.map((groups) => groups.find((group) => group.key === name)?.total ?? 0),
   }));
+  const trendNeedle = trendSearch.trim().toLocaleLowerCase();
+  const filteredTrendRows = trendNeedle ? categoryTrendRows.filter((row) => row.name.toLocaleLowerCase().includes(trendNeedle)) : categoryTrendRows;
+  const trendPageIndex = Math.min(trendPage, Math.max(0, Math.ceil(filteredTrendRows.length / trendPageSize) - 1));
+  const pagedTrendRows = filteredTrendRows.slice(trendPageIndex * trendPageSize, (trendPageIndex + 1) * trendPageSize);
   const tripRows = summarizeShoppingTrips(localPurchases, data.trips);
   const itemRows = summarizeShoppingItems(localPurchases);
   const monthlyBudget = data.preferences?.monthlyShoppingBudget;
@@ -2397,7 +2404,7 @@ function ShoppingReports({ data, onSaveBudget, initialFilters, onSaveView }: {
     </div>
     <div className="report-grid">
       <Card><div className="card-head"><div><h2 className="section-title">Monthly spending</h2><p className="section-description">Latest six months matching your filters · {selectedCurrency}</p></div><Badge tone="green"><BarChart3 size={11} /> {selectedCurrency}</Badge></div>{months.length ? <div className="report-bars">{months.map((month) => <div className="report-bar-item" key={month.key} title={`${month.label}: ${formatReportCurrency(month.total)}`}><span className="report-bar-value">{formatReportCurrency(month.total)}</span><div className="report-bar" style={{ height: `${Math.max(3, month.total / max * 100)}%`, opacity: month.key === latestMonthKey ? 1 : .65 }} /><span className="report-bar-label">{month.label}</span></div>)}</div> : <EmptyState icon={<BarChart3 size={18} />} title="No spending in this range" description="Try widening the date range or changing the store, category, source, or currency." />}</Card>
-      <Card><div className="card-head"><div><h2 className="section-title">Category trend</h2><p className="section-description">Monthly recorded payments within the selected filters · {selectedCurrency}</p></div></div>{categoryTrendRows.length && months.length ? <div className="shopping-report-table-wrap"><table className="data-table"><thead><tr><th>Category</th>{months.map((month) => <th key={month.key}>{month.label}</th>)}</tr></thead><tbody>{categoryTrendRows.map((row) => <tr key={row.name}><td><div className="table-primary">{row.name}</div></td>{row.totals.map((total, index) => <td key={`${row.name}:${months[index].key}`}>{formatReportCurrency(total)}</td>)}</tr>)}</tbody></table></div> : <EmptyState icon={<ShoppingBasket size={18} />} title="No category trends yet" description="Try widening the date range or changing the store, category, source, or currency." />}</Card>
+      <Card><div className="card-head card-head-controls"><div><h2 className="section-title">Category trend</h2><p className="section-description">Monthly recorded payments within the selected filters · {selectedCurrency}</p></div>{categoryTrendRows.length > 0 && months.length > 0 && <div className="inline-controls"><div className="inline-search"><Input aria-label="Search categories" placeholder="Search category" value={trendSearch} onChange={(event) => { setTrendSearch(event.target.value); setTrendPage(0); }} /></div><CompactPagination page={trendPageIndex} pageSize={trendPageSize} total={filteredTrendRows.length} onPageChange={setTrendPage} onPageSizeChange={(size) => { setTrendPageSize(size); setTrendPage(0); }} /></div>}</div>{categoryTrendRows.length && months.length ? <div className="shopping-report-table-wrap"><table className="data-table shopping-trend-table"><thead><tr><th>Category</th>{months.map((month) => <th key={month.key} className="is-number">{month.label}</th>)}</tr></thead><tbody>{pagedTrendRows.length ? pagedTrendRows.map((row) => <tr key={row.name}><td><div className="table-primary">{row.name}</div></td>{row.totals.map((total, index) => <td key={`${row.name}:${months[index].key}`} className={`is-number${total === 0 ? " is-zero" : ""}`}>{formatReportCurrency(total)}</td>)}</tr>) : <tr><td colSpan={months.length + 1} className="report-empty">No categories match this search.</td></tr>}</tbody></table></div> : <EmptyState icon={<ShoppingBasket size={18} />} title="No category trends yet" description="Try widening the date range or changing the store, category, source, or currency." />}</Card>
     </div>
     <ShoppingInsightCharts records={report.records} symbol={currencySymbolFor(selectedCurrency)} currency={selectedCurrency} />
     <div className="report-grid" style={{ marginTop: 16 }}>

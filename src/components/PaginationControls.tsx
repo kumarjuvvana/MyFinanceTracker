@@ -29,3 +29,19 @@ export function PaginationControls({ page, pageSize, total, onPageChange, onPage
     </div>
   </div>;
 }
+
+export function CompactPagination({ page, pageSize, total, onPageChange, onPageSizeChange, pageSizes = [5, 10, 25, 50] }: Props) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const current = Math.min(Math.max(0, page), pages - 1);
+  const start = total ? current * pageSize + 1 : 0;
+  const end = Math.min(total, (current + 1) * pageSize);
+  return <div className="compact-pagination" role="navigation" aria-label="Pagination">
+    <span>{start}–{end} of {total}</span>
+    <select aria-label="Rows per page" value={pageSize} onChange={(event) => onPageSizeChange(Number(event.target.value))}>
+      {pageSizes.map((size) => <option key={size} value={size}>{size} / page</option>)}
+    </select>
+    <button type="button" aria-label="Previous page" disabled={current === 0} onClick={() => onPageChange(current - 1)}><ChevronLeft size={14} /></button>
+    <span className="compact-pagination-page">{current + 1} / {pages}</span>
+    <button type="button" aria-label="Next page" disabled={current >= pages - 1} onClick={() => onPageChange(current + 1)}><ChevronRight size={14} /></button>
+  </div>;
+}
