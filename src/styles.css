@@ -6085,3 +6085,35 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
   .mt-cards tbody tr:hover,.mt-cards tbody tr.selected{background:color-mix(in srgb,var(--user-accent,#356a4a) 6%,var(--surface,#fff))!important}
   .mt-cards tbody tr:nth-child(even){background:var(--surface,#fff)!important}
 }
+
+/* Desktop polish: depth, motion, iconic accents (screens wider than 760px) */
+@media screen and (min-width:761px){
+  .topbar{position:sticky;top:0;z-index:8;backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px)}
+  .main-content>*{animation:pol-rise .42s cubic-bezier(.2,.7,.2,1) both}
+  .main-content>*:nth-child(2){animation-delay:.04s}.main-content>*:nth-child(3){animation-delay:.08s}.main-content>*:nth-child(4){animation-delay:.12s}.main-content>*:nth-child(n+5){animation-delay:.16s}
+  .page-head-icon{background:linear-gradient(145deg,color-mix(in srgb,var(--user-accent,#356a4a) 18%,#fff),color-mix(in srgb,var(--user-accent,#356a4a) 6%,#fff))!important;box-shadow:0 8px 20px -8px color-mix(in srgb,var(--user-accent,#356a4a) 55%,transparent),inset 0 1px 0 #fff9;transition:transform .25s ease}
+  .page-head-icon:hover{transform:rotate(-6deg) scale(1.06)}
+  .page-head h1{background:linear-gradient(100deg,var(--ink,#202b25) 55%,color-mix(in srgb,var(--user-accent,#356a4a) 70%,var(--ink,#202b25)));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .card,.stat-card{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+  .stat-card:hover,.card:hover{transform:translateY(-2px);box-shadow:0 14px 34px -14px color-mix(in srgb,var(--user-accent,#356a4a) 38%,transparent);border-color:color-mix(in srgb,var(--user-accent,#356a4a) 28%,var(--line,#e4e9e1))}
+  .modal .card:hover,.table-card:hover,.card:has(table):hover{transform:none}
+  .button-primary{background-image:linear-gradient(160deg,color-mix(in srgb,var(--user-accent,#356a4a) 88%,#fff),var(--user-accent,#356a4a));border-radius:11px}
+  .button:active{transform:translateY(0) scale(.97)}
+  .nav-item{transition:background .18s ease,color .18s ease,transform .18s ease}
+  .nav-item:hover{transform:translateX(3px)}
+  .nav-item.active{box-shadow:inset 3px 0 0 var(--user-accent,#6fb487),0 6px 16px -10px #000a}
+  .data-table thead th{position:sticky;top:0;z-index:1;letter-spacing:.5px;text-transform:uppercase;font-size:10.5px}
+  .data-table tbody tr{transition:background .15s ease}
+  .data-table tbody tr:hover>td{background:color-mix(in srgb,var(--user-accent,#356a4a) 5%,transparent)}
+  .field:focus,.field:focus-visible,.button:focus-visible{outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--user-accent,#356a4a) 28%,transparent);border-color:var(--user-accent,#356a4a)}
+  .modal{animation:pol-pop .22s cubic-bezier(.2,.8,.2,1) both}
+  .modal-backdrop{backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+  ::selection{background:color-mix(in srgb,var(--user-accent,#356a4a) 30%,transparent)}
+  *{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--user-accent,#356a4a) 35%,transparent) transparent}
+  ::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--user-accent,#356a4a) 32%,transparent);border-radius:9px;border:2px solid transparent;background-clip:content-box}
+  .progress-bar>span,.meter>span{transition:width .6s cubic-bezier(.2,.7,.2,1)}
+}
+@keyframes pol-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pol-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.main-content>*,.modal{animation:none!important}.card,.stat-card,.nav-item{transition:none!important}}
+@media print{.main-content>*{animation:none!important}.page-head h1{-webkit-text-fill-color:currentColor;background:none}}
