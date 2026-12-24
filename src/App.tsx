@@ -15,7 +15,7 @@ import { PaginationControls } from "./components/PaginationControls";
 import { KeyDataModal } from "./components/KeyDataModal";
 import { BankAnalytics } from "./components/BankAnalytics";
 import { CareerLinkModal, CareerLinksTab, LinkedItems, type CareerTarget } from "./components/CareerLinks";
-import { downloadReportPdf, downloadReportXlsx, humanizeColumn } from "./lib/reportExport";
+import { downloadReportCsv, downloadReportPdf, downloadReportXlsx, reportCsvText } from "./lib/reportExport";
 import { ColumnChart, HBarChart, LineChart, PALETTE } from "./components/bankAnalyticsCharts";
 import { copyToClipboard } from "./lib/keyData";
 import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPage";
@@ -2083,21 +2083,7 @@ function ReportExportActions({ label, rows, summary, csvOnly }: {
   const [message, setMessage] = useState("");
 
   function downloadCsv() {
-    const csv = exportCsvRows(rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [humanizeColumn(key), value]))));
-    if (!csv) {
-      setMessage("There are no filtered records to export.");
-      return;
-    }
-    const fileName = `${label.toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "report"}-${today()}.csv`;
-    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = fileName;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setMessage("CSV export downloaded.");
+    setMessage(downloadReportCsv(label, rows) ? "CSV export downloaded." : "There are no filtered records to export.");
   }
 
   async function copySummary() {
@@ -2112,11 +2098,6 @@ function ReportExportActions({ label, rows, summary, csvOnly }: {
       setMessage(caught instanceof Error ? `Could not copy the report summary: ${caught.message}` : "Could not copy the report summary.");
     }
   }
-
-  if (csvOnly) return <div className="report-actions">
-    <Button type="button" size="sm" variant="outline" onClick={downloadCsv}><Download size={13} /> {csvOnly}</Button>
-    {message && <span className="report-action-message" role="status">{message}</span>}
-  </div>;
 
   async function runExport(kind: "xlsx" | "pdf") {
     if (!rows.length) {
@@ -2133,11 +2114,12 @@ function ReportExportActions({ label, rows, summary, csvOnly }: {
     }
   }
 
+  const noun = csvOnly ? `${csvOnly.replace(/^Export /, "").replace(/ CSV$/, "")} ` : "";
   return <div className="report-actions">
-    <Button type="button" size="sm" variant="outline" onClick={downloadCsv}><Download size={13} /> CSV</Button>
-    <Button type="button" size="sm" variant="outline" onClick={() => void runExport("xlsx")}><FileSpreadsheet size={13} /> Excel</Button>
-    <Button type="button" size="sm" variant="outline" onClick={() => void runExport("pdf")}><FileText size={13} /> PDF</Button>
-    <Button type="button" size="sm" variant="outline" onClick={() => void copySummary()}><Copy size={13} /> Copy summary</Button>
+    <Button type="button" size="sm" variant="outline" onClick={downloadCsv}><Download size={13} /> {noun}CSV</Button>
+    <Button type="button" size="sm" variant="outline" onClick={() => void runExport("xlsx")}><FileSpreadsheet size={13} /> {noun}Excel</Button>
+    <Button type="button" size="sm" variant="outline" onClick={() => void runExport("pdf")}><FileText size={13} /> {noun}PDF</Button>
+    {!csvOnly && <Button type="button" size="sm" variant="outline" onClick={() => void copySummary()}><Copy size={13} /> Copy summary</Button>}
     {message && <span className="report-action-message" role="status">{message}</span>}
   </div>;
 }
@@ -6546,7 +6528,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
       {label}{selected && (stockSortOrder === "asc" ? <ArrowUp size={11} /> : <ArrowDown size={11} />)}
     </button>;
   }
-  async function exportStockPortfolio(format: "csv" | "xlsx") {
+  async function exportStockPortfolio(format: "csv" | "xlsx" | "pdf") {
     setError("");
     try {
       const rows = filteredStocks.map((stock) => {
@@ -6576,21 +6558,10 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
           "Last updated": latest?.timestamp ?? "",
         };
       });
-      if (format === "csv") {
-        const blob = new Blob([exportCsvRows(rows)], { type: "text/csv;charset=utf-8" });
-        const href = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = href;
-        link.download = "stock-portfolio.csv";
-        link.click();
-        URL.revokeObjectURL(href);
-        return;
-      }
-      const spreadsheet = await import("@e965/xlsx");
-      const worksheet = spreadsheet.utils.json_to_sheet(rows);
-      const workbook = spreadsheet.utils.book_new();
-      spreadsheet.utils.book_append_sheet(workbook, worksheet, "Stocks");
-      spreadsheet.writeFile(workbook, "stock-portfolio.xlsx");
+      const summary = `${rows.length} stock holdings with latest recorded prices; invested amounts and profit/loss are shown in INR only where the quote currency is INR.`;
+      if (format === "csv") downloadReportCsv("stock-portfolio", rows);
+      else if (format === "xlsx") await downloadReportXlsx("stock-portfolio", rows, summary);
+      else await downloadReportPdf("stock-portfolio", rows, summary);
     } catch (caught) {
       setError(caught instanceof Error ? `Could not export the portfolio: ${caught.message}` : "Could not export the portfolio.");
     }
@@ -6675,7 +6646,7 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
       <form className="form-grid stock-form" onSubmit={submitStock}><Field label="Stock code"><Input maxLength={30} placeholder="e.g. RELIANCE" value={symbol} onChange={(event) => { setSymbol(event.target.value); setError(""); }} /></Field><Field label="Exchange"><Select value={exchange} onChange={(event) => setExchange(event.target.value as StockExchange)}><option value="NSE">NSE</option><option value="BSE">BSE</option></Select></Field><Field className="full" label="Display name"><Input maxLength={100} placeholder="e.g. Reliance Industries" value={name} onChange={(event) => setName(event.target.value)} /></Field><Field className="full" label="Broker label (optional)"><Select value={broker} onChange={(event) => setBroker(event.target.value)}><option value="">No broker</option>{brokers.map((entry) => <option key={entry} value={entry}>{entry}</option>)}</Select></Field><Field label="Average buy price per share (INR)"><Input type="number" min="0.01" step="0.01" placeholder="Optional" value={averageBuyPrice} onChange={(event) => setAverageBuyPrice(event.target.value)} /></Field><Field label="Shares owned"><Input type="number" min="0" step="1" placeholder="Optional" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></Field><div className="full stock-form-actions"><Button type="submit"><Plus size={14} />{editingId ? "Save stock" : "Add stock"}</Button>{editingId && <Button type="button" variant="outline" onClick={resetStockForm}>Cancel</Button>}</div></form>
       </Card>
     </div>}
-    {stockTab === "stocks" && <Card className="stock-table-card"><div className="card-head" ref={stockFitRef}><div><h2 className="section-title">Portfolio holdings</h2><p className="section-description">Showing {filteredStocks.length ? (currentStockPage - 1) * effectiveStockPageSize + 1 : 0}–{Math.min(currentStockPage * effectiveStockPageSize, filteredStocks.length)} of {filteredStocks.length} filtered stocks · {stocks.length} total{autoHiddenStockColumns.size > 0 && ` · ${autoHiddenStockColumns.size} column${autoHiddenStockColumns.size === 1 ? "" : "s"} hidden to fit (see Columns)`}</p></div><div className="stock-heading-actions"><Button variant="outline" onClick={() => void exportStockPortfolio("csv")} disabled={!filteredStocks.length}><Download size={14} />Export CSV</Button><Button variant="outline" onClick={() => void exportStockPortfolio("xlsx")} disabled={!filteredStocks.length}><Download size={14} />Export Excel</Button><span className={`stock-refresh-status status-${refreshStatus}`} title={displayedRefreshTime ? `Last refreshed ${new Date(displayedRefreshTime).toLocaleString()}` : "No refresh yet"}><span className="stock-refresh-status-dot" />{busy && <LoaderCircle size={12} className="spin" />}{refreshStatusLabel}</span><Button variant="outline" onClick={() => refreshStocks()} disabled={busy || stocks.length === 0}><RefreshCw size={14} className={busy ? "spin" : ""} />Refresh all</Button></div></div>
+    {stockTab === "stocks" && <Card className="stock-table-card"><div className="card-head" ref={stockFitRef}><div><h2 className="section-title">Portfolio holdings</h2><p className="section-description">Showing {filteredStocks.length ? (currentStockPage - 1) * effectiveStockPageSize + 1 : 0}–{Math.min(currentStockPage * effectiveStockPageSize, filteredStocks.length)} of {filteredStocks.length} filtered stocks · {stocks.length} total{autoHiddenStockColumns.size > 0 && ` · ${autoHiddenStockColumns.size} column${autoHiddenStockColumns.size === 1 ? "" : "s"} hidden to fit (see Columns)`}</p></div><div className="stock-heading-actions"><Button variant="outline" onClick={() => void exportStockPortfolio("csv")} disabled={!filteredStocks.length}><Download size={14} />Export CSV</Button><Button variant="outline" onClick={() => void exportStockPortfolio("xlsx")} disabled={!filteredStocks.length}><Download size={14} />Export Excel</Button><Button variant="outline" onClick={() => void exportStockPortfolio("pdf")} disabled={!filteredStocks.length}><Download size={14} />Export PDF</Button><span className={`stock-refresh-status status-${refreshStatus}`} title={displayedRefreshTime ? `Last refreshed ${new Date(displayedRefreshTime).toLocaleString()}` : "No refresh yet"}><span className="stock-refresh-status-dot" />{busy && <LoaderCircle size={12} className="spin" />}{refreshStatusLabel}</span><Button variant="outline" onClick={() => refreshStocks()} disabled={busy || stocks.length === 0}><RefreshCw size={14} className={busy ? "spin" : ""} />Refresh all</Button></div></div>
       <div className="toolbar filter-toolbar shopping-filter-toolbar">
         <div className="search-wrap"><Search size={15} /><Input aria-label="Search stocks" placeholder="Search code, name, or broker" value={stockSearch} onChange={(event) => setStockSearch(event.target.value)} /></div>
         <div className="shopping-quick-filters">
@@ -17928,7 +17899,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
       Organization: member.organization,
       Notes: member.notes,
     }));
-    const csv = exportCsvRows(rows);
+    const csv = reportCsvText(rows);
     if (!csv) { setExportMessage("There are no family members to export."); return; }
     const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
@@ -19141,7 +19112,7 @@ function DocumentManager({ documents, categories, totalStoredBytes, onSave, onSa
     };
   });
   function exportCurrentReport() {
-    const csv = exportCsvRows(visible.map((document) => ({
+    const csv = reportCsvText(visible.map((document) => ({
       documentName: document.title,
       category: categories.find((category) => category.id === document.categoryId)?.name ?? "",
       person: document.personName,
@@ -19160,16 +19131,16 @@ function DocumentManager({ documents, categories, totalStoredBytes, onSave, onSa
       setOperationError("There are no document rows to export from this view.");
       return;
     }
-    downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), `document-${section}-report-${today()}.csv`);
+    downloadBlob(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }), `document-${section}-report-${today()}.csv`);
   }
   function exportCategoryReport() {
-    const csv = exportCsvRows(categoriesView.map(({ category, count, bytes }) => ({
+    const csv = reportCsvText(categoriesView.map(({ category, count, bytes }) => ({
       category: category.name,
       description: category.description,
       documentCount: count,
       trackedStorageBytes: bytes,
     })));
-    if (csv) downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), `document-category-report-${today()}.csv`);
+    if (csv) downloadBlob(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }), `document-category-report-${today()}.csv`);
   }
 
   async function saveCategory(event: FormEvent<HTMLFormElement>) {
