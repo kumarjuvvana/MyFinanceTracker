@@ -1,46 +1,12 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
-const clip = (s, n = 300) => (s.length > n ? s.slice(0, n) + '…' : s);
-const css = fs.readFileSync('src/styles.css', 'utf8').split('\n');
-function findCss(label, re, max = 80) {
-  console.log(`\n=== CSS ${label} (${re}) ===`);
-  let c = 0;
-  css.forEach((l, i) => { if (c < max && re.test(l)) { console.log(`${i + 1}: ${clip(l)}`); c++; } });
-  console.log(`-- ${c} shown`);
+import { readFileSync, writeFileSync, rmSync } from "node:fs";
+const edits = [["src/components/GlobalSearchPage.tsx", "<div className=\"page-head\"><div><p className=\"eyebrow\">Search your Daybook</p><h1 className=\"page-title\">Global search</h1><p className=\"page-subtitle\">Find records across your lists, notes, documents, and trackers.</p></div></div>", "<div className=\"page-head\"><div className=\"page-head-with-icon\"><span className=\"page-head-icon\" aria-hidden=\"true\"><Search size={20} /></span><div className=\"page-head-text\"><p className=\"eyebrow\">Search your Daybook</p><h1 className=\"page-title\">Global search</h1><p className=\"page-subtitle\">Find records across your lists, notes, documents, and trackers.</p></div></div></div>"], ["src/components/DatabaseConnectionsPage.tsx", "<div className=\"page-head\"><div><p className=\"eyebrow\">Data & tools</p><h1 className=\"page-title\">Database connections manager</h1><p className=\"page-subtitle\">Manage saved database accounts, connection endpoints, module assignments, and private Storage settings in one place.</p></div></div>", "<div className=\"page-head\"><div className=\"page-head-with-icon\"><span className=\"page-head-icon\" aria-hidden=\"true\"><Database size={20} /></span><div className=\"page-head-text\"><p className=\"eyebrow\">Data & tools</p><h1 className=\"page-title\">Database connections manager</h1><p className=\"page-subtitle\">Manage saved database accounts, connection endpoints, module assignments, and private Storage settings in one place.</p></div></div></div>"], ["src/components/VehiclesProfilePage.tsx", "<div className=\"page-head\"><div><p className=\"eyebrow\">Separate local collection</p><h1 className=\"page-title\">MyFinanceTracker vehicle records</h1><p className=\"page-subtitle\">These records remain in MyFinanceTracker and are not copied to or synchronized with RiderTracker.</p></div>", "<div className=\"page-head\"><div className=\"page-head-with-icon\"><span className=\"page-head-icon\" aria-hidden=\"true\"><Car size={20} /></span><div className=\"page-head-text\"><p className=\"eyebrow\">Separate local collection</p><h1 className=\"page-title\">MyFinanceTracker vehicle records</h1><p className=\"page-subtitle\">These records remain in MyFinanceTracker and are not copied to or synchronized with RiderTracker.</p></div></div>"], ["src/components/VehiclesProfilePage.tsx", "<div className=\"page-head rider-fleet-page-head\"><div><p className=\"eyebrow\">RiderTracker \u00b7 Fleet workspace</p><h1 className=\"page-title\">Fleet Management</h1><p className=\"page-subtitle\">Manage the assigned RiderTracker profile directly. Records stay in RiderTracker; nothing is copied into MyFinanceTracker.</p></div>", "<div className=\"page-head rider-fleet-page-head\"><div className=\"page-head-with-icon\"><span className=\"page-head-icon\" aria-hidden=\"true\"><Car size={20} /></span><div className=\"page-head-text\"><p className=\"eyebrow\">RiderTracker \u00b7 Fleet workspace</p><h1 className=\"page-title\">Fleet Management</h1><p className=\"page-subtitle\">Manage the assigned RiderTracker profile directly. Records stay in RiderTracker; nothing is copied into MyFinanceTracker.</p></div></div>"], ["src/components/AiToolsDevelopmentPage.tsx", "      <div>\n        <p className=\"ai-registry-eyebrow\">Data &amp; Tools</p>\n        <h1 className=\"page-title\">AI Tools &amp; Development</h1>\n        <p className=\"page-subtitle\">A compact map of providers, projects, repositories, databases, and deployments.</p>\n      </div>", "      <div className=\"page-head-with-icon\">\n        <span className=\"page-head-icon\" aria-hidden=\"true\"><Cpu size={20} /></span>\n        <div className=\"page-head-text\">\n          <p className=\"ai-registry-eyebrow\">Data &amp; Tools</p>\n          <h1 className=\"page-title\">AI Tools &amp; Development</h1>\n          <p className=\"page-subtitle\">A compact map of providers, projects, repositories, databases, and deployments.</p>\n        </div>\n      </div>"], ["src/components/AiToolsDevelopmentPage.tsx", "import { Activity, Bell, Boxes, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Cloud, Code2, Copy, Database,", "import { Activity, Bell, Boxes, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Cloud, Code2, Copy, Cpu, Database,"], ["src/components/ExternalAppsPage.tsx", "<div><p className=\"eyebrow\">Your workspace</p><h1 className=\"page-title\">External Applications</h1><p className=\"page-subtitle\">Manage and access your connected applications.</p></div>", "<div className=\"page-head-with-icon\"><span className=\"page-head-icon\" aria-hidden=\"true\"><AppWindow size={20} /></span><div className=\"page-head-text\"><p className=\"eyebrow\">Your workspace</p><h1 className=\"page-title\">External Applications</h1><p className=\"page-subtitle\">Manage and access your connected applications.</p></div></div>"], ["src/App.tsx", "  const icon = PAGE_ICONS[title];\n  return <div className=\"page-head\">", "  const icon = PAGE_ICONS[title] ?? <LayoutDashboard size={20} />;\n  return <div className=\"page-head\">"], ["src/styles.css", "__APPEND__", "\n/* Compact, consistent screen headings: icon tile, eyebrow, title and action on one tidy row */\n.page-head{align-items:center;gap:12px 16px;margin-bottom:18px;flex-wrap:wrap}\n.page-head .page-head-with-icon,.external-app-hub-header .page-head-with-icon,.ai-registry-heading .page-head-with-icon,.external-trip-header .page-head-with-icon{display:flex;align-items:center;gap:12px;min-width:0}\n.page-head .page-head-icon,.external-app-hub-header .page-head-icon,.ai-registry-heading .page-head-icon{width:42px;height:42px;border-radius:13px}\n.page-head .page-head-icon svg,.external-app-hub-header .page-head-icon svg,.ai-registry-heading .page-head-icon svg{width:19px;height:19px}\n.page-head .eyebrow,.ai-registry-eyebrow{margin:0 0 3px;font-size:10.5px;letter-spacing:1.5px}\n.page-head .page-title{font-size:26px;line-height:1.12;letter-spacing:-.8px}\n.page-head .page-subtitle{margin:3px 0 0;font-size:12.5px;line-height:1.4}\n.page-head>.button,.page-head>.connector-actions,.page-head>.report-actions{margin-left:auto;flex:0 0 auto}\n.dashboard-page>.page-head{margin-bottom:22px}\n@media(max-width:760px){.page-head{gap:10px}.page-head .page-title{font-size:22px}.page-head .page-head-icon{width:36px;height:36px;border-radius:11px}.page-head>.button{margin-left:0}}\n"]];
+let ok = true;
+const files = {};
+for (const [f, a, b] of edits) {
+  files[f] ??= readFileSync(f, "utf8");
+  if (a === "__APPEND__") { files[f] += b; continue; }
+  if (files[f].split(a).length !== 2) { ok = false; console.log("MISSING", f, a.slice(0, 70)); continue; }
+  files[f] = files[f].replace(a, () => b);
 }
-function walk(dir, out = []) {
-  for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, f.name);
-    if (f.isDirectory()) walk(p, out); else if (/\.tsx$/.test(f.name)) out.push(p);
-  }
-  return out;
-}
-const files = walk('src');
-
-console.log('=== components (kB) ===');
-console.log(files.map((f) => `${f.replace('src/', '')}:${Math.round(fs.statSync(f).size / 1024)}`).join('  '));
-
-console.log('\n=== <table className=...> usage ===');
-const tableClasses = {};
-for (const f of files) {
-  const text = fs.readFileSync(f, 'utf8');
-  for (const m of text.matchAll(/<table\s+className=(?:"([^"]*)"|\{[^}]*\})/g)) {
-    const key = `${f.replace('src/', '')} :: ${m[1] ?? '(dynamic)'}`;
-    tableClasses[key] = (tableClasses[key] || 0) + 1;
-  }
-  const bare = (text.match(/<table>/g) || []).length;
-  if (bare) tableClasses[`${f.replace('src/', '')} :: (no class)`] = bare;
-}
-Object.entries(tableClasses).forEach(([k, v]) => console.log(`${v}x ${k}`));
-
-console.log('\n=== TSX mentions of fleet-report / analytics ===');
-for (const f of files) {
-  const lines = fs.readFileSync(f, 'utf8').split('\n');
-  let c = 0;
-  lines.forEach((l, i) => { if (c < 12 && /fleet-report|fleet-analytics|FleetReports|ReportsAnalytics/.test(l)) { console.log(`${f.replace('src/', '')}:${i + 1}: ${clip(l, 220)}`); c++; } });
-}
-
-findCss('fleet report/analytics', /fleet-report|fleet-analytic|fleet-chart|fleet-intelligence|vehicle-profile-summary|vehicle-profile-report/, 90);
-findCss('mobile-card-table', /mobile-card-table/, 25);
-findCss('global layout', /^(html|body|\.main-area|\.page-content|\.content|\.app-shell)\b/, 24);
+if (ok) { for (const [f, c] of Object.entries(files)) writeFileSync(f, c); console.log("PATCH_OK"); } else console.log("PATCH_FAILED");
+rmSync(".claude-task/task.mjs", { force: true });
