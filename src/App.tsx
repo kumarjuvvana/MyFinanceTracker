@@ -6683,7 +6683,6 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
           <Field label="Broker"><MultiSelect ariaLabel="Filter stocks by broker" allLabel="All brokers" options={["No broker", ...brokers]} value={stockBrokerFilter} onChange={setStockBrokerFilter} /></Field>
           <Field label="Exchange"><MultiSelect ariaLabel="Filter stocks by exchange" allLabel="All exchanges" options={["NSE", "BSE"]} value={stockExchangeFilter} onChange={setStockExchangeFilter} /></Field>
           <Field label="Group by"><Select aria-label="Group stocks" value={stockGroupBy} onChange={(event) => { setStockGroupBy(event.target.value as typeof stockGroupBy); setExpandedStockGroups(new Set()); }}><option value="none">No grouping</option><option value="broker">Broker</option><option value="exchange">Exchange</option></Select></Field>
-          {stockGroupBy !== "none" && <div className="stock-group-actions" role="group" aria-label="Expand or collapse all groups"><Button type="button" variant="outline" onClick={() => setExpandedStockGroups(new Set(stockGroups.map((group) => group.key)))} disabled={stockGroups.length === 0 || stockGroups.every((group) => expandedStockGroups.has(group.key))}><ChevronsDown size={14} />Expand all</Button><Button type="button" variant="outline" onClick={() => setExpandedStockGroups(new Set())} disabled={expandedStockGroups.size === 0}><ChevronsUp size={14} />Collapse all</Button></div>}
         </div>
         <FilterDrawer label="Apply filters" activeCount={[stockHoldingFilter !== "all", stockQuoteFilter !== "all", stockPerformanceFilter !== "all", stockSortBy !== "symbol", stockSortOrder !== "asc"].filter(Boolean).length}>
           <Field label="Position"><Select value={stockHoldingFilter} onChange={(event) => setStockHoldingFilter(event.target.value)}><option value="all">All stocks</option><option value="holdings">Holdings</option><option value="watchlist">Watchlist only</option></Select></Field>
@@ -6723,6 +6722,10 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
         }} label="stock filters, sorting, and grouping" />
         <Badge>{filteredStocks.length} holdings</Badge>
       </div>
+      {stockGroupBy !== "none" && stocks.length > 0 && filteredStocks.length > 0 && (() => {
+        const allExpanded = stockGroups.length > 0 && stockGroups.every((group) => expandedStockGroups.has(group.key));
+        return <div className="stock-group-bar"><Button type="button" size="sm" variant="outline" aria-label={allExpanded ? "Hide all groups" : "Expand all groups"} onClick={() => setExpandedStockGroups(allExpanded ? new Set() : new Set(stockGroups.map((group) => group.key)))}>{allExpanded ? <ChevronsUp size={14} /> : <ChevronsDown size={14} />}{allExpanded ? "Hide all" : "Expand all"}</Button></div>;
+      })()}
       {stocks.length ? filteredStocks.length ? <div className={`stock-list stock-density-${stockDensity}`} style={stockListStyle}><div className={`stock-list-header${stockGroupBy !== "none" ? " stock-list-header-grouped" : ""}`}><span className="stock-header-text">{stockSortHeading("Stock", "symbol")}</span>{visibleStockColumnOptions.map(({ key, label }) => <span className={key === "exchange" ? "stock-header-center" : key === "broker" || key === "updated" ? "stock-header-text" : "stock-header-number"} key={key}>{stockSortHeading(label, key)}</span>)}<span className="stock-header-center">Actions</span><span /></div>{stockGroups.map((group) => {
         const collapsed = !expandedStockGroups.has(group.key);
         const groupTotals = group.stocks.reduce((totals, stock) => {
