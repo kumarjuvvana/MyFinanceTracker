@@ -6256,6 +6256,8 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 .app-shell.dark .rider-fleet-primary-nav .button-primary,.app-shell.design-modern-dark .rider-fleet-primary-nav .button-primary,.app-shell.design-premium-fintech .rider-fleet-primary-nav .button-primary{color:#fff}
 .rider-fleet-vehicle-card,.rider-fleet-compact-row,.rider-fleet-primary-nav{background:var(--surface,#fff);border-color:var(--line,#e4e9e1)}
 .rider-fleet-vehicle-card{border-radius:16px}
+.app-shell.dark.theme-midnight .rider-fleet{--surface:#222232;--line:#3a394d;--ink:#e3e8e2;--muted:#a7a7b7;--shadow:0 12px 32px #08080f45}
+.app-shell.dark.theme-slate .rider-fleet{--surface:#252f3d;--line:#3a4655;--ink:#e3e8e2;--muted:#a7b0b7;--shadow:0 12px 32px #080d1445}
 
 /* Section header: title left, Add button right, no overlap */
 .database-browser>.database-table-select{align-items:center;justify-content:space-between;margin-bottom:8px}
