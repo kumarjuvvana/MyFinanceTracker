@@ -10,6 +10,10 @@
       "destination": "/api/data?resource=ai-tools-development"
     },
     {
+      "source": "/api/user-profile",
+      "destination": "/api/data?resource=user-profile"
+    },
+    {
       "source": "/api/student-trackers",
       "destination": "/api/data?resource=student-trackers"
     },

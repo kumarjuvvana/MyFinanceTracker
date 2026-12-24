@@ -16,6 +16,7 @@ export type Page =
   | "Favorites"
   | "External apps"
   | "Global search"
+  | "My profile"
   | "Shopping list"
   | "Shopping trips"
   | "Purchase history"
@@ -54,7 +55,7 @@ export type Page =
   | "Data management"
   | "R&D / Test Connectors";
 export const FAVORITABLE_PAGES: Page[] = [
-  "Dashboard", "External apps", "Global search", "Shopping list", "Shopping trips", "Purchase history",
+  "Dashboard", "External apps", "Global search", "My profile", "Shopping list", "Shopping trips", "Purchase history",
   "Price history", "Reports", "Reports & Analytics", "Notes & reminders", "Important dates", "Master data", "Stocks", "Asset manager", "Bank accounts",
   "Learning", "Mind & habits", "Activities", "Morning exercise", "Training & classes", "Devotional", "Cooking",
   "Issues & maintenance", "Education & careers", "Family", "Schools & Colleges", "Vehicles",
