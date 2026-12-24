@@ -1,46 +1,10 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
-const clip = (s, n = 300) => (s.length > n ? s.slice(0, n) + '…' : s);
-const css = fs.readFileSync('src/styles.css', 'utf8').split('\n');
-function findCss(label, re, max = 80) {
-  console.log(`\n=== CSS ${label} (${re}) ===`);
-  let c = 0;
-  css.forEach((l, i) => { if (c < max && re.test(l)) { console.log(`${i + 1}: ${clip(l)}`); c++; } });
-  console.log(`-- ${c} shown`);
+import { readFileSync, writeFileSync, rmSync } from "node:fs";
+const edits = [["src/App.tsx", "import { downloadReportPdf, downloadReportXlsx, humanizeColumn } from \"./lib/reportExport\";", "import { downloadReportCsv, downloadReportPdf, downloadReportXlsx, reportCsvText } from \"./lib/reportExport\";"], ["src/App.tsx", "  function downloadCsv() {\n    const csv = exportCsvRows(rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [humanizeColumn(key), value]))));\n    if (!csv) {\n      setMessage(\"There are no filtered records to export.\");\n      return;\n    }\n    const fileName = `${label.toLocaleLowerCase().replace(/[^a-z0-9]+/g, \"-\").replace(/^-|-$/g, \"\") || \"report\"}-${today()}.csv`;\n    const url = URL.createObjectURL(new Blob([\"\\uFEFF\", csv], { type: \"text/csv;charset=utf-8\" }));\n    const link = document.createElement(\"a\");\n    link.href = url;\n    link.download = fileName;\n    document.body.append(link);\n    link.click();\n    link.remove();\n    window.setTimeout(() => URL.revokeObjectURL(url), 1000);\n    setMessage(\"CSV export downloaded.\");\n  }\n\n", "  function downloadCsv() {\n    setMessage(downloadReportCsv(label, rows) ? \"CSV export downloaded.\" : \"There are no filtered records to export.\");\n  }\n\n"], ["src/App.tsx", "  if (csvOnly) return <div className=\"report-actions\">\n    <Button type=\"button\" size=\"sm\" variant=\"outline\" onClick={downloadCsv}><Download size={13} /> {csvOnly}</Button>\n    {message && <span className=\"report-action-message\" role=\"status\">{message}</span>}\n  </div>;\n\n", ""], ["src/App.tsx", "  return <div className=\"report-actions\">\n    <Button type=\"button\" size=\"sm\" variant=\"outline\" onClick={downloadCsv}><Download size={13} /> CSV</Button>\n    <Button type=\"button\" size=\"sm\" variant=\"outline\" onClick={() => void runExport(\"xlsx\")}><FileSpreadsheet size={13} /> Excel</Button>\n    <Button type=\"button\" size=\"sm\" variant=\"outline\" onClick={() => void runExport(\"pdf\")}><FileText size={13} /> PDF</Button>\n    <Button type=\"button\" size=\"sm\" variant=\"outline\" onClick={() => void copySummary()}><Copy size={13} /> Copy summary</Button>", "  const noun = csvOnly ? `${csvOnly.replace(/^Export /, \"\").replace(/ CSV$/, \"\")} ` : \"\";\n  return <div className=\"report-actions\">\n    <Button type=\"button\" size=\"sm\" variant=\"outline\" onClick={downloadCsv}><Download size={13} /> {noun}CSV</Button>\n    <Button type=\"button\" size=\"sm\" variant=\"outline\" onClick={() => void runExport(\"xlsx\")}><FileSpreadsheet size={13} /> {noun}Excel</Button>\n    <Button type=\"button\" size=\"sm\" variant=\"outline\" onClick={() => void runExport(\"pdf\")}><FileText size={13} /> {noun}PDF</Button>\n    {!csvOnly && <Button type=\"button\" size=\"sm\" variant=\"outline\" onClick={() => void copySummary()}><Copy size={13} /> Copy summary</Button>}"], ["src/App.tsx", "async function exportStockPortfolio(format: \"csv\" | \"xlsx\") {", "async function exportStockPortfolio(format: \"csv\" | \"xlsx\" | \"pdf\") {"], ["src/App.tsx", "      if (format === \"csv\") {\n        const blob = new Blob([exportCsvRows(rows)], { type: \"text/csv;charset=utf-8\" });\n        const href = URL.createObjectURL(blob);\n        const link = document.createElement(\"a\");\n        link.href = href;\n        link.download = \"stock-portfolio.csv\";\n        link.click();\n        URL.revokeObjectURL(href);\n        return;\n      }\n      const spreadsheet = await import(\"@e965/xlsx\");\n      const worksheet = spreadsheet.utils.json_to_sheet(rows);\n      const workbook = spreadsheet.utils.book_new();\n      spreadsheet.utils.book_append_sheet(workbook, worksheet, \"Stocks\");\n      spreadsheet.writeFile(workbook, \"stock-portfolio.xlsx\");\n", "      const summary = `${rows.length} stock holdings with latest recorded prices; invested amounts and profit/loss are shown in INR only where the quote currency is INR.`;\n      if (format === \"csv\") downloadReportCsv(\"stock-portfolio\", rows);\n      else if (format === \"xlsx\") await downloadReportXlsx(\"stock-portfolio\", rows, summary);\n      else await downloadReportPdf(\"stock-portfolio\", rows, summary);\n"], ["src/App.tsx", "<Download size={14} />Export Excel</Button><span className={`stock-refresh-status", "<Download size={14} />Export Excel</Button><Button variant=\"outline\" onClick={() => void exportStockPortfolio(\"pdf\")} disabled={!filteredStocks.length}><Download size={14} />Export PDF</Button><span className={`stock-refresh-status"], ["src/App.tsx", "const csv = exportCsvRows(visible.map((document) => ({", "const csv = reportCsvText(visible.map((document) => ({"], ["src/App.tsx", "downloadBlob(new Blob([csv], { type: \"text/csv;charset=utf-8\" }), `document-${section}-report-${today()}.csv`);", "downloadBlob(new Blob([\"\\uFEFF\", csv], { type: \"text/csv;charset=utf-8\" }), `document-${section}-report-${today()}.csv`);"], ["src/App.tsx", "const csv = exportCsvRows(categoriesView.map(", "const csv = reportCsvText(categoriesView.map("], ["src/App.tsx", "if (csv) downloadBlob(new Blob([csv], { type: \"text/csv;charset=utf-8\" }), `document-category-report-${today()}.csv`);", "if (csv) downloadBlob(new Blob([\"\\uFEFF\", csv], { type: \"text/csv;charset=utf-8\" }), `document-category-report-${today()}.csv`);"], ["src/App.tsx", "    const csv = exportCsvRows(rows);\n    if (!csv) { setExportMessage(\"There are no family members to export.\"); return; }", "    const csv = reportCsvText(rows);\n    if (!csv) { setExportMessage(\"There are no family members to export.\"); return; }"]];
+let ok = true;
+let app = readFileSync("src/App.tsx", "utf8");
+for (const [, a, b] of edits) {
+  if (app.split(a).length !== 2) { ok = false; console.log("MISSING", a.slice(0, 70)); continue; }
+  app = app.replace(a, () => b);
 }
-function walk(dir, out = []) {
-  for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, f.name);
-    if (f.isDirectory()) walk(p, out); else if (/\.tsx$/.test(f.name)) out.push(p);
-  }
-  return out;
-}
-const files = walk('src');
-
-console.log('=== components (kB) ===');
-console.log(files.map((f) => `${f.replace('src/', '')}:${Math.round(fs.statSync(f).size / 1024)}`).join('  '));
-
-console.log('\n=== <table className=...> usage ===');
-const tableClasses = {};
-for (const f of files) {
-  const text = fs.readFileSync(f, 'utf8');
-  for (const m of text.matchAll(/<table\s+className=(?:"([^"]*)"|\{[^}]*\})/g)) {
-    const key = `${f.replace('src/', '')} :: ${m[1] ?? '(dynamic)'}`;
-    tableClasses[key] = (tableClasses[key] || 0) + 1;
-  }
-  const bare = (text.match(/<table>/g) || []).length;
-  if (bare) tableClasses[`${f.replace('src/', '')} :: (no class)`] = bare;
-}
-Object.entries(tableClasses).forEach(([k, v]) => console.log(`${v}x ${k}`));
-
-console.log('\n=== TSX mentions of fleet-report / analytics ===');
-for (const f of files) {
-  const lines = fs.readFileSync(f, 'utf8').split('\n');
-  let c = 0;
-  lines.forEach((l, i) => { if (c < 12 && /fleet-report|fleet-analytics|FleetReports|ReportsAnalytics/.test(l)) { console.log(`${f.replace('src/', '')}:${i + 1}: ${clip(l, 220)}`); c++; } });
-}
-
-findCss('fleet report/analytics', /fleet-report|fleet-analytic|fleet-chart|fleet-intelligence|vehicle-profile-summary|vehicle-profile-report/, 90);
-findCss('mobile-card-table', /mobile-card-table/, 25);
-findCss('global layout', /^(html|body|\.main-area|\.page-content|\.content|\.app-shell)\b/, 24);
+if (ok) { writeFileSync("src/App.tsx", app); console.log("PATCH_OK"); } else console.log("PATCH_FAILED");
+rmSync(".claude-task/task.mjs", { force: true });
