@@ -530,7 +530,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
 
   if (source === "daybook") {
     return <>
-      <div className="page-head"><div><p className="eyebrow">Separate local collection</p><h1 className="page-title">MyFinanceTracker vehicle records</h1><p className="page-subtitle">These records remain in MyFinanceTracker and are not copied to or synchronized with RiderTracker.</p></div><Button variant="outline" onClick={() => setSource("ridertracker")}><Database size={14} />RiderTracker database</Button></div>
+      <div className="page-head"><div className="page-head-with-icon"><span className="page-head-icon" aria-hidden="true"><Car size={20} /></span><div className="page-head-text"><p className="eyebrow">Separate local collection</p><h1 className="page-title">MyFinanceTracker vehicle records</h1><p className="page-subtitle">These records remain in MyFinanceTracker and are not copied to or synchronized with RiderTracker.</p></div></div><Button variant="outline" onClick={() => setSource("ridertracker")}><Database size={14} />RiderTracker database</Button></div>
       {localView}
     </>;
   }
@@ -605,7 +605,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
   const truncatedTables = tableData.filter((table) => table.truncated);
 
   return <div className="rider-fleet">
-    <div className="page-head rider-fleet-page-head"><div><p className="eyebrow">RiderTracker · Fleet workspace</p><h1 className="page-title">Fleet Management</h1><p className="page-subtitle">Manage the assigned RiderTracker profile directly. Records stay in RiderTracker; nothing is copied into MyFinanceTracker.</p></div>
+    <div className="page-head rider-fleet-page-head"><div className="page-head-with-icon"><span className="page-head-icon" aria-hidden="true"><Car size={20} /></span><div className="page-head-text"><p className="eyebrow">RiderTracker · Fleet workspace</p><h1 className="page-title">Fleet Management</h1><p className="page-subtitle">Manage the assigned RiderTracker profile directly. Records stay in RiderTracker; nothing is copied into MyFinanceTracker.</p></div></div>
       <div className="connector-actions">
         <Button type="button" variant="outline" disabled={!data} onClick={() => openFleetEntry("alerts", "maintenance")}><Bell size={14} />Alerts <span className="rider-fleet-nav-count">{alerts.length}</span></Button>
         <Button type="button" variant="outline" disabled={!data || loading || busy} onClick={() => void loadProfileData(selectedProfileId, passphrase, false)}><RefreshCw size={14} />Refresh</Button>

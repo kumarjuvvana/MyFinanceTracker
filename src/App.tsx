@@ -433,7 +433,7 @@ const PAGE_ICONS: Record<string, ReactNode> = {
 };
 
 function PageHeading({ eyebrow, title, subtitle, action }: { eyebrow: string; title: string; subtitle: string; action?: ReactNode }) {
-  const icon = PAGE_ICONS[title];
+  const icon = PAGE_ICONS[title] ?? <LayoutDashboard size={20} />;
   return <div className="page-head"><div className={icon ? "page-head-with-icon" : undefined}>{icon && <span className="page-head-icon" aria-hidden="true">{icon}</span>}<div className="page-head-text"><p className="eyebrow">{eyebrow}</p><h1 className="page-title">{title}</h1><p className="page-subtitle">{subtitle}</p></div></div>{action}</div>;
 }
 

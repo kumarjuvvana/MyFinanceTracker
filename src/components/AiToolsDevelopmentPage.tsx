@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Activity, Bell, Boxes, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Cloud, Code2, Copy, Database, ExternalLink, GitBranch, Layers3, Pencil, PencilLine, Plus, Search, Trash2, WandSparkles, X } from "lucide-react";
+import { Activity, Bell, Boxes, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Cloud, Code2, Copy, Cpu, Database, ExternalLink, GitBranch, Layers3, Pencil, PencilLine, Plus, Search, Trash2, WandSparkles, X } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, ScreenViewPreferencesContext, Select, useSavedScreenView } from "./ui";
 import { MultiSelect, parseMultiFilter } from "./MultiSelect";
 import {
@@ -676,10 +676,13 @@ export function AiToolsDevelopmentPage() {
 
   return <div className="ai-registry-page">
     <header className="ai-registry-heading">
-      <div>
-        <p className="ai-registry-eyebrow">Data &amp; Tools</p>
-        <h1 className="page-title">AI Tools &amp; Development</h1>
-        <p className="page-subtitle">A compact map of providers, projects, repositories, databases, and deployments.</p>
+      <div className="page-head-with-icon">
+        <span className="page-head-icon" aria-hidden="true"><Cpu size={20} /></span>
+        <div className="page-head-text">
+          <p className="ai-registry-eyebrow">Data &amp; Tools</p>
+          <h1 className="page-title">AI Tools &amp; Development</h1>
+          <p className="page-subtitle">A compact map of providers, projects, repositories, databases, and deployments.</p>
+        </div>
       </div>
       <div className="ai-registry-heading-actions">
         <Button type="button" variant="outline" onClick={() => void reload()} disabled={loading || saving}>Refresh</Button>

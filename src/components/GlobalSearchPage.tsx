@@ -91,7 +91,7 @@ export function GlobalSearchPage({ data, documentModulesData, query, selectedKey
   }
 
   return <>
-    <div className="page-head"><div><p className="eyebrow">Search your Daybook</p><h1 className="page-title">Global search</h1><p className="page-subtitle">Find records across your lists, notes, documents, and trackers.</p></div></div>
+    <div className="page-head"><div className="page-head-with-icon"><span className="page-head-icon" aria-hidden="true"><Search size={20} /></span><div className="page-head-text"><p className="eyebrow">Search your Daybook</p><h1 className="page-title">Global search</h1><p className="page-subtitle">Find records across your lists, notes, documents, and trackers.</p></div></div></div>
     <Card className="global-search-card">
       <div className="toolbar filter-toolbar global-search-filter-toolbar">
         <div className="search-wrap"><Search size={15} /><Input autoFocus={!selectedKey} aria-label="Search all records" placeholder="Search by keyword or text…" value={query} onChange={(event) => onQueryChange(event.target.value)} /></div>

@@ -6117,3 +6117,15 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 @keyframes pol-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.main-content>*,.modal{animation:none!important}.card,.stat-card,.nav-item{transition:none!important}}
 @media print{.main-content>*{animation:none!important}.page-head h1{-webkit-text-fill-color:currentColor;background:none}}
+
+/* Compact, consistent screen headings: icon tile, eyebrow, title and action on one tidy row */
+.page-head{align-items:center;gap:12px 16px;margin-bottom:18px;flex-wrap:wrap}
+.page-head .page-head-with-icon,.external-app-hub-header .page-head-with-icon,.ai-registry-heading .page-head-with-icon,.external-trip-header .page-head-with-icon{display:flex;align-items:center;gap:12px;min-width:0}
+.page-head .page-head-icon,.external-app-hub-header .page-head-icon,.ai-registry-heading .page-head-icon{width:42px;height:42px;border-radius:13px}
+.page-head .page-head-icon svg,.external-app-hub-header .page-head-icon svg,.ai-registry-heading .page-head-icon svg{width:19px;height:19px}
+.page-head .eyebrow,.ai-registry-eyebrow{margin:0 0 3px;font-size:10.5px;letter-spacing:1.5px}
+.page-head .page-title{font-size:26px;line-height:1.12;letter-spacing:-.8px}
+.page-head .page-subtitle{margin:3px 0 0;font-size:12.5px;line-height:1.4}
+.page-head>.button,.page-head>.connector-actions,.page-head>.report-actions{margin-left:auto;flex:0 0 auto}
+.dashboard-page>.page-head{margin-bottom:22px}
+@media(max-width:760px){.page-head{gap:10px}.page-head .page-title{font-size:22px}.page-head .page-head-icon{width:36px;height:36px;border-radius:11px}.page-head>.button{margin-left:0}}
