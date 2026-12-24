@@ -15,7 +15,7 @@ import { PaginationControls } from "./components/PaginationControls";
 import { KeyDataModal } from "./components/KeyDataModal";
 import { BankAnalytics } from "./components/BankAnalytics";
 import { CareerLinkModal, CareerLinksTab, LinkedItems, type CareerTarget } from "./components/CareerLinks";
-import { downloadReportPdf, downloadReportXlsx, humanizeColumn } from "./lib/reportExport";
+import { downloadReportCsv, downloadReportPdf, downloadReportWorkbook, downloadReportXlsx } from "./lib/reportExport";
 import { ColumnChart, HBarChart, LineChart, PALETTE } from "./components/bankAnalyticsCharts";
 import { copyToClipboard } from "./lib/keyData";
 import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPage";
@@ -2086,20 +2086,10 @@ function ReportExportActions({ label, rows, summary, csvOnly }: {
   const [message, setMessage] = useState("");
 
   function downloadCsv() {
-    const csv = exportCsvRows(rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [humanizeColumn(key), value]))));
-    if (!csv) {
+    if (!downloadReportCsv(label, rows)) {
       setMessage("There are no filtered records to export.");
       return;
     }
-    const fileName = `${label.toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "report"}-${today()}.csv`;
-    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = fileName;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setMessage("CSV export downloaded.");
   }
 
@@ -6581,20 +6571,11 @@ function StockWorkspace({ stocks, brokers, quotes, onSaveStock, onDeleteStock, o
         };
       });
       if (format === "csv") {
-        const blob = new Blob([exportCsvRows(rows)], { type: "text/csv;charset=utf-8" });
-        const href = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = href;
-        link.download = "stock-portfolio.csv";
-        link.click();
-        URL.revokeObjectURL(href);
+        if (!downloadReportCsv("stock-portfolio", rows)) setError("There are no stocks to export.");
         return;
       }
-      const spreadsheet = await import("@e965/xlsx");
-      const worksheet = spreadsheet.utils.json_to_sheet(rows);
-      const workbook = spreadsheet.utils.book_new();
-      spreadsheet.utils.book_append_sheet(workbook, worksheet, "Stocks");
-      spreadsheet.writeFile(workbook, "stock-portfolio.xlsx");
+      if (!rows.length) { setError("There are no stocks to export."); return; }
+      await downloadReportWorkbook("stock-portfolio", "Stock portfolio", [{ name: "Stocks", rows }], `${rows.length} stock positions with latest recorded prices. Amounts are in the currency shown per column and are not converted.`);
     } catch (caught) {
       setError(caught instanceof Error ? `Could not export the portfolio: ${caught.message}` : "Could not export the portfolio.");
     }
@@ -12381,7 +12362,6 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
   async function exportMindfulnessWorkbook() {
     setMindfulnessReportError("");
     try {
-      const spreadsheet = await import("@e965/xlsx");
       const weeklyRows = analytics.weeklyHabitMetrics.map((metric) => ({
         Habit: metric.title,
         Category: metric.category,
@@ -12414,12 +12394,12 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
         "Longest streak (days)": analytics.longestStreak,
         "Total reflections": analytics.totalReflections,
       }];
-      const workbook = spreadsheet.utils.book_new();
-      spreadsheet.utils.book_append_sheet(workbook, spreadsheet.utils.json_to_sheet(summaryRows), "Summary");
-      spreadsheet.utils.book_append_sheet(workbook, spreadsheet.utils.json_to_sheet(weeklyRows), "Weekly habits");
-      spreadsheet.utils.book_append_sheet(workbook, spreadsheet.utils.json_to_sheet(reflectionRows), "Reflections");
-      if (milestoneRows.length) spreadsheet.utils.book_append_sheet(workbook, spreadsheet.utils.json_to_sheet(milestoneRows), "Milestones");
-      spreadsheet.writeFile(workbook, "mind-habits-report.xlsx");
+      await downloadReportWorkbook("mind-habits-report", "Mind & habits report", [
+        { name: "Summary", rows: summaryRows },
+        { name: "Weekly habits", rows: weeklyRows },
+        { name: "Reflections", rows: reflectionRows },
+        { name: "Milestones", rows: milestoneRows },
+      ], "Weekly habit completion, reflections and milestones.");
     } catch (caught) {
       setMindfulnessReportError(caught instanceof Error ? `Could not export the Excel report: ${caught.message}` : "Could not export the Excel report.");
     }
@@ -12746,7 +12726,6 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
   async function exportExerciseWorkbook() {
     setReportError("");
     try {
-      const spreadsheet = await import("@e965/xlsx");
       const summaryRows = [
         { Period: "This week", Sessions: exerciseAnalytics.thisWeek.sessions, "Active days": exerciseAnalytics.thisWeek.activeDays, "Exercise minutes": exerciseAnalytics.thisWeek.minutes, "Walking minutes": exerciseAnalytics.thisWeek.walkingMinutes, "Push-up reps": exerciseAnalytics.thisWeek.pushUpReps, "Deep knee bend reps": exerciseAnalytics.thisWeek.deepKneeBendReps, "Completed sessions (%)": exerciseAnalytics.thisWeek.completionPercent },
         { Period: "This month", Sessions: exerciseAnalytics.thisMonth.sessions, "Active days": exerciseAnalytics.thisMonth.activeDays, "Exercise minutes": exerciseAnalytics.thisMonth.minutes, "Walking minutes": exerciseAnalytics.thisMonth.walkingMinutes, "Push-up reps": exerciseAnalytics.thisMonth.pushUpReps, "Deep knee bend reps": exerciseAnalytics.thisMonth.deepKneeBendReps, "Completed sessions (%)": exerciseAnalytics.thisMonth.completionPercent },
@@ -12770,11 +12749,11 @@ function MorningExercisePage({ logs, activities, targets, onSave, onArchive, onS
         Details: milestone.detail,
         Date: milestone.date,
       }));
-      const workbook = spreadsheet.utils.book_new();
-      spreadsheet.utils.book_append_sheet(workbook, spreadsheet.utils.json_to_sheet(summaryRows), "Summary");
-      spreadsheet.utils.book_append_sheet(workbook, spreadsheet.utils.json_to_sheet(recordRows), "Exercise records");
-      if (milestoneRows.length) spreadsheet.utils.book_append_sheet(workbook, spreadsheet.utils.json_to_sheet(milestoneRows), "Milestones");
-      spreadsheet.writeFile(workbook, "morning-exercise-report.xlsx");
+      await downloadReportWorkbook("morning-exercise-report", "Morning exercise report", [
+        { name: "Summary", rows: summaryRows },
+        { name: "Exercise records", rows: recordRows },
+        { name: "Milestones", rows: milestoneRows },
+      ], "Exercise summary, every logged session and milestones.");
     } catch (caught) {
       setReportError(caught instanceof Error ? `Could not export the Excel report: ${caught.message}` : "Could not export the Excel report.");
     }
