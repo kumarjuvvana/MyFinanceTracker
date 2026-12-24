@@ -6241,3 +6241,56 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
   .fleet-report-table.mt-cards tfoot{display:none}
   .fleet-kpis .fleet-kpi,.va-tile{min-height:0}
 }
+
+/* Vehicles / Fleet: share the app's card surface, borders and accent, and tighten spacing */
+.rider-fleet,
+.app-shell.dark .rider-fleet,.app-shell.design-modern-dark .rider-fleet,.app-shell.design-premium-fintech .rider-fleet{
+  --fleet-ink:var(--ink,#202b25);
+  --fleet-card:var(--surface,#fff);
+  --fleet-bg:color-mix(in srgb,var(--user-accent,#356a4a) 7%,var(--surface,#fff));
+  --fleet-muted:var(--muted,#758177);
+  --fleet-line:var(--line,#e4e9e1);
+  --fleet-teal:var(--user-accent,#356a4a);
+}
+.rider-fleet .card,.app-shell.dark .rider-fleet .card,.app-shell.design-modern-dark .rider-fleet .card,.app-shell.design-premium-fintech .rider-fleet .card{background:var(--surface,#fff);border-color:var(--line,#e4e9e1);box-shadow:var(--shadow,0 2px 8px #27332405);color:var(--ink,#202b25)}
+.app-shell.dark .rider-fleet-primary-nav .button-primary,.app-shell.design-modern-dark .rider-fleet-primary-nav .button-primary,.app-shell.design-premium-fintech .rider-fleet-primary-nav .button-primary{color:#fff}
+.rider-fleet-vehicle-card,.rider-fleet-compact-row,.rider-fleet-primary-nav{background:var(--surface,#fff);border-color:var(--line,#e4e9e1)}
+.rider-fleet-vehicle-card{border-radius:16px}
+
+/* Section header: title left, Add button right, no overlap */
+.database-browser>.database-table-select{align-items:center;justify-content:space-between;margin-bottom:8px}
+.database-browser>.database-table-select>div:first-child{min-width:0}
+.database-browser>.database-table-select>.button{flex:none}
+
+/* Tighter vertical rhythm between heading, KPIs, filters and records */
+.rider-fleet{gap:9px}
+.rider-fleet-page-head{margin-bottom:0}
+.rider-fleet-registry{gap:8px}
+.rider-fleet-registry-heading h2{font-size:19px}
+.rider-fleet-registry-heading{gap:10px}
+.rider-fleet-registry-heading .button{min-height:32px;padding:0 12px}
+.rider-fleet-kpis{gap:8px}
+.rider-fleet-kpis>.card{padding:9px 12px 9px 15px;gap:2px}
+.rider-fleet-kpis strong{font-size:19px}
+.rider-fleet-registry-panel{gap:8px;padding:10px 12px}
+.rider-fleet-toolbar{gap:7px}
+.rider-fleet-toolbar .field,.rider-fleet-toolbar .button,.rider-fleet-view-toggle .button{min-height:32px;height:32px}
+.rider-fleet-vehicle-grid,.rider-fleet-data-grid{gap:9px}
+.rider-fleet-vehicle-card{padding:12px}
+.database-browser{padding:12px 14px}
+.database-browser .toolbar{margin-top:0;gap:7px}
+.vehicle-profile-table-toolbar{margin:0 0 8px}
+.vehicle-profile-pagination{margin-top:8px}
+.rider-fleet-secondary-nav{padding-top:0;padding-bottom:2px}
+
+/* Editable status pill */
+.rider-fleet-status-select{appearance:none;-webkit-appearance:none;cursor:pointer;max-width:150px;padding:4px 20px 4px 10px;font-size:10px;font-family:inherit;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23778' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center;transition:box-shadow .15s}
+.rider-fleet-status-select:hover,.rider-fleet-status-select:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,currentColor 16%,transparent);outline:0}
+.app-shell.dark .rider-fleet-status.status-active{background:#16372a;border-color:#2c6b4c;color:#7ee2a8}
+.app-shell.dark .rider-fleet-status.status-maintenance{background:#3b3114;border-color:#7a6320;color:#f5d37a}
+.app-shell.dark .rider-fleet-status.status-inactive{background:#3b1c1f;border-color:#7a3238;color:#f4a3a8}
+.app-shell.dark .rider-fleet-status-select option{background:var(--surface);color:var(--ink)}
+
+/* Page titles: keep the gradient to light mode only so dark titles stay fully legible */
+.app-shell.dark .page-head h1{background:none;-webkit-text-fill-color:currentColor}
+.document-view-switch .button svg{flex:none}

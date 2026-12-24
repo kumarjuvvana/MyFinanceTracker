@@ -86,6 +86,8 @@ export interface VehicleProfileColumn {
   udtName: string;
   nullable: boolean;
   defaultValue: string | null;
+  /** Column maintained inside MyFinanceTracker only; never sent to the source database. */
+  virtual?: boolean;
 }
 
 export interface VehicleProfileTable {

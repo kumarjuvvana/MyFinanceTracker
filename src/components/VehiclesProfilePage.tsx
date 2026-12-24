@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AlertTriangle, BarChart3, Bell, Car, ChevronDown, Copy, Database, Eye, Fuel, Gauge, LayoutDashboard, LockKeyhole, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, Wallet, Wrench, X } from "lucide-react";
-import { Badge, Button, Card, DateInput, EmptyState, Field, FilterDrawer, Input, RecordViewToggle, Select, useSavedScreenView } from "./ui";
+import { Badge, Button, Card, DateInput, EmptyState, Field, FilterDrawer, Input, RecordViewToggle, ScreenViewPreferencesContext, Select, useSavedScreenView } from "./ui";
 import { FleetRecordCard, buildFleetRecordCard } from "./FleetRecordCard";
 import { loadSavedProfileVehicleData, mutateSavedProfileVehicleRecord, type VehicleProfileColumn, type VehicleProfileData, type VehicleProfileRow, type VehicleProfileTable, type VehicleProfileTableName } from "../lib/databaseApi";
 import { loadDatabaseConnectionVault } from "../lib/databaseConnectionsApi";
@@ -26,6 +26,15 @@ const TABLE_LABELS: Record<VehicleProfileTableName, string> = {
 const TABLE_VIEW_HIDDEN_COLUMNS: Partial<Record<VehicleProfileTableName, string[]>> = {
   services: ["payment_mode", "distance_since_last_service"],
 };
+// Vehicles in the source database may have no status column, so Active / Inactive / Under maintenance is kept as a user-maintained
+// setting in the shared preferences: one comma-separated id list per status.
+const VEHICLE_STATUS_SCREEN = "vehicle-status";
+const VEHICLE_STATUS_CHOICES = [
+  { key: "active", label: "Active" },
+  { key: "inactive", label: "Inactive" },
+  { key: "maintenance", label: "Under maintenance" },
+] as const;
+const VIRTUAL_STATUS_COLUMN: VehicleProfileColumn = { name: "status", dataType: "text", udtName: "text", nullable: true, defaultValue: null, virtual: true };
 const NOTES_COLUMN_NAMES = ["notes", "note", "remarks", "comments", "description"];
 type FleetModuleId = "overview" | "vehicles" | "operations" | "maintenance" | "finance" | "compliance" | "reports";
 type VehicleView = "grid" | "table" | "list";
@@ -165,6 +174,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
   const [activeModule, setActiveModule] = useState<FleetModuleId>("overview");
   const screenId = `vehicles-profile-${activeTable.replace(/_/g, "-")}`;
   const savedView = useSavedScreenView(screenId);
+  const statusPrefs = useContext(ScreenViewPreferencesContext);
   const [vehicleView, setVehicleView] = useState<VehicleView>(() =>
     savedView.view === "grid" || savedView.view === "list" || savedView.view === "table" ? savedView.view : "table");
   const [vehicleStatus, setVehicleStatus] = useState<string[]>([]);
@@ -349,7 +359,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
     setNotice("The Vehicles database profile is locked.");
   }
 
-  async function saveRecord(table: VehicleProfileTable, values: Record<string, string | number | boolean | null>) {
+  async function saveRecord(table: VehicleProfileTable, values: Record<string, string | number | boolean | null>, status?: string) {
     if (!selectedProfileId) return;
     setBusy(true);
     setError("");
@@ -364,6 +374,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
         values,
         operation === "update" && editor?.row ? Number(editor.row.id) : undefined,
       );
+      if (status !== undefined && mode === "edit" && editor?.row) await setVehicleStatusOverride(editor.row.id, status);
       setEditor(null);
       if (await loadProfileData(selectedProfileId, passphrase, false)) {
         setNotice(mode === "edit"
@@ -443,7 +454,39 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
   }
 
   configureCodeLabels(data);
-  const tableData = data?.tables ?? [];
+  const statusGroups = statusPrefs.views[VEHICLE_STATUS_SCREEN] ?? {};
+  const statusById = new Map<string, string>();
+  for (const choice of VEHICLE_STATUS_CHOICES) {
+    for (const id of (statusGroups[choice.key] ?? "").split(",")) if (id) statusById.set(id, choice.label);
+  }
+  async function setVehicleStatusOverride(id: unknown, label: string) {
+    const key = String(id ?? "").replace(/[^A-Za-z0-9_-]/g, "");
+    if (!key) return;
+    const next: Record<string, string> = {};
+    for (const choice of VEHICLE_STATUS_CHOICES) {
+      const ids = (statusGroups[choice.key] ?? "").split(",").filter((entry) => entry && entry !== key);
+      if (choice.label === label) ids.push(key);
+      next[choice.key] = ids.join(",");
+    }
+    try {
+      await statusPrefs.save(VEHICLE_STATUS_SCREEN, next);
+    } catch (caught) {
+      setError(caught instanceof Error ? `Could not save the vehicle status: ${caught.message}` : "Could not save the vehicle status.");
+    }
+  }
+  const tableData = (data?.tables ?? []).map((table) => {
+    if (table.name !== "vehicles") return table;
+    const real = findProfileColumn(table, ["status", "vehicle_status"]);
+    const column = real ?? VIRTUAL_STATUS_COLUMN;
+    return {
+      ...table,
+      columns: real ? table.columns : [...table.columns, VIRTUAL_STATUS_COLUMN],
+      rows: table.rows.map((row) => {
+        const chosen = statusById.get(String(row.id ?? "").replace(/[^A-Za-z0-9_-]/g, ""));
+        return chosen ? { ...row, [column.name]: chosen } : row;
+      }),
+    };
+  });
   const tableRows = (table: VehicleProfileTableName) => tableData.find((entry) => entry.name === table)?.rows ?? [];
   const vehicles = tableRows("vehicles");
   const expenses = tableRows("expenses");
@@ -774,6 +817,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
           onPageChange={setPage}
           onPageSizeChange={(value) => { setPageSize(value); setPage(0); }}
           onAdd={() => activeTableData && setEditor({ table: activeTableData, row: null, mode: "add" })}
+          onStatusChange={(row, label) => void setVehicleStatusOverride(row.id, label)}
           onViewRow={(row) => activeTableData && setViewingRecord({ table: activeTableData, row })}
           onEditRow={(row) => activeTableData && setEditor({ table: activeTableData, row, mode: "edit" })}
           onCopyRow={(row) => activeTableData && setEditor({ table: activeTableData, row, mode: "copy" })}
@@ -838,7 +882,7 @@ export function VehiclesProfilePage({ localView }: { localView: ReactNode }) {
       vehicles={vehicles}
       busy={busy}
       onClose={() => setEditor(null)}
-      onSave={(values) => saveRecord(editor.table, values)}
+      onSave={(values, status) => saveRecord(editor.table, values, status)}
     />}
     {viewingRecord && <ProfileRecordDetailsDialog
       row={viewingRecord.row}
@@ -857,7 +901,7 @@ function VehicleRegistryView({
   vehicleStatus, vehicleType, vehicleManufacturer, vehicleYear, onVehicleStatusChange, onVehicleTypeChange,
   onVehicleManufacturerChange, onVehicleYearChange, statusOptions, typeOptions, manufacturerOptions, yearOptions,
   statusCounts, view, onViewChange, onPageChange, onPageSizeChange, onAdd, onViewRow, onEditRow, onCopyRow,
-  onDeleteRow, onClearFilters,
+  onDeleteRow, onClearFilters, onStatusChange,
 }: {
   table?: VehicleProfileTable;
   tables: VehicleProfileTable[];
@@ -909,6 +953,7 @@ function VehicleRegistryView({
   onCopyRow: (row: VehicleProfileRow) => void;
   onDeleteRow: (row: VehicleProfileRow) => void;
   onClearFilters: () => void;
+  onStatusChange: (row: VehicleProfileRow, label: string) => void;
 }) {
   const nameColumn = findProfileColumn(table, ["name", "vehicle_name", "title"]);
   const registrationColumn = findProfileColumn(table, ["registration_number", "registration_no", "registration", "reg_number", "plate_number"]);
@@ -953,7 +998,7 @@ function VehicleRegistryView({
   const selectedVehicleNames = [...new Set(vehicles.filter((vehicle) => relatedVehicleId.includes(String(vehicle.id))).map((vehicle) => vehicleDisplayName(vehicle)))];
   const changeVehicleNames = (names: string[]) => onRelatedVehicleChange(vehicles.filter((vehicle) => names.includes(vehicleDisplayName(vehicle))).map((vehicle) => String(vehicle.id)));
   const countValue = table?.totalRows ?? "0";
-  const dataScopeNote = table?.truncated ? "Status totals use the first 1,000 loaded vehicle records." : "Vehicle status counts use recorded values.";
+  const dataScopeNote = table?.truncated ? "Status totals use the first 1,000 loaded vehicle records." : "Counts use the status set on each vehicle.";
 
   return <section className="rider-fleet-registry" aria-labelledby="vehicle-registry-heading">
     <header className="rider-fleet-registry-heading">
@@ -990,13 +1035,13 @@ function VehicleRegistryView({
         : !totalRows
           ? <EmptyState icon={<Car size={18} />} title={rows.length ? "No matching vehicles" : table.totalRows === "0" ? "No vehicle records yet" : "No matching vehicles"} description={rows.length ? "Adjust or clear your search and filters to see vehicles." : table.totalRows === "0" ? "Add the first vehicle record to the connected RiderTracker database." : "Adjust or clear your search and filters to see vehicles."} />
           : view === "table"
-            ? <div className="rider-fleet-table-wrap"><table className="rider-fleet-table"><thead><tr>{tableColumns.map((column) => <th key={column.name}>{columnLabel(column.name)}</th>)}<th><span className="sr-only">Actions</span></th></tr></thead><tbody>{pageRows.map((row) => <tr key={String(row.id)}>{tableColumns.map((column) => <td key={column.name}>{displayVehicleColumn(row, column)}</td>)}<td><VehicleRecordActions entityLabel={vehicleDisplayName(row)} row={row} busy={busy} onView={onViewRow} onEdit={onEditRow} onCopy={onCopyRow} onDelete={onDeleteRow} /></td></tr>)}</tbody></table></div>
+            ? <div className="rider-fleet-table-wrap"><table className="rider-fleet-table"><thead><tr>{tableColumns.map((column) => <th key={column.name}>{columnLabel(column.name)}</th>)}<th><span className="sr-only">Actions</span></th></tr></thead><tbody>{pageRows.map((row) => <tr key={String(row.id)}>{tableColumns.map((column) => <td key={column.name}>{statusColumn?.name === column.name ? <VehicleStatusEditor value={rowValue(row[column.name])} onChange={(label) => onStatusChange(row, label)} /> : displayVehicleColumn(row, column)}</td>)}<td><VehicleRecordActions entityLabel={vehicleDisplayName(row)} row={row} busy={busy} onView={onViewRow} onEdit={onEditRow} onCopy={onCopyRow} onDelete={onDeleteRow} /></td></tr>)}</tbody></table></div>
             : view === "list"
               ? <div className="rider-fleet-compact-list">{pageRows.map((row) => {
                 const status = statusColumn ? rowValue(row[statusColumn.name]) : "";
                 const name = vehicleDisplayName(row);
                 return <article className="rider-fleet-compact-row" key={String(row.id)}>
-                  <div className="rider-fleet-compact-main"><div><h3>{name}</h3><span>{registrationColumn ? rowValue(row[registrationColumn.name]) : "Registration not recorded"}</span></div><VehicleStatus value={status} columnAvailable={Boolean(statusColumn)} /></div>
+                  <div className="rider-fleet-compact-main"><div><h3>{name}</h3><span>{registrationColumn ? rowValue(row[registrationColumn.name]) : "Registration not recorded"}</span></div>{statusColumn ? <VehicleStatusEditor value={status} onChange={(label) => onStatusChange(row, label)} /> : <VehicleStatus value={status} columnAvailable={false} />}</div>
                   <p>{[manufacturerColumn && rowValue(row[manufacturerColumn.name]), modelColumn && rowValue(row[modelColumn.name]), typeColumn && vehicleTypeLabel(row[typeColumn.name])].filter((value): value is string => Boolean(value && value !== "—")).join(" · ") || "Vehicle details not recorded"}</p>
                   <VehicleRecordActions entityLabel={name} row={row} busy={busy} onView={onViewRow} onEdit={onEditRow} onCopy={onCopyRow} onDelete={onDeleteRow} />
                 </article>;
@@ -1007,7 +1052,7 @@ function VehicleRegistryView({
                 const status = statusColumn ? rowValue(row[statusColumn.name]) : "";
                 const name = vehicleDisplayName(row);
                 return <article className="rider-fleet-vehicle-card" key={String(row.id)}>
-                  <div className="rider-fleet-vehicle-card-head"><div className="rider-fleet-vehicle-mark"><Car size={19} /></div><div className="rider-fleet-vehicle-title"><h3>{name}</h3><span>{registrationColumn ? rowValue(row[registrationColumn.name]) : "Registration not recorded"}</span></div><VehicleStatus value={status} columnAvailable={Boolean(statusColumn)} /></div>
+                  <div className="rider-fleet-vehicle-card-head"><div className="rider-fleet-vehicle-mark"><Car size={19} /></div><div className="rider-fleet-vehicle-title"><h3>{name}</h3><span>{registrationColumn ? rowValue(row[registrationColumn.name]) : "Registration not recorded"}</span></div>{statusColumn ? <VehicleStatusEditor value={status} onChange={(label) => onStatusChange(row, label)} /> : <VehicleStatus value={status} columnAvailable={false} />}</div>
                   <div className="rider-fleet-vehicle-metadata">
                     <div><span>Manufacturer</span><strong>{manufacturerColumn ? rowValue(row[manufacturerColumn.name]) : "Not recorded"}</strong></div>
                     <div><span>Model</span><strong>{modelColumn ? rowValue(row[modelColumn.name]) : "Not recorded"}</strong></div>
@@ -1030,6 +1075,21 @@ function VehicleRegistryView({
       {table?.truncated && <p className="section-description">Filters, sorting and pagination use the first 1,000 loaded vehicle records. The table contains {table.totalRows} records.</p>}
     </Card>
   </section>;
+}
+
+function VehicleStatusEditor({ value, onChange }: { value: string; onChange: (label: string) => void }) {
+  const normalized = value.toLocaleLowerCase();
+  const tone = ["active", "available", "in service"].includes(normalized) ? "status-active"
+    : ["maintenance", "under maintenance", "in maintenance"].includes(normalized) ? "status-maintenance"
+      : ["inactive", "retired", "out of service"].includes(normalized) ? "status-inactive" : "status-neutral";
+  const current = VEHICLE_STATUS_CHOICES.find((choice) => choice.label.toLocaleLowerCase() === normalized
+    || (choice.key === "active" && ["available", "in service"].includes(normalized))
+    || (choice.key === "inactive" && ["retired", "out of service"].includes(normalized))
+    || (choice.key === "maintenance" && ["maintenance", "in maintenance"].includes(normalized)))?.label ?? "";
+  return <select className={`rider-fleet-status rider-fleet-status-select ${tone}`} aria-label="Vehicle status" value={current} onChange={(event) => onChange(event.target.value)}>
+    {!current && <option value="">{value && value !== "—" ? value : "Set status"}</option>}
+    {VEHICLE_STATUS_CHOICES.map((choice) => <option key={choice.key} value={choice.label}>{choice.label}</option>)}
+  </select>;
 }
 
 function VehicleStatus({ value, columnAvailable }: { value: string; columnAvailable: boolean }) {
@@ -1086,10 +1146,10 @@ function VehicleProfileRecordEditor({ table, initial, mode, vehicles, busy, onCl
   vehicles: VehicleProfileRow[];
   busy: boolean;
   onClose: () => void;
-  onSave: (values: Record<string, string | number | boolean | null>) => Promise<void>;
+  onSave: (values: Record<string, string | number | boolean | null>, status?: string) => Promise<void>;
 }) {
   const editableColumns = useMemo(() => table.columns.filter((column) =>
-    !table.primaryKey.includes(column.name) && column.name !== "created_at" && column.name !== "updated_at"), [table]);
+    !(column.virtual && mode !== "edit") && !table.primaryKey.includes(column.name) && column.name !== "created_at" && column.name !== "updated_at"), [table]);
   const isEditing = mode === "edit";
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(editableColumns.map((column) => {
     const value = initial?.[column.name];
@@ -1104,6 +1164,7 @@ function VehicleProfileRecordEditor({ table, initial, mode, vehicles, busy, onCl
     setError("");
     const payload: Record<string, string | number | boolean | null> = {};
     for (const column of editableColumns) {
+      if (column.virtual) continue;
       const rawValue = values[column.name] ?? "";
       if (rawValue === "") {
         if (column.nullable) payload[column.name] = null;
@@ -1127,7 +1188,7 @@ function VehicleProfileRecordEditor({ table, initial, mode, vehicles, busy, onCl
         payload[column.name] = rawValue.trim();
       }
     }
-    await onSave(payload);
+    await onSave(payload, editableColumns.some((column) => column.virtual) ? values.status ?? "" : undefined);
   }
 
   const title = `${mode === "edit" ? "Edit" : mode === "copy" ? "Copy" : "Add"} ${TABLE_LABELS[table.name]} record`;
@@ -1141,6 +1202,7 @@ function VehicleProfileRecordEditor({ table, initial, mode, vehicles, busy, onCl
           const isDate = column.dataType === "date";
           const isBoolean = column.dataType === "boolean";
           const isNumeric = ["smallint", "integer", "bigint", "numeric", "real", "double precision"].includes(column.dataType);
+          if (column.virtual) return <Field key={column.name} label="Status"><Select value={values.status ?? ""} onChange={(event) => setValues((current) => ({ ...current, status: event.target.value }))}><option value="">Not set</option>{VEHICLE_STATUS_CHOICES.map((choice) => <option key={choice.key} value={choice.label}>{choice.label}</option>)}</Select></Field>;
           const options = column.name === "vehicle_id" ? vehicles : [];
           if (isDate) return <Field key={column.name} label={label}><DateInput required={required} value={values[column.name] ?? ""} onValueChange={(value) => setValues((current) => ({ ...current, [column.name]: value }))} /></Field>;
           if (isBoolean) return <Field key={column.name} label={label}><Select required={required} value={values[column.name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [column.name]: event.target.value }))}><option value="">Choose...</option><option value="true">Yes</option><option value="false">No</option></Select></Field>;
