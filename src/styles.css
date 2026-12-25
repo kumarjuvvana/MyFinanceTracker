@@ -6515,3 +6515,21 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 details.fleet-data-note{margin:0;padding:8px 12px;border:1px solid var(--line,#e4e9e1);border-radius:10px;font-size:11px;line-height:1.5;color:#64748b}
 details.fleet-data-note summary{cursor:pointer;font-weight:650}
 @media(max-width:760px){.fleet-intel-toolbar .field{min-width:calc(50% - 6px);flex:1}}
+
+/* Data management: tile layout for the settings sections */
+.settings-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;align-items:start}
+.settings-tiles>.settings-disclosure{--tile:#2f8f5b;margin:0;border-radius:14px;transition:box-shadow .15s,border-color .15s,transform .15s}
+.settings-tiles>.settings-disclosure:nth-child(1){--tile:#7c5cc4}.settings-tiles>.settings-disclosure:nth-child(2){--tile:#3b82c4}.settings-tiles>.settings-disclosure:nth-child(3){--tile:#d1a31d}
+.settings-tiles>.settings-disclosure:nth-child(4){--tile:#c4558a}.settings-tiles>.settings-disclosure:nth-child(5){--tile:#2aa0a4}.settings-tiles>.settings-disclosure:nth-child(6){--tile:#d9822b}.settings-tiles>.settings-disclosure:nth-child(7){--tile:#2f8f5b}
+.settings-tiles>.settings-disclosure:not([open]):hover{transform:translateY(-2px);border-color:var(--tile);box-shadow:0 10px 26px color-mix(in srgb,var(--tile) 18%,transparent)}
+.settings-tiles>.settings-disclosure>summary{min-height:74px;padding:14px 16px;gap:14px}
+.settings-tiles .settings-disclosure-icon{width:44px;height:44px;border-radius:13px;background:color-mix(in srgb,var(--tile) 15%,transparent);color:var(--tile)}
+.settings-tiles .settings-disclosure-icon svg{width:21px;height:21px}
+.settings-tiles .settings-disclosure-label>strong{font:700 14px Manrope,sans-serif}
+.settings-tiles .settings-disclosure-label>small{font-size:11.5px;line-height:1.4}
+.settings-tiles .settings-disclosure-chevron{width:28px;height:28px;padding:6px;border-radius:50%;background:color-mix(in srgb,var(--tile) 12%,transparent);color:var(--tile)}
+.settings-tiles>.settings-disclosure[open]{grid-column:1/-1;border-color:color-mix(in srgb,var(--tile) 55%,var(--panel-line,#e6ebe4));box-shadow:0 8px 24px color-mix(in srgb,var(--tile) 10%,transparent)}
+.settings-tiles>.settings-disclosure[open]>summary{border-bottom:1px solid var(--panel-line,#e6ebe4);background:color-mix(in srgb,var(--tile) 6%,transparent)}
+.settings-tiles .settings-disclosure-content{padding:14px 14px 16px}
+.app-shell.dark .settings-tiles .settings-disclosure-icon svg{opacity:.95}
+@media(prefers-reduced-motion:reduce){.settings-tiles>.settings-disclosure{transition:none}.settings-tiles>.settings-disclosure:not([open]):hover{transform:none}}
