@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AlertTriangle, BarChart3, Bell, Car, ChevronDown, Copy, Database, Eye, Gauge, LayoutDashboard, LockKeyhole, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, Wallet, Wrench, X } from "lucide-react";
-import { Badge, Button, Card, DateInput, EmptyState, Field, FilterDrawer, Input, RecordViewToggle, ScreenViewPreferencesContext, Select, useSavedScreenView } from "./ui";
+import { Badge, Button, Card, DateInput, EmptyState, Field, FilterDrawer, Input, RecordViewToggle, DialogLayer, ScreenViewPreferencesContext, Select, useSavedScreenView } from "./ui";
 import { FleetRecordCard, buildFleetRecordCard } from "./FleetRecordCard";
 import { loadSavedProfileVehicleData, mutateSavedProfileVehicleRecord, type VehicleProfileColumn, type VehicleProfileData, type VehicleProfileRow, type VehicleProfileTable, type VehicleProfileTableName } from "../lib/databaseApi";
 import { loadDatabaseConnectionVault } from "../lib/databaseConnectionsApi";
@@ -1101,14 +1101,14 @@ function ProfileRecordDetailsDialog({ row, table, vehicles, onClose, onEdit }: {
   const columns = table.columns;
   const technicalColumns = columns.filter(isTechnicalTimestampColumn);
   const title = profileRecordTitle(table.name, row, vehicles);
-  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+  return <DialogLayer><div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="modal modal-wide rider-fleet-details-dialog" role="dialog" aria-modal="true" aria-labelledby="vehicle-details-title">
       <div className="modal-head"><div><p className="eyebrow">{TABLE_LABELS[table.name]} record</p><h2 id="vehicle-details-title">{title}</h2></div><button type="button" className="icon-button" aria-label={`Close ${TABLE_LABELS[table.name]} details`} onClick={onClose}><X size={18} /></button></div>
       <dl className="rider-fleet-detail-fields">{columns.filter((column) => !table.primaryKey.includes(column.name) && !isTechnicalTimestampColumn(column) && !isHiddenFleetDisplayColumn(table.name, column)).map((column) => <div key={column.name}><dt>{columnLabel(column.name)}</dt><dd>{table.name === "vehicles" && findProfileColumn(table, ["vehicle_type", "type", "category", "vehicle_category"])?.name === column.name ? vehicleTypeLabel(row[column.name]) : displayFleetTableValue(row, column, vehicles, table.name)}</dd></div>)}</dl>
       {technicalColumns.length > 0 && <details className="fleet-technical-details"><summary>Technical details</summary><div>{technicalColumns.map((column) => <p key={column.name}><span>{columnLabel(column.name)}</span><strong>{displayProfileValue(row, column, vehicles)}</strong></p>)}</div></details>}
       <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Close</Button><Button type="button" onClick={onEdit}><Pencil size={14} />Edit {table.name === "vehicles" ? "vehicle" : "record"}</Button></div>
     </section>
-  </div>;
+  </div></DialogLayer>;
 }
 
 function VehicleProfileRecordEditor({ table, initial, mode, vehicles, busy, onClose, onSave }: {
@@ -1164,7 +1164,7 @@ function VehicleProfileRecordEditor({ table, initial, mode, vehicles, busy, onCl
   }
 
   const title = `${mode === "edit" ? "Edit" : mode === "copy" ? "Copy" : "Add"} ${TABLE_LABELS[table.name]} record`;
-  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
+  return <DialogLayer><div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
     <section className="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="vehicle-record-title">
       <div className="modal-head"><h2 id="vehicle-record-title">{title}</h2><button type="button" className="icon-button" aria-label="Close dialog" disabled={busy} onClick={onClose}>×</button></div>
       <form onSubmit={(event) => void submit(event)}><div className="form-grid">
@@ -1190,5 +1190,5 @@ function VehicleProfileRecordEditor({ table, initial, mode, vehicles, busy, onCl
         <div className="modal-actions"><Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? "Saving..." : mode === "edit" ? "Save changes" : mode === "copy" ? "Create copy" : "Add record"}</Button></div>
       </form>
     </section>
-  </div>;
+  </div></DialogLayer>;
 }

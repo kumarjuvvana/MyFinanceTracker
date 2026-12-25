@@ -1,6 +1,6 @@
 import { useMemo, useState, type MouseEvent } from "react";
 import { ArrowUpRight, Search, X } from "lucide-react";
-import { Button, Card, EmptyState, FilterDrawer, Input, LinkifiedText, Select } from "./ui";
+import { Button, Card, EmptyState, FilterDrawer, Input, LinkifiedText, Select, DialogLayer } from "./ui";
 import { searchTrackerData, type GlobalSearchResult } from "../lib/globalSearch";
 import type { DocumentModulesData } from "../lib/databaseApi";
 import type { Page, TrackerData } from "../types";
@@ -25,7 +25,7 @@ function ResultDetails({ result, onClose, onGoToPage }: {
   onClose: () => void;
   onGoToPage: (page: Page) => void;
 }) {
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+  return <DialogLayer><div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
     if (event.target === event.currentTarget) onClose();
   }}>
     <section className="modal modal-wide global-search-detail" role="dialog" aria-modal="true" aria-labelledby="global-search-detail-title">
@@ -34,7 +34,7 @@ function ResultDetails({ result, onClose, onGoToPage }: {
         <div className="global-search-field" key={`${field.label}-${index}`}><span>{field.label}</span><p><LinkifiedText>{field.value}</LinkifiedText></p></div>)}</div>
       <div className="modal-actions"><Button variant="outline" type="button" onClick={onClose}>Close</Button><Button type="button" onClick={() => onGoToPage(result.page)}>Open {result.page}<ArrowUpRight size={14} /></Button></div>
     </section>
-  </div>;
+  </div></DialogLayer>;
 }
 
 export function GlobalSearchPage({ data, documentModulesData, query, selectedKey, onQueryChange, onSelect, onGoToPage }: GlobalSearchPageProps) {

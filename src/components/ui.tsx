@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, Check, Filter, Grid2X2, List, Save, Table2, X } from "lucide-react";
 import { activityLinkHref, isSafeActivityLink } from "../lib/data";
 import type { TrackerPreferences } from "../types";
@@ -231,6 +232,12 @@ export function EmptyState({ title, description, icon }: { title: string; descri
   return <div className="empty-state"><div className="empty-icon">{icon}</div><p className="empty-title">{title}</p><p className="empty-copy">{description}</p></div>;
 }
 
+/** Renders dialogs on the app shell root so cards, transforms or animations around the trigger can never shift a fixed popup. */
+export function DialogLayer({ children }: { children: ReactNode }) {
+  const host = (typeof document !== "undefined" ? document.querySelector<HTMLElement>(".app-shell") : null) ?? (typeof document !== "undefined" ? document.body : null);
+  return host ? createPortal(children, host) : <>{children}</>;
+}
+
 export function Modal({ title, onClose, children, wide = false, inline = false, fullscreen = false, className = "" }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; inline?: boolean; fullscreen?: boolean; className?: string }) {
   const inlineEditorRef = useRef<HTMLElement>(null);
 
@@ -246,12 +253,14 @@ export function Modal({ title, onClose, children, wide = false, inline = false, 
   }
 
   return (
-    <div className={`modal-backdrop ${fullscreen ? "modal-backdrop-fullscreen" : ""}`} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className={`modal ${wide ? "modal-wide" : ""} ${fullscreen ? "modal-fullscreen" : ""} ${className}`} role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div className="modal-head"><h2 id="modal-title">{title}</h2><button className="icon-button" aria-label="Close dialog" onClick={onClose}><X size={18} /></button></div>
-        {children}
-      </section>
-    </div>
+    <DialogLayer>
+      <div className={`modal-backdrop ${fullscreen ? "modal-backdrop-fullscreen" : ""}`} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+        <section className={`modal ${wide ? "modal-wide" : ""} ${fullscreen ? "modal-fullscreen" : ""} ${className}`} role="dialog" aria-modal="true" aria-labelledby="modal-title">
+          <div className="modal-head"><h2 id="modal-title">{title}</h2><button className="icon-button" aria-label="Close dialog" onClick={onClose}><X size={18} /></button></div>
+          {children}
+        </section>
+      </div>
+    </DialogLayer>
   );
 }
 
