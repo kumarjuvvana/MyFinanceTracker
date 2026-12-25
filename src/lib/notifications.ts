@@ -173,7 +173,7 @@ export function dueCandidates(reminders: Reminder[], importantDates: ImportantDa
   const out: Candidate[] = [];
   if (settings.sources.reminders) {
     for (const reminder of reminders) {
-      if (reminder.completed) continue;
+      if (reminder.completed || reminder.alerts === false) continue;
       const days = daysBetween(now, reminder.date);
       if (days === null || days > 1) continue;
       const bucket = days < 0 ? "overdue" : days === 0 ? "today" : "tomorrow";

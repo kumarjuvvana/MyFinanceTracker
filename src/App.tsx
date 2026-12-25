@@ -1146,7 +1146,7 @@ function ImportantDateModal({ initial, categories, feelings, onClose, onSave }: 
       <Field label="Person (optional)"><Input maxLength={120} placeholder="Who does this date belong to?" value={entry.person} onChange={(event) => setEntry((current) => ({ ...current, person: event.target.value }))} /></Field>
       <Field className="full" label="Note (optional)"><textarea className="field textarea" rows={2} maxLength={500} placeholder="Add a short note" value={entry.note} onChange={(event) => setEntry((current) => ({ ...current, note: event.target.value }))} /></Field>
       <Field label="Link (optional)"><ExternalLinkInput maxLength={2048} placeholder="https://, ftp://, or C:\\folder" value={entry.link} onChange={(event) => setEntry((current) => ({ ...current, link: event.target.value }))} /></Field>
-      <label className="important-date-reminder-toggle"><input type="checkbox" checked={entry.reminder} onChange={(event) => setEntry((current) => ({ ...current, reminder: event.target.checked }))} /><span>Show a dashboard reminder for this exact date</span></label>
+      <label className="important-date-reminder-toggle"><input type="checkbox" checked={entry.reminder} onChange={(event) => setEntry((current) => ({ ...current, reminder: event.target.checked }))} /><span>Show in Alerts and the dashboard when this date is near</span></label>
     </div>
     {error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
     <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : "Add date"}</Button></div></form>
@@ -5158,6 +5158,7 @@ function ReminderDetailModal({ reminder, onClose, onEdit, onSave, onDelete, onTo
     </div>
     <div className="modal-actions reminder-detail-actions">
       <Button type="button" variant="outline" onClick={copyText}><Copy size={14} />{copied ? "Copied" : "Copy text"}</Button>
+      <Button type="button" variant="outline" aria-pressed={reminder.alerts !== false} onClick={() => { const { id, ...rest } = reminder; onSave({ ...rest, alerts: reminder.alerts === false }, id); }}><Bell size={14} />{reminder.alerts === false ? "Alerts off" : "Alerts on"}</Button>
       <Button type="button" variant="outline" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, completed: false, title: copyLabel(copy.title, 160) }); onClose(); }}>Duplicate</Button>
       <Button type="button" variant="outline" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) { onDelete(reminder.id); onClose(); } }}><Archive size={14} />Archive</Button>
       <Button type="button" variant="outline" onClick={() => onToggle(reminder)}><Check size={14} />{reminder.completed ? "Mark pending" : "Mark done"}</Button>
@@ -5176,8 +5177,9 @@ function ReminderModal({ initial, categories, onClose, onSave }: {
   const [date, setDate] = useState(initial?.date ?? today());
   const [category, setCategory] = useState(initial?.category || "General");
   const [details, setDetails] = useState(initial?.details ?? "");
+  const [alerts, setAlerts] = useState(initial?.alerts !== false);
   const [error, setError] = useState("");
-  const dirty = title !== (initial?.title ?? "") || date !== (initial?.date ?? today()) || category !== (initial?.category || "General") || details !== (initial?.details ?? "");
+  const dirty = alerts !== (initial?.alerts !== false) || title !== (initial?.title ?? "") || date !== (initial?.date ?? today()) || category !== (initial?.category || "General") || details !== (initial?.details ?? "");
   const links = reminderLinks(details);
   function requestClose() {
     if (dirty && !window.confirm("Discard your unsaved changes?")) return;
@@ -5189,7 +5191,7 @@ function ReminderModal({ initial, categories, onClose, onSave }: {
       setError("Enter a title, date, and category.");
       return;
     }
-    onSave({ title: title.trim(), date, category: category.trim(), details: details.trim(), completed: initial?.completed ?? false }, initial?.id);
+    onSave({ title: title.trim(), date, category: category.trim(), details: details.trim(), completed: initial?.completed ?? false, alerts }, initial?.id);
   }
   return <Modal title={initial ? "Edit note or reminder" : "Add a note or reminder"} onClose={requestClose} wide className="reminder-edit-modal">
     <form onSubmit={submit} onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") submit(); }}><div className="form-grid">
@@ -5200,6 +5202,7 @@ function ReminderModal({ initial, categories, onClose, onSave }: {
       </div></Field>
       <Field className="full" label="Category"><div className="reminder-category-grid" role="group" aria-label="Choose reminder category">{categories.map((entry) => <button key={entry} type="button" className={`category-choice ${category === entry ? "selected" : ""}`} aria-pressed={category === entry} onClick={() => setCategory(entry)}>{entry}</button>)}</div></Field>
       <Field className="full" label={`Details (optional · ${details.length}/5,000) — paste links and they become clickable`}><textarea className="field textarea" rows={8} maxLength={5000} placeholder="Add notes, steps or links…" value={details} onChange={(event) => setDetails(event.target.value)} /></Field>
+      <label className="full important-date-reminder-toggle"><input type="checkbox" checked={alerts} onChange={(event) => setAlerts(event.target.checked)} /><span>Show in Alerts (pop-up and inbox) when overdue, due today or due tomorrow</span></label>
       {links.length > 0 && <div className="full reminder-link-preview"><strong>{links.length} {links.length === 1 ? "link" : "links"} detected</strong><ReminderLinkChips details={details} limit={6} /></div>}
     </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
       <div className="modal-actions"><span className="reminder-shortcut-hint">Ctrl/⌘ + Enter to save</span><Button type="button" variant="outline" onClick={requestClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : "Add reminder"}</Button></div>
