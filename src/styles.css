@@ -6533,3 +6533,27 @@ details.fleet-data-note summary{cursor:pointer;font-weight:650}
 .settings-tiles .settings-disclosure-content{padding:14px 14px 16px}
 .app-shell.dark .settings-tiles .settings-disclosure-icon svg{opacity:.95}
 @media(prefers-reduced-motion:reduce){.settings-tiles>.settings-disclosure{transition:none}.settings-tiles>.settings-disclosure:not([open]):hover{transform:none}}
+
+/* Compact views: Personal documents, Account credentials, Database manager */
+.main-area{min-width:0}
+.main-content{min-width:0}
+.main-content>.alert{display:flex;align-items:flex-start;gap:8px;padding:8px 12px;margin:0 0 10px;font-size:12px;line-height:1.4;border-radius:10px;max-width:100%;overflow-wrap:anywhere}
+.main-content>.alert>span{min-width:0}
+.main-content>.page-head{flex-wrap:wrap;margin-bottom:14px}
+.main-content>.connector-card{max-width:none;width:100%;padding:14px 16px;margin-bottom:12px}
+.main-content>.connector-card .section-title{font-size:15px}
+.main-content>.connector-card .section-description{margin:2px 0 10px;font-size:12px}
+.main-content>.connector-card .connector-actions{flex-wrap:wrap;gap:8px}
+.document-subnav{margin:8px 0 10px;gap:6px;flex-wrap:wrap}
+.document-subnav button,.document-subnav .button{min-height:32px;height:32px;padding:0 14px;font-size:12px;border-radius:999px}
+.personal-document-filter-toolbar,.compact-filter-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;margin-bottom:10px}
+.personal-document-filter-toolbar label,.compact-filter-toolbar label{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0;font-size:11px;white-space:nowrap}
+.personal-document-filter-toolbar select,.personal-document-filter-toolbar input,.personal-document-filter-toolbar .button,
+.compact-filter-toolbar select,.compact-filter-toolbar input,.compact-filter-toolbar .button{min-height:34px;height:34px;font-size:12px}
+.document-modules-profile-bar{margin-bottom:8px;padding:0 2px}
+.document-modules-profile .table-card .data-table th,.document-modules-profile .table-card .data-table td,
+.document-subnav~.table-card .data-table th,.document-subnav~.table-card .data-table td,
+.compact-filter-toolbar~.table-card .data-table th,.compact-filter-toolbar~.table-card .data-table td{padding-top:8px;padding-bottom:8px}
+.document-subnav~.table-card,.compact-filter-toolbar~.table-card,.personal-document-filter-toolbar~.table-card{padding:0}
+.compact-report-pagination{padding:6px 10px;gap:8px;min-height:0;font-size:12px}
+.compact-report-pagination select,.compact-report-pagination button,.compact-report-pagination input{min-height:30px;height:30px;font-size:12px}
