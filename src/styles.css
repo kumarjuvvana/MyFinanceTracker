@@ -6557,3 +6557,31 @@ details.fleet-data-note summary{cursor:pointer;font-weight:650}
 .document-subnav~.table-card,.compact-filter-toolbar~.table-card,.personal-document-filter-toolbar~.table-card{padding:0}
 .compact-report-pagination{padding:6px 10px;gap:8px;min-height:0;font-size:12px}
 .compact-report-pagination select,.compact-report-pagination button,.compact-report-pagination input{min-height:30px;height:30px;font-size:12px}
+
+/* Compact views: Finance overviews (shopping), Global search, Student profile */
+.dashboard-shopping-trend{gap:10px;padding:4px 0}
+.dashboard-shopping-trend-row{grid-template-columns:36px minmax(60px,1fr) 92px;gap:10px}
+.dashboard-shopping-trend-row strong,.dashboard-page .dashboard-shopping-trend strong{color:var(--ink,#252a26)}
+.dashboard-shopping-trend-track{height:9px}
+.app-shell.dark .dashboard-shopping-trend-track{background:#ffffff14;box-shadow:none}
+.app-shell.dark .dashboard-shopping-trend-row strong{color:#e3e8e2}
+.dashboard-page .stat-card{min-height:0;padding:14px 16px}
+.dashboard-page .stat-grid{gap:12px}
+.dashboard-page .stat-value{font-size:24px;margin:8px 0 4px}
+.dashboard-page .recent-row{padding:7px 12px;border-radius:10px;margin-bottom:6px}
+.dashboard-page .card-head{margin-bottom:10px}
+.dashboard-page>.alert,.dashboard-page .dashboard-source-note{padding:6px 12px;margin-bottom:10px;font-size:12px}
+.global-search-card{padding:12px 14px;margin-bottom:10px}
+.global-search-card input[type=search],.global-search-card input[type=text]{min-height:40px;height:40px;font-size:13px}
+.global-search-hint{margin:6px 0 0;font-size:11px}
+.global-search-empty{margin-top:10px;padding:0}
+.global-search-empty .empty-state{padding:26px 16px;gap:4px}
+.global-search-result{padding:10px 14px}
+.student-profile-card{padding:14px}
+.student-profile-heading>img,.student-profile-heading .student-directory-avatar{width:56px;height:56px}
+.student-profile-details{gap:8px;margin-top:12px}
+.student-profile-details>div{padding:7px 10px;gap:2px}
+.student-profile-links{margin-top:12px}
+.student-profile-tabs{margin-bottom:10px}
+.student-profile-tabs .button{min-height:34px;height:34px;padding:0 12px;font-size:12px}
+.student-profile-links .button{min-height:34px;height:34px;font-size:12px}
