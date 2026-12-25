@@ -61,7 +61,7 @@ function validLink(value: unknown): value is string {
 }
 
 function validateData(value: unknown): value is {
-  dates: Array<{ id: string; title: string; date: string; categoryId: string; feelingId: string; person: string; note: string; link: string; reminder: boolean }>;
+  dates: Array<{ id: string; title: string; date: string; categoryId: string; feelingId: string; person: string; note: string; link: string; reminder: boolean; alerts?: boolean }>;
   categories: Array<{ id: string; name: string }>;
   feelings: Array<{ id: string; name: string; sentiment: "Good" | "Bad" | "Mixed" }>;
 } {
@@ -95,7 +95,8 @@ function validateData(value: unknown): value is {
       !(date.feelingId === "" || validId(date.feelingId) && feelingIds.has(date.feelingId)) ||
       typeof date.person !== "string" || date.person.length > 120 ||
       typeof date.note !== "string" || date.note.length > 500 ||
-      !validLink(date.link) || typeof date.reminder !== "boolean") return false;
+      !validLink(date.link) || typeof date.reminder !== "boolean" ||
+      !(date.alerts === undefined || typeof date.alerts === "boolean")) return false;
     dateIds.add(date.id);
   }
   return true;

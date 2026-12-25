@@ -496,7 +496,8 @@ export function validateData(value: unknown): value is TrackerData {
     isRecord(reminder) && typeof reminder.id === "string" && typeof reminder.title === "string" &&
     typeof reminder.date === "string" && !Number.isNaN(Date.parse(reminder.date)) &&
     typeof reminder.details === "string" && typeof reminder.completed === "boolean" &&
-    (reminder.category === undefined || typeof reminder.category === "string")));
+    (reminder.category === undefined || typeof reminder.category === "string") &&
+    (reminder.alerts === undefined || typeof reminder.alerts === "boolean")));
   const reminderCategoriesOk = value.reminderCategories === undefined ||
     (Array.isArray(value.reminderCategories) && value.reminderCategories.every((category) =>
       typeof category === "string" && category.trim().length > 0 && category.trim().length <= 80) &&
@@ -1443,6 +1444,7 @@ export function normalizeTrackerData(data: TrackerData): TrackerData {
     reminders: (data.reminders ?? []).map((reminder) => ({
       ...reminder,
       category: reminder.category?.trim() || "General",
+      alerts: reminder.alerts === true,
     })),
     reminderCategories: [...new Set([
       ...(data.reminderCategories ?? []),

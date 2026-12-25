@@ -1261,6 +1261,7 @@ function ImportantDatesPage() {
     setNotice("");
     try {
       const nextRevision = await saveImportantDates(nextRecords, nextCategories, nextFeelings, revision);
+      window.dispatchEvent(new Event("mft-important-dates-saved"));
       setRecords(nextRecords);
       setCategories(nextCategories);
       setFeelings(nextFeelings);

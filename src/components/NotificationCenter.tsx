@@ -70,17 +70,29 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
 
   useEffect(() => {
     let active = true;
-    const load = () => { loadImportantDates().then((result) => { if (active) setImportantDates(result.dates); }).catch(() => undefined); };
+    const load = () => { loadImportantDates().then((result) => { if (active) { setImportantDates(result.dates); setImportantLoaded(true); } }).catch(() => undefined); };
     load();
     const timer = window.setInterval(load, 15 * 60000);
-    return () => { active = false; window.clearInterval(timer); };
+    window.addEventListener("mft-important-dates-saved", load);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("mft-important-dates-saved", load); };
   }, []);
+  const [importantLoaded, setImportantLoaded] = useState(false);
 
   const commit = useCallback((next: NotificationState) => {
     stateRef.current = next;
     setState(next);
     saveNotificationState(next);
   }, []);
+
+  // Drop stored pop-ups/inbox entries for notes or dates that are not opted in to Alerts (saved in the database).
+  useEffect(() => {
+    const optedReminders = new Set(reminders.filter((entry) => entry.alerts === true && !entry.completed).map((entry) => entry.id));
+    const optedDates = new Set(importantDates.filter((entry) => entry.alerts === true).map((entry) => entry.id));
+    const stale = (item: NotificationItem) => (item.source === "reminder" && reminders.length > 0 && !optedReminders.has(item.sourceId)) || (item.source === "important" && importantLoaded && !optedDates.has(item.sourceId));
+    const current = stateRef.current;
+    if (current.inbox.some(stale)) commit({ ...current, inbox: current.inbox.filter((item) => !stale(item)) });
+    setToasts((existing) => existing.some(stale) ? existing.filter((item) => !stale(item)) : existing);
+  }, [reminders, importantDates, importantLoaded, commit]);
 
   const raise = useCallback((candidates: Candidate[], recurring: RecurringReminder[]) => {
     const current = stateRef.current;
