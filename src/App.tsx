@@ -8,6 +8,7 @@ import {
   RefreshCw, RotateCcw, ScanText, Star, Sun, Trash2, TrendingUp, Upload, Wallet, Wrench, X, Zap, Heart, CookingPot, Utensils, UsersRound, HardDrive,
   FileSpreadsheet, Link2, Bot, Brain, FolderOpen, Repeat, Sunrise, Tag, LineChart as LineChartIcon, StickyNote, Cpu, School, Bookmark, Cross, Coins, Plug,
 } from "lucide-react";
+import { CheckCheck, Undo2 } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
 import { ExternalMasterData } from "./components/ExternalMasterData";
@@ -12220,6 +12221,23 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
     .sort((a, b) => habitSort === "started-newest"
       ? (b.startDate ?? "").localeCompare(a.startDate ?? "") || a.title.localeCompare(b.title)
       : a.title.localeCompare(b.title));
+  const markAllCandidates = visibleHabits.filter((habit) => {
+    const { checked, canCheck } = habitCheckInState(habit);
+    const hasReason = (habit.missedReasons ?? []).some((entry) => entry.date === trackingDate);
+    return canCheck && !checked && !isHabitPartialOnTrackingDate(habit) && !hasReason;
+  });
+  const undoableHabits = visibleHabits.filter((habit) => {
+    const { checked, reflectedOnDate } = habitCheckInState(habit);
+    return checked && !reflectedOnDate;
+  });
+  function markAllHabitsDone() {
+    markAllCandidates.forEach((habit) => toggleHabitDate(habit));
+  }
+  function undoAllHabits() {
+    if (window.confirm(`Clear the done mark on ${undoableHabits.length} ${undoableHabits.length === 1 ? "habit" : "habits"} for ${dateLabel(trackingDate)}?`)) {
+      undoableHabits.forEach((habit) => toggleHabitDate(habit));
+    }
+  }
   const habitGroups = habitGroupBy === "none" ? [] : (habitGroupBy === "category"
     ? habitCategories.map((title) => ({ key: title, title, habits: visibleHabits.filter((habit) => (habit.category ?? "Uncategorized") === title) }))
     : ["Checked in", "Partial", "Not checked in"].map((title) => ({
@@ -12547,7 +12565,7 @@ function MindfulnessPage({ habits, logs, categories, onSaveHabit, onArchiveHabit
         <div className="mindful-category-chips">{habitCategories.map((category) => <Badge key={category}>{category}<b className="mindful-category-count">{habits.filter((habit) => (habit.category ?? "Uncategorized") === category).length}</b></Badge>)}</div>
       </Card>
       <Card className="mindful-habits-card">
-        <div className="toolbar habit-date-toolbar"><Field label="Track habits for"><DateInput required value={trackingDate} onValueChange={setTrackingDate} /></Field><div className="habit-date-summary"><Badge tone="green">{visibleHabits.filter((habit) => habitCheckInState(habit, habitProgress(habit)).checked).length} of {visibleHabits.length} done</Badge><span>Check a habit when you complete it on that date.</span></div></div>
+        <div className="toolbar habit-date-toolbar"><Field label="Track habits for"><DateInput required value={trackingDate} onValueChange={setTrackingDate} /></Field><div className="habit-date-summary"><Badge tone="green">{visibleHabits.filter((habit) => habitCheckInState(habit, habitProgress(habit)).checked).length} of {visibleHabits.length} done</Badge>{markAllCandidates.length > 0 && <Button type="button" size="sm" onClick={markAllHabitsDone} title="Habits marked partial, or with a reason for not following, are left as you set them."><CheckCheck size={14} />Mark all done ({markAllCandidates.length})</Button>}{undoableHabits.length > 0 && <Button type="button" size="sm" variant="outline" onClick={undoAllHabits}><Undo2 size={14} />Undo all</Button>}<span>Check a habit when you complete it on that date.</span></div></div>
         {visibleHabits.length ? habitGroupBy === "none"
           ? renderHabitRows(visibleHabits)
           : <div className="habit-checkin-groups">{habitGroups.map((group) => <section className="habit-checkin-group" key={group.key}><h3 className="shopping-record-group-title">{group.title}<span>{group.habits.length}</span></h3>{renderHabitRows(group.habits)}</section>)}</div>
