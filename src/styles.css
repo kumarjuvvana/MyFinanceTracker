@@ -4166,6 +4166,7 @@ button.fleet-bar-row:disabled{cursor:default}
 .app-shell.dark .dashboard-page .reminder-row{border-color:#37483c}
 .app-shell.dark .dashboard-page .card-head{border-bottom-color:#37483c}
 .app-shell.dark .dashboard-page>.page-head .button{background:#ffffffeb;color:#1d3a2b}
+.app-shell.dark .dashboard-module-empty{background:#ffffff08;border:1px solid #ffffff12;color:#a7b0a7}
 /* Dashboard typography & polish (Inter body, Manrope display; fonts loaded in index.html) */
 .dashboard-page{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 .dashboard-page>.page-head .page-title{font-weight:800;letter-spacing:-.6px;line-height:1.15}
