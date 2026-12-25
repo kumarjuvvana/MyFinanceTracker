@@ -20,6 +20,7 @@ import { downloadReportCsv, downloadReportPdf, downloadReportWorkbook, downloadR
 import { ColumnChart, HBarChart, LineChart, PALETTE } from "./components/bankAnalyticsCharts";
 import { copyToClipboard } from "./lib/keyData";
 import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPage";
+import { DocumentScanSummary } from "./components/DocumentScanSummary";
 import { ExternalPaymentHistoryPage } from "./components/ExternalPaymentHistoryPage";
 import { ExerciseBarChart, ExerciseConsistencyCalendar } from "./components/MorningExerciseAnalytics";
 import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
@@ -18622,7 +18623,8 @@ async function readDocumentResponse(response: Response, maxBytes: number): Promi
 function maskSensitiveDocumentText(text: string): string {
   return text
     .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/gi, "••••••••••")
-    .replace(/\b(?:\d[\s-]?){8,18}\b/g, (value) => `•••• ${value.replace(/\D/g, "").slice(-4)}`);
+    // Dates such as 2021-12-13 are not identifiers; leave them readable.
+    .replace(/\b(?:\d[\s-]?){8,18}\b/g, (value) => /^\d{4}-\d{2}-\d{2}$/.test(value.trim()) ? value : `•••• ${value.replace(/\D/g, "").slice(-4)}`);
 }
 
 function compareDocumentScanWithSavedValues(document: DocumentAttachment, result: DocumentScanResult) {
@@ -18977,6 +18979,7 @@ function DocumentViewer({ document, attachment, source, onClose, onBack, onOpenF
           </Button>}
           <p>Only exactly 12 detected digits are shown. OCR never fills missing digits; this review is temporary and is not saved to Supabase.</p>
         </section>}
+        <DocumentScanSummary result={scanResult} fileName={attachment.fileName} title={document.title} />
         {compareDocumentScanWithSavedValues(document, scanResult).map((comparison) => <div className="document-scan-comparison" key={comparison.label}>
           <strong>{comparison.label} · saved: {maskSensitiveDocumentText(comparison.saved)}</strong>
           <span>{comparison.candidates.length ? `Scanned candidates: ${maskSensitiveDocumentText(comparison.candidates.join(", "))}` : "No corresponding candidate values found."}</span>
