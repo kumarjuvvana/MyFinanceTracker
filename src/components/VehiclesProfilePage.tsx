@@ -47,7 +47,7 @@ const FLEET_MODULES: { id: FleetModuleId; label: string; icon: typeof Car; entri
   { id: "maintenance", label: "Maintenance", icon: Wrench, entries: [{ label: "Services", table: "services" }, { label: "Alerts", table: "alerts" }] },
   { id: "finance", label: "Finance", icon: Wallet, entries: [{ label: "Expenses", table: "expenses" }, { label: "Fuel", table: "fuel_consumptions" }, { label: "Monthly targets", table: "monthly_targets" }] },
   { id: "compliance", label: "Compliance", icon: ShieldCheck, entries: [{ label: "Insurance", table: "insurance_policies" }, { label: "Certificates", table: "certificates" }] },
-  { id: "reports", label: "Reports & Analytics", icon: BarChart3, entries: [{ label: "Reports & analytics", table: "reports" }, { label: "Fleet Intelligence", table: "fleet-intelligence" }] },
+  { id: "reports", label: "Reports & Analytics", icon: BarChart3, entries: [{ label: "Cost reports", table: "reports" }, { label: "Fleet Intelligence", table: "fleet-intelligence" }] },
 ];
 function rowValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";

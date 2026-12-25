@@ -93,6 +93,7 @@ export function FleetReportsView({ vehicles, expenses, fuel, services, travel, o
   function applyPeriod(value: string) {
     setPeriod(value);
     if (value === "all") { setFrom(""); setTo(""); return; }
+    if (value === "today") { setFrom(""); setTo(isoDaysFromToday(0)); return; }
     if (value === "ytd") { setFrom(`${new Date().getFullYear()}-01-01`); setTo(""); return; }
     if (value === "custom") return;
     const start = new Date();
@@ -190,7 +191,7 @@ export function FleetReportsView({ vehicles, expenses, fuel, services, travel, o
       <Field label="Vehicles"><MultiSelect ariaLabel="Filter fleet report by vehicle" allLabel="All vehicles" options={[...new Set(vehicleNames.values())]} value={vehicleFilter} onChange={setVehicleFilter} /></Field>
       <Field label="Cost type"><MultiSelect ariaLabel="Filter fleet report by cost type" allLabel="All cost types" options={COST_KINDS} value={kindFilter} onChange={setKindFilter} /></Field>
       <Field label="Period"><Select aria-label="Report period" value={period} onChange={(event) => applyPeriod(event.target.value)}>
-        <option value="all">All time</option><option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option><option value="ytd">This year</option><option value="custom">Custom dates</option>
+        <option value="all">All records</option><option value="today">Till date (up to today)</option><option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option><option value="ytd">This year</option><option value="custom">Custom dates</option>
       </Select></Field>
       <FilterDrawer label="More filters" activeCount={activeFilters}>
         <Field label="Category / service type"><MultiSelect ariaLabel="Filter by category" allLabel="All categories" options={categoryOptions} value={categoryFilter} onChange={setCategoryFilter} /></Field>
@@ -209,7 +210,7 @@ export function FleetReportsView({ vehicles, expenses, fuel, services, travel, o
       {message && <span className="report-action-message" role="status">{message}</span>}
     </div></div>
 
-    <div className="stat-grid reports-hub-stats">
+    <div className="stat-grid reports-hub-stats fleet-compact-stats">
       <Card className="stat-card"><div className="stat-top"><span>Total recorded cost</span><span className="stat-icon icon-green"><Wallet size={16} /></span></div><p className="stat-value">{money(data.total)}</p><div className="stat-foot">{data.recordCount} records · filters applied</div></Card>
       <Card className="stat-card"><div className="stat-top"><span>Fuel spend</span><span className="stat-icon icon-blue"><Fuel size={16} /></span></div><p className="stat-value">{money(data.fuelCost)}</p><div className="stat-foot">{data.litres.toLocaleString("en-IN", { maximumFractionDigits: 1 })} L{data.litres > 0 ? ` · ${money2(data.fuelCost / data.litres)}/L` : ""}</div></Card>
       <Card className="stat-card"><div className="stat-top"><span>Service costs</span><span className="stat-icon icon-purple"><Wrench size={16} /></span></div><p className="stat-value">{money(data.byKind[2].value)}</p><div className="stat-foot">Maintenance and repairs</div></Card>
