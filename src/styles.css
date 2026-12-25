@@ -6495,3 +6495,23 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 .notify-switch input:focus-visible+i{outline:2px solid var(--user-accent,#356a4a);outline-offset:2px}
 @media(max-width:760px){.notify-toasts{left:12px;right:12px;width:auto}.notify-toasts.bottom-right{bottom:12px}.notify-bell .notify-badge{top:-6px;right:-6px}}
 @media(prefers-reduced-motion:reduce){.notify-toast,.notify-drawer{animation:none}.notify-toast-progress{animation:none;transform:none}}
+
+/* Compact fleet cards and Fleet Intelligence header/filters */
+.fleet-reports .stat-grid.fleet-compact-stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px}
+.fleet-compact-stats .stat-card{padding:12px 14px;min-height:0}
+.fleet-compact-stats .stat-card:after{display:none}
+.fleet-compact-stats .stat-top{gap:8px;font-size:12px}
+.fleet-compact-stats .stat-icon{width:28px;height:28px;border-radius:9px}
+.fleet-compact-stats .stat-value{font-size:20px;margin:6px 0 2px;letter-spacing:-.4px}
+.fleet-compact-stats .stat-foot{font-size:11px}
+.fleet-intel-head{margin-bottom:4px}
+.fleet-intel-head .page-title{margin:0}
+.fleet-intel-toolbar{flex-wrap:wrap;align-items:flex-end}
+.fleet-intel-toolbar .field{min-width:160px}
+.fleet-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px}
+.fleet-kpi{padding:10px 12px;gap:3px}
+.fleet-kpi-icon{width:26px;height:26px;border-radius:8px}
+.fleet-kpi>strong{font-size:17px}
+details.fleet-data-note{margin:0;padding:8px 12px;border:1px solid var(--line,#e4e9e1);border-radius:10px;font-size:11px;line-height:1.5;color:#64748b}
+details.fleet-data-note summary{cursor:pointer;font-weight:650}
+@media(max-width:760px){.fleet-intel-toolbar .field{min-width:calc(50% - 6px);flex:1}}
