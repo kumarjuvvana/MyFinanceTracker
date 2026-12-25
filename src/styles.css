@@ -6429,3 +6429,69 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
   .dss-head{flex-wrap:wrap}.dss-actions{width:100%;justify-content:flex-start}
   .dss-lines>div{grid-template-columns:1fr;gap:1px}
 }
+
+/* Notification centre: toasts, bell and management drawer */
+.notify-bell{position:relative}
+.notify-badge{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#d9453b;color:#fff;font-size:10px;font-weight:800;line-height:17px;text-align:center;box-shadow:0 0 0 2px var(--surface,#fff)}
+.notify-toasts{position:fixed;right:18px;z-index:80;display:grid;gap:8px;width:min(360px,calc(100vw - 24px));pointer-events:none}
+.notify-toasts.bottom-right{bottom:18px}.notify-toasts.top-right{top:70px}
+.notify-toasts>*{pointer-events:auto}
+.notify-toast{position:relative;display:grid;grid-template-columns:30px 1fr 22px;gap:10px;align-items:start;padding:11px 12px 12px;overflow:hidden;border:1px solid var(--line,#e4e9e1);border-left:4px solid var(--tone,#356a4a);border-radius:12px;background:var(--surface,#fff);color:var(--ink,#202b25);box-shadow:0 14px 34px #14201a2e;animation:notify-in .22s ease-out}
+.notify-toast.tone-danger{--tone:#d9453b}.notify-toast.tone-warn{--tone:#e0912b}.notify-toast.tone-info{--tone:#356a4a}
+.notify-toast-icon,.notify-row-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:color-mix(in srgb,var(--tone,#356a4a) 14%,transparent);color:var(--tone,#356a4a)}
+.notify-toast-body{display:grid;gap:2px;min-width:0}
+.notify-toast-body strong{font-size:13px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notify-toast-body>span{font-size:12px;line-height:1.4;color:var(--muted,#758177);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.notify-toast-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.notify-toast-actions button{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border:1px solid var(--line,#e4e9e1);border-radius:999px;background:transparent;color:inherit;font-size:11px;font-weight:650}
+.notify-toast-actions button:hover{border-color:var(--tone,#356a4a);color:var(--tone,#356a4a)}
+.notify-toast-close,.notify-icon-button{display:inline-grid;place-items:center;width:24px;height:24px;border:0;border-radius:7px;background:transparent;color:var(--muted,#758177)}
+.notify-toast-close:hover,.notify-icon-button:hover{background:color-mix(in srgb,currentColor 12%,transparent);color:var(--ink,#202b25)}
+.notify-toast-progress{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--tone,#356a4a);opacity:.55;transform-origin:left;animation:notify-progress linear forwards}
+.notify-more{justify-self:end;padding:5px 12px;border:1px solid var(--line,#e4e9e1);border-radius:999px;background:var(--surface,#fff);color:var(--ink,#202b25);font-size:12px;font-weight:700;box-shadow:0 8px 20px #14201a22}
+@keyframes notify-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes notify-progress{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.notify-scrim{position:fixed;inset:0;z-index:84;border:0;background:#0f1a1450;cursor:default}
+.notify-drawer{position:fixed;top:0;right:0;bottom:0;z-index:85;display:flex;flex-direction:column;width:min(420px,100vw);background:var(--surface,#fff);color:var(--ink,#202b25);border-left:1px solid var(--line,#e4e9e1);box-shadow:-18px 0 44px #14201a2a;animation:notify-slide .2s ease-out}
+@keyframes notify-slide{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+.notify-drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 16px 10px}
+.notify-drawer-head h2{margin:0;font-size:17px;letter-spacing:-.3px}.notify-drawer-head p{margin:2px 0 0;font-size:12px;color:var(--muted,#758177)}
+.notify-tabs{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line,#e4e9e1)}
+.notify-tabs button{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted,#758177);font-size:12.5px;font-weight:700}
+.notify-tabs button.is-active{color:var(--ink,#202b25);border-bottom-color:var(--user-accent,#356a4a)}
+.notify-tabs b{min-width:18px;padding:0 5px;border-radius:9px;background:color-mix(in srgb,var(--user-accent,#356a4a) 16%,transparent);font-size:10.5px;line-height:18px;text-align:center}
+.notify-drawer-body{flex:1;overflow:auto;padding:10px 12px 18px;display:grid;align-content:start;gap:10px}
+.notify-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.notify-bar>span{display:flex;gap:2px}
+.notify-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#758177)}
+.notify-hint{margin:0;font-size:11.5px;line-height:1.45;color:var(--muted,#758177)}
+.notify-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.notify-row{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:8px 8px 8px 10px;border:1px solid var(--line,#e4e9e1);border-radius:11px}
+.notify-row.is-unread{background:color-mix(in srgb,var(--user-accent,#356a4a) 7%,transparent);border-color:color-mix(in srgb,var(--user-accent,#356a4a) 30%,var(--line,#e4e9e1))}
+.notify-row.is-off{opacity:.55}
+.notify-row.tone-danger{--tone:#d9453b}.notify-row.tone-warn{--tone:#e0912b}.notify-row.tone-info{--tone:#356a4a}
+.notify-row-main{display:grid;gap:1px;min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left}
+.notify-row-main:not(.static){cursor:pointer}
+.notify-row-main strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notify-row-main span{font-size:12px;color:var(--muted,#758177);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notify-row-main em{font-style:normal;font-size:11px;color:var(--muted,#758177);opacity:.85}
+.notify-row-actions{display:flex;align-items:center;gap:2px}
+.notify-empty{display:grid;justify-items:center;gap:6px;padding:34px 16px;text-align:center;color:var(--muted,#758177)}.notify-empty strong{color:var(--ink,#202b25);font-size:13.5px}.notify-empty span{font-size:12px;max-width:260px}
+.notify-form{display:grid;gap:10px;padding:12px;border:1px solid var(--line,#e4e9e1);border-radius:12px;background:color-mix(in srgb,var(--user-accent,#356a4a) 5%,transparent)}
+.notify-form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.notify-form-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.notify-days{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.notify-days button{padding:3px 9px;border:1px solid var(--line,#e4e9e1);border-radius:999px;background:transparent;color:inherit;font-size:11.5px;font-weight:650}
+.notify-days button.is-on{background:var(--user-accent,#356a4a);border-color:var(--user-accent,#356a4a);color:#fff}
+.notify-settings{display:grid;gap:10px}
+.notify-group-title{margin:6px 0 0;font-size:10.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted,#758177)}
+.notify-setting{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--line,#e4e9e1);border-radius:11px}
+.notify-setting span{display:grid;gap:1px}.notify-setting strong{font-size:13px}.notify-setting em{font-style:normal;font-size:11.5px;color:var(--muted,#758177)}
+.notify-switch{position:relative;display:inline-block;width:34px;height:20px}
+.notify-switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.notify-switch i{position:absolute;inset:0;border-radius:10px;background:var(--line,#cfd6cc);transition:background .15s;pointer-events:none}
+.notify-switch i:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .15s}
+.notify-switch input:checked+i{background:var(--user-accent,#356a4a)}.notify-switch input:checked+i:after{transform:translateX(14px)}
+.notify-switch input:focus-visible+i{outline:2px solid var(--user-accent,#356a4a);outline-offset:2px}
+@media(max-width:760px){.notify-toasts{left:12px;right:12px;width:auto}.notify-toasts.bottom-right{bottom:12px}.notify-bell .notify-badge{top:-6px;right:-6px}}
+@media(prefers-reduced-motion:reduce){.notify-toast,.notify-drawer{animation:none}.notify-toast-progress{animation:none;transform:none}}
