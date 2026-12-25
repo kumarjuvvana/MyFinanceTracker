@@ -116,7 +116,7 @@ export interface Reminder {
   details: string;
   completed: boolean;
   category?: string;
-  /** Show this item in Alerts (pop-ups and inbox). Undefined counts as on. */
+  /** Show this item in Alerts (pop-ups and inbox). Undefined counts as off. */
   alerts?: boolean;
 }
 
@@ -141,6 +141,8 @@ export interface ImportantDate {
   note: string;
   link: string;
   reminder: boolean;
+  /** Show in Alerts (pop-ups and inbox). Undefined counts as off. */
+  alerts?: boolean;
 }
 
 export type StockExchange = "NSE" | "BSE";
