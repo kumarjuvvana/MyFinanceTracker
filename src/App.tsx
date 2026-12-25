@@ -20,7 +20,7 @@ import { downloadReportCsv, downloadReportPdf, downloadReportWorkbook, downloadR
 import { ColumnChart, HBarChart, LineChart, PALETTE } from "./components/bankAnalyticsCharts";
 import { copyToClipboard } from "./lib/keyData";
 import { ExternalShoppingTripsPage } from "./components/ExternalShoppingTripsPage";
-import { DocumentScanSummary } from "./components/DocumentScanSummary";
+import { DocumentScanSummary, MaskedText } from "./components/DocumentScanSummary";
 import { ExternalPaymentHistoryPage } from "./components/ExternalPaymentHistoryPage";
 import { ExerciseBarChart, ExerciseConsistencyCalendar } from "./components/MorningExerciseAnalytics";
 import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
@@ -18979,14 +18979,14 @@ function DocumentViewer({ document, attachment, source, onClose, onBack, onOpenF
           </Button>}
           <p>Only exactly 12 detected digits are shown. OCR never fills missing digits; this review is temporary and is not saved to Supabase.</p>
         </section>}
-        <DocumentScanSummary result={scanResult} fileName={attachment.fileName} title={document.title} />
+        <DocumentScanSummary result={scanResult} fileName={attachment.fileName} title={document.title} mask={maskSensitiveDocumentText} />
         {compareDocumentScanWithSavedValues(document, scanResult).map((comparison) => <div className="document-scan-comparison" key={comparison.label}>
-          <strong>{comparison.label} · saved: {maskSensitiveDocumentText(comparison.saved)}</strong>
-          <span>{comparison.candidates.length ? `Scanned candidates: ${maskSensitiveDocumentText(comparison.candidates.join(", "))}` : "No corresponding candidate values found."}</span>
+          <strong>{comparison.label} · saved: <MaskedText value={comparison.saved} mask={maskSensitiveDocumentText} /></strong>
+          <span>{comparison.candidates.length ? <>Scanned candidates: <MaskedText value={comparison.candidates.join(", ")} mask={maskSensitiveDocumentText} /></> : "No corresponding candidate values found."}</span>
           <small>{comparison.review}</small>
         </div>)}
         {scanResult.warnings.map((warning) => <p className="document-scan-warning" key={warning}>{warning}</p>)}
-        {scanResult.text && <details className="document-scan-text"><summary>Review extracted text (personal identifiers masked)</summary><pre>{maskSensitiveDocumentText(scanResult.text)}</pre></details>}
+        {scanResult.text && !scanResult.textDetected && <details className="document-scan-text"><summary>Review extracted text</summary><pre>{maskSensitiveDocumentText(scanResult.text)}</pre></details>}
         {scanError && <p className="document-scan-error" role="alert">{scanError}</p>}
         <div className="document-scan-actions">
           <Button type="button" size="sm" variant="outline" disabled={scanBusy} onClick={() => { setScanOpen(false); setScanResult(null); setScanError(""); }}>Close</Button>

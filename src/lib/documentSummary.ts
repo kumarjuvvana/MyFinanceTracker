@@ -4,7 +4,8 @@
 export type SummaryTone = "ok" | "warn" | "bad" | "info";
 
 export interface SummaryDate { label: string; display: string; iso: string; relative: string; tone: SummaryTone }
-export interface SummaryFact { label: string; value: string }
+export interface SummaryFact { label: string; value: string; raw?: string }
+export interface ScanField { label: string; value: string; sensitive: boolean }
 export interface ScanSummary {
   kind: string;
   headline: string;
@@ -14,6 +15,8 @@ export interface ScanSummary {
   amounts: SummaryFact[];
   identifiers: SummaryFact[];
   stats: SummaryFact[];
+  fields: ScanField[];
+  preamble: string;
   plain: string;
 }
 
@@ -60,8 +63,9 @@ const show = (d: Date) => d.toLocaleDateString("en-GB", { day: "2-digit", month:
 
 function relative(date: Date, expiryLike: boolean): { text: string; tone: SummaryTone } {
   const days = Math.round((date.getTime() - new Date().setHours(12, 0, 0, 0)) / 864e5);
-  if (!expiryLike) return { text: days === 0 ? "today" : days > 0 ? `in ${days} days` : `${Math.abs(days)} days ago`, tone: "info" };
-  if (days < 0) return { text: `expired ${Math.abs(days)} days ago`, tone: "bad" };
+  const span = (n: number) => n >= 730 ? `${Math.floor(n / 365)} years` : n >= 60 ? `${Math.round(n / 30.4)} months` : `${n} days`;
+  if (!expiryLike) return { text: days === 0 ? "today" : days > 0 ? `in ${span(days)}` : `${span(Math.abs(days))} ago`, tone: "info" };
+  if (days < 0) return { text: `expired ${span(Math.abs(days))} ago`, tone: "bad" };
   if (days === 0) return { text: "expires today", tone: "bad" };
   if (days <= 30) return { text: `in ${days} days`, tone: "warn" };
   return { text: days > 365 ? `in ${(days / 365).toFixed(1)} years` : `in ${days} days`, tone: "ok" };
@@ -138,7 +142,7 @@ export function summarizeScan(input: { text: string; fileName: string; totalPage
   }
 
   const identifiers: SummaryFact[] = [];
-  const addId = (label: string, value: string) => { if (!identifiers.some((i) => i.label === label)) identifiers.push({ label, value: maskTail(value) }); };
+  const addId = (label: string, value: string) => { if (!identifiers.some((i) => i.label === label)) identifiers.push({ label, value: maskTail(value), raw: value }); };
   const pan = /\b[A-Z]{5}\d{4}[A-Z]\b/.exec(flat); if (pan) addId("PAN", pan[0]);
   const gst = /\b\d{2}[A-Z]{5}\d{4}[A-Z]\dZ[A-Z\d]\b/.exec(flat); if (gst) addId("GSTIN", gst[0]);
   const ifsc = /\b[A-Z]{4}0[A-Z0-9]{6}\b/.exec(flat); if (ifsc) identifiers.push({ label: "IFSC", value: ifsc[0] });
@@ -146,7 +150,8 @@ export function summarizeScan(input: { text: string; fileName: string; totalPage
     const m = new RegExp(`${entry.re}\\s*[:\\-]?\\s*([A-Z0-9][A-Z0-9\\-/]{4,23})`, "i").exec(flat);
     if (m && /\d/.test(m[1])) addId(entry.label, m[1]);
   }
-  const email = /[\w.+-]+@[\w-]+\.[\w.-]+/.exec(flat); if (email) identifiers.push({ label: "Email", value: email[0].replace(/^(.{2}).*(@.*)$/, "$1•••$2") });
+  const emails = [...flat.matchAll(/[\w.+-]+@[\w-]+\.[\w.-]+/g)].map((hit) => hit[0]).filter((hit) => !/^email/i.test(hit));
+  const email = emails.length ? [emails[emails.length - 1]] : null; if (email) identifiers.push({ label: "Email", value: email[0].replace(/^(.{2}).*(@.*)$/, "$1•••$2"), raw: email[0] });
   const phone = /(?:\+91[\s-]?)?\b[6-9]\d{9}\b/.exec(flat); if (phone) addId("Mobile", phone[0]);
 
   const facts: SummaryFact[] = [];
@@ -186,5 +191,48 @@ export function summarizeScan(input: { text: string; fileName: string; totalPage
     ...highlights.map((h) => `Note: ${h.text}`),
   ].join("\n");
 
-  return { kind, headline, highlights, facts, dates, amounts, identifiers, stats, plain };
+  const { fields, preamble } = extractFields(text);
+  return { kind, headline, highlights, facts, dates, amounts, identifiers, stats, fields, preamble, plain };
+}
+
+// ---- Labelled field extraction -------------------------------------------------------------
+const FIELD_LABELS = [
+  "First Holder Name", "First Holder PAN", "Second Holder Name", "Second Holder PAN", "Third Holder Name", "Third Holder PAN",
+  "Correspondence Address", "Permanent Address", "Nominee's Gaurdian Name", "Nominee's Guardian Name", "Nominee Name", "Nominee Type",
+  "A/C Opening Dt", "A/C Closure Dt", "A/C Status", "A/C Category", "Bank A/C No.", "Bank A/C Type", "Bank Name", "A/C No",
+  "BO Status", "BO SubStatus", "BO Freeze Status", "DP Int Ref No", "DP ID", "Client ID", "Closure Init By", "Purchase Waiver",
+  "Registered For Easi", "Registered For Easiest SMS", "SMS Mobile No", "Email D/L Flag", "Annual Report Flag", "Electronic",
+  "RBI Ref No", "RBI Approval Dt", "BSDA Flag", "RGESS Flag", "Pledge SI Flag", "Residual Sec Flag", "ECS Flag", "POA Details", "POA Master Id", "POA Name", "POA Reference",
+  "Nationality", "Occupation", "Stmt Cycle", "End Of Month", "Phone/Fax", "MICR No.", "IFSC Code", "Date Of Birth", "Date of Issue", "Date of Expiry", "Valid Till",
+  "Father's Name", "Mother's Name", "Husband's Name", "Policy Number", "Policy No", "Sum Insured", "Premium", "Account Number", "Account Name", "Customer ID", "Branch",
+  "Invoice No", "Invoice Date", "GSTIN", "Vehicle No", "Registration No", "Chassis No", "Engine No", "Gender", "Address", "Aadhaar", "UID", "Sex", "Email", "Mobile", "Phone", "Name", "PAN",
+].sort((a, b) => b.length - a.length);
+const FIELD_RE = new RegExp(`(?<![A-Za-z])(${FIELD_LABELS.map((label) => [...label.replace(/\s+/g, "")].map((ch) => ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*")).join("|")})(?![A-Za-z])`, "gi");
+const SENSITIVE_FIELD = /pan|uid|aadhaar|a\/c no|account|phone|mobile|email|birth|address|micr|client id|dp id|ref|policy|customer|chassis|engine|registration|gstin/i;
+
+function extractFields(text: string): { fields: ScanField[]; preamble: string } {
+  const flat = text.replace(/\bPage \d+\b/g, " ").replace(/\s+/g, " ").trim();
+  const hits: { label: string; start: number; end: number }[] = [];
+  let m: RegExpExecArray | null;
+  FIELD_RE.lastIndex = 0;
+  while ((m = FIELD_RE.exec(flat))) hits.push({ label: m[1], start: m.index, end: m.index + m[0].length });
+  const fields: ScanField[] = [];
+  hits.forEach((hit, index) => {
+    const next = hits[index + 1]?.start ?? flat.length;
+    let value = flat.slice(hit.end, next).replace(/^[\s:.\-–]+/, "").trim();
+    const limit = /address/i.test(hit.label) ? 150 : 90;
+    if (value.length > limit) value = value.slice(0, limit).replace(/\s+\S*$/, "");
+    if (!value || /^[•\W]+$/.test(value)) return;
+    const label = FIELD_LABELS.find((entry) => entry.replace(/\s+/g, "").toLowerCase() === hit.label.replace(/\s+/g, "").toLowerCase()) ?? hit.label.replace(/\s+/g, " ");
+    if (fields.some((f) => f.label === label && f.value === value)) return;
+    fields.push({ label, value, sensitive: SENSITIVE_FIELD.test(label) });
+  });
+  return { fields, preamble: hits.length ? flat.slice(0, hits[0].start).trim() : flat };
+}
+
+/** Masks a value for display: keeps the last four characters of long identifiers. */
+export function maskFieldValue(label: string, value: string): string {
+  if (/email/i.test(label)) return value.replace(/^(.{2}).*(@.*)$/, "$1•••$2");
+  if (/address|birth|name/i.test(label) && !/bank name/i.test(label)) return "••••••";
+  return maskTail(value);
 }
