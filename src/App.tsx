@@ -14533,7 +14533,7 @@ function DevotionalEntryModal({ initial, copyMode = false, initialDate, onClose,
     onSave({ date, scriptureReference: scriptureReference.trim(), takeaway: takeaway.trim(), reflection: reflection.trim(), prayerNotes: prayerNotes.trim() });
   }
 
-  return <Modal title={copyMode ? "Review & save copy" : initial ? "Edit devotional entry" : "Add devotional entry"} onClose={onClose} wide inline={Boolean(initial) && !copyMode}>
+  return <Modal title={copyMode ? "Review & save copy" : initial ? "Edit devotional entry" : "Add devotional entry"} onClose={onClose} wide className="devotional-modal">
     <form onSubmit={submit}><div className="form-grid">
       <Field label="Date"><DateInput autoFocus required value={date} onValueChange={setDate} /></Field>
       <Field label="Bible passage reference"><Input required maxLength={120} placeholder="e.g. Psalm 23:1–6" value={scriptureReference} onChange={(event) => setScriptureReference(event.target.value)} /></Field>
@@ -14658,7 +14658,7 @@ function DailyBibleReadingModal({ initial, copyMode = false, initialDate, onClos
     });
   }
 
-  return <Modal title={copyMode ? "Review & save copy" : initial ? "Edit daily Bible reading" : "Add daily Bible reading"} onClose={onClose} wide inline={Boolean(initial) && !copyMode}>
+  return <Modal title={copyMode ? "Review & save copy" : initial ? "Edit daily Bible reading" : "Add daily Bible reading"} onClose={onClose} wide className="devotional-modal devotional-reading-modal">
     <form onSubmit={submit}><div className="form-grid">
       <Field label="Reading date"><DateInput autoFocus required value={date} onValueChange={setDate} /></Field>
       <div className="full bible-reading-range-title"><BookOpen size={14} /> From reference</div>
@@ -14716,7 +14716,7 @@ function DailyPrayerLogModal({ initial, copyMode = false, initialDate, onClose, 
     onSave({ date, period, time, prayerType, prayerNotes: prayerNotes.trim() });
   }
 
-  return <Modal title={copyMode ? "Review & save copy" : initial ? "Edit daily prayer" : "Record daily prayer"} onClose={onClose} wide inline={Boolean(initial) && !copyMode}>
+  return <Modal title={copyMode ? "Review & save copy" : initial ? "Edit daily prayer" : "Record daily prayer"} onClose={onClose} wide className="devotional-modal">
     <form onSubmit={submit}><div className="form-grid">
       <Field label="Prayer date"><DateInput autoFocus required value={date} onValueChange={setDate} /></Field>
       <Field label="Time of day"><Select value={period} onChange={(event) => setPeriod(event.target.value as PrayerPeriod)}><option>Morning</option><option>Afternoon</option><option>Evening</option><option>Night</option></Select></Field>
@@ -14760,7 +14760,7 @@ function PrayerRequestModal({ initial, copyMode = false, initialDate, onClose, o
     onSave({ title: title.trim(), details: details.trim(), dateAdded, status, answeredDate: status === "Answered" ? answeredDate : "" });
   }
 
-  return <Modal title={copyMode ? "Review & save copy" : initial ? "Edit prayer request" : "Add prayer request"} onClose={onClose} wide inline={Boolean(initial) && !copyMode}>
+  return <Modal title={copyMode ? "Review & save copy" : initial ? "Edit prayer request" : "Add prayer request"} onClose={onClose} wide className="devotional-modal">
     <form onSubmit={submit}><div className="form-grid">
       <Field className="full" label="Prayer request"><Input autoFocus required maxLength={160} placeholder="A short title for this prayer" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
       <Field label="Date added"><DateInput required value={dateAdded} onValueChange={setDateAdded} /></Field>
@@ -14805,7 +14805,7 @@ function DevotionalResourceModal({ initial, copyMode = false, onClose, onSave }:
     onSave({ title: title.trim(), dateAdded, link: normalizedLink, description: description.trim(), source: source.trim() });
   }
 
-  return <Modal title={copyMode ? "Review & save copy" : initial ? "Edit devotional resource" : "Add devotional resource"} onClose={onClose} wide inline={Boolean(initial) && !copyMode}>
+  return <Modal title={copyMode ? "Review & save copy" : initial ? "Edit devotional resource" : "Add devotional resource"} onClose={onClose} wide className="devotional-modal">
     <form onSubmit={submit}><div className="form-grid">
       <Field className="full" label="Title"><Input autoFocus required maxLength={160} placeholder="Song, sermon, video, audio, Scripture study..." value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
       <Field label="Date added"><DateInput required value={dateAdded} onValueChange={setDateAdded} /></Field>
@@ -14856,14 +14856,14 @@ function DevotionalSongModal({ initial, copyMode = false, languages, onClose, on
     });
   }
 
-  return <Modal title={copyMode ? "Review & save copy" : initial ? "Edit devotional song" : "Add devotional song"} onClose={onClose} wide>
+  return <Modal title={copyMode ? "Review & save copy" : initial ? "Edit devotional song" : "Add devotional song"} onClose={onClose} wide className="devotional-modal devotional-song-modal">
     <form onSubmit={submit}><div className="form-grid">
       <Field className="full" label="Title"><Input autoFocus required maxLength={160} placeholder="Song title" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
       <Field label="Date"><DateInput required value={date} onValueChange={setDate} /></Field>
       <Field label="Language (optional)"><Input list="devotional-song-languages" maxLength={60} placeholder="Type or choose a language" value={language} onChange={(event) => setLanguage(event.target.value)} /><datalist id="devotional-song-languages">{languages.map((item) => <option key={item} value={item} />)}</datalist></Field>
       <Field label="Bible reference (optional)"><Input maxLength={160} placeholder="e.g. Psalm 23:1" value={bibleReference} onChange={(event) => setBibleReference(event.target.value)} /></Field>
       <Field label="Author (optional)"><Input maxLength={160} placeholder="Lyricist or composer" value={author} onChange={(event) => setAuthor(event.target.value)} /></Field>
-      <Field className="full" label="Lyrics (optional)"><textarea className="field textarea devotional-song-lyrics-input" rows={16} maxLength={50000} placeholder="Enter or paste the song lyrics" value={lyrics} onChange={(event) => setLyrics(event.target.value)} /></Field>
+      <Field className="full" label="Lyrics (optional)"><textarea className="field textarea devotional-song-lyrics-input" rows={9} maxLength={50000} placeholder="Enter or paste the song lyrics" value={lyrics} onChange={(event) => setLyrics(event.target.value)} /></Field>
       <Field className="full" label="Song link (optional)"><ExternalLinkInput maxLength={2048} placeholder="https://, ftp://, or C:\\folder" value={link} onChange={(event) => setLink(event.target.value)} /></Field>
     </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
       <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{copyMode ? "Save copy" : initial ? "Save changes" : "Save song"}</Button></div>
