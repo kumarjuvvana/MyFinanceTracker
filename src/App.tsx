@@ -1130,7 +1130,7 @@ function ImportantDateModal({ initial, categories, feelings, onClose, onSave }: 
 }) {
   const [entry, setEntry] = useState<ImportantDate>(initial ?? {
     id: createId(), title: "", date: today(), categoryId: categories[0]?.id ?? "",
-    feelingId: "", person: "", note: "", link: "", reminder: true, alerts: false,
+    feelingId: "", person: "", note: "", link: "", reminder: true, alerts: true,
   });
   const [error, setError] = useState("");
 
@@ -1157,7 +1157,7 @@ function ImportantDateModal({ initial, categories, feelings, onClose, onSave }: 
       <Field className="full" label="Note (optional)"><textarea className="field textarea" rows={2} maxLength={500} placeholder="Add a short note" value={entry.note} onChange={(event) => setEntry((current) => ({ ...current, note: event.target.value }))} /></Field>
       <Field label="Link (optional)"><ExternalLinkInput maxLength={2048} placeholder="https://, ftp://, or C:\\folder" value={entry.link} onChange={(event) => setEntry((current) => ({ ...current, link: event.target.value }))} /></Field>
       <label className="important-date-reminder-toggle"><input type="checkbox" checked={entry.reminder} onChange={(event) => setEntry((current) => ({ ...current, reminder: event.target.checked }))} /><span>Show a dashboard reminder for this exact date</span></label>
-      <label className="important-date-reminder-toggle"><input type="checkbox" checked={entry.alerts === true} onChange={(event) => setEntry((current) => ({ ...current, alerts: event.target.checked }))} /><span>Show in Alerts (pop-up and inbox) from 3 days before</span></label>
+      <label className="important-date-reminder-toggle"><input type="checkbox" checked={entry.alerts === true} onChange={(event) => setEntry((current) => ({ ...current, alerts: event.target.checked }))} /><span><strong>Show as alert popup</strong> — alerts (and is kept in InMails) from 3 days before</span></label>
     </div>
     {error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
     <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : "Add date"}</Button></div></form>
@@ -5179,6 +5179,31 @@ function ReminderDetailModal({ reminder, onClose, onEdit, onSave, onDelete, onTo
   </Modal>;
 }
 
+function ReminderAlertsModal({ reminders, onClose, onApply }: { reminders: Reminder[]; onClose: () => void; onApply: (changes: Record<string, boolean>) => void }) {
+  const pending = reminders.filter((entry) => !entry.completed).sort((first, second) => first.date.localeCompare(second.date));
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(pending.filter((entry) => entry.alerts === true).map((entry) => entry.id)));
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLocaleLowerCase();
+  const shown = needle ? pending.filter((entry) => `${entry.title} ${entry.category ?? ""}`.toLocaleLowerCase().includes(needle)) : pending;
+  const changes: Record<string, boolean> = {};
+  for (const entry of pending) if (selected.has(entry.id) !== (entry.alerts === true)) changes[entry.id] = selected.has(entry.id);
+  const changeCount = Object.keys(changes).length;
+  function toggle(id: string) { setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; }); }
+  return <Modal title="Choose which notes alert you" onClose={onClose} className="reminder-alerts-modal">
+    <p className="section-description">Ticked notes show as alert popups and are kept in InMails. Unticked notes stay quietly on the Notes screen, however old they are.</p>
+    <div className="reminder-alerts-tools">
+      <Input aria-label="Search pending notes" placeholder="Search pending notes..." value={query} onChange={(event) => setQuery(event.target.value)} />
+      <Button type="button" size="sm" variant="outline" onClick={() => setSelected((current) => new Set([...current, ...shown.map((entry) => entry.id)]))}>Tick shown</Button>
+      <Button type="button" size="sm" variant="outline" onClick={() => setSelected((current) => { const next = new Set(current); shown.forEach((entry) => next.delete(entry.id)); return next; })}>Untick shown</Button>
+    </div>
+    {pending.length === 0 ? <p className="section-description">There are no pending notes.</p> : <ul className="reminder-alerts-list">
+      {shown.map((entry) => <li key={entry.id}><label><input type="checkbox" checked={selected.has(entry.id)} onChange={() => toggle(entry.id)} /><span><strong>{entry.title || "Untitled note"}</strong><small>{entry.date} · {entry.category || "General"}</small></span></label></li>)}
+      {shown.length === 0 && <li className="reminder-alerts-empty">No notes match your search.</li>}
+    </ul>}
+    <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="button" disabled={changeCount === 0} onClick={() => { onApply(changes); onClose(); }}>{changeCount ? `Save ${changeCount} change${changeCount === 1 ? "" : "s"}` : "No changes"}</Button></div>
+  </Modal>;
+}
+
 function ReminderModal({ initial, categories, onClose, onSave }: {
   initial: Reminder | null;
   categories: string[];
@@ -5189,9 +5214,9 @@ function ReminderModal({ initial, categories, onClose, onSave }: {
   const [date, setDate] = useState(initial?.date ?? today());
   const [category, setCategory] = useState(initial?.category || "General");
   const [details, setDetails] = useState(initial?.details ?? "");
-  const [alerts, setAlerts] = useState(initial?.alerts === true);
+  const [alerts, setAlerts] = useState(initial ? initial.alerts === true : true);
   const [error, setError] = useState("");
-  const dirty = alerts !== (initial?.alerts === true) || title !== (initial?.title ?? "") || date !== (initial?.date ?? today()) || category !== (initial?.category || "General") || details !== (initial?.details ?? "");
+  const dirty = alerts !== (initial ? initial.alerts === true : true) || title !== (initial?.title ?? "") || date !== (initial?.date ?? today()) || category !== (initial?.category || "General") || details !== (initial?.details ?? "");
   const links = reminderLinks(details);
   function requestClose() {
     if (dirty && !window.confirm("Discard your unsaved changes?")) return;
@@ -5214,7 +5239,7 @@ function ReminderModal({ initial, categories, onClose, onSave }: {
       </div></Field>
       <Field className="full" label="Category"><div className="reminder-category-grid" role="group" aria-label="Choose reminder category">{categories.map((entry) => <button key={entry} type="button" className={`category-choice ${category === entry ? "selected" : ""}`} aria-pressed={category === entry} onClick={() => setCategory(entry)}>{entry}</button>)}</div></Field>
       <Field className="full" label={`Details (optional · ${details.length}/5,000) — paste links and they become clickable`}><textarea className="field textarea" rows={8} maxLength={5000} placeholder="Add notes, steps or links…" value={details} onChange={(event) => setDetails(event.target.value)} /></Field>
-      <label className="full important-date-reminder-toggle"><input type="checkbox" checked={alerts} onChange={(event) => setAlerts(event.target.checked)} /><span>Show in Alerts (pop-up and inbox) when overdue, due today or due tomorrow</span></label>
+      <label className="full important-date-reminder-toggle"><input type="checkbox" checked={alerts} onChange={(event) => setAlerts(event.target.checked)} /><span><strong>Show as alert popup</strong> — alerts (and is kept in InMails) when overdue, due today or due tomorrow. Switch off to keep it as a quiet note.</span></label>
       {links.length > 0 && <div className="full reminder-link-preview"><strong>{links.length} {links.length === 1 ? "link" : "links"} detected</strong><ReminderLinkChips details={details} limit={6} /></div>}
     </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
       <div className="modal-actions"><span className="reminder-shortcut-hint">Ctrl/⌘ + Enter to save</span><Button type="button" variant="outline" onClick={requestClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : "Add reminder"}</Button></div>
@@ -5222,7 +5247,7 @@ function ReminderModal({ initial, categories, onClose, onSave }: {
   </Modal>;
 }
 
-function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete, onToggle }: { reminders: Reminder[]; categories: string[]; onSave: (reminder: Omit<Reminder, "id">, id?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
+function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete, onToggle, onSetAlerts }: { reminders: Reminder[]; categories: string[]; onSetAlerts: (changes: Record<string, boolean>) => void; onSave: (reminder: Omit<Reminder, "id">, id?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
   const savedView = useSavedScreenView("reminders");
   const [activeTab, setActiveTab] = useState<"list" | "add">("list");
   const [editor, setEditor] = useState<Reminder | null | undefined>(undefined);
@@ -5234,6 +5259,8 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
   const [date, setDate] = useState(today());
   const [category, setCategory] = useState("General");
   const [details, setDetails] = useState("");
+  const [alerts, setAlerts] = useState(true);
+  const [alertsPickerOpen, setAlertsPickerOpen] = useState(false);
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [categoryFilter, setCategoryFilter] = useState<string[]>(() => parseMultiFilter(savedView.categoryFilter, "All categories"));
   const [statusFilter, setStatusFilter] = useState<string[]>(() => parseMultiFilter(savedView.statusFilter, "All reminders"));
@@ -5250,8 +5277,8 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!title.trim() || !date || !category.trim()) { setError("Enter a reminder title, date, and category."); return; }
-    onSave({ title: title.trim(), date, category: category.trim(), details: details.trim(), completed: false });
-    setTitle(""); setDate(today()); setCategory("General"); setDetails(""); setError("");
+    onSave({ title: title.trim(), date, category: category.trim(), details: details.trim(), completed: false, alerts });
+    setTitle(""); setDate(today()); setCategory("General"); setDetails(""); setAlerts(true); setError("");
   }
   const categories = [...new Set([...REMINDER_CATEGORIES, ...savedCategories, ...reminders.map((reminder) => reminder.category?.trim() || "General")])]
     .sort((a, b) => a.localeCompare(b));
@@ -5333,12 +5360,14 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
     <nav className="student-profile-tabs reminder-tabs" aria-label="Notes and reminders sections">
       <Button variant={activeTab === "list" ? "primary" : "outline"} aria-pressed={activeTab === "list"} onClick={() => setActiveTab("list")}><Bell size={14} />Notes & reminders<Badge>{reminders.length}</Badge></Button>
       <Button variant={activeTab === "add" ? "primary" : "outline"} aria-pressed={activeTab === "add"} onClick={() => setActiveTab("add")}><Plus size={14} />Add note or reminder</Button>
+      <Button variant="outline" onClick={() => setAlertsPickerOpen(true)} title="Choose which notes alert you"><Bell size={14} />Alert popups</Button>
     </nav>
     {activeTab === "add" && <Card className="reminder-form-card"><h2 className="section-title">Add a note or reminder</h2><form className="form-grid reminder-form" onSubmit={submit}>
       <Field label="Title"><Input autoFocus maxLength={120} required placeholder="e.g. Pick up a prescription" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
       <Field label="Date"><DateInput required value={date} onValueChange={setDate} /></Field>
       <Field className="full" label="Category"><div className="reminder-category-grid" role="group" aria-label="Choose reminder category">{categories.map((entry) => <button key={entry} type="button" className={`category-choice ${category === entry ? "selected" : ""}`} aria-pressed={category === entry} onClick={() => setCategory(entry)}>{entry}</button>)}</div></Field>
       <Field className="full" label="Details (optional, up to 5,000 characters)"><textarea className="field textarea" rows={6} maxLength={5000} placeholder="Add any useful details..." value={details} onChange={(event) => setDetails(event.target.value)} /></Field>
+      <label className="full important-date-reminder-toggle"><input type="checkbox" checked={alerts} onChange={(event) => setAlerts(event.target.checked)} /><span><strong>Show as alert popup</strong> — alerts (and is kept in InMails) when overdue, due today or due tomorrow. Switch off to keep it as a quiet note.</span></label>
       {error && <div className="alert alert-error full" role="alert">{error}</div>}
       <div className="reminder-form-actions full"><Button type="submit"><Plus size={14} />Add reminder</Button><Button type="button" variant="outline" onClick={() => setActiveTab("list")}>Cancel</Button></div>
     </form></Card>}
@@ -5371,6 +5400,7 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
       { label: "Category", value: keyDataReminder.category || "General" }, { label: "Status", value: reminderState(keyDataReminder).label },
     ]} text={keyDataReminder.details} />}
     {viewing && editor === undefined && <ReminderDetailModal reminder={viewing} onClose={() => setViewerId(null)} onEdit={() => { setEditor(viewing); setViewerId(null); }} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />}
+    {alertsPickerOpen && <ReminderAlertsModal reminders={reminders} onClose={() => setAlertsPickerOpen(false)} onApply={onSetAlerts} />}
     {editor !== undefined && <ReminderModal key={editor?.id ?? "new-reminder"} initial={editor} categories={categories} onClose={() => setEditor(undefined)} onSave={(reminder, id) => { onSave(reminder, id); setEditor(undefined); }} />}
   </>;
 }
@@ -22207,6 +22237,9 @@ export default function App() {
       };
     });
   }
+  function setReminderAlerts(changes: Record<string, boolean>) {
+    update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id in changes ? { ...entry, alerts: changes[entry.id] } : entry) }));
+  }
   function toggleReminder(reminder: Reminder) {
     update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id === reminder.id ? { ...entry, completed: !entry.completed } : entry) }));
   }
@@ -23022,7 +23055,7 @@ export default function App() {
     "Price history": <PriceHistory />,
     Reports: <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Reports & Analytics": <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
-    "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} />,
+    "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} onSetAlerts={setReminderAlerts} />,
     "Important dates": <ImportantDatesPage />,
     "Master data": <ExternalMasterData />,
     Stocks: <StockWorkspace stocks={data.stocks ?? []} brokers={data.brokers ?? []} quotes={data.stockQuotes ?? []} onSaveStock={saveStock} onDeleteStock={deleteStock} onAddBroker={addBroker} onRenameBroker={renameBroker} onDeleteBroker={deleteBroker} onSaveQuote={saveStockQuote} />,
@@ -23526,7 +23559,7 @@ export default function App() {
       })}</nav>
       <div className="sidebar-bottom"><div className="nav-label">PREFERENCES</div><button className={`nav-item ${page === "Data management" ? "active" : ""}`} onClick={() => changePage("Data management")}><Settings2 size={16} strokeWidth={1.8} />Data management</button><div className="side-note"><strong>A little more mindful.</strong>Your everyday life, thoughtfully organized in one place.</div></div>
     </aside>
-    <main className={`main-area${page === "External apps" ? " external-app-hub-area" : ""}`}><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Open menu" onClick={() => setMobileMenu(true)}><Menu size={19} /></button><span className="topbar-date">{titleDate}</span></div><div className="topbar-right"><button className={`theme-toggle favorite-toggle${favoritePages.includes(page) ? " selected" : ""}`} type="button" disabled={page === "Favorites" || favoriteSavePending} aria-pressed={favoritePages.includes(page)} aria-label={page === "Favorites" ? "Favorites screen" : favoritePages.includes(page) ? `Remove ${page} from favorites` : `Add ${page} to favorites`} title={favoriteSavePending ? "Saving favorites to Supabase…" : page === "Favorites" ? "Favorites screen" : favoritePages.includes(page) ? "Remove from favorites" : "Add to favorites"} onClick={() => toggleFavoritePage(page)}>{favoritePages.includes(page) ? <Star size={15} fill="currentColor" /> : <Star size={15} />}<span>{favoriteSavePending ? "Saving…" : favoritePages.includes(page) ? "Favorited" : "Favorite"}</span></button><button className="theme-toggle navigation-toggle" type="button" aria-pressed={groupMenus} aria-label={groupMenus ? "Switch to flat menu" : "Switch to grouped menu"} title={groupMenus ? "Switch to flat menu" : "Switch to grouped menu"} onClick={() => updatePreferences((current) => ({ ...current, groupMenus: !current.groupMenus }))}><ListTree size={15} /><span>{groupMenus ? "Grouped" : "Flat menu"}</span></button><button className="theme-toggle global-search-topbar" type="button" onClick={() => changePage("Global search")}><Search size={15} /><span>Search</span></button><button className="theme-toggle" type="button" aria-pressed={darkMode} onClick={() => updatePreferences((current) => ({ ...current, darkMode: !current.darkMode }))}>{darkMode ? <Sun size={15} /> : <Moon size={15} />}<span>{darkMode ? "Light mode" : "Dark mode"}</span></button><NotificationCenter reminders={data.reminders ?? []} onNavigate={changePage} onCompleteReminder={(id) => update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id === id ? { ...entry, completed: true } : entry) }))} /><ProfileMenu profile={userProfile.profile} onOpenProfile={() => changePage("My profile")} onSignOut={() => void handleSignOut()} /></div></header>
+    <main className={`main-area${page === "External apps" ? " external-app-hub-area" : ""}`}><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Open menu" onClick={() => setMobileMenu(true)}><Menu size={19} /></button><span className="topbar-date">{titleDate}</span></div><div className="topbar-right"><button className={`theme-toggle favorite-toggle${favoritePages.includes(page) ? " selected" : ""}`} type="button" disabled={page === "Favorites" || favoriteSavePending} aria-pressed={favoritePages.includes(page)} aria-label={page === "Favorites" ? "Favorites screen" : favoritePages.includes(page) ? `Remove ${page} from favorites` : `Add ${page} to favorites`} title={favoriteSavePending ? "Saving favorites to Supabase…" : page === "Favorites" ? "Favorites screen" : favoritePages.includes(page) ? "Remove from favorites" : "Add to favorites"} onClick={() => toggleFavoritePage(page)}>{favoritePages.includes(page) ? <Star size={15} fill="currentColor" /> : <Star size={15} />}<span>{favoriteSavePending ? "Saving…" : favoritePages.includes(page) ? "Favorited" : "Favorite"}</span></button><button className="theme-toggle navigation-toggle" type="button" aria-pressed={groupMenus} aria-label={groupMenus ? "Switch to flat menu" : "Switch to grouped menu"} title={groupMenus ? "Switch to flat menu" : "Switch to grouped menu"} onClick={() => updatePreferences((current) => ({ ...current, groupMenus: !current.groupMenus }))}><ListTree size={15} /><span>{groupMenus ? "Grouped" : "Flat menu"}</span></button><button className="theme-toggle global-search-topbar" type="button" onClick={() => changePage("Global search")}><Search size={15} /><span>Search</span></button><button className="theme-toggle" type="button" aria-pressed={darkMode} onClick={() => updatePreferences((current) => ({ ...current, darkMode: !current.darkMode }))}>{darkMode ? <Sun size={15} /> : <Moon size={15} />}<span>{darkMode ? "Light mode" : "Dark mode"}</span></button><NotificationCenter reminders={data.reminders ?? []} onNavigate={changePage} onCompleteReminder={(id) => update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id === id ? { ...entry, completed: true } : entry) }))} onMuteReminder={(id) => update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id === id ? { ...entry, alerts: false } : entry) }))} /><ProfileMenu profile={userProfile.profile} onOpenProfile={() => changePage("My profile")} onSignOut={() => void handleSignOut()} /></div></header>
       <div className="main-content">{error && <div className="alert alert-error" role="alert"><X size={15} style={{ flex: "none", marginTop: 1 }} /><span>{error}</span><button className="icon-button" aria-label="Dismiss error" onClick={() => setError("")}><X size={14} /></button></div>}{notice && <div className="alert alert-success" role="status"><CheckCircle2 size={15} /><span>{notice}</span><button className="icon-button" aria-label="Dismiss message" onClick={() => setNotice("")}><X size={14} /></button></div>}<div className="screen-page-content">{pageContent[page]}</div>{page === "Shopping list" && editing && <ItemModal initial={editing} products={data.products ?? []} onClose={() => setEditing(null)} onSave={editItem} />}</div>
     <footer className="app-footer">&copy; {new Date().getFullYear()} Kiran Developments</footer>
     </main>

@@ -3,10 +3,10 @@ import { createPortal } from "react-dom";
 import { AlarmClock, Bell, BellOff, CalendarHeart, Check, CheckCheck, ChevronRight, Clock, Pencil, Play, Plus, Repeat, Settings2, Trash2, X } from "lucide-react";
 import { Button, Field, Input, Select } from "./ui";
 import type { ImportantDate, Page, Reminder } from "../types";
-import { loadImportantDates } from "../lib/importantDatesApi";
+import { loadImportantDates, saveImportantDates } from "../lib/importantDatesApi";
 import {
   DAY_LABELS, DEFAULT_SETTINGS, INBOX_LIMIT, INTERVAL_OPTIONS, describeRecurring, dueCandidates, inQuietHours, loadNotificationState,
-  recurringDue, saveNotificationState, timeAgo,
+  recurringDue, saveNotificationState, summarizeAlerts, timeAgo,
   type Candidate, type NotificationItem, type NotificationSettings, type NotificationState, type RecurringReminder,
 } from "../lib/notifications";
 
@@ -25,8 +25,8 @@ function SourceIcon({ item }: { item: Pick<NotificationItem, "source" | "tone"> 
   return <Icon size={15} />;
 }
 
-function ToastCard({ item, seconds, onClose, onSnooze, onOpen, onDone }: {
-  item: NotificationItem; seconds: number; onClose: () => void; onSnooze: () => void; onOpen: () => void; onDone?: () => void;
+function ToastCard({ item, seconds, onClose, onSnooze, onOpen, onDone, onMute }: {
+  item: NotificationItem; seconds: number; onClose: () => void; onSnooze?: () => void; onOpen: () => void; onDone?: () => void; onMute?: () => void;
 }) {
   const [paused, setPaused] = useState(false);
   const closeRef = useRef(onClose);
@@ -43,8 +43,9 @@ function ToastCard({ item, seconds, onClose, onSnooze, onOpen, onDone }: {
       <span>{item.message}</span>
       <div className="notify-toast-actions">
         {onDone && <button type="button" onClick={onDone}><Check size={12} />Done</button>}
-        <button type="button" onClick={onSnooze}><Clock size={12} />Snooze 1h</button>
-        <button type="button" onClick={onOpen}>Open<ChevronRight size={12} /></button>
+        {onSnooze && <button type="button" onClick={onSnooze}><Clock size={12} />Snooze 1h</button>}
+        {onMute && <button type="button" title="Stop alerting for this item" onClick={onMute}><BellOff size={12} />Mute</button>}
+        <button type="button" onClick={onOpen}>{item.sourceId === "digest" ? "Open InMails" : "Open"}<ChevronRight size={12} /></button>
       </div>
     </div>
     <button type="button" className="notify-toast-close" aria-label={`Dismiss ${item.title}`} onClick={onClose}><X size={14} /></button>
@@ -54,8 +55,8 @@ function ToastCard({ item, seconds, onClose, onSnooze, onOpen, onDone }: {
 
 const BLANK_DRAFT: RecurringReminder = { id: "", title: "", message: "", everyMinutes: 60, enabled: true, startTime: "09:00", endTime: "18:00", days: [], lastFiredAt: 0 };
 
-export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }: {
-  reminders: Reminder[]; onNavigate: (page: Page) => void; onCompleteReminder: (id: string) => void;
+export function NotificationCenter({ reminders, onNavigate, onCompleteReminder, onMuteReminder }: {
+  reminders: Reminder[]; onNavigate: (page: Page) => void; onCompleteReminder: (id: string) => void; onMuteReminder: (id: string) => void;
 }) {
   const [state, setState] = useState<NotificationState>(loadNotificationState);
   const stateRef = useRef(state);
@@ -103,7 +104,21 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
     items.forEach((item) => { lastShown[item.key] = ts; });
     const inbox = [...items, ...current.inbox.filter((entry) => !keys.has(entry.key))].slice(0, INBOX_LIMIT);
     commit({ ...current, recurring, inbox, lastShown });
-    if (current.settings.toasts) setToasts((existing) => [...items, ...existing.filter((entry) => !keys.has(entry.key))]);
+    if (current.settings.toasts) {
+      const popups = items.filter((item) => item.source !== "system");
+      // A burst of alerts becomes one summary popup instead of a stack of cards; every item is still kept in InMails.
+      if (current.settings.groupToasts && popups.length > current.settings.maxVisible) {
+        const summary: NotificationItem = {
+          id: newId(), key: `digest:${ts}`, source: "system", sourceId: "digest", title: `${popups.length} alerts need your attention`,
+          message: summarizeAlerts(popups), tone: popups.some((item) => item.tone === "danger") ? "danger" : popups.some((item) => item.tone === "warn") ? "warn" : "info",
+          createdAt: ts, read: true,
+        };
+        const rest = items.filter((item) => item.source === "system");
+        setToasts((existing) => [summary, ...rest, ...existing.filter((entry) => !keys.has(entry.key) && entry.sourceId !== "digest")]);
+      } else {
+        setToasts((existing) => [...items, ...existing.filter((entry) => !keys.has(entry.key))]);
+      }
+    }
     if (current.settings.desktop && typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) {
       items.slice(0, 3).forEach((item) => { try { new Notification(item.title, { body: item.message }); } catch { /* ignored */ } });
     }
@@ -165,14 +180,31 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
     closeToast(item);
     if (item.source === "reminder") onNavigate("Notes & reminders");
     else if (item.source === "important") onNavigate("Important dates");
-    else { setTab("recurring"); setOpen(true); }
+    else if (item.source === "recurring") { setTab("recurring"); setOpen(true); }
+    else { setTab("inbox"); setOpen(true); }
+  }
+  // Mute = turn this item's alert switch off (the note / date / recurring reminder stays, it just stops alerting).
+  async function mute(item: NotificationItem) {
+    if (item.source === "reminder") onMuteReminder(item.sourceId);
+    else if (item.source === "recurring") patchRecurring(item.sourceId, { enabled: false });
+    else if (item.source === "important") {
+      try {
+        const latest = await loadImportantDates();
+        const revision = await saveImportantDates(latest.dates.map((entry) => entry.id === item.sourceId ? { ...entry, alerts: false } : entry), latest.categories, latest.feelings, latest.revision);
+        void revision;
+        setImportantDates(latest.dates.map((entry) => entry.id === item.sourceId ? { ...entry, alerts: false } : entry));
+        window.dispatchEvent(new Event("mft-important-dates-saved"));
+      } catch { return; }
+    }
+    commit({ ...stateRef.current, inbox: stateRef.current.inbox.filter((entry) => entry.sourceId !== item.sourceId || entry.source !== item.source) });
+    closeToast(item);
   }
   function done(item: NotificationItem) { onCompleteReminder(item.sourceId); closeToast(item); }
   function removeFromInbox(id: string) { commit({ ...stateRef.current, inbox: stateRef.current.inbox.filter((entry) => entry.id !== id) }); setToasts((existing) => existing.filter((entry) => entry.id !== id)); }
   function markAllRead() { commit({ ...stateRef.current, inbox: stateRef.current.inbox.map((entry) => ({ ...entry, read: true })) }); setToasts([]); }
   function clearInbox() { commit({ ...stateRef.current, inbox: [] }); setToasts([]); }
   function testNotification() {
-    raise([{ key: `system:test:${Date.now()}`, source: "system", sourceId: "test", title: "Test notification", message: "Toasts appear here over the app and are kept in your inbox.", tone: "info" }], stateRef.current.recurring);
+    raise([{ key: `system:test:${Date.now()}`, source: "system", sourceId: "test", title: "Test notification", message: "Toasts appear here over the app and are kept in InMails.", tone: "info" }], stateRef.current.recurring);
   }
   function saveDraft() {
     if (!draft || !draft.title.trim()) return;
@@ -206,7 +238,7 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
         <button type="button" className="notify-icon-button" aria-label="Close" onClick={() => setOpen(false)}><X size={16} /></button>
       </header>
       <nav className="notify-tabs" aria-label="Notification sections">
-        <button type="button" className={tab === "inbox" ? "is-active" : ""} onClick={() => setTab("inbox")}><Bell size={13} />Inbox{unread > 0 && <b>{unread}</b>}</button>
+        <button type="button" className={tab === "inbox" ? "is-active" : ""} onClick={() => setTab("inbox")}><Bell size={13} />InMails{unread > 0 && <b>{unread}</b>}</button>
         <button type="button" className={tab === "recurring" ? "is-active" : ""} onClick={() => setTab("recurring")}><Repeat size={13} />Recurring<b>{state.recurring.length}</b></button>
         <button type="button" className={tab === "settings" ? "is-active" : ""} onClick={() => setTab("settings")}><Settings2 size={13} />Settings</button>
       </nav>
@@ -252,7 +284,7 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
         </>}
 
         {tab === "settings" && <div className="notify-settings">
-          <label className="notify-setting"><span><strong>Popup toasts</strong><em>Show notifications over the app. Off keeps them in the inbox only.</em></span><input type="checkbox" role="switch" checked={settings.toasts} onChange={(event) => patchSettings({ toasts: event.target.checked })} /></label>
+          <label className="notify-setting"><span><strong>Popup toasts</strong><em>Show notifications over the app. Off keeps them in InMails only.</em></span><input type="checkbox" role="switch" checked={settings.toasts} onChange={(event) => patchSettings({ toasts: event.target.checked })} /></label>
           <div className="notify-form-row">
             <Field label="Repeat due items"><Select aria-label="Repeat due items" value={settings.digestMinutes} onChange={(event) => patchSettings({ digestMinutes: Number(event.target.value) })}><option value={0}>Only once</option><option value={15}>Every 15 minutes</option><option value={30}>Every 30 minutes</option><option value={60}>Every hour</option><option value={120}>Every 2 hours</option><option value={240}>Every 4 hours</option></Select></Field>
             <Field label="Toast stays"><Select aria-label="Toast duration" value={settings.toastSeconds} onChange={(event) => patchSettings({ toastSeconds: Number(event.target.value) })}><option value={5}>5 seconds</option><option value={8}>8 seconds</option><option value={15}>15 seconds</option><option value={30}>30 seconds</option><option value={0}>Until dismissed</option></Select></Field>
@@ -261,9 +293,13 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
             <Field label="Visible at once"><Select aria-label="Visible toasts" value={settings.maxVisible} onChange={(event) => patchSettings({ maxVisible: Number(event.target.value) })}>{[1, 2, 3, 4, 5].map((count) => <option key={count} value={count}>{count}</option>)}</Select></Field>
             <Field label="Position"><Select aria-label="Toast position" value={settings.position} onChange={(event) => patchSettings({ position: event.target.value === "top-right" ? "top-right" : "bottom-right" })}><option value="bottom-right">Bottom right</option><option value="top-right">Top right</option></Select></Field>
           </div>
+          <div className="notify-form-row">
+            <Field label="Stop alerting after"><Select aria-label="Stop alerting for overdue notes after" value={settings.maxOverdueDays} onChange={(event) => patchSettings({ maxOverdueDays: Number(event.target.value) })}><option value={3}>3 days overdue</option><option value={7}>7 days overdue</option><option value={14}>14 days overdue</option><option value={30}>30 days overdue</option><option value={60}>60 days overdue</option><option value={0}>Never stop</option></Select></Field>
+          </div>
+          <label className="notify-setting"><span><strong>One summary popup for a burst</strong><em>When several alerts arrive together, show a single summary popup. Every alert is still kept in InMails.</em></span><input type="checkbox" role="switch" checked={settings.groupToasts} onChange={(event) => patchSettings({ groupToasts: event.target.checked })} /></label>
           <p className="notify-group-title">What to notify about</p>
-          <label className="notify-setting"><span><strong>Notes &amp; reminders</strong><em>Only notes with “Show in Alerts” ticked: overdue, due today and due tomorrow.</em></span><input type="checkbox" role="switch" checked={settings.sources.reminders} onChange={(event) => patchSettings({ sources: { ...settings.sources, reminders: event.target.checked } })} /></label>
-          <label className="notify-setting"><span><strong>Important dates</strong><em>Only dates with “Show in Alerts” ticked, from 3 days before.</em></span><input type="checkbox" role="switch" checked={settings.sources.importantDates} onChange={(event) => patchSettings({ sources: { ...settings.sources, importantDates: event.target.checked } })} /></label>
+          <label className="notify-setting"><span><strong>Notes &amp; reminders</strong><em>Only notes with “Show as alert popup” on: overdue (up to the limit below), due today and due tomorrow.</em></span><input type="checkbox" role="switch" checked={settings.sources.reminders} onChange={(event) => patchSettings({ sources: { ...settings.sources, reminders: event.target.checked } })} /></label>
+          <label className="notify-setting"><span><strong>Important dates</strong><em>Only dates with “Show as alert popup” on, from 3 days before.</em></span><input type="checkbox" role="switch" checked={settings.sources.importantDates} onChange={(event) => patchSettings({ sources: { ...settings.sources, importantDates: event.target.checked } })} /></label>
           <label className="notify-setting"><span><strong>Recurring reminders</strong><em>The repeating messages you created.</em></span><input type="checkbox" role="switch" checked={settings.sources.recurring} onChange={(event) => patchSettings({ sources: { ...settings.sources, recurring: event.target.checked } })} /></label>
           <p className="notify-group-title">Quiet hours</p>
           <label className="notify-setting"><span><strong>Pause notifications</strong><em>Nothing pops up in this window; it resumes afterwards.</em></span><input type="checkbox" role="switch" checked={settings.quietEnabled} onChange={(event) => patchSettings({ quietEnabled: event.target.checked })} /></label>
@@ -271,7 +307,7 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
           <label className="notify-setting"><span><strong>Desktop notifications</strong><em>Also notify when this tab is in the background.</em></span><input type="checkbox" role="switch" checked={settings.desktop} onChange={(event) => void toggleDesktop(event.target.checked)} /></label>
           {permissionNote && <p className="notify-hint" role="status">{permissionNote}</p>}
           <div className="notify-form-actions"><Button type="button" size="sm" variant="outline" onClick={testNotification}><Bell size={13} />Send test</Button><Button type="button" size="sm" variant="ghost" onClick={() => commit({ ...stateRef.current, settings: DEFAULT_SETTINGS })}>Reset to defaults</Button></div>
-          <p className="notify-hint">Notifications work while the app is open in a browser tab. Settings and the inbox are stored on this device.</p>
+          <p className="notify-hint">Notifications work while the app is open in a browser tab. Settings and InMails are stored on this device.</p>
         </div>}
       </div>
     </aside>
@@ -279,7 +315,7 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
 
   const toastLayer = portalTarget ? createPortal(
     <div className={`notify-toasts ${settings.position}`} role="region" aria-label="Notifications" aria-live="polite">
-      {visible.map((item) => <ToastCard key={item.id} item={item} seconds={settings.toastSeconds} onClose={() => closeToast(item)} onSnooze={() => snooze(item, 60)} onOpen={() => openItem(item)} onDone={item.source === "reminder" ? () => done(item) : undefined} />)}
+      {visible.map((item) => <ToastCard key={item.id} item={item} seconds={settings.toastSeconds} onClose={() => closeToast(item)} onSnooze={item.sourceId === "digest" ? undefined : () => snooze(item, 60)} onOpen={() => openItem(item)} onDone={item.source === "reminder" ? () => done(item) : undefined} onMute={item.source === "reminder" || item.source === "important" || item.source === "recurring" ? () => void mute(item) : undefined} />)}
       {hidden > 0 && <button type="button" className="notify-more" onClick={() => { setTab("inbox"); setOpen(true); }}>+{hidden} more notification{hidden === 1 ? "" : "s"}</button>}
     </div>, portalTarget) : null;
 

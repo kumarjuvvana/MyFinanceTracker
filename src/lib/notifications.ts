@@ -8,6 +8,10 @@ export interface NotificationSettings {
   digestMinutes: number;
   toastSeconds: number;
   maxVisible: number;
+  /** Stop alerting for notes more than this many days overdue (0 = never stop). */
+  maxOverdueDays: number;
+  /** Replace a burst of popups with one summary popup. */
+  groupToasts: boolean;
   position: "bottom-right" | "top-right";
   quietEnabled: boolean;
   quietFrom: string;
@@ -65,6 +69,8 @@ export const DEFAULT_SETTINGS: NotificationSettings = {
   digestMinutes: 60,
   toastSeconds: 8,
   maxVisible: 3,
+  maxOverdueDays: 14,
+  groupToasts: true,
   position: "bottom-right",
   quietEnabled: false,
   quietFrom: "22:00",
@@ -108,6 +114,8 @@ export function loadNotificationState(): NotificationState {
         digestMinutes: asNumber(settings.digestMinutes, DEFAULT_SETTINGS.digestMinutes),
         toastSeconds: asNumber(settings.toastSeconds, DEFAULT_SETTINGS.toastSeconds),
         maxVisible: Math.min(5, Math.max(1, asNumber(settings.maxVisible, DEFAULT_SETTINGS.maxVisible))),
+        maxOverdueDays: Math.max(0, asNumber(settings.maxOverdueDays, DEFAULT_SETTINGS.maxOverdueDays)),
+        groupToasts: settings.groupToasts !== false,
         position: settings.position === "top-right" ? "top-right" : "bottom-right",
         quietEnabled: settings.quietEnabled === true,
         quietFrom: asTime(settings.quietFrom, DEFAULT_SETTINGS.quietFrom),
@@ -176,10 +184,11 @@ export function dueCandidates(reminders: Reminder[], importantDates: ImportantDa
       if (reminder.completed || reminder.alerts !== true) continue;
       const days = daysBetween(now, reminder.date);
       if (days === null || days > 1) continue;
+      if (settings.maxOverdueDays > 0 && days < -settings.maxOverdueDays) continue;
       const bucket = days < 0 ? "overdue" : days === 0 ? "today" : "tomorrow";
       out.push({
         key: `reminder:${reminder.id}:${bucket}`, source: "reminder", sourceId: reminder.id, title: reminder.title || "Reminder",
-        message: `${relativeDay(days)}${reminder.details ? ` · ${reminder.details}` : ""}`, tone: days < 0 ? "danger" : days === 0 ? "warn" : "info",
+        message: relativeDay(days), tone: days < 0 ? "danger" : days === 0 ? "warn" : "info",
       });
     }
   }
@@ -223,4 +232,12 @@ export function describeRecurring(entry: RecurringReminder): string {
 
 export function todayKey(now: Date): string {
   return localDay(now);
+}
+
+/** One line describing a burst of alerts, e.g. "2 overdue · 1 due today · 3 coming up". */
+export function summarizeAlerts(items: Array<Pick<NotificationItem, "tone">>): string {
+  const overdue = items.filter((item) => item.tone === "danger").length;
+  const today = items.filter((item) => item.tone === "warn").length;
+  const soon = items.length - overdue - today;
+  return [overdue && `${overdue} overdue`, today && `${today} due today`, soon && `${soon} coming up`].filter(Boolean).join(" · ");
 }
