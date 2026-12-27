@@ -6824,3 +6824,4 @@ details.fleet-data-note summary{cursor:pointer;font-weight:650}
 @media(max-width:900px){.mvz-body{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.mvz-headline small{display:none}}
 .mvz-head .mvz-view{justify-self:end;width:auto;padding:4px 10px}
+.mvz-stack-flush{margin-top:0}

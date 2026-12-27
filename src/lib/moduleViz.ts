@@ -40,6 +40,17 @@ export function buildModuleViz(id: string, ctx: Ctx): ModuleViz | null {
   const { data, currency, money } = ctx;
   const now = thisMonth();
   switch (id) {
+    case "reminders": {
+      const all = data.reminders ?? [];
+      const open = all.filter((reminder) => !reminder.completed);
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const soon = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+      const overdue = open.filter((reminder) => reminder.date < todayKey).length;
+      const week = open.filter((reminder) => reminder.date >= todayKey && reminder.date <= soon).length;
+      return { id, title: "Notes & reminders", page: "Notes & reminders", headline: { value: String(overdue + week), label: overdue ? `due soon · ${overdue} overdue` : "due in 7 days" },
+        kpis: [{ label: "Open", value: String(open.length) }, { label: "Overdue", value: String(overdue) }, { label: "Next 7 days", value: String(week) }, { label: "Done", value: String(all.length - open.length) }],
+        chart: open.length ? { kind: "bars", subtitle: "Open reminders by category", items: tally(open.map((reminder) => reminder.category ?? "General"), 6) } : null };
+    }
     case "stocks": {
       const stocks = data.stocks ?? [];
       return { id, title: "Stocks", page: "Stocks", headline: { value: count(stocks.length), label: "stocks tracked" },
