@@ -1,0 +1,183 @@
+diff --git a/src/App.tsx b/src/App.tsx
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1133 +1133 @@ function ImportantDateModal({ initial, categories, feelings, onClose, onSave }:
+-    feelingId: "", person: "", note: "", link: "", reminder: true, alerts: false,
++    feelingId: "", person: "", note: "", link: "", reminder: true, alerts: true,
+@@ -1160 +1160 @@ function ImportantDateModal({ initial, categories, feelings, onClose, onSave }:
+-      <label className="important-date-reminder-toggle"><input type="checkbox" checked={entry.alerts === true} onChange={(event) => setEntry((current) => ({ ...current, alerts: event.target.checked }))} /><span>Show in Alerts (pop-up and inbox) from 3 days before</span></label>
++      <label className="important-date-reminder-toggle"><input type="checkbox" checked={entry.alerts === true} onChange={(event) => setEntry((current) => ({ ...current, alerts: event.target.checked }))} /><span><strong>Show as alert popup</strong> — alerts (and is kept in InMails) from 3 days before</span></label>
+@@ -5181,0 +5182,25 @@ function ReminderDetailModal({ reminder, onClose, onEdit, onSave, onDelete, onTo
++function ReminderAlertsModal({ reminders, onClose, onApply }: { reminders: Reminder[]; onClose: () => void; onApply: (changes: Record<string, boolean>) => void }) {
++  const pending = reminders.filter((entry) => !entry.completed).sort((first, second) => first.date.localeCompare(second.date));
++  const [selected, setSelected] = useState<Set<string>>(() => new Set(pending.filter((entry) => entry.alerts === true).map((entry) => entry.id)));
++  const [query, setQuery] = useState("");
++  const needle = query.trim().toLocaleLowerCase();
++  const shown = needle ? pending.filter((entry) => `${entry.title} ${entry.category ?? ""}`.toLocaleLowerCase().includes(needle)) : pending;
++  const changes: Record<string, boolean> = {};
++  for (const entry of pending) if (selected.has(entry.id) !== (entry.alerts === true)) changes[entry.id] = selected.has(entry.id);
++  const changeCount = Object.keys(changes).length;
++  function toggle(id: string) { setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; }); }
++  return <Modal title="Choose which notes alert you" onClose={onClose} className="reminder-alerts-modal">
++    <p className="section-description">Ticked notes show as alert popups and are kept in InMails. Unticked notes stay quietly on the Notes screen, however old they are.</p>
++    <div className="reminder-alerts-tools">
++      <Input aria-label="Search pending notes" placeholder="Search pending notes..." value={query} onChange={(event) => setQuery(event.target.value)} />
++      <Button type="button" size="sm" variant="outline" onClick={() => setSelected((current) => new Set([...current, ...shown.map((entry) => entry.id)]))}>Tick shown</Button>
++      <Button type="button" size="sm" variant="outline" onClick={() => setSelected((current) => { const next = new Set(current); shown.forEach((entry) => next.delete(entry.id)); return next; })}>Untick shown</Button>
++    </div>
++    {pending.length === 0 ? <p className="section-description">There are no pending notes.</p> : <ul className="reminder-alerts-list">
++      {shown.map((entry) => <li key={entry.id}><label><input type="checkbox" checked={selected.has(entry.id)} onChange={() => toggle(entry.id)} /><span><strong>{entry.title || "Untitled note"}</strong><small>{entry.date} · {entry.category || "General"}</small></span></label></li>)}
++      {shown.length === 0 && <li className="reminder-alerts-empty">No notes match your search.</li>}
++    </ul>}
++    <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="button" disabled={changeCount === 0} onClick={() => { onApply(changes); onClose(); }}>{changeCount ? `Save ${changeCount} change${changeCount === 1 ? "" : "s"}` : "No changes"}</Button></div>
++  </Modal>;
++}
++
+@@ -5192 +5217 @@ function ReminderModal({ initial, categories, onClose, onSave }: {
+-  const [alerts, setAlerts] = useState(initial?.alerts === true);
++  const [alerts, setAlerts] = useState(initial ? initial.alerts === true : true);
+@@ -5194 +5219 @@ function ReminderModal({ initial, categories, onClose, onSave }: {
+-  const dirty = alerts !== (initial?.alerts === true) || title !== (initial?.title ?? "") || date !== (initial?.date ?? today()) || category !== (initial?.category || "General") || details !== (initial?.details ?? "");
++  const dirty = alerts !== (initial ? initial.alerts === true : true) || title !== (initial?.title ?? "") || date !== (initial?.date ?? today()) || category !== (initial?.category || "General") || details !== (initial?.details ?? "");
+@@ -5217 +5242 @@ function ReminderModal({ initial, categories, onClose, onSave }: {
+-      <label className="full important-date-reminder-toggle"><input type="checkbox" checked={alerts} onChange={(event) => setAlerts(event.target.checked)} /><span>Show in Alerts (pop-up and inbox) when overdue, due today or due tomorrow</span></label>
++      <label className="full important-date-reminder-toggle"><input type="checkbox" checked={alerts} onChange={(event) => setAlerts(event.target.checked)} /><span><strong>Show as alert popup</strong> — alerts (and is kept in InMails) when overdue, due today or due tomorrow. Switch off to keep it as a quiet note.</span></label>
+@@ -5225 +5250 @@ function ReminderModal({ initial, categories, onClose, onSave }: {
+-function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete, onToggle }: { reminders: Reminder[]; categories: string[]; onSave: (reminder: Omit<Reminder, "id">, id?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
++function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete, onToggle, onSetAlerts }: { reminders: Reminder[]; categories: string[]; onSetAlerts: (changes: Record<string, boolean>) => void; onSave: (reminder: Omit<Reminder, "id">, id?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
+@@ -5236,0 +5262,2 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
++  const [alerts, setAlerts] = useState(true);
++  const [alertsPickerOpen, setAlertsPickerOpen] = useState(false);
+@@ -5253,2 +5280,2 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
+-    onSave({ title: title.trim(), date, category: category.trim(), details: details.trim(), completed: false });
+-    setTitle(""); setDate(today()); setCategory("General"); setDetails(""); setError("");
++    onSave({ title: title.trim(), date, category: category.trim(), details: details.trim(), completed: false, alerts });
++    setTitle(""); setDate(today()); setCategory("General"); setDetails(""); setAlerts(true); setError("");
+@@ -5335,0 +5363 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
++      <Button variant="outline" onClick={() => setAlertsPickerOpen(true)} title="Choose which notes alert you"><Bell size={14} />Alert popups</Button>
+@@ -5341,0 +5370 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
++      <label className="full important-date-reminder-toggle"><input type="checkbox" checked={alerts} onChange={(event) => setAlerts(event.target.checked)} /><span><strong>Show as alert popup</strong> — alerts (and is kept in InMails) when overdue, due today or due tomorrow. Switch off to keep it as a quiet note.</span></label>
+@@ -5373,0 +5403 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
++    {alertsPickerOpen && <ReminderAlertsModal reminders={reminders} onClose={() => setAlertsPickerOpen(false)} onApply={onSetAlerts} />}
+@@ -22209,0 +22240,3 @@ export default function App() {
++  function setReminderAlerts(changes: Record<string, boolean>) {
++    update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id in changes ? { ...entry, alerts: changes[entry.id] } : entry) }));
++  }
+@@ -23025 +23058 @@ export default function App() {
+-    "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} />,
++    "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} onSetAlerts={setReminderAlerts} />,
+diff --git a/src/components/NotificationCenter.tsx b/src/components/NotificationCenter.tsx
+--- a/src/components/NotificationCenter.tsx
++++ b/src/components/NotificationCenter.tsx
+@@ -6 +6 @@ import type { ImportantDate, Page, Reminder } from "../types";
+-import { loadImportantDates } from "../lib/importantDatesApi";
++import { loadImportantDates, saveImportantDates } from "../lib/importantDatesApi";
+@@ -9 +9 @@ import {
+-  recurringDue, saveNotificationState, timeAgo,
++  recurringDue, saveNotificationState, summarizeAlerts, timeAgo,
+@@ -28,2 +28,2 @@ function SourceIcon({ item }: { item: Pick<NotificationItem, "source" | "tone">
+-function ToastCard({ item, seconds, onClose, onSnooze, onOpen, onDone }: {
+-  item: NotificationItem; seconds: number; onClose: () => void; onSnooze: () => void; onOpen: () => void; onDone?: () => void;
++function ToastCard({ item, seconds, onClose, onSnooze, onOpen, onDone, onMute }: {
++  item: NotificationItem; seconds: number; onClose: () => void; onSnooze?: () => void; onOpen: () => void; onDone?: () => void; onMute?: () => void;
+@@ -46,2 +46,3 @@ function ToastCard({ item, seconds, onClose, onSnooze, onOpen, onDone }: {
+-        <button type="button" onClick={onSnooze}><Clock size={12} />Snooze 1h</button>
+-        <button type="button" onClick={onOpen}>Open<ChevronRight size={12} /></button>
++        {onSnooze && <button type="button" onClick={onSnooze}><Clock size={12} />Snooze 1h</button>}
++        {onMute && <button type="button" title="Stop alerting for this item" onClick={onMute}><BellOff size={12} />Mute</button>}
++        <button type="button" onClick={onOpen}>{item.sourceId === "digest" ? "Open InMails" : "Open"}<ChevronRight size={12} /></button>
+@@ -57,2 +58,2 @@ const BLANK_DRAFT: RecurringReminder = { id: "", title: "", message: "", everyMi
+-export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }: {
+-  reminders: Reminder[]; onNavigate: (page: Page) => void; onCompleteReminder: (id: string) => void;
++export function NotificationCenter({ reminders, onNavigate, onCompleteReminder, onMuteReminder }: {
++  reminders: Reminder[]; onNavigate: (page: Page) => void; onCompleteReminder: (id: string) => void; onMuteReminder: (id: string) => void;
+@@ -106 +107,15 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
+-    if (current.settings.toasts) setToasts((existing) => [...items, ...existing.filter((entry) => !keys.has(entry.key))]);
++    if (current.settings.toasts) {
++      const popups = items.filter((item) => item.source !== "system");
++      // A burst of alerts becomes one summary popup instead of a stack of cards; every item is still kept in InMails.
++      if (current.settings.groupToasts && popups.length > current.settings.maxVisible) {
++        const summary: NotificationItem = {
++          id: newId(), key: `digest:${ts}`, source: "system", sourceId: "digest", title: `${popups.length} alerts need your attention`,
++          message: summarizeAlerts(popups), tone: popups.some((item) => item.tone === "danger") ? "danger" : popups.some((item) => item.tone === "warn") ? "warn" : "info",
++          createdAt: ts, read: true,
++        };
++        const rest = items.filter((item) => item.source === "system");
++        setToasts((existing) => [summary, ...rest, ...existing.filter((entry) => !keys.has(entry.key) && entry.sourceId !== "digest")]);
++      } else {
++        setToasts((existing) => [...items, ...existing.filter((entry) => !keys.has(entry.key))]);
++      }
++    }
+@@ -168 +183,18 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
+-    else { setTab("recurring"); setOpen(true); }
++    else if (item.source === "recurring") { setTab("recurring"); setOpen(true); }
++    else { setTab("inbox"); setOpen(true); }
++  }
++  // Mute = turn this item's alert switch off (the note / date / recurring reminder stays, it just stops alerting).
++  async function mute(item: NotificationItem) {
++    if (item.source === "reminder") onMuteReminder(item.sourceId);
++    else if (item.source === "recurring") patchRecurring(item.sourceId, { enabled: false });
++    else if (item.source === "important") {
++      try {
++        const latest = await loadImportantDates();
++        const revision = await saveImportantDates(latest.dates.map((entry) => entry.id === item.sourceId ? { ...entry, alerts: false } : entry), latest.categories, latest.feelings, latest.revision);
++        void revision;
++        setImportantDates(latest.dates.map((entry) => entry.id === item.sourceId ? { ...entry, alerts: false } : entry));
++        window.dispatchEvent(new Event("mft-important-dates-saved"));
++      } catch { return; }
++    }
++    commit({ ...stateRef.current, inbox: stateRef.current.inbox.filter((entry) => entry.sourceId !== item.sourceId || entry.source !== item.source) });
++    closeToast(item);
+@@ -175 +207 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
+-    raise([{ key: `system:test:${Date.now()}`, source: "system", sourceId: "test", title: "Test notification", message: "Toasts appear here over the app and are kept in your inbox.", tone: "info" }], stateRef.current.recurring);
++    raise([{ key: `system:test:${Date.now()}`, source: "system", sourceId: "test", title: "Test notification", message: "Toasts appear here over the app and are kept in InMails.", tone: "info" }], stateRef.current.recurring);
+@@ -209 +241 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
+-        <button type="button" className={tab === "inbox" ? "is-active" : ""} onClick={() => setTab("inbox")}><Bell size={13} />Inbox{unread > 0 && <b>{unread}</b>}</button>
++        <button type="button" className={tab === "inbox" ? "is-active" : ""} onClick={() => setTab("inbox")}><Bell size={13} />InMails{unread > 0 && <b>{unread}</b>}</button>
+@@ -255 +287 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
+-          <label className="notify-setting"><span><strong>Popup toasts</strong><em>Show notifications over the app. Off keeps them in the inbox only.</em></span><input type="checkbox" role="switch" checked={settings.toasts} onChange={(event) => patchSettings({ toasts: event.target.checked })} /></label>
++          <label className="notify-setting"><span><strong>Popup toasts</strong><em>Show notifications over the app. Off keeps them in InMails only.</em></span><input type="checkbox" role="switch" checked={settings.toasts} onChange={(event) => patchSettings({ toasts: event.target.checked })} /></label>
+@@ -263,0 +296,4 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
++          <div className="notify-form-row">
++            <Field label="Stop alerting after"><Select aria-label="Stop alerting for overdue notes after" value={settings.maxOverdueDays} onChange={(event) => patchSettings({ maxOverdueDays: Number(event.target.value) })}><option value={3}>3 days overdue</option><option value={7}>7 days overdue</option><option value={14}>14 days overdue</option><option value={30}>30 days overdue</option><option value={60}>60 days overdue</option><option value={0}>Never stop</option></Select></Field>
++          </div>
++          <label className="notify-setting"><span><strong>One summary popup for a burst</strong><em>When several alerts arrive together, show a single summary popup. Every alert is still kept in InMails.</em></span><input type="checkbox" role="switch" checked={settings.groupToasts} onChange={(event) => patchSettings({ groupToasts: event.target.checked })} /></label>
+@@ -265,2 +301,2 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
+-          <label className="notify-setting"><span><strong>Notes &amp; reminders</strong><em>Only notes with “Show in Alerts” ticked: overdue, due today and due tomorrow.</em></span><input type="checkbox" role="switch" checked={settings.sources.reminders} onChange={(event) => patchSettings({ sources: { ...settings.sources, reminders: event.target.checked } })} /></label>
+-          <label className="notify-setting"><span><strong>Important dates</strong><em>Only dates with “Show in Alerts” ticked, from 3 days before.</em></span><input type="checkbox" role="switch" checked={settings.sources.importantDates} onChange={(event) => patchSettings({ sources: { ...settings.sources, importantDates: event.target.checked } })} /></label>
++          <label className="notify-setting"><span><strong>Notes &amp; reminders</strong><em>Only notes with “Show as alert popup” on: overdue (up to the limit below), due today and due tomorrow.</em></span><input type="checkbox" role="switch" checked={settings.sources.reminders} onChange={(event) => patchSettings({ sources: { ...settings.sources, reminders: event.target.checked } })} /></label>
++          <label className="notify-setting"><span><strong>Important dates</strong><em>Only dates with “Show as alert popup” on, from 3 days before.</em></span><input type="checkbox" role="switch" checked={settings.sources.importantDates} onChange={(event) => patchSettings({ sources: { ...settings.sources, importantDates: event.target.checked } })} /></label>
+@@ -274 +310 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
+-          <p className="notify-hint">Notifications work while the app is open in a browser tab. Settings and the inbox are stored on this device.</p>
++          <p className="notify-hint">Notifications work while the app is open in a browser tab. Settings and InMails are stored on this device.</p>
+@@ -282 +318 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder }
+-      {visible.map((item) => <ToastCard key={item.id} item={item} seconds={settings.toastSeconds} onClose={() => closeToast(item)} onSnooze={() => snooze(item, 60)} onOpen={() => openItem(item)} onDone={item.source === "reminder" ? () => done(item) : undefined} />)}
++      {visible.map((item) => <ToastCard key={item.id} item={item} seconds={settings.toastSeconds} onClose={() => closeToast(item)} onSnooze={item.sourceId === "digest" ? undefined : () => snooze(item, 60)} onOpen={() => openItem(item)} onDone={item.source === "reminder" ? () => done(item) : undefined} onMute={item.source === "reminder" || item.source === "important" || item.source === "recurring" ? () => void mute(item) : undefined} />)}
+diff --git a/src/lib/notifications.ts b/src/lib/notifications.ts
+--- a/src/lib/notifications.ts
++++ b/src/lib/notifications.ts
+@@ -10,0 +11,4 @@ export interface NotificationSettings {
++  /** Stop alerting for notes more than this many days overdue (0 = never stop). */
++  maxOverdueDays: number;
++  /** Replace a burst of popups with one summary popup. */
++  groupToasts: boolean;
+@@ -67,0 +72,2 @@ export const DEFAULT_SETTINGS: NotificationSettings = {
++  maxOverdueDays: 14,
++  groupToasts: true,
+@@ -110,0 +117,2 @@ export function loadNotificationState(): NotificationState {
++        maxOverdueDays: Math.max(0, asNumber(settings.maxOverdueDays, DEFAULT_SETTINGS.maxOverdueDays)),
++        groupToasts: settings.groupToasts !== false,
+@@ -178,0 +187 @@ export function dueCandidates(reminders: Reminder[], importantDates: ImportantDa
++      if (settings.maxOverdueDays > 0 && days < -settings.maxOverdueDays) continue;
+@@ -182 +191 @@ export function dueCandidates(reminders: Reminder[], importantDates: ImportantDa
+-        message: `${relativeDay(days)}${reminder.details ? ` · ${reminder.details}` : ""}`, tone: days < 0 ? "danger" : days === 0 ? "warn" : "info",
++        message: relativeDay(days), tone: days < 0 ? "danger" : days === 0 ? "warn" : "info",
+@@ -226,0 +236,8 @@ export function todayKey(now: Date): string {
++
++/** One line describing a burst of alerts, e.g. "2 overdue · 1 due today · 3 coming up". */
++export function summarizeAlerts(items: Array<Pick<NotificationItem, "tone">>): string {
++  const overdue = items.filter((item) => item.tone === "danger").length;
++  const today = items.filter((item) => item.tone === "warn").length;
++  const soon = items.length - overdue - today;
++  return [overdue && `${overdue} overdue`, today && `${today} due today`, soon && `${soon} coming up`].filter(Boolean).join(" · ");
++}
