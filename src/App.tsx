@@ -30,6 +30,8 @@ import { NotificationCenter } from "./components/NotificationCenter";
 import { VisionAreaChart, VisionAttention, VisionBars, VisionGauge } from "./components/DashboardVision";
 import { ModuleSpendCard } from "./components/ModuleSpendCard";
 import { buildModuleSpend } from "./lib/moduleSpend";
+import { buildModuleViz } from "./lib/moduleViz";
+import { ModuleVizSection } from "./components/ModuleVizSection";
 import { TextDocumentViewer } from "./components/TextDocumentViewer";
 import { PdfDocumentViewer } from "./components/PdfDocumentViewer";
 import { DocumentAnalysisPanel } from "./components/DocumentAnalysisPanel";
@@ -857,19 +859,6 @@ interface DashboardEntry {
   detail: string;
 }
 
-function DashboardModuleCard({ title, page, entries, emptyMessage, onPage }: {
-  title: string;
-  page: Page;
-  entries: DashboardEntry[];
-  emptyMessage: string;
-  onPage: (page: Page) => void;
-}) {
-  return <Card className="dashboard-module-card">
-    <div className="card-head"><div><h2 className="section-title">{title}</h2><p className="section-description">{entries.length ? "Recent records" : emptyMessage}</p></div><button className="text-link" type="button" onClick={() => onPage(page)}>View <ChevronRight size={12} /></button></div>
-    {entries.length ? <div className="dashboard-module-list">{entries.slice(0, 4).map((entry, index) => <div className="dashboard-module-entry" key={`${entry.title}-${index}`}><div className="recent-name"><LinkifiedText>{entry.title}</LinkifiedText></div>{entry.detail && <div className="recent-meta"><LinkifiedText>{entry.detail}</LinkifiedText></div>}</div>)}</div> : <p className="dashboard-module-empty">{emptyMessage}</p>}
-  </Card>;
-}
-
 function Dashboard({ data, documentModulesData, widgets, onPage }: { data: TrackerData; documentModulesData: DocumentModulesData | null; widgets: DashboardWidget[]; onPage: (page: Page) => void }) {
   const formatCurrency = useCurrencyFormatter();
   const currentMonth = monthKey(today());
@@ -1094,11 +1083,12 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
       const remaining = daysUntil(record.dueDate);
       return <div className="reminder-row" key={record.id}><FileText size={15} /><div className="recent-info"><div className="recent-name">{record.title}</div><div className="recent-meta">{record.type} · Due {dateLabel(record.dueDate)}</div></div><Badge tone="amber">{remaining < 0 ? "Past due" : remaining === 0 ? "Today" : `${remaining} days`}</Badge></div>;
     })}</div> : <p className="dashboard-module-empty">{documentModulesData ? "No documents or policy dates need attention." : "Open Personal Documents to connect and load due dates."}</p>}</Card>}
-    <div className="dashboard-module-grid">{DASHBOARD_WIDGET_OPTIONS.filter((option): option is typeof option & { id: Exclude<DashboardWidget, "shopping" | "reminders" | "personalDocuments" | "subscriptions"> } =>
-      widgets.includes(option.id) && option.id !== "shopping" && option.id !== "reminders" && option.id !== "personalDocuments" && option.id !== "subscriptions")
+    <div className="mvz-stack">{DASHBOARD_WIDGET_OPTIONS.filter((option) => widgets.includes(option.id) && option.id !== "shopping" && option.id !== "reminders" && option.id !== "personalDocuments")
       .map(({ id }) => {
-        const module = moduleCards[id];
-        return <DashboardModuleCard key={id} title={module.title} page={module.page} entries={module.entries} emptyMessage={module.emptyMessage} onPage={onPage} />;
+        const viz = buildModuleViz(id, { data, currency: selectedShoppingCurrency, money: (value) => formatMoney(value, selectedShoppingCurrency), documentUploads: (documentModulesData?.documents ?? []).filter((document) => document.isArchived !== true).map((document) => document.uploadedAt.slice(0, 10)) });
+        if (!viz) return null;
+        const module = (moduleCards as Record<string, { entries: DashboardEntry[] }>)[id];
+        return <ModuleVizSection key={id} viz={viz} money={(value) => formatMoney(value, selectedShoppingCurrency)} onPage={onPage} recent={module?.entries ?? []} />;
       })}</div>
   </div>;
 }
