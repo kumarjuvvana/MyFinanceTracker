@@ -6738,3 +6738,19 @@ details.fleet-data-note summary{cursor:pointer;font-weight:650}
 @media(max-width:760px){.dashboard-page.vz{padding:14px;border-radius:18px}.vz-row-top{grid-template-columns:minmax(0,1fr)}.vz-hero-copy{max-width:100%}.vz-hero-orb{opacity:.55}.vz-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.vz-attention-body{grid-template-columns:minmax(0,1fr)}.vz-ring{margin:0 auto}}
 @media(prefers-reduced-motion:reduce){.vz-hero-link svg{transition:none}}
 @media(max-width:760px){.vz-area .vz-axis{font-size:19px}.vz-area .vz-axis-x{font-size:20px}.vz-line{stroke-width:5}.vz-dot{stroke-width:3.4}}
+
+/* Dashboard hero: time-of-day scenes (sunrise, daylight, evening) */
+.vz-hero{--hero-sun:#ffd27a;--hero-wave-a:#ff9a6b;--hero-wave-b:#c0507a}
+.vz-hero-morning{background:linear-gradient(160deg,#2a1f6b 0%,#8a3a7c 38%,#f0745c 72%,#ffb26b 100%)}
+.vz-hero-day{--hero-sun:#fff1a8;--hero-wave-a:#2fe0c2;--hero-wave-b:#1a8fd8;background:linear-gradient(160deg,#04353f 0%,#0a6b6f 42%,#17a79a 78%,#4fd6b6 100%)}
+.vz-hero-evening{--hero-sun:#cdd7ff;--hero-wave-a:#7b61ff;--hero-wave-b:#3a2fb0;background:linear-gradient(160deg,#0b0a2e 0%,#241a6b 45%,#4b2a99 80%,#7a3fb5 100%)}
+.vz-hero-art{position:absolute;right:0;bottom:0;width:72%;height:100%;pointer-events:none}
+.vz-hero-disc{fill:#fff;opacity:.95;filter:drop-shadow(0 0 14px var(--hero-sun))}
+.vz-hero-crest{fill:none;stroke:rgba(255,255,255,.55);stroke-width:1.6;stroke-linecap:round}
+.vz-hero-stars circle{fill:#fff;opacity:.75}
+.vz-hero-morning .vz-hero-stars{opacity:.25}.vz-hero-day .vz-hero-stars{opacity:.4}
+.vz-hero-copy{text-shadow:0 1px 12px rgba(0,0,0,.25)}
+@media(max-width:760px){.vz-hero-art{width:100%;opacity:.8}}
+.vz-hero-art{width:100%}
+.vz-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,8,34,.5) 0%,rgba(4,8,34,.18) 52%,transparent 75%);pointer-events:none}
+.vz-hero-morning:after{background:linear-gradient(90deg,rgba(30,12,60,.55) 0%,rgba(30,12,60,.2) 52%,transparent 75%)}
