@@ -27,7 +27,9 @@ import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
 import { saveBlobAsFile } from "./lib/downloadFile";
 import { ProfileMenu, UserProfileForm, useUserProfile } from "./components/UserProfile";
 import { NotificationCenter } from "./components/NotificationCenter";
-import { VisionAreaChart, VisionAttention, VisionBars, VisionGauge, VisionHero } from "./components/DashboardVision";
+import { VisionAreaChart, VisionAttention, VisionBars, VisionGauge } from "./components/DashboardVision";
+import { ModuleSpendCard } from "./components/ModuleSpendCard";
+import { buildModuleSpend } from "./lib/moduleSpend";
 import { TextDocumentViewer } from "./components/TextDocumentViewer";
 import { PdfDocumentViewer } from "./components/PdfDocumentViewer";
 import { DocumentAnalysisPanel } from "./components/DocumentAnalysisPanel";
@@ -1044,8 +1046,8 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
   const dueReminderCount = widgets.includes("reminders") ? reminders.length : 0;
   const dueDocumentCount = widgets.includes("personalDocuments") ? documentDue.length : 0;
   const attentionTotal = dueBillCount + dueReminderCount + dueDocumentCount;
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const priorShoppingMonth = shoppingTrend.length > 1 ? shoppingTrend[shoppingTrend.length - 2].total : 0;
+  const moduleSpendRows = buildModuleSpend(data, currentMonth, selectedShoppingCurrency, new Map((data.vehicles ?? []).map((vehicle) => [vehicle.id, vehicle.name])));
   const shoppingCategoryCount = new Set(currencyShoppingPayments.map((payment) => payment.category)).size;
   const largestPayment = Math.max(1, ...monthlyShoppingPayments.map((payment) => payment.amount));
   const averagePayment = monthlyShoppingPayments.length ? monthly / monthlyShoppingPayments.length : 0;
@@ -1058,7 +1060,7 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
       </div>}
       <div className="stat-grid dashboard-stat-grid">{stats.map(({ label, value, note, icon: Icon, tone }) => <Card className={`stat-card dashboard-stat-card tone-${tone}`} key={label}><div className="stat-top"><span>{label}</span><span className={`stat-icon icon-${tone}`}><Icon size={16} /></span></div><p className="stat-value">{externalShoppingLoading ? "—" : value}</p><div className="stat-foot">{note}</div></Card>)}</div>
       <div className="vz-row vz-row-top">
-        <VisionHero tone={hour < 12 ? "morning" : hour < 17 ? "day" : "evening"} eyebrow={`${greeting}`} title="Your day at a glance" text={externalShoppingError ? "Shopping figures are unavailable right now, but your reminders, dates and modules are below." : `${monthlyShoppingPayments.length} paid shopping ${monthlyShoppingPayments.length === 1 ? "transaction" : "transactions"} this month, ${pendingExternalItems.length} pending list ${pendingExternalItems.length === 1 ? "item" : "items"} and ${attentionTotal} ${attentionTotal === 1 ? "thing" : "things"} due soon.`} actionLabel="Open shopping list" onAction={() => onPage("Shopping list")} />
+        <ModuleSpendCard title="Spending across modules" subtitle={`${new Date().toLocaleDateString(undefined, { month: "long", year: "numeric" })} · ${selectedShoppingCurrency}`} format={(value) => formatMoney(value, selectedShoppingCurrency)} onPage={onPage} lead={{ id: "shopping", title: "Shopping", page: "Shopping list", month: monthly, prior: priorShoppingMonth, count: monthlyShoppingPayments.length, note: `Paid shopping transactions · ${pendingExternalItems.length} pending list items (${formatMoney(pendingValue, selectedShoppingCurrency)} planned)`, details: [...monthlyShoppingPayments].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((payment) => ({ label: `${payment.category}${(payment.traderName || payment.payee) ? ` · ${payment.traderName || payment.payee}` : ""}`, amount: payment.amount, date: payment.date })) }} rows={moduleSpendRows} />
         <VisionGauge title="Spending pace" subtitle="This month vs your recent average" percent={externalShoppingError || externalShoppingLoading ? 0 : spendPace} caption={priorAverage > 0 ? `of ${formatMoney(priorAverage, selectedShoppingCurrency)} monthly average` : "Not enough earlier months yet"} footnote={externalShoppingError ? "Shopping data unavailable" : `Spent ${formatMoney(monthly, selectedShoppingCurrency)} so far this month`} icon={<TrendingUp size={16} />} />
         <VisionAttention title="Needs attention" tiles={[{ label: "Bills due", value: String(dueBillCount) }, { label: "Reminders", value: String(dueReminderCount) }]} segments={[{ label: "Bills", value: dueBillCount, color: "#0075ff" }, { label: "Reminders", value: dueReminderCount, color: "#21d4fd" }, { label: "Documents", value: dueDocumentCount, color: "#01b574" }]} total={attentionTotal} totalLabel={attentionTotal === 1 ? "item" : "items"} actionLabel="Notes" onAction={() => onPage("Notes & reminders")} />
       </div>
