@@ -6860,3 +6860,9 @@ details.fleet-data-note summary{cursor:pointer;font-weight:650}
 .ssc-rows li{display:flex;justify-content:space-between;gap:12px;padding:6px 2px;border-top:1px dashed var(--vz-line);font-size:12.5px}.ssc-rows li:first-child{border-top:0}
 .ssc-rows span{display:grid;min-width:0}.ssc-rows b{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ssc-rows small{color:var(--vz-muted);font-size:11px}.ssc-rows em{font-style:normal;font-weight:700;white-space:nowrap}
 @media(max-width:560px){.ssc-head{grid-template-columns:auto minmax(0,1fr)}.ssc-head>:last-child:not(div:nth-child(2)){grid-column:1/-1}.ssc-kpis{grid-template-columns:repeat(2,1fr)}}
+
+/* Import from scanner */
+.scanner-import-list{display:grid;gap:8px;max-height:46vh;overflow:auto}
+.scanner-import-row{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.scanner-import-row small{color:var(--muted);margin-left:6px}
+.scanner-import-bal{font-weight:700;font-variant-numeric:tabular-nums}

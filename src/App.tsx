@@ -15,6 +15,7 @@ import { ExternalMasterData } from "./components/ExternalMasterData";
 import { CompactPagination, PaginationControls } from "./components/PaginationControls";
 import { KeyDataModal } from "./components/KeyDataModal";
 import { BankAnalytics } from "./components/BankAnalytics";
+import { ScannerAccountImport } from "./components/ScannerAccountImport";
 import { CareerLinkModal, CareerLinksTab, LinkedItems, type CareerTarget } from "./components/CareerLinks";
 import { downloadReportCsv, downloadReportPdf, downloadReportWorkbook, downloadReportXlsx } from "./lib/reportExport";
 import { ColumnChart, HBarChart, LineChart, PALETTE } from "./components/bankAnalyticsCharts";
@@ -19806,6 +19807,7 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
         {syncing ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />}
         {syncing ? "Syncing bank balances..." : "Sync Bank Balances"}
       </Button>
+      <ScannerAccountImport accounts={accounts} onSave={onSave} />
       <Badge tone={lastSync ? "green" : "neutral"}>
         {lastSync
           ? <span>Last synced: <time dateTime={lastSync.syncedAt}>{new Date(lastSync.syncedAt).toLocaleString()}</time> · {lastSync.updatedCount} updated</span>

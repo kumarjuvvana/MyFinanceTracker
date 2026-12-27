@@ -351,7 +351,7 @@ export interface BankScannerAnalytics {
   profileId: string;
   profileName: string;
   loadedAt: string;
-  accounts: { id: string; bank: string; kind: string }[];
+  accounts: { id: string; bank: string; kind: string; data?: Record<string, unknown> | null }[];
   cube: BankScannerCubeRow[];
 }
 

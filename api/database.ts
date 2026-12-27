@@ -1102,7 +1102,7 @@ async function readSavedProfileBankAnalytics(body: Record<string, unknown>, resp
   try {
     await client.query("begin read only");
     const accounts = await client.query(
-      `select a.id::text as id, a.bank, a.kind from public.bank_accounts a order by a.bank, a.id`,
+      `select a.id::text as id, a.bank, a.kind, a.data from public.bank_accounts a order by a.bank, a.id`,
     );
     const cube = await client.query(
       `select to_char(t.transaction_date at time zone 'Asia/Kolkata', 'YYYY-MM') as month,
