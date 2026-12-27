@@ -3,9 +3,24 @@ import { ArrowRight } from "lucide-react";
 
 /** Visual building blocks for the dashboard: a hero card, gauge, segmented ring, area chart and bar chart. */
 
-export function VisionHero({ eyebrow, title, text, actionLabel, onAction }: { eyebrow: string; title: string; text: string; actionLabel: string; onAction: () => void }) {
-  return <section className="vz-card vz-hero" aria-label={title}>
-    <div className="vz-hero-orb" aria-hidden="true"><i /><i /><i /></div>
+export type VisionHeroTone = "morning" | "day" | "evening";
+
+export function VisionHero({ eyebrow, title, text, actionLabel, onAction, tone = "day" }: { eyebrow: string; title: string; text: string; actionLabel: string; onAction: () => void; tone?: VisionHeroTone }) {
+  const id = useId();
+  return <section className={`vz-card vz-hero vz-hero-${tone}`} aria-label={title}>
+    <svg className="vz-hero-art" viewBox="0 0 420 240" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+      <defs>
+        <radialGradient id={`${id}-sun`} cx="50%" cy="50%" r="50%"><stop offset="0%" stopColor="#fff" stopOpacity=".95" /><stop offset="45%" stopColor="var(--hero-sun)" stopOpacity=".85" /><stop offset="100%" stopColor="var(--hero-sun)" stopOpacity="0" /></radialGradient>
+        <linearGradient id={`${id}-w1`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--hero-wave-a)" stopOpacity=".75" /><stop offset="100%" stopColor="var(--hero-wave-a)" stopOpacity="0" /></linearGradient>
+        <linearGradient id={`${id}-w2`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--hero-wave-b)" stopOpacity=".7" /><stop offset="100%" stopColor="var(--hero-wave-b)" stopOpacity="0" /></linearGradient>
+      </defs>
+      <circle cx="318" cy="78" r="74" fill={`url(#${id}-sun)`} />
+      <circle cx="318" cy="78" r="26" className="vz-hero-disc" />
+      <path d="M0 176 C60 150 110 196 180 170 S300 128 420 160 V240 H0Z" fill={`url(#${id}-w1)`} />
+      <path d="M0 204 C70 184 130 226 210 200 S340 170 420 196 V240 H0Z" fill={`url(#${id}-w2)`} />
+      <path d="M0 176 C60 150 110 196 180 170 S300 128 420 160" className="vz-hero-crest" />
+      <g className="vz-hero-stars"><circle cx="232" cy="34" r="1.6" /><circle cx="262" cy="112" r="1.2" /><circle cx="380" cy="30" r="1.8" /><circle cx="400" cy="120" r="1.2" /><circle cx="196" cy="86" r="1.1" /><circle cx="360" cy="150" r="1.3" /></g>
+    </svg>
     <div className="vz-hero-copy">
       <p className="vz-eyebrow">{eyebrow}</p>
       <h2>{title}</h2>
