@@ -27,6 +27,7 @@ import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
 import { saveBlobAsFile } from "./lib/downloadFile";
 import { ProfileMenu, UserProfileForm, useUserProfile } from "./components/UserProfile";
 import { NotificationCenter } from "./components/NotificationCenter";
+import { VisionAreaChart, VisionAttention, VisionBars, VisionGauge, VisionHero } from "./components/DashboardVision";
 import { TextDocumentViewer } from "./components/TextDocumentViewer";
 import { PdfDocumentViewer } from "./components/PdfDocumentViewer";
 import { DocumentAnalysisPanel } from "./components/DocumentAnalysisPanel";
@@ -917,7 +918,6 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
     const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
     return { key, label: date.toLocaleDateString(undefined, { month: "short" }), total: paidShoppingPayments.filter((payment) => payment.currency === selectedShoppingCurrency && monthKey(payment.date) === key).reduce((sum, payment) => sum + payment.amount, 0) };
   });
-  const maxShoppingTrend = Math.max(1, ...shoppingTrend.map((month) => month.total));
   const shoppingCategoryTotals = [...new Set(currencyShoppingPayments.map((payment) => payment.category))].map((category) => ({
     category,
     total: currencyShoppingPayments.filter((payment) => payment.category === category).reduce((sum, payment) => sum + payment.amount, 0),
@@ -1036,7 +1036,20 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
       entries: [...(data.electricityReadings ?? [])].sort((a, b) => b.readingDate.localeCompare(a.readingDate)).slice(0, 4).map((entry) => ({ title: `${entry.meterName} · ${entry.meterReading.toLocaleString()} kWh`, detail: [entry.location, dateLabel(entry.readingDate), entry.paid ? "Paid" : entry.billAmount !== null ? `Unpaid · ${formatCurrency(entry.billAmount)}` : "Bill not recorded"].filter(Boolean).join(" · ") })),
     },
   };
-  return <div className="dashboard-page"><PageHeading eyebrow="Personal finance" title="Finance overviews" subtitle="Tracked spending, upcoming bills, and the rest of your day." action={widgets.includes("shopping") ? <Button onClick={() => onPage("Shopping list")}><Plus size={15} /> Add to shopping list</Button> : undefined} />
+  const compactNumber = (value: number) => new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+  const priorTrendMonths = shoppingTrend.slice(0, -1).filter((month) => month.total > 0);
+  const priorAverage = priorTrendMonths.length ? priorTrendMonths.reduce((sum, month) => sum + month.total, 0) / priorTrendMonths.length : 0;
+  const spendPace = priorAverage > 0 ? (monthly / priorAverage) * 100 : 0;
+  const dueBillCount = widgets.includes("subscriptions") ? upcomingBills.length : 0;
+  const dueReminderCount = widgets.includes("reminders") ? reminders.length : 0;
+  const dueDocumentCount = widgets.includes("personalDocuments") ? documentDue.length : 0;
+  const attentionTotal = dueBillCount + dueReminderCount + dueDocumentCount;
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const shoppingCategoryCount = new Set(currencyShoppingPayments.map((payment) => payment.category)).size;
+  const largestPayment = Math.max(1, ...monthlyShoppingPayments.map((payment) => payment.amount));
+  const averagePayment = monthlyShoppingPayments.length ? monthly / monthlyShoppingPayments.length : 0;
+  return <div className="dashboard-page vz"><PageHeading eyebrow="Personal finance" title="Finance overviews" subtitle="Tracked spending, upcoming bills, and the rest of your day." action={widgets.includes("shopping") ? <Button onClick={() => onPage("Shopping list")}><Plus size={15} /> Add to shopping list</Button> : undefined} />
     {widgets.includes("shopping") && <>
       {externalShoppingLoading && <p className="section-description" role="status">Loading shopping data from the shared MyFinanceTracker database…</p>}
       {externalShoppingError && <p className="alert alert-error" role="alert">External shopping data is unavailable: {externalShoppingError}. Shopping figures below are not current.</p>}
@@ -1044,14 +1057,25 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
         {currencyOptions.length > 1 && <label className="dashboard-currency-filter">Currency <select value={selectedShoppingCurrency} onChange={(event) => { const value = event.target.value; if (CURRENCIES.includes(value as Currency)) setShoppingCurrency(value as Currency); }}>{currencyOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>}
       </div>}
       <div className="stat-grid dashboard-stat-grid">{stats.map(({ label, value, note, icon: Icon, tone }) => <Card className={`stat-card dashboard-stat-card tone-${tone}`} key={label}><div className="stat-top"><span>{label}</span><span className={`stat-icon icon-${tone}`}><Icon size={16} /></span></div><p className="stat-value">{externalShoppingLoading ? "—" : value}</p><div className="stat-foot">{note}</div></Card>)}</div>
+      <div className="vz-row vz-row-top">
+        <VisionHero eyebrow={`${greeting}`} title="Your day at a glance" text={externalShoppingError ? "Shopping figures are unavailable right now, but your reminders, dates and modules are below." : `${monthlyShoppingPayments.length} paid shopping ${monthlyShoppingPayments.length === 1 ? "transaction" : "transactions"} this month, ${pendingExternalItems.length} pending list ${pendingExternalItems.length === 1 ? "item" : "items"} and ${attentionTotal} ${attentionTotal === 1 ? "thing" : "things"} due soon.`} actionLabel="Open shopping list" onAction={() => onPage("Shopping list")} />
+        <VisionGauge title="Spending pace" subtitle="This month vs your recent average" percent={externalShoppingError || externalShoppingLoading ? 0 : spendPace} caption={priorAverage > 0 ? `of ${formatMoney(priorAverage, selectedShoppingCurrency)} monthly average` : "Not enough earlier months yet"} footnote={externalShoppingError ? "Shopping data unavailable" : `Spent ${formatMoney(monthly, selectedShoppingCurrency)} so far this month`} icon={<TrendingUp size={16} />} />
+        <VisionAttention title="Needs attention" tiles={[{ label: "Bills due", value: String(dueBillCount) }, { label: "Reminders", value: String(dueReminderCount) }]} segments={[{ label: "Bills", value: dueBillCount, color: "#0075ff" }, { label: "Reminders", value: dueReminderCount, color: "#21d4fd" }, { label: "Documents", value: dueDocumentCount, color: "#01b574" }]} total={attentionTotal} totalLabel={attentionTotal === 1 ? "item" : "items"} actionLabel="Notes" onAction={() => onPage("Notes & reminders")} />
+      </div>
       {widgets.includes("subscriptions") && <UpcomingBillsCard bills={upcomingBills} onViewAll={() => onPage("Subscriptions & bills")} />}
-      <div className="section-grid dashboard-primary-grid">
-        <Card className="dashboard-spending-card"><div className="card-head"><div><h2 className="section-title">Shopping spend trend</h2><p className="section-description">Last six months · paid transactions · {selectedShoppingCurrency}</p></div></div>
-          {externalShoppingLoading ? <p className="dashboard-module-empty">Loading external payments…</p> : shoppingTrend.every((month) => month.total === 0) ? <p className="dashboard-module-empty">No paid shopping-category payments found for this currency and period.</p> : <div className="dashboard-shopping-trend">{shoppingTrend.map((month) => <div className="dashboard-shopping-trend-row" key={month.key}><span>{month.label}</span><div className="dashboard-shopping-trend-track"><div className="dashboard-shopping-trend-fill" style={{ width: `${Math.max(2, month.total / maxShoppingTrend * 100)}%` }} /></div><strong>{formatMoney(month.total, selectedShoppingCurrency)}</strong></div>)}</div>}
-        </Card>
-        <Card><div className="card-head"><div><h2 className="section-title">Shopping by category</h2><p className="section-description">Paid transactions only · {selectedShoppingCurrency}</p></div><button className="text-link" onClick={() => onPage("Reports & Analytics")}>Full report <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div>
-          {shoppingCategoryTotals.length ? <div className="recent-list">{shoppingCategoryTotals.map((entry) => <div className="recent-row" key={entry.category}><div className="recent-info"><div className="recent-name">{entry.category}</div></div><div className="recent-price">{formatMoney(entry.total, selectedShoppingCurrency)}</div></div>)}</div> : <p className="dashboard-module-empty">No shopping categories to show.</p>}
-        </Card>
+      <div className="vz-row vz-row-charts">
+        {externalShoppingLoading || shoppingTrend.every((month) => month.total === 0)
+          ? <section className="vz-card vz-area"><h3 className="vz-title">Shopping spend trend</h3><p className="vz-sub">Last six months · paid transactions · {selectedShoppingCurrency}</p><p className="vz-empty">{externalShoppingLoading ? "Loading external payments…" : "No paid shopping-category payments found for this currency and period."}</p></section>
+          : <VisionAreaChart title="Shopping spend trend" subtitle={`Last six months · paid transactions · ${selectedShoppingCurrency}`} points={shoppingTrend.map((month) => ({ label: month.label, value: month.total }))} format={compactNumber} />}
+        {shoppingCategoryTotals.length
+          ? <VisionBars title="Shopping by category" subtitle={`Paid transactions only · ${selectedShoppingCurrency}`} items={shoppingCategoryTotals.map((entry) => ({ label: entry.category, value: entry.total }))} format={compactNumber} action={<button type="button" className="vz-chip" onClick={() => onPage("Reports & Analytics")}>Full report</button>}
+            metrics={[
+              { label: "Payments", value: String(monthlyShoppingPayments.length), icon: <ShoppingBag size={12} />, ratio: monthlyShoppingPayments.length / 30 },
+              { label: "Categories", value: String(shoppingCategoryCount), icon: <LayoutDashboard size={12} />, ratio: shoppingCategoryCount / 10 },
+              { label: "Average", value: formatMoney(averagePayment, selectedShoppingCurrency), icon: <Wallet size={12} />, ratio: averagePayment / largestPayment },
+              { label: "Pending", value: String(pendingExternalItems.length), icon: <ShoppingCart size={12} />, ratio: pendingExternalItems.length / 20 },
+            ]} />
+          : <section className="vz-card vz-bars"><h3 className="vz-title">Shopping by category</h3><p className="vz-sub">Paid transactions only · {selectedShoppingCurrency}</p><p className="vz-empty">No shopping categories to show.</p></section>}
       </div>
       <div className="section-grid dashboard-activity-grid">
         <Card><div className="card-head"><div><h2 className="section-title">Recent shopping payments</h2><p className="section-description">Actual paid transactions from the shared database</p></div><button className="text-link" onClick={() => onPage("Reports & Analytics")}>Open reports <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div>
