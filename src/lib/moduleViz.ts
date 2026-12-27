@@ -1,4 +1,5 @@
-import type { Currency, Page, TrackerData } from "../types";
+import type { Currency, ImportantDate, ImportantDateCategory, Page, PersonalRecord, TrackerData } from "../types";
+import type { FleetCost } from "./fleetCosts";
 
 export type VizChart =
   | { kind: "area"; subtitle: string; points: { label: string; value: number }[]; money?: boolean }
@@ -11,7 +12,14 @@ export interface ModuleViz {
   chart: VizChart | null;
 }
 
-interface Ctx { data: TrackerData; currency: Currency; money: (value: number) => string; documentUploads: string[]; vehicleNames?: Map<string, string> }
+export interface VizContext {
+  data: TrackerData; currency: Currency; money: (value: number) => string; documentUploads: string[];
+  fleet?: { costs: FleetCost[]; vehicles: number } | null;
+  personalDocs?: PersonalRecord[] | null;
+  importantDates?: { dates: ImportantDate[]; categories: ImportantDateCategory[] } | null;
+}
+type Ctx = VizContext;
+const isoDay = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
@@ -124,11 +132,20 @@ export function buildModuleViz(id: string, ctx: Ctx): ModuleViz | null {
         chart: { kind: "area", subtitle: "Fee payments and expenses per month", points, money: true } };
     }
     case "vehicles": {
-      const flows = [...(data.vehicleMaintenance ?? []).map((entry) => ({ date: entry.date, value: num(entry.cost) })), ...(data.vehicleJourneys ?? []).map((entry) => ({ date: entry.date, value: num(entry.cost) }))];
-      const points = series(flows);
-      return { id, title: "Vehicles", page: "Vehicles", headline: { value: money(last(points)), label: "running cost this month" },
-        kpis: [{ label: "Vehicles", value: String((data.vehicles ?? []).length) }, { label: "Services", value: String((data.vehicleMaintenance ?? []).length) }, { label: "Trips", value: String((data.vehicleJourneys ?? []).length) }],
-        chart: { kind: "area", subtitle: "Maintenance and trip cost per month", points, money: true } };
+      if (ctx.fleet) {
+        const { costs, vehicles } = ctx.fleet;
+        const points = series(costs.map((cost) => ({ date: cost.date, value: cost.amount })));
+        const monthOf = (kind: string) => sum(costs.filter((cost) => cost.kind === kind && cost.date.slice(0, 7) === now).map((cost) => cost.amount));
+        return { id, title: "Vehicles", page: "Vehicles", headline: { value: money(last(points)), label: "spent this month" },
+          kpis: [{ label: "Vehicles", value: String(vehicles) }, { label: "Fuel", value: money(monthOf("Fuel")) }, { label: "Maintenance", value: money(monthOf("Maintenance")) }, { label: "Other", value: money(monthOf("Other")) }],
+          chart: { kind: "area", subtitle: "Fuel, maintenance and other vehicle spending per month", points, money: true } };
+      }
+      const maintenance = (data.vehicleMaintenance ?? []).map((entry) => ({ date: entry.date, value: num(entry.cost) }));
+      const trips = (data.vehicleJourneys ?? []).map((entry) => ({ date: entry.date, value: num(entry.cost) }));
+      const points = series([...maintenance, ...trips]);
+      return { id, title: "Vehicles", page: "Vehicles", headline: { value: money(last(points)), label: "spent this month" },
+        kpis: [{ label: "Vehicles", value: String((data.vehicles ?? []).length) }, { label: "Maintenance", value: money(sum(maintenance.filter((entry) => entry.date.slice(0, 7) === now).map((entry) => entry.value))) }, { label: "Trips", value: money(sum(trips.filter((entry) => entry.date.slice(0, 7) === now).map((entry) => entry.value))) }],
+        chart: { kind: "area", subtitle: "Maintenance and trip cost per month · open Vehicles to load fuel", points, money: true } };
     }
     case "electricity": {
       const readings = data.electricityReadings ?? [];
@@ -155,10 +172,32 @@ export function buildModuleViz(id: string, ctx: Ctx): ModuleViz | null {
       const accounts = (data.subscriptions ?? []).filter((account) => account.currency === currency);
       const paid = accounts.flatMap((account) => account.transactions.filter((transaction) => transaction.paid).map((transaction) => ({ date: transaction.paymentDate || transaction.transactionDate, value: num(transaction.amount) })));
       const points = series(paid);
-      const unpaid = accounts.flatMap((account) => account.transactions.filter((transaction) => !transaction.paid));
-      return { id, title: "Subscriptions & bills", page: "Subscriptions & bills", headline: { value: money(last(points)), label: "paid this month" },
-        kpis: [{ label: "Services", value: String(accounts.length) }, { label: "Unpaid", value: String(unpaid.length) }, { label: "Unpaid amount", value: money(sum(unpaid.map((transaction) => num(transaction.amount)))) }],
+      const cutoff = isoDay(30), today = isoDay(0);
+      const due = accounts.flatMap((account) => account.transactions.filter((transaction) => !transaction.paid && transaction.dueDate && transaction.dueDate <= cutoff));
+      const overdue = due.filter((transaction) => transaction.dueDate < today);
+      return { id, title: "Subscriptions & bills", page: "Subscriptions & bills", headline: { value: String(due.length), label: overdue.length ? `bills due · ${overdue.length} overdue` : "bills due in 30 days" },
+        kpis: [{ label: "Amount due", value: money(sum(due.map((transaction) => num(transaction.amount)))) }, { label: "Paid this month", value: money(last(points)) }, { label: "Services", value: String(accounts.length) }],
         chart: { kind: "area", subtitle: "Paid bills and recharges per month", points, money: true } };
+    }
+    case "importantDates": {
+      const all = ctx.importantDates?.dates ?? [];
+      const names = new Map((ctx.importantDates?.categories ?? []).map((category) => [category.id, category.name]));
+      const today = isoDay(0), week = isoDay(7), month = isoDay(30);
+      const upcoming = all.filter((entry) => entry.date >= today);
+      return { id, title: "Important dates", page: "Important dates", headline: { value: String(upcoming.filter((entry) => entry.date <= week).length), label: "in the next 7 days" },
+        kpis: [{ label: "Today", value: String(all.filter((entry) => entry.date === today).length) }, { label: "Next 30 days", value: String(upcoming.filter((entry) => entry.date <= month).length) }, { label: "Upcoming", value: String(upcoming.length) }, { label: "All dates", value: String(all.length) }],
+        chart: upcoming.length ? { kind: "bars", subtitle: "Upcoming dates by category", items: tally(upcoming.map((entry) => names.get(entry.categoryId) ?? "Other"), 6) } : null };
+    }
+    case "personalDocuments": {
+      const records = (ctx.personalDocs ?? []).filter((record) => record.isArchived !== true);
+      const today = isoDay(0);
+      const overdue = records.filter((record) => record.dueDate && record.dueDate < today);
+      const soon = records.filter((record) => record.dueDate && record.dueDate >= today && record.dueDate <= isoDay(Math.max(30, 0)));
+      const later = records.filter((record) => record.dueDate && record.dueDate > isoDay(30));
+      const none = records.filter((record) => !record.dueDate);
+      return { id, title: "Personal documents", page: "Personal documents", headline: { value: String(overdue.length + soon.length), label: overdue.length ? `need attention · ${overdue.length} past due` : "due in 30 days" },
+        kpis: [{ label: "Records", value: String(records.length) }, { label: "Past due", value: String(overdue.length) }, { label: "Due in 30 days", value: String(soon.length) }],
+        chart: records.length ? { kind: "donut", subtitle: "Document dates", items: [{ label: "Past due", value: overdue.length }, { label: "Due in 30 days", value: soon.length }, { label: "Later", value: later.length }, { label: "No due date", value: none.length }].filter((item) => item.value > 0) } : null };
     }
     case "documents": {
       const points = series(ctx.documentUploads.map((date) => ({ date, value: 1 })));

@@ -14,6 +14,9 @@ export function ModuleSpendCard({ title, subtitle, format, onPage, lead, rows, i
   const total = all.reduce((sum, entry) => sum + entry.month, 0);
   const priorTotal = all.reduce((sum, entry) => sum + entry.prior, 0);
   const max = Math.max(1, ...all.map((entry) => entry.month));
+  const trend = (lead.series ?? []).map((_, index) => all.reduce((sum, entry) => sum + (entry.series?.[index] ?? 0), 0));
+  const trendMax = Math.max(1, ...trend);
+  const labels = Array.from({ length: trend.length }, (_, index) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - (trend.length - 1 - index)); return d.toLocaleDateString(undefined, { month: "short" }); });
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [showAll, setShowAll] = useState(false);
   const withData = all.filter((entry) => entry.month > 0 || entry.prior > 0);
@@ -26,6 +29,7 @@ export function ModuleSpendCard({ title, subtitle, format, onPage, lead, rows, i
       <div><h3 className="vz-title">{title}</h3><p className="vz-sub">{subtitle}</p></div>
       <div className="msc-total"><b>{format(total)}</b>{change !== null && <em className={change > 0 ? "up" : "down"}>{change > 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}{Math.abs(change).toFixed(0)}% vs last month</em>}</div>
     </header>
+    {trend.length > 1 && <div className="msc-trend" role="img" aria-label={`Total spending, last ${trend.length} months: ${trend.map((value, index) => `${labels[index]} ${format(value)}`).join(", ")}`}>{trend.map((value, index) => <div key={labels[index] + index} title={`${labels[index]}: ${format(value)}`}><i style={{ height: `${Math.max(4, (value / trendMax) * 100)}%` }} className={index === trend.length - 1 ? "is-now" : ""} /><span>{labels[index]}</span></div>)}</div>}
     <ul className="msc-list">
       {shown.map((entry) => {
         const expanded = open[entry.id] === true;

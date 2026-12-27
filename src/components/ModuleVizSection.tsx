@@ -49,7 +49,7 @@ function Donut({ chart }: { chart: Extract<VizChart, { kind: "donut" }> }) {
     <ul>{chart.items.map((item, i) => <li key={item.label}><i style={{ background: PALETTE[i % PALETTE.length] }} />{item.label}<b>{item.value}</b></li>)}</ul></div>;
 }
 
-export function ModuleVizSection({ viz, money, onPage, recent }: { viz: ModuleViz; money: (value: number) => string; onPage: (page: Page) => void; recent: { title: string; detail: string }[] }) {
+export function ModuleVizSection({ viz, money, onPage, recent, emptyHint }: { viz: ModuleViz; money: (value: number) => string; onPage: (page: Page) => void; recent: { title: string; detail: string }[]; emptyHint?: string }) {
   const [collapsed, setCollapsed] = useState(() => readCollapsed()[viz.id] === true);
   const [showRecent, setShowRecent] = useState(false);
   const toggle = () => setCollapsed((value) => { const next = !value; try { window.localStorage.setItem(STORE, JSON.stringify({ ...readCollapsed(), [viz.id]: next })); } catch { /* storage unavailable */ } return next; });
@@ -65,7 +65,7 @@ export function ModuleVizSection({ viz, money, onPage, recent }: { viz: ModuleVi
         {recent.length > 0 && <button type="button" className="mvz-recent-toggle" onClick={() => setShowRecent((value) => !value)}>{showRecent ? <ChevronUp size={12} /> : <ChevronDown size={12} />}Recent records</button>}
       </div>
       <div className="mvz-chart">
-        {viz.chart ? <><p className="vz-sub">{viz.chart.subtitle}</p>{viz.chart.kind === "area" ? <Area chart={viz.chart} money={money} /> : viz.chart.kind === "bars" ? <HBars chart={viz.chart} /> : <Donut chart={viz.chart} />}</> : <p className="vz-empty">No data to chart yet.</p>}
+        {viz.chart ? <><p className="vz-sub">{viz.chart.subtitle}</p>{viz.chart.kind === "area" ? <Area chart={viz.chart} money={money} /> : viz.chart.kind === "bars" ? <HBars chart={viz.chart} /> : <Donut chart={viz.chart} />}</> : <p className="vz-empty">{emptyHint ?? "No data to chart yet."}</p>}
       </div>
       {showRecent && <ul className="mvz-recent">{recent.slice(0, 5).map((entry, i) => <li key={`${entry.title}-${i}`}><b>{entry.title}</b>{entry.detail && <span>{entry.detail}</span>}</li>)}</ul>}
     </div>}

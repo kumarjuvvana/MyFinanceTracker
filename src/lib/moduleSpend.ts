@@ -1,7 +1,8 @@
 import type { Currency, Page, TrackerData } from "../types";
+import type { FleetCost } from "./fleetCosts";
 
 export interface SpendDetail { label: string; amount: number; date: string }
-export interface SpendRow { id: string; title: string; page: Page; month: number; prior: number; count: number; note: string; details: SpendDetail[] }
+export interface SpendRow { id: string; title: string; page: Page; month: number; prior: number; count: number; note: string; details: SpendDetail[]; series: number[] }
 
 const monthOf = (date: string) => (date || "").slice(0, 7);
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
@@ -13,6 +14,12 @@ function previousMonth(month: string): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function lastSixMonths(month: string): string[] {
+  const keys = [month];
+  while (keys.length < 6) keys.unshift(previousMonth(keys[0]));
+  return keys;
+}
+
 function row(id: string, title: string, page: Page, month: string, entries: SpendDetail[], note = ""): SpendRow {
   const prior = previousMonth(month);
   const current = entries.filter((entry) => monthOf(entry.date) === month && entry.amount > 0);
@@ -21,12 +28,13 @@ function row(id: string, title: string, page: Page, month: string, entries: Spen
     month: sum(current.map((entry) => entry.amount)),
     prior: sum(entries.filter((entry) => monthOf(entry.date) === prior).map((entry) => entry.amount)),
     count: current.length,
+    series: lastSixMonths(month).map((key) => sum(entries.filter((entry) => monthOf(entry.date) === key && entry.amount > 0).map((entry) => entry.amount))),
     details: [...current].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5),
   };
 }
 
 /** Money going out this month from the main modules (excluding shopping, which has its own live source). */
-export function buildModuleSpend(data: TrackerData, month: string, currency: Currency, vehicleNames: Map<string, string>): SpendRow[] {
+export function buildModuleSpend(data: TrackerData, month: string, currency: Currency, vehicleNames: Map<string, string>, fleet: FleetCost[] | null = null): SpendRow[] {
   const rows: SpendRow[] = [];
 
   const bills: SpendDetail[] = [];
@@ -44,11 +52,19 @@ export function buildModuleSpend(data: TrackerData, month: string, currency: Cur
     .map((entry) => ({ label: `${entry.meterName}${entry.location ? ` · ${entry.location}` : ""}`, amount: num(entry.billAmount), date: entry.paidDate || entry.readingDate }));
   rows.push(row("electricity", "Electricity", "Electricity", month, power, "Paid electricity bills"));
 
-  const vehicle: SpendDetail[] = [
-    ...(data.vehicleMaintenance ?? []).map((entry) => ({ label: `${vehicleNames.get(entry.vehicleId) ?? "Vehicle"} · ${entry.type}${entry.description ? ` · ${entry.description}` : ""}`, amount: num(entry.cost), date: entry.date })),
-    ...(data.vehicleJourneys ?? []).map((entry) => ({ label: `${vehicleNames.get(entry.vehicleId) ?? "Vehicle"} · trip${entry.purpose ? ` · ${entry.purpose}` : ""}`, amount: num(entry.cost), date: entry.date })),
-  ];
-  rows.push(row("vehicles", "Vehicles", "Vehicles", month, vehicle, "Services, repairs and trip costs"));
+  if (fleet) {
+    const lines = (kind: FleetCost["kind"]) => fleet.filter((cost) => cost.kind === kind).map((cost) => ({ label: cost.label, amount: cost.amount, date: cost.date }));
+    rows.push(row("fuel", "Vehicle fuel", "Vehicles", month, lines("Fuel"), "Fuel fill-ups and fuel expenses"));
+    rows.push(row("maintenance", "Vehicle maintenance", "Vehicles", month, lines("Maintenance"), "Services, repairs and spares"));
+    const other = lines("Other");
+    if (other.length) rows.push(row("vehicle-other", "Vehicle other expenses", "Vehicles", month, other, "Tolls, parking, fines and other vehicle expenses"));
+  } else {
+    const vehicle: SpendDetail[] = [
+      ...(data.vehicleMaintenance ?? []).map((entry) => ({ label: `${vehicleNames.get(entry.vehicleId) ?? "Vehicle"} · ${entry.type}${entry.description ? ` · ${entry.description}` : ""}`, amount: num(entry.cost), date: entry.date })),
+      ...(data.vehicleJourneys ?? []).map((entry) => ({ label: `${vehicleNames.get(entry.vehicleId) ?? "Vehicle"} · trip${entry.purpose ? ` · ${entry.purpose}` : ""}`, amount: num(entry.cost), date: entry.date })),
+    ];
+    rows.push(row("vehicles", "Vehicles", "Vehicles", month, vehicle, "Services, repairs and trip costs"));
+  }
 
   const education: SpendDetail[] = [];
   for (const record of data.educationRecords ?? []) {

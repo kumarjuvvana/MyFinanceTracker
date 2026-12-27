@@ -3,7 +3,7 @@ import { stockColumnsHiddenToFit, type StockColumnKey } from "./lib/stockColumnF
 import {
   Archive, ArrowDown, ArrowDownToLine, ArrowLeftRight, ArrowUp, Award, Bell, BarChart3, BookOpen, Briefcase, CalendarDays, Car, Check, CheckCircle2, Dumbbell, History, PieChart,
   ChevronDown, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, UserRound, ClipboardList, Clock3, Database, Download,
-  Copy, Eye, EyeOff, ExternalLink, FileDown, FileJson2, FileText, Filter, GraduationCap, KeyRound, Landmark, LayoutDashboard, Leaf, ListChecks, LockKeyhole, Mail, MapPin, Maximize2, Menu, Minimize2, Palette, Pencil, PlayCircle,
+  Copy, Eye, EyeOff, ExternalLink, FileDown, FileJson2, FileText, Filter, GraduationCap, KeyRound, Landmark, LayoutDashboard, ListChecks, LockKeyhole, Mail, MapPin, Maximize2, Menu, Minimize2, Palette, Pencil, PlayCircle,
   ImagePlus, LoaderCircle, Moon, Music2, Plus, Search, Settings2, ShoppingBag, ShoppingBasket, ShoppingCart, Sparkles, ListTree, GripVertical,
   RefreshCw, RotateCcw, ScanText, Star, Sun, Trash2, TrendingUp, Upload, Wallet, Wrench, X, Zap, Heart, CookingPot, Utensils, UsersRound, HardDrive,
   FileSpreadsheet, Link2, Bot, Brain, FolderOpen, Repeat, Sunrise, Tag, LineChart as LineChartIcon, StickyNote, Cpu, School, Bookmark, Cross, Coins, Plug,
@@ -30,6 +30,9 @@ import { NotificationCenter } from "./components/NotificationCenter";
 import { VisionAreaChart, VisionAttention, VisionBars, VisionGauge } from "./components/DashboardVision";
 import { ModuleSpendCard } from "./components/ModuleSpendCard";
 import { buildModuleSpend } from "./lib/moduleSpend";
+import { fleetCosts } from "./lib/fleetCosts";
+import { ShoppingSummaryCard } from "./components/ShoppingSummaryCard";
+import { VehicleDataBackgroundLoader } from "./components/VehicleDataLoader";
 import { buildModuleViz } from "./lib/moduleViz";
 import { ModuleVizSection } from "./components/ModuleVizSection";
 import { TextDocumentViewer } from "./components/TextDocumentViewer";
@@ -42,7 +45,7 @@ import { loadImportantDates, saveImportantDates } from "./lib/importantDatesApi"
 import { deleteDocumentFile, uploadDocumentFile, type DocumentStorageUsage } from "./lib/documentApi";
 import { canPreviewDocumentContentType, DOCUMENT_FILE_TYPES, getDocumentAttachments, getDocumentFileType, MAX_DOCUMENT_ATTACHMENTS, MAX_DOCUMENT_FILE_BYTES } from "./lib/documentFiles";
 import { DOCUMENT_SCANNER_LIMITS, parsePageSelection, scanDocument, type DocumentScanProgress, type DocumentScanResult } from "./lib/document-scanner.js";
-import { executeDatabaseSql, executeSavedProfileDatabaseSql, loadDatabaseCatalog, loadDatabaseRows, loadSavedProfileDatabaseCatalog, loadSavedProfileDatabaseRows, loadSavedProfilesHostingUsage, reviewDatabaseSql, reviewSavedProfileDatabaseSql, testSupabaseConnection, type DatabaseCatalog, type DatabaseRows, type DocumentModulesData, type SavedProfileHostingUsage, type SqlExecutionResult, type SqlReview } from "./lib/databaseApi";
+import { executeDatabaseSql, executeSavedProfileDatabaseSql, loadDatabaseCatalog, loadDatabaseRows, loadSavedProfileDatabaseCatalog, loadSavedProfileDatabaseRows, loadSavedProfilesHostingUsage, reviewDatabaseSql, reviewSavedProfileDatabaseSql, testSupabaseConnection, type DatabaseCatalog, type DatabaseRows, type DocumentModulesData, type VehicleProfileData, type SavedProfileHostingUsage, type SqlExecutionResult, type SqlReview } from "./lib/databaseApi";
 import { DatabaseConnectionsPage } from "./components/DatabaseConnectionsPage";
 import { AiToolsDevelopmentPage } from "./components/AiToolsDevelopmentPage";
 import { ExternalAppsPage } from "./components/ExternalAppsPage";
@@ -181,6 +184,7 @@ const FONT_FAMILY_LABELS: Record<FontFamily, string> = {
 const DASHBOARD_WIDGET_OPTIONS: { id: DashboardWidget; label: string; description: string }[] = [
   { id: "shopping", label: "Shopping", description: "Spending, shopping list, and trips" },
   { id: "reminders", label: "Notes & reminders", description: "Upcoming and overdue reminders" },
+  { id: "personalDocuments", label: "Personal documents", description: "Upcoming and past-due document dates" },
   { id: "stocks", label: "Stocks", description: "Tracked stocks and quantities" },
   { id: "assets", label: "Asset manager", description: "Your saved assets and valuations" },
   { id: "learning", label: "Learning", description: "Learning topics and progress" },
@@ -833,32 +837,12 @@ function getUpcomingBills(accounts: SubscriptionAccount[]) {
     .sort((left, right) => left.transaction.dueDate.localeCompare(right.transaction.dueDate));
 }
 
-function UpcomingBillsCard({ bills, onViewAll }: {
-  bills: ReturnType<typeof getUpcomingBills>;
-  onViewAll: () => void;
-}) {
-  const overdueCount = bills.filter(({ transaction }) => transaction.dueDate < today()).length;
-  return <Card className="dashboard-bills-card">
-    <div className="card-head"><div><h2 className="section-title">Upcoming bills</h2><p className="section-description">Unpaid bills due soon or past due</p></div><button className="text-link" type="button" onClick={onViewAll}>View bills <ChevronRight size={12} /></button></div>
-    {bills.length
-      ? <div className="reminder-list">{bills.slice(0, 4).map(({ account, transaction }) =>
-        <div className="reminder-row dashboard-bill-row" key={`${account.id}:${transaction.id}`}>
-          <CalendarDays size={15} />
-          <div className="recent-info"><div className="recent-name">{account.name}</div><div className="recent-meta">{account.provider} · Due {dateLabel(transaction.dueDate)}</div></div>
-          {transaction.amount !== null && <strong className="dashboard-bill-amount">{formatMoney(transaction.amount, account.currency)}</strong>}
-          <Badge tone={transaction.dueDate < today() ? "amber" : "neutral"}>{transaction.dueDate < today() ? "Overdue" : dateLabel(transaction.dueDate)}</Badge>
-        </div>)}</div>
-      : <p className="dashboard-module-empty">No unpaid bills are due in the next 30 days.</p>}
-    {bills.length > 4 && <p className="dashboard-bills-more">{bills.length - 4} more unpaid {bills.length - 4 === 1 ? "bill" : "bills"}{overdueCount ? ` · ${overdueCount} overdue` : ""}</p>}
-  </Card>;
-}
-
 interface DashboardEntry {
   title: string;
   detail: string;
 }
 
-function Dashboard({ data, documentModulesData, widgets, onPage }: { data: TrackerData; documentModulesData: DocumentModulesData | null; widgets: DashboardWidget[]; onPage: (page: Page) => void }) {
+function Dashboard({ data, documentModulesData, vehicleProfileData, widgets, onPage }: { data: TrackerData; documentModulesData: DocumentModulesData | null; vehicleProfileData: VehicleProfileData | null; widgets: DashboardWidget[]; onPage: (page: Page) => void }) {
   const formatCurrency = useCurrencyFormatter();
   const currentMonth = monthKey(today());
   const [shoppingCurrency, setShoppingCurrency] = useState<Currency>((data.preferences?.currency ?? "INR") as Currency);
@@ -913,6 +897,7 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
     total: currencyShoppingPayments.filter((payment) => payment.category === category).reduce((sum, payment) => sum + payment.amount, 0),
   })).sort((a, b) => b.total - a.total).slice(0, 5);
   const recentShoppingPayments = [...currencyShoppingPayments].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+  const fleet = fleetCosts(vehicleProfileData);
   const upcomingBills = getUpcomingBills(data.subscriptions ?? []);
   const reminders = (data.reminders ?? []).filter((reminder) => !reminder.completed && reminder.date <= dateAfterDays(7)).sort((a, b) => a.date.localeCompare(b.date));
   const stats = [
@@ -1031,7 +1016,7 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
   const dueReminderCount = widgets.includes("reminders") ? reminders.length : 0;
   const attentionTotal = dueBillCount + dueReminderCount;
   const priorShoppingMonth = shoppingTrend.length > 1 ? shoppingTrend[shoppingTrend.length - 2].total : 0;
-  const moduleSpendRows = buildModuleSpend(data, currentMonth, selectedShoppingCurrency, new Map((data.vehicles ?? []).map((vehicle) => [vehicle.id, vehicle.name])));
+  const moduleSpendRows = buildModuleSpend(data, currentMonth, selectedShoppingCurrency, new Map((data.vehicles ?? []).map((vehicle) => [vehicle.id, vehicle.name])), fleet?.costs ?? null);
   const shoppingCategoryCount = new Set(currencyShoppingPayments.map((payment) => payment.category)).size;
   const largestPayment = Math.max(1, ...monthlyShoppingPayments.map((payment) => payment.amount));
   const averagePayment = monthlyShoppingPayments.length ? monthly / monthlyShoppingPayments.length : 0;
@@ -1039,16 +1024,16 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
     {widgets.includes("shopping") && <>
       {externalShoppingLoading && <p className="section-description" role="status">Loading shopping data from the shared MyFinanceTracker database…</p>}
       {externalShoppingError && <p className="alert alert-error" role="alert">External shopping data is unavailable: {externalShoppingError}. Shopping figures below are not current.</p>}
-      {!externalShoppingLoading && !externalShoppingError && <div className="dashboard-source-note">Shopping source: shared MyFinanceTracker database · Existing local shopping records are preserved and are not mixed into these figures.
-        {currencyOptions.length > 1 && <label className="dashboard-currency-filter">Currency <select value={selectedShoppingCurrency} onChange={(event) => { const value = event.target.value; if (CURRENCIES.includes(value as Currency)) setShoppingCurrency(value as Currency); }}>{currencyOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>}
-      </div>}
-      <div className="stat-grid dashboard-stat-grid">{stats.map(({ label, value, note, icon: Icon, tone }) => <Card className={`stat-card dashboard-stat-card tone-${tone}`} key={label}><div className="stat-top"><span>{label}</span><span className={`stat-icon icon-${tone}`}><Icon size={16} /></span></div><p className="stat-value">{externalShoppingLoading ? "—" : value}</p><div className="stat-foot">{note}</div></Card>)}</div>
+      <ShoppingSummaryCard title="Shopping" onPage={onPage}
+        controls={currencyOptions.length > 1 ? <label className="dashboard-currency-filter">Currency <select value={selectedShoppingCurrency} onChange={(event) => { const value = event.target.value; if (CURRENCIES.includes(value as Currency)) setShoppingCurrency(value as Currency); }}>{currencyOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></label> : undefined}
+        kpis={stats.slice(0, 3).map((stat) => ({ label: stat.label, value: stat.value, note: stat.note }))}
+        payments={recentShoppingPayments.map((payment) => ({ id: payment.id, title: payment.traderName || payment.payee || payment.category, meta: `${dateLabel(payment.date)} · ${payment.category}`, amount: formatMoney(payment.amount, selectedShoppingCurrency) }))}
+        items={pendingExternalItems.slice(0, 5).map((item, index) => ({ id: String(item.id ?? index), title: String(item.name ?? item.itemName ?? "Item"), meta: [item.quantity, item.unit].filter(Boolean).join(" ") || "Pending", amount: formatMoney(Number.isFinite(Number(item.price)) ? Number(item.price) : 0, selectedShoppingCurrency) }))} />
       <div className="vz-row vz-row-top">
-        <ModuleSpendCard title="Spending across modules" subtitle={`${new Date().toLocaleDateString(undefined, { month: "long", year: "numeric" })} · ${selectedShoppingCurrency}`} format={(value) => formatMoney(value, selectedShoppingCurrency)} onPage={onPage} lead={{ id: "shopping", title: "Shopping", page: "Shopping list", month: monthly, prior: priorShoppingMonth, count: monthlyShoppingPayments.length, note: `Paid shopping transactions · ${pendingExternalItems.length} pending list items (${formatMoney(pendingValue, selectedShoppingCurrency)} planned)`, details: [...monthlyShoppingPayments].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((payment) => ({ label: `${payment.category}${(payment.traderName || payment.payee) ? ` · ${payment.traderName || payment.payee}` : ""}`, amount: payment.amount, date: payment.date })) }} rows={moduleSpendRows} />
+        <ModuleSpendCard title="Spending across modules" subtitle={`${new Date().toLocaleDateString(undefined, { month: "long", year: "numeric" })} · ${selectedShoppingCurrency}`} format={(value) => formatMoney(value, selectedShoppingCurrency)} onPage={onPage} lead={{ id: "shopping", title: "Shopping", page: "Shopping list", month: monthly, prior: priorShoppingMonth, count: monthlyShoppingPayments.length, series: shoppingTrend.map((month) => month.total), note: `Paid shopping transactions · ${pendingExternalItems.length} pending list items (${formatMoney(pendingValue, selectedShoppingCurrency)} planned)`, details: [...monthlyShoppingPayments].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((payment) => ({ label: `${payment.category}${(payment.traderName || payment.payee) ? ` · ${payment.traderName || payment.payee}` : ""}`, amount: payment.amount, date: payment.date })) }} rows={moduleSpendRows} />
         <VisionGauge title="Spending pace" subtitle="This month vs your recent average" percent={externalShoppingError || externalShoppingLoading ? 0 : spendPace} caption={priorAverage > 0 ? `of ${formatMoney(priorAverage, selectedShoppingCurrency)} monthly average` : "Not enough earlier months yet"} footnote={externalShoppingError ? "Shopping data unavailable" : `Spent ${formatMoney(monthly, selectedShoppingCurrency)} so far this month`} icon={<TrendingUp size={16} />} />
         <VisionAttention title="Needs attention" tiles={[{ label: "Bills due", value: String(dueBillCount) }, { label: "Reminders", value: String(dueReminderCount) }]} segments={[{ label: "Bills", value: dueBillCount, color: "#0075ff" }, { label: "Reminders", value: dueReminderCount, color: "#21d4fd" }] } total={attentionTotal} totalLabel={attentionTotal === 1 ? "item" : "items"} actionLabel="Notes" onAction={() => onPage("Notes & reminders")} />
       </div>
-      {widgets.includes("subscriptions") && <UpcomingBillsCard bills={upcomingBills} onViewAll={() => onPage("Subscriptions & bills")} />}
       <div className="vz-row vz-row-charts">
         {externalShoppingLoading || shoppingTrend.every((month) => month.total === 0)
           ? <section className="vz-card vz-area"><h3 className="vz-title">Shopping spend trend</h3><p className="vz-sub">Last six months · paid transactions · {selectedShoppingCurrency}</p><p className="vz-empty">{externalShoppingLoading ? "Loading external payments…" : "No paid shopping-category payments found for this currency and period."}</p></section>
@@ -1063,62 +1048,44 @@ function Dashboard({ data, documentModulesData, widgets, onPage }: { data: Track
             ]} />
           : <section className="vz-card vz-bars"><h3 className="vz-title">Shopping by category</h3><p className="vz-sub">Paid transactions only · {selectedShoppingCurrency}</p><p className="vz-empty">No shopping categories to show.</p></section>}
       </div>
-      <div className="section-grid dashboard-activity-grid">
-        <Card><div className="card-head"><div><h2 className="section-title">Recent shopping payments</h2><p className="section-description">Actual paid transactions from the shared database</p></div><button className="text-link" onClick={() => onPage("Reports & Analytics")}>Open reports <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div>
-          {recentShoppingPayments.length ? <div className="recent-list">{recentShoppingPayments.map((payment) => <div className="recent-row" key={payment.id}><div className="item-dot"><ShoppingBag size={15} /></div><div className="recent-info"><div className="recent-name">{payment.traderName || payment.payee || payment.category}</div><div className="recent-meta">{dateLabel(payment.date)} · {payment.category}</div></div><div className="recent-price">{formatMoney(payment.amount, selectedShoppingCurrency)}</div></div>)}</div> : <p className="dashboard-module-empty">No recent paid shopping payments.</p>}
-        </Card>
-        <Card><div className="card-head"><div><h2 className="section-title">Shopping list estimate</h2><p className="section-description">Pending external items · planned, not spent</p></div><button className="text-link" onClick={() => onPage("Shopping list")}>Open list <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button></div>
-          {pendingExternalItems.slice(0, 5).length ? <div className="recent-list">{pendingExternalItems.slice(0, 5).map((item) => { const price = Number(item.price); const quantity = Number(item.quantity); const total = (Number.isFinite(price) ? price : 0) * (Number.isFinite(quantity) && quantity > 0 ? quantity : 1); return <div className="recent-row" key={String(item.id)}><div className="item-dot"><Leaf size={15} /></div><div className="recent-info"><div className="recent-name">{String(item.name ?? "Unnamed item")}</div><div className="recent-meta">{String(item.quantity ?? 1)} {String(item.unit ?? "")}</div></div><div className="recent-price">{formatMoney(total, selectedShoppingCurrency)}</div></div>; })}</div> : <EmptyState icon={<CheckCircle2 size={18} />} title="No pending items" description="Your shared shopping lists have no unpurchased items." />}
-        </Card>
-      </div>
     </>}
     {widgets.includes("reminders") && (() => {
       const viz = buildModuleViz("reminders", { data, currency: selectedShoppingCurrency, money: (value) => formatMoney(value, selectedShoppingCurrency), documentUploads: [] });
       return viz ? <div className="mvz-stack mvz-stack-flush"><ModuleVizSection viz={viz} money={(value) => formatMoney(value, selectedShoppingCurrency)} onPage={onPage} recent={reminders.map((reminder) => ({ title: reminder.title, detail: `${reminder.date < today() ? "Overdue" : reminder.date === today() ? "Today" : dateLabel(reminder.date)} · ${reminder.category || "General"}` }))} /></div> : null;
     })()}
-    <ImportantDatesDashboardCard onPage={onPage} />
-    <div className="mvz-stack">{DASHBOARD_WIDGET_OPTIONS.filter((option) => widgets.includes(option.id) && option.id !== "shopping" && option.id !== "reminders" && option.id !== "personalDocuments")
+    <ImportantDatesDashboardCard onPage={onPage} data={data} currency={selectedShoppingCurrency} money={(value) => formatMoney(value, selectedShoppingCurrency)} />
+    <div className="mvz-stack">{DASHBOARD_WIDGET_OPTIONS.filter((option) => widgets.includes(option.id) && option.id !== "shopping" && option.id !== "reminders")
       .map(({ id }) => {
-        const viz = buildModuleViz(id, { data, currency: selectedShoppingCurrency, money: (value) => formatMoney(value, selectedShoppingCurrency), documentUploads: (documentModulesData?.documents ?? []).filter((document) => document.isArchived !== true).map((document) => document.uploadedAt.slice(0, 10)) });
+        const personalDocs = documentModulesData?.personalDocuments ?? null;
+        const viz = buildModuleViz(id, { data, currency: selectedShoppingCurrency, money: (value) => formatMoney(value, selectedShoppingCurrency), fleet, personalDocs, documentUploads: (documentModulesData?.documents ?? []).filter((document) => document.isArchived !== true).map((document) => document.uploadedAt.slice(0, 10)) });
         if (!viz) return null;
         const module = (moduleCards as Record<string, { entries: DashboardEntry[] }>)[id];
-        return <ModuleVizSection key={id} viz={viz} money={(value) => formatMoney(value, selectedShoppingCurrency)} onPage={onPage} recent={module?.entries ?? []} />;
+        const recent: DashboardEntry[] = id === "subscriptions"
+          ? upcomingBills.map(({ account, transaction }) => ({ title: account.name, detail: `${transaction.dueDate < today() ? "Overdue" : "Due"} ${dateLabel(transaction.dueDate)}${transaction.amount !== null ? ` · ${formatMoney(transaction.amount, account.currency)}` : ""}` }))
+          : id === "personalDocuments"
+            ? (personalDocs ?? []).filter((record) => record.isArchived !== true && record.dueDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).map((record) => ({ title: record.title, detail: `${record.type} · ${record.dueDate < today() ? "Past due" : "Due"} ${dateLabel(record.dueDate)}` }))
+            : module?.entries ?? [];
+        return <ModuleVizSection key={id} viz={viz} money={(value) => formatMoney(value, selectedShoppingCurrency)} onPage={onPage} recent={recent} emptyHint={id === "personalDocuments" && !personalDocs ? "Open Personal documents once to connect and load its records." : undefined} />;
       })}</div>
   </div>;
 }
 
-function ImportantDatesDashboardCard({ onPage }: { onPage: (page: Page) => void }) {
-  const [records, setRecords] = useState<ImportantDate[]>([]);
-  const [categories, setCategories] = useState<ImportantDateCategory[]>([]);
-  const [feelings, setFeelings] = useState<ImportantDateFeeling[]>([]);
+function ImportantDatesDashboardCard({ onPage, data, currency, money }: { onPage: (page: Page) => void; data: TrackerData; currency: Currency; money: (value: number) => string }) {
+  const [loaded, setLoaded] = useState<{ dates: ImportantDate[]; categories: ImportantDateCategory[] } | null>(null);
   const [error, setError] = useState("");
-
   useEffect(() => {
     let active = true;
-    loadImportantDates().then((result) => {
-      if (!active) return;
-      setRecords(result.dates);
-      setCategories(result.categories);
-      setFeelings(result.feelings);
-    }).catch((caught: unknown) => {
-      if (active) setError(caught instanceof Error ? caught.message : "Could not load important dates.");
-    });
+    loadImportantDates().then((result) => { if (active) setLoaded({ dates: result.dates, categories: result.categories }); })
+      .catch((caught: unknown) => { if (active) setError(caught instanceof Error ? caught.message : "Could not load important dates."); });
     return () => { active = false; };
   }, []);
-
-  const throughDate = dateAfterDays(7);
-  const upcoming = records.filter((entry) => entry.reminder && entry.date >= today() && entry.date <= throughDate)
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
-  const feelingById = new Map(feelings.map((feeling) => [feeling.id, feeling]));
-
-  return <Card className="dashboard-reminders important-dates-dashboard">
-    <div className="card-head"><div><h2 className="section-title">Important dates</h2><p className="section-description">Exact-date reminders · today and the next 7 days</p></div><button className="text-link" onClick={() => onPage("Important dates")}>See all <ChevronRight size={12} /></button></div>
-    {error ? <p className="dashboard-module-empty" role="alert">{error}</p> : upcoming.length ? <div className="reminder-list">{upcoming.slice(0, 5).map((entry) => {
-      const feeling = feelingById.get(entry.feelingId);
-      return <div className="reminder-row" key={entry.id}><CalendarDays size={15} /><div className="recent-info"><div className="recent-name">{entry.title}</div><div className="recent-meta">{[categoryNames.get(entry.categoryId), feeling?.name].filter(Boolean).join(" · ")}</div></div><Badge tone={entry.date === today() ? "amber" : "green"}>{entry.date === today() ? "Today" : dateLabel(entry.date)}</Badge></div>;
-    })}</div> : <p className="dashboard-module-empty">No important-date reminders in the next 7 days.</p>}
-  </Card>;
+  if (error) return <div className="mvz-stack mvz-stack-flush"><section className="mvz vz-card"><p className="vz-empty" role="alert">Important dates: {error}</p></section></div>;
+  const viz = buildModuleViz("importantDates", { data, currency, money, documentUploads: [], importantDates: loaded ?? { dates: [], categories: [] } });
+  if (!viz) return null;
+  const names = new Map((loaded?.categories ?? []).map((category) => [category.id, category.name]));
+  const recent = (loaded?.dates ?? []).filter((entry) => entry.date >= today()).sort((a, b) => a.date.localeCompare(b.date))
+    .map((entry) => ({ title: entry.title, detail: [dateLabel(entry.date), names.get(entry.categoryId), entry.person].filter(Boolean).join(" · ") }));
+  return <div className="mvz-stack mvz-stack-flush"><ModuleVizSection viz={viz} money={money} onPage={onPage} recent={recent} /></div>;
 }
 
 function ImportantDateModal({ initial, categories, feelings, onClose, onSave }: {
@@ -21423,6 +21390,7 @@ function readLegacyBrowserData(): TrackerData | null {
 export default function App() {
   const [data, setData] = useState<TrackerData | null>(null);
   const [documentModulesData, setDocumentModulesData] = useState<DocumentModulesData | null>(null);
+  const [vehicleProfileData, setVehicleProfileData] = useState<VehicleProfileData | null>(null);
   const [documentFileAccess, setDocumentFileAccess] = useState<{ createFileUrl: (storagePath: string, downloadName?: string) => Promise<string> } | null>(null);
   const [page, setPage] = useState<Page>(() => readAppRoute().page);
   const [reportHubSection, setReportHubSection] = useState<ReportHubSection>(() => readAppRoute().reportSection);
@@ -23044,7 +23012,7 @@ export default function App() {
   void renameReminderCategory;
   void deleteReminderCategory;
   const pageContent: Record<Page, ReactNode> = {
-    Dashboard: <Dashboard data={data} documentModulesData={documentModulesData} widgets={dashboardWidgets} onPage={changePage} />,
+    Dashboard: <><DocumentModulesBackgroundLoader loaded={documentModulesData !== null} onDataChange={setDocumentModulesData} onFileAccess={(createFileUrl) => setDocumentFileAccess(createFileUrl ? { createFileUrl } : null)} /><VehicleDataBackgroundLoader loaded={vehicleProfileData !== null} onData={setVehicleProfileData} /><Dashboard data={data} documentModulesData={documentModulesData} vehicleProfileData={vehicleProfileData} widgets={dashboardWidgets} onPage={changePage} /></>,
     Favorites: <FavoritesPage pages={favoritePages} saving={favoriteSavePending} onNavigate={changePage} onRemove={toggleFavoritePage} />,
     "External apps": <ExternalAppsPage apps={preferences.externalApps ?? []} categories={preferences.externalAppCategories ?? []} saving={preferenceSavePending} onSave={saveExternalApp} onDelete={deleteExternalApp} onReorder={reorderExternalApps} onOpen={openExternalApp} onSaveCategories={saveExternalAppCategories} />,
     "My profile": <><PageHeading eyebrow="Account" title="My profile" subtitle="Your personal and login information. The avatar and details appear in the account menu at the top right." /><UserProfileForm state={userProfile} onSignOut={() => void handleSignOut()} /></>,
