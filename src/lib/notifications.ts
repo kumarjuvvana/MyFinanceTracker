@@ -185,11 +185,17 @@ export function dueCandidates(reminders: Reminder[], importantDates: ImportantDa
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
   if (settings.sources.reminders) {
     for (const reminder of reminders) {
-      if (reminder.completed || reminder.alerts !== true || isNote(reminder)) continue;
+      if (reminder.completed || reminder.alerts !== true) continue;
       const linked = reminder.alertId ? linkedAlerts.find((entry) => entry.id === reminder.alertId && entry.enabled) : undefined;
       if (linked) {
         if (linked.days.length && !linked.days.includes(now.getDay())) continue;
         if (!inWindow(now, linked.startTime, linked.endTime)) continue;
+      }
+      if (isNote(reminder)) {
+        const firstLine = reminder.details.split("\n").map((line) => line.trim()).find(Boolean) ?? "";
+        const base = firstLine ? (firstLine.length > 90 ? `${firstLine.slice(0, 87)}…` : firstLine) : "Pinned note";
+        out.push({ key: `note:${reminder.id}`, source: "reminder", sourceId: reminder.id, title: reminder.title || "Note", message: linked?.message ? `${base} · ${linked.message}` : base, tone: "info", repeatMinutes: linked ? linked.everyMinutes : undefined });
+        continue;
       }
       const extra = linked?.message ? ` · ${linked.message}` : "";
       const at = reminder.time ? ` at ${formatTime(reminder.time)}` : "";

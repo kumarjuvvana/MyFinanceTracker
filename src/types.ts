@@ -135,6 +135,8 @@ export interface ReminderRepeat {
   days?: number[];
   /** Last day (YYYY-MM-DD) the reminder repeats; empty or undefined means forever. */
   until?: string;
+  /** Stop after this many occurrences (including the first). Used instead of `until`. */
+  count?: number;
 }
 
 export interface ImportantDateCategory {

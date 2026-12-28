@@ -505,6 +505,7 @@ export function validateData(value: unknown): value is TrackerData {
       ["none", "daily", "weekly", "monthly", "yearly"].includes(String(reminder.repeat.unit)) &&
       typeof reminder.repeat.every === "number" && Number.isFinite(reminder.repeat.every) &&
       (reminder.repeat.days === undefined || (Array.isArray(reminder.repeat.days) && reminder.repeat.days.every((day) => typeof day === "number"))) &&
+      (reminder.repeat.count === undefined || (typeof reminder.repeat.count === "number" && Number.isFinite(reminder.repeat.count))) &&
       (reminder.repeat.until === undefined || typeof reminder.repeat.until === "string")))));
   const reminderCategoriesOk = value.reminderCategories === undefined ||
     (Array.isArray(value.reminderCategories) && value.reminderCategories.every((category) =>
