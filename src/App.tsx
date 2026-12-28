@@ -31,6 +31,7 @@ import { saveBlobAsFile } from "./lib/downloadFile";
 import { ProfileMenu, UserProfileForm, useUserProfile } from "./components/UserProfile";
 import { NotificationCenter } from "./components/NotificationCenter";
 import { LinkedReminderDetails, LinkedTasksList, ReminderLinkPicker } from "./components/TaskReminderLinks";
+import { AppLink, appHref, consumeDeepLink, syncDeepLinkFromUrl, useDeepLink, useDeepLinkedRecord } from "./lib/appRoute";
 import { reminderIdsForTask, setTaskReminderLinks, taskIdsForReminder, useTaskLinks } from "./lib/taskLinksApi";
 import { ReminderCategoryManager } from "./components/ReminderCategoryManager";
 import { VisionAreaChart, VisionAttention, VisionBars, VisionGauge } from "./components/DashboardVision";
@@ -468,7 +469,7 @@ function FavoritesPage({ pages, saving, onNavigate, onRemove }: {
   return <>
     <PageHeading eyebrow="Your shortcuts" title="Favorites" subtitle="Open your most-used screens quickly. Use the star in the top bar or Data management to update this list." />
     {favorites.length ? <div className="favorite-page-grid">{favorites.map(({ name, icon: Icon }) => <Card className="favorite-page-card" key={name}>
-      <button type="button" className="favorite-page-open" onClick={() => onNavigate(name)}><span><Icon size={18} /><strong>{pageLabel(name)}</strong></span><ChevronRight size={16} /></button>
+      <AppLink className="favorite-page-open" href={appHref(name)} onNavigate={() => onNavigate(name)}><span><Icon size={18} /><strong>{pageLabel(name)}</strong></span><ChevronRight size={16} /></AppLink>
       <button type="button" className="icon-button favorite-page-remove" disabled={saving} aria-label={`Remove ${name} from favorites`} title={`Remove ${name} from favorites`} onClick={() => onRemove(name)}><Star size={15} fill="currentColor" /></button>
     </Card>)}</div> : <Card><EmptyState icon={<Star size={18} />} title="No favorite screens yet" description="Open any screen and select the star in the top bar, or choose screens in Data management." /></Card>}
   </>;
@@ -1197,6 +1198,7 @@ function ImportantDatesPage() {
   const [notice, setNotice] = useState("");
   const [activeTab, setActiveTab] = useState<"dates" | "categories" | "feelings">("dates");
   const [editor, setEditor] = useState<ImportantDate | null | undefined>(undefined);
+  useDeepLinkedRecord("Important dates", records, (record, mode) => { if (mode === "edit") setEditor(record); else setViewer(record); });
   const [viewer, setViewer] = useState<ImportantDate | null>(null);
   const [keyDataEntry, setKeyDataEntry] = useState<ImportantDate | null>(null);
   const [categoryDraft, setCategoryDraft] = useState("");
@@ -5130,10 +5132,11 @@ function ReminderCard({ reminder, linkedTaskCount, onEdit, onView, onKeyData, on
   </Card>;
 }
 
-function ReminderDetailModal({ reminder, linkedTasks, isClosedTask, onOpenTasks, onAddTask, onClose, onEdit, onSave, onDelete, onToggle, onConvert }: {
+function ReminderDetailModal({ reminder, linkedTasks, isClosedTask, onOpenTask, onOpenTasks, onAddTask, onClose, onEdit, onSave, onDelete, onToggle, onConvert }: {
   reminder: Reminder;
   linkedTasks: IssueRecord[];
   isClosedTask: (status: string) => boolean;
+  onOpenTask: (taskId: string) => void;
   onOpenTasks: () => void;
   onAddTask: () => void;
   onConvert?: () => void;
@@ -5160,7 +5163,7 @@ function ReminderDetailModal({ reminder, linkedTasks, isClosedTask, onOpenTasks,
         <div><dt>Links</dt><dd>{links.length || "None"}</dd></div>
       </dl>
       <div className="reminder-detail-bodywrap"><div className="reminder-detail-body">{reminder.details ? <LinkifiedText>{reminder.details}</LinkifiedText> : <span className="reminder-detail-empty">No additional details.</span>}</div> {reminder.details && <span className="reminder-detail-bodycopy"><CopyFieldButton label="details" value={reminder.details} /></span>}</div>
-      {!isNote(reminder) && <LinkedTasksList tasks={linkedTasks} isClosed={isClosedTask} onOpenTasks={onOpenTasks} onAddTask={onAddTask} />}
+      {!isNote(reminder) && <LinkedTasksList reminderId={reminder.id} tasks={linkedTasks} isClosed={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={onOpenTasks} onAddTask={onAddTask} />}
       {links.length > 0 && <div className="reminder-detail-links"><strong>Links in this note</strong>{links.map((url) => <div className="reminder-detail-linkrow" key={url}><a href={activityLinkHref(url)} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} /><span>{url}</span></a><CopyFieldButton label="link" value={url} /></div>)}</div>}
     </div>
     <div className="modal-actions reminder-detail-actions">
@@ -5214,10 +5217,11 @@ function repeatPresetOf(repeat: Reminder["repeat"], date: string): RepeatPreset 
   return days === "1,2,3,4,5" ? "weekdays" : "custom";
 }
 
-function ReminderModal({ initial, linkedTasks, isClosedTask, onOpenTasks, onAddTask, categories, defaultKind = "reminder", onClose, onSave }: {
+function ReminderModal({ initial, linkedTasks, isClosedTask, onOpenTask, onOpenTasks, onAddTask, categories, defaultKind = "reminder", onClose, onSave }: {
   initial: Reminder | null;
   linkedTasks: IssueRecord[];
   isClosedTask: (status: string) => boolean;
+  onOpenTask: (taskId: string) => void;
   onOpenTasks: () => void;
   onAddTask: () => void;
   categories: string[];
@@ -5360,13 +5364,13 @@ function ReminderModal({ initial, linkedTasks, isClosedTask, onOpenTasks, onAddT
         </Select><small className="reminder-repeat-hint">{savedAlerts.length ? "The alert's re-notify interval and active hours/days decide how often this pops up." : "No scheduled alerts yet. Create one in Alerts (bell icon) and it will be listed here."}</small></Field>}
       </div>
       {links.length > 0 && <div className="full reminder-link-preview"><strong>{links.length} {links.length === 1 ? "link" : "links"} detected</strong><ReminderLinkChips details={details} limit={6} /></div>}
-    </div>{initial && isReminder && <LinkedTasksList tasks={linkedTasks} isClosed={isClosedTask} onOpenTasks={onOpenTasks} onAddTask={onAddTask} />}{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
+    </div>{initial && isReminder && <LinkedTasksList reminderId={initial.id} tasks={linkedTasks} isClosed={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={onOpenTasks} onAddTask={onAddTask} />}{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
       <div className="modal-actions"><span className="reminder-shortcut-hint">Ctrl/⌘ + Enter to save</span><Button type="button" variant="outline" onClick={requestClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : isReminder ? "Add reminder" : "Add note"}</Button></div>
     </form>
   </Modal>;
 }
 
-function ReminderPage({ reminders, tasks, isClosedTask, onOpenTasks, onAddTask, categories: savedCategories, onSave, onDelete, onToggle, onSetAlerts, onAddCategory, onRenameCategory, onDeleteCategory }: { reminders: Reminder[]; categories: string[]; tasks: IssueRecord[]; isClosedTask: (status: string) => boolean; onOpenTasks: () => void; onAddTask: (reminderId: string) => void; onAddCategory: (name: string) => void; onRenameCategory: (oldName: string, newName: string) => void; onDeleteCategory: (name: string, moveTo: string) => void; onSetAlerts: (changes: Record<string, boolean>) => void; onSave: (reminder: Omit<Reminder, "id">, id?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
+function ReminderPage({ reminders, tasks, isClosedTask, onOpenTask, onOpenTasks, onAddTask, categories: savedCategories, onSave, onDelete, onToggle, onSetAlerts, onAddCategory, onRenameCategory, onDeleteCategory }: { reminders: Reminder[]; categories: string[]; tasks: IssueRecord[]; isClosedTask: (status: string) => boolean; onOpenTask: (taskId: string) => void; onOpenTasks: (reminderId: string) => void; onAddTask: (reminderId: string) => void; onAddCategory: (name: string) => void; onRenameCategory: (oldName: string, newName: string) => void; onDeleteCategory: (name: string, moveTo: string) => void; onSetAlerts: (changes: Record<string, boolean>) => void; onSave: (reminder: Omit<Reminder, "id">, id?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
   const savedView = useSavedScreenView("reminders");
   const taskLinks = useTaskLinks();
   const linkedTasksOf = (reminderId: string) => taskIdsForReminder(taskLinks.links, reminderId).map((id) => tasks.find((task) => task.id === id)).filter((task): task is IssueRecord => Boolean(task));
@@ -5375,6 +5379,7 @@ function ReminderPage({ reminders, tasks, isClosedTask, onOpenTasks, onAddTask, 
   const categoriesTab = activeTab === "categories";
   const [editor, setEditor] = useState<Reminder | null | undefined>(undefined);
   const [viewerId, setViewerId] = useState<string | null>(null);
+  useDeepLinkedRecord("Notes & reminders", reminders, (record, mode) => { if (mode === "edit") setEditor(record); else setViewerId(record.id); });
   const [keyDataId, setKeyDataId] = useState<string | null>(null);
   const keyDataReminder = keyDataId ? reminders.find((entry) => entry.id === keyDataId) : undefined;
   const viewing = viewerId ? reminders.find((entry) => entry.id === viewerId) : undefined;
@@ -5513,9 +5518,9 @@ function ReminderPage({ reminders, tasks, isClosedTask, onOpenTasks, onAddTask, 
       { label: "Title", value: keyDataReminder.title }, { label: isNote(keyDataReminder) ? "Saved" : "Date", value: reminderDateText(keyDataReminder) },
       { label: "Category", value: keyDataReminder.category || "General" }, { label: "Status", value: reminderState(keyDataReminder).label },
     ]} text={keyDataReminder.details} />}
-    {viewing && editor === undefined && <ReminderDetailModal reminder={viewing} linkedTasks={linkedTasksOf(viewing.id)} isClosedTask={isClosedTask} onOpenTasks={onOpenTasks} onAddTask={() => onAddTask(viewing.id)} onConvert={() => convertToReminder(viewing)} onClose={() => setViewerId(null)} onEdit={() => { setEditor(viewing); setViewerId(null); }} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />}
+    {viewing && editor === undefined && <ReminderDetailModal reminder={viewing} linkedTasks={linkedTasksOf(viewing.id)} isClosedTask={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={() => onOpenTasks(viewing.id)} onAddTask={() => onAddTask(viewing.id)} onConvert={() => convertToReminder(viewing)} onClose={() => setViewerId(null)} onEdit={() => { setEditor(viewing); setViewerId(null); }} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />}
     {alertsPickerOpen && <ReminderAlertsModal reminders={reminders} onClose={() => setAlertsPickerOpen(false)} onApply={onSetAlerts} />}
-    {editor !== undefined && <ReminderModal key={editor?.id ?? "new-reminder"} initial={editor} linkedTasks={editor ? linkedTasksOf(editor.id) : []} isClosedTask={isClosedTask} onOpenTasks={onOpenTasks} onAddTask={() => editor && onAddTask(editor.id)} defaultKind={notesTab ? "note" : "reminder"} categories={categories} onClose={() => setEditor(undefined)} onSave={(reminder, id) => { onSave(reminder, id); setEditor(undefined); }} />}
+    {editor !== undefined && <ReminderModal key={editor?.id ?? "new-reminder"} initial={editor} linkedTasks={editor ? linkedTasksOf(editor.id) : []} isClosedTask={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={() => editor && onOpenTasks(editor.id)} onAddTask={() => editor && onAddTask(editor.id)} defaultKind={notesTab ? "note" : "reminder"} categories={categories} onClose={() => setEditor(undefined)} onSave={(reminder, id) => { onSave(reminder, id); setEditor(undefined); }} />}
   </>;
 }
 
@@ -7792,6 +7797,7 @@ function AssetManager({ assets, stocks, stockQuotes, bankAccounts, vehicles, sav
 }) {
   const [managerView, setManagerView] = useState<"assets" | "price-automation">("assets");
   const [editor, setEditor] = useState<AssetRecord | null | undefined>(undefined);
+  useDeepLinkedRecord("Asset manager", assets, (record) => setEditor(record));
   const [vehicleEditor, setVehicleEditor] = useState<Vehicle | null>(null);
   const [newAssetType, setNewAssetType] = useState<AssetType>("Other");
   const [search, setSearch] = useState("");
@@ -11901,6 +11907,7 @@ function LearningPage({ records, onSave, onDelete }: {
   const savedView = useSavedScreenView("learning");
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [editor, setEditor] = useState<LearningRecord | null | undefined>(undefined);
+  useDeepLinkedRecord("Learning", records, (record) => setEditor(record));
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [levelFilter, setLevelFilter] = useState<string[]>(() => parseMultiFilter(savedView.levelFilter, "All levels"));
   const [statusFilter, setStatusFilter] = useState<string[]>(() => parseMultiFilter(savedView.statusFilter, "All statuses"));
@@ -12034,6 +12041,7 @@ function PromptManagerPage({ records, onSave, onDelete, onCopy }: {
   const savedView = useSavedScreenView("ai-prompts");
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [editor, setEditor] = useState<PromptRecord | null | undefined>(undefined);
+  useDeepLinkedRecord("AI Prompts", records, (record) => setEditor(record));
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [categoryFilter, setCategoryFilter] = useState<string[]>(() => parseMultiFilter(savedView.categoryFilter, "All categories"));
   const [typeFilter, setTypeFilter] = useState<string[]>(() => parseMultiFilter(savedView.typeFilter, "All types"));
@@ -13912,6 +13920,7 @@ function TrainingClassesPage({ sessions, onSave, onDelete }: {
 }) {
   const savedView = useSavedScreenView("training-classes");
   const [editor, setEditor] = useState<TrainingSession | null | undefined>(undefined);
+  useDeepLinkedRecord("Training & classes", sessions, (record) => setEditor(record));
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [modeFilter, setModeFilter] = useState<string[]>(() => parseMultiFilter(savedView.modeFilter, "All formats"));
@@ -14338,6 +14347,7 @@ function ElectricityPage({ readings, onSave, onDelete }: {
   const savedView = useSavedScreenView("electricity");
   const formatCurrency = useCurrencyFormatter();
   const [editor, setEditor] = useState<ElectricityReading | null | undefined>(undefined);
+  useDeepLinkedRecord("Electricity", readings, (record) => setEditor(record));
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [statusFilter, setStatusFilter] = useState<string[]>(() => parseMultiFilter(savedView.statusFilter, "All bills"));
@@ -17036,12 +17046,12 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, cust
   </Card>;
 }
 
-function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetHandled, onOpenReminders, customTypes, customStatuses, closedStatuses, customAreas, onAreasChange, onRenameOption, archivedRecords, onOptionsChange, onSave, onDelete }: {
+function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetHandled, onOpenReminder, customTypes, customStatuses, closedStatuses, customAreas, onAreasChange, onRenameOption, archivedRecords, onOptionsChange, onSave, onDelete }: {
   records: IssueRecord[];
   reminders: Reminder[];
   presetReminderId: string | null;
   onPresetHandled: () => void;
-  onOpenReminders: () => void;
+  onOpenReminder: (reminderId: string) => void;
   customAreas: string[];
   onAreasChange: (areas: string[]) => void;
   onRenameOption: (kind: IssueOptionKind, from: string, to: string) => void;
@@ -17069,6 +17079,14 @@ function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetH
     setEditor(null);
     onPresetHandled();
   }, [presetReminderId, onPresetHandled]);
+  const issuesLink = useDeepLink("Issues & maintenance");
+  useEffect(() => {
+    if (!issuesLink?.reminder) return;
+    setActiveSection("records");
+    setReminderFilter(issuesLink.reminder);
+    if (!issuesLink.id) consumeDeepLink();
+  }, [issuesLink]);
+  useDeepLinkedRecord("Issues & maintenance", records, (record) => setEditor(record));
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [areaFilter, setAreaFilter] = useState<string[]>(() => parseMultiFilter(savedView.areaFilter, "All areas").map((entry) => entry.startsWith("custom:") ? entry.slice(7) : entry));
   const [statusFilter, setStatusFilter] = useState<string[]>(() => parseMultiFilter(savedView.statusFilter, "All statuses"));
@@ -17166,7 +17184,7 @@ function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetH
           </div>
           {record.description && <p className="personal-record-notes"><strong>Details:</strong> <LinkifiedText>{record.description}</LinkifiedText></p>}
           {record.updates && <p className="personal-record-notes"><strong>Updates:</strong> <LinkifiedText>{record.updates}</LinkifiedText></p>}
-          <LinkedReminderDetails reminders={linkedRemindersOf(record.id)} onOpenReminders={onOpenReminders} />
+          <LinkedReminderDetails reminders={linkedRemindersOf(record.id)} onOpenReminder={onOpenReminder} />
         </div>
       </details>;
     })}</div>;
@@ -18095,6 +18113,7 @@ function FamilyPage({ members, relationships, onSave, onDelete, onRelationshipsC
   const savedView = useSavedScreenView("family");
   const [view, setView] = useState<RecordViewMode | "tree">(() => savedView.view === "tree" ? "tree" : savedViewMode(savedView));
   const [editor, setEditor] = useState<FamilyMember | null | undefined>(undefined);
+  useDeepLinkedRecord("Family", members, (record) => setEditor(record));
   const [copyDraft, setCopyDraft] = useState<FamilyMember | null>(null);
   const [anchorPersonId, setAnchorPersonId] = useState("");
   const [defaultCategory, setDefaultCategory] = useState<FamilyRelationshipCategory>("Spouse");
@@ -19866,6 +19885,7 @@ function BankAccountsPage({ accounts, onNavigate, onSave, onArchive, onSync }: {
   const [page, setPage] = useState(0);
   const [visibleAccountNumbers, setVisibleAccountNumbers] = useState<Set<string>>(new Set());
   const [editor, setEditor] = useState<BankAccount | null | undefined>(undefined);
+  useDeepLinkedRecord("Bank accounts", accounts, (record) => setEditor(record));
   const [section, setSection] = useState<"accounts" | "analytics">("accounts");
   const [error, setError] = useState("");
   const [syncing, setSyncing] = useState(false);
@@ -21636,6 +21656,7 @@ export default function App() {
       setReportHubSection(route.reportSection);
       setGlobalSearchQuery(route.query);
       setSelectedSearchResultKey(route.selectedKey);
+      syncDeepLinkFromUrl();
       setMobileMenu(false);
     }
     window.addEventListener("popstate", syncRouteFromLocation);
@@ -23127,7 +23148,7 @@ export default function App() {
     setError("");
     setNotice("Data cleared. Saving the empty data file to shared storage…");
   }
-  function changePage(next: Page, nextReportSection?: ReportHubSection) {
+  function changePage(next: Page, nextReportSection?: ReportHubSection, record?: { id?: string; mode?: "view" | "edit"; reminder?: string }) {
     const targetPage = next === "Reports" ? "Reports & Analytics" : next;
     setPage(targetPage);
     if (targetPage === "Reports & Analytics") {
@@ -23143,7 +23164,10 @@ export default function App() {
       params.set("section", nextReportSection);
     }
     if (targetPage === "Global search" && globalSearchQuery.trim()) params.set("q", globalSearchQuery.trim());
+    if (record?.id) { params.set("open", record.id); params.set("mode", record.mode ?? "view"); }
+    if (record?.reminder) params.set("reminder", record.reminder);
     window.history.pushState({}, "", `${window.location.pathname}?${params.toString()}`);
+    syncDeepLinkFromUrl();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function toggleFavoritePage(target: Page) {
@@ -23217,7 +23241,7 @@ export default function App() {
     "Price history": <PriceHistory />,
     Reports: <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Reports & Analytics": <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
-    "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} tasks={data.issueRecords ?? []} isClosedTask={(status) => DEFAULT_ISSUE_CLOSED_STATUSES.some((closed) => closed === status) || (data.issueClosedStatuses ?? []).includes(status)} onOpenTasks={() => changePage("Issues & maintenance")} onAddTask={(reminderId) => { setPendingTaskReminderId(reminderId); changePage("Issues & maintenance"); }} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} onSetAlerts={setReminderAlerts} onAddCategory={addReminderCategory} onRenameCategory={renameReminderCategory} onDeleteCategory={removeReminderCategory} />,
+    "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} tasks={data.issueRecords ?? []} isClosedTask={(status) => DEFAULT_ISSUE_CLOSED_STATUSES.some((closed) => closed === status) || (data.issueClosedStatuses ?? []).includes(status)} onOpenTask={(taskId) => changePage("Issues & maintenance", undefined, { id: taskId, mode: "edit" })} onOpenTasks={(reminderId) => changePage("Issues & maintenance", undefined, { reminder: reminderId })} onAddTask={(reminderId) => { setPendingTaskReminderId(reminderId); changePage("Issues & maintenance"); }} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} onSetAlerts={setReminderAlerts} onAddCategory={addReminderCategory} onRenameCategory={renameReminderCategory} onDeleteCategory={removeReminderCategory} />,
     "Important dates": <ImportantDatesPage />,
     "Master data": <ExternalMasterData />,
     Stocks: <StockWorkspace stocks={data.stocks ?? []} brokers={data.brokers ?? []} quotes={data.stockQuotes ?? []} onSaveStock={saveStock} onDeleteStock={deleteStock} onAddBroker={addBroker} onRenameBroker={renameBroker} onDeleteBroker={deleteBroker} onSaveQuote={saveStockQuote} />,
@@ -23369,7 +23393,7 @@ export default function App() {
       reminders={(data.reminders ?? []).filter((reminder) => reminder.kind !== "note")}
       presetReminderId={pendingTaskReminderId}
       onPresetHandled={() => setPendingTaskReminderId(null)}
-      onOpenReminders={() => changePage("Notes & reminders")}
+      onOpenReminder={(reminderId) => changePage("Notes & reminders", undefined, { id: reminderId, mode: "view" })}
       customTypes={data.issueRecordTypes ?? []}
       customStatuses={data.issueRecordStatuses ?? []}
       closedStatuses={data.issueClosedStatuses ?? []}
@@ -23678,17 +23702,11 @@ export default function App() {
           })}><ChevronRight size={13} className={`nav-section-chevron ${collapsed ? "" : "expanded"}`} /><span>{group}</span><small>{entries.length}</small></button>}
           {!collapsed && entries.map(({ name, icon: Icon }) => name === "Reports & Analytics" ? <div className="nav-report-entry" key={name}>
             <div className="nav-report-main">
-              <button className={`nav-item ${page === name ? "active" : ""}`} onClick={() => changePage(name)}><Icon size={16} strokeWidth={1.8} />{pageLabel(name)}</button>
+              <AppLink className={`nav-item ${page === name ? "active" : ""}`} href={appHref(name)} aria-current={page === name ? "page" : undefined} onNavigate={() => changePage(name)}><Icon size={16} strokeWidth={1.8} />{pageLabel(name)}</AppLink>
               <button type="button" className="nav-report-toggle" aria-label={`${reportsNavExpanded ? "Collapse" : "Expand"} Reports & Analytics submenu`} aria-expanded={reportsNavExpanded} onClick={() => setReportsNavExpanded((expanded) => !expanded)}><ChevronRight size={14} className={reportsNavExpanded ? "expanded" : ""} /></button>
             </div>
             {reportsNavExpanded && <div className="nav-report-submenu" aria-label="Reports & Analytics submenu">
-              {REPORT_HUB_STANDALONE_SECTIONS.slice(0, 1).map((entry) => <button
-                type="button"
-                key={entry.id}
-                className={`nav-report-subitem${page === name && reportHubSection === entry.id ? " active" : ""}`}
-                aria-current={page === name && reportHubSection === entry.id ? "page" : undefined}
-                onClick={() => changePage(name, entry.id)}
-              >{entry.label}</button>)}
+              {REPORT_HUB_STANDALONE_SECTIONS.slice(0, 1).map((entry) => <AppLink key={entry.id} className={`nav-report-subitem${page === name && reportHubSection === entry.id ? " active" : ""}`} href={appHref(name, { section: entry.id })} aria-current={page === name && reportHubSection === entry.id ? "page" : undefined} onNavigate={() => changePage(name, entry.id)}>{entry.label}</AppLink>)}
               {REPORT_HUB_GROUPS.map((reportGroup) => {
                 const groupCollapsed = collapsedReportNavGroups.has(reportGroup.id);
                 return <div className="nav-report-subgroup" key={reportGroup.id}>
@@ -23703,27 +23721,15 @@ export default function App() {
                     return next;
                   })}
                 ><ChevronRight size={12} className={groupCollapsed ? "" : "expanded"} /><span>{reportGroup.label}</span><small>{reportGroup.sections.length}</small></button>
-                {!groupCollapsed && reportGroup.sections.map((entry) => <button
-                  type="button"
-                  key={entry.id}
-                  className={`nav-report-subitem${page === name && reportHubSection === entry.id ? " active" : ""}`}
-                  aria-current={page === name && reportHubSection === entry.id ? "page" : undefined}
-                  onClick={() => changePage(name, entry.id)}
-                >{entry.label}</button>)}
+                {!groupCollapsed && reportGroup.sections.map((entry) => <AppLink key={entry.id} className={`nav-report-subitem${page === name && reportHubSection === entry.id ? " active" : ""}`} href={appHref(name, { section: entry.id })} aria-current={page === name && reportHubSection === entry.id ? "page" : undefined} onNavigate={() => changePage(name, entry.id)}>{entry.label}</AppLink>)}
               </div>;
               })}
-              {REPORT_HUB_STANDALONE_SECTIONS.slice(1).map((entry) => <button
-                type="button"
-                key={entry.id}
-                className={`nav-report-subitem${page === name && reportHubSection === entry.id ? " active" : ""}`}
-                aria-current={page === name && reportHubSection === entry.id ? "page" : undefined}
-                onClick={() => changePage(name, entry.id)}
-              >{entry.label}</button>)}
+              {REPORT_HUB_STANDALONE_SECTIONS.slice(1).map((entry) => <AppLink key={entry.id} className={`nav-report-subitem${page === name && reportHubSection === entry.id ? " active" : ""}`} href={appHref(name, { section: entry.id })} aria-current={page === name && reportHubSection === entry.id ? "page" : undefined} onNavigate={() => changePage(name, entry.id)}>{entry.label}</AppLink>)}
             </div>}
-          </div> : <button key={name} className={`nav-item ${page === name ? "active" : ""}`} onClick={() => changePage(name)}><Icon size={16} strokeWidth={1.8} />{pageLabel(name)}</button>)}
+          </div> : <AppLink key={name} className={`nav-item ${page === name ? "active" : ""}`} href={appHref(name)} aria-current={page === name ? "page" : undefined} onNavigate={() => changePage(name)}><Icon size={16} strokeWidth={1.8} />{pageLabel(name)}</AppLink>)}
         </div>;
       })}</nav>
-      <div className="sidebar-bottom"><div className="nav-label">PREFERENCES</div><button className={`nav-item ${page === "Data management" ? "active" : ""}`} onClick={() => changePage("Data management")}><Settings2 size={16} strokeWidth={1.8} />Data management</button><div className="side-note"><strong>A little more mindful.</strong>Your everyday life, thoughtfully organized in one place.</div></div>
+      <div className="sidebar-bottom"><div className="nav-label">PREFERENCES</div><AppLink className={`nav-item ${page === "Data management" ? "active" : ""}`} href={appHref("Data management")} onNavigate={() => changePage("Data management")}><Settings2 size={16} strokeWidth={1.8} />Data management</AppLink><div className="side-note"><strong>A little more mindful.</strong>Your everyday life, thoughtfully organized in one place.</div></div>
     </aside>
     <main className={`main-area${page === "External apps" ? " external-app-hub-area" : ""}`}><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Open menu" onClick={() => setMobileMenu(true)}><Menu size={19} /></button><span className="topbar-date">{titleDate}</span></div><div className="topbar-right"><button className={`theme-toggle favorite-toggle${favoritePages.includes(page) ? " selected" : ""}`} type="button" disabled={page === "Favorites" || favoriteSavePending} aria-pressed={favoritePages.includes(page)} aria-label={page === "Favorites" ? "Favorites screen" : favoritePages.includes(page) ? `Remove ${page} from favorites` : `Add ${page} to favorites`} title={favoriteSavePending ? "Saving favorites to Supabase…" : page === "Favorites" ? "Favorites screen" : favoritePages.includes(page) ? "Remove from favorites" : "Add to favorites"} onClick={() => toggleFavoritePage(page)}>{favoritePages.includes(page) ? <Star size={15} fill="currentColor" /> : <Star size={15} />}<span>{favoriteSavePending ? "Saving…" : favoritePages.includes(page) ? "Favorited" : "Favorite"}</span></button><button className="theme-toggle navigation-toggle" type="button" aria-pressed={groupMenus} aria-label={groupMenus ? "Switch to flat menu" : "Switch to grouped menu"} title={groupMenus ? "Switch to flat menu" : "Switch to grouped menu"} onClick={() => updatePreferences((current) => ({ ...current, groupMenus: !current.groupMenus }))}><ListTree size={15} /><span>{groupMenus ? "Grouped" : "Flat menu"}</span></button><button className="theme-toggle global-search-topbar" type="button" onClick={() => changePage("Global search")}><Search size={15} /><span>Search</span></button><button className="theme-toggle" type="button" aria-pressed={darkMode} onClick={() => updatePreferences((current) => ({ ...current, darkMode: !current.darkMode }))}>{darkMode ? <Sun size={15} /> : <Moon size={15} />}<span>{darkMode ? "Light mode" : "Dark mode"}</span></button><NotificationCenter reminders={data.reminders ?? []} onNavigate={changePage} onCompleteReminder={(id) => update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id === id ? { ...entry, completed: true } : entry) }))} onMuteReminder={(id) => update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id === id ? { ...entry, alerts: false } : entry) }))} /><ProfileMenu profile={userProfile.profile} onOpenProfile={() => changePage("My profile")} onSignOut={() => void handleSignOut()} /></div></header>
       <div className="main-content">{error && <div className="alert alert-error" role="alert"><X size={15} style={{ flex: "none", marginTop: 1 }} /><span>{error}</span><button className="icon-button" aria-label="Dismiss error" onClick={() => setError("")}><X size={14} /></button></div>}{notice && <div className="alert alert-success" role="status"><CheckCircle2 size={15} /><span>{notice}</span><button className="icon-button" aria-label="Dismiss message" onClick={() => setNotice("")}><X size={14} /></button></div>}<div className="screen-page-content">{pageContent[page]}</div>{page === "Shopping list" && editing && <ItemModal initial={editing} products={data.products ?? []} onClose={() => setEditing(null)} onSave={editItem} />}</div>
