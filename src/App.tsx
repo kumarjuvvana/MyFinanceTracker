@@ -6,7 +6,7 @@ import {
   Copy, Eye, EyeOff, ExternalLink, FileDown, FileJson2, FileText, Filter, GraduationCap, KeyRound, Landmark, LayoutDashboard, ListChecks, LockKeyhole, Mail, MapPin, Maximize2, Menu, Minimize2, Palette, Pencil, PlayCircle,
   ImagePlus, LoaderCircle, Moon, Music2, Plus, Search, Settings2, ShoppingBag, ShoppingBasket, ShoppingCart, Sparkles, ListTree, GripVertical,
   RefreshCw, RotateCcw, ScanText, Star, Sun, Trash2, TrendingUp, Upload, Wallet, Wrench, X, Zap, Heart, CookingPot, Utensils, UsersRound, HardDrive,
-  FileSpreadsheet, Link2, Bot, Brain, FolderOpen, Repeat, Sunrise, Tag, LineChart as LineChartIcon, StickyNote, Cpu, School, Bookmark, Cross, Coins, Plug,
+  FileSpreadsheet, Link2, Bot, Brain, FolderOpen, Repeat, Sunrise, Tag, Tags, LineChart as LineChartIcon, StickyNote, Cpu, School, Bookmark, Cross, Coins, Plug,
 } from "lucide-react";
 import { CheckCheck, Undo2 } from "lucide-react";
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
@@ -30,6 +30,7 @@ import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
 import { saveBlobAsFile } from "./lib/downloadFile";
 import { ProfileMenu, UserProfileForm, useUserProfile } from "./components/UserProfile";
 import { NotificationCenter } from "./components/NotificationCenter";
+import { ReminderCategoryManager } from "./components/ReminderCategoryManager";
 import { VisionAreaChart, VisionAttention, VisionBars, VisionGauge } from "./components/DashboardVision";
 import { ModuleSpendCard } from "./components/ModuleSpendCard";
 import { buildModuleSpend } from "./lib/moduleSpend";
@@ -5351,10 +5352,11 @@ function ReminderModal({ initial, categories, defaultKind = "reminder", onClose,
   </Modal>;
 }
 
-function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete, onToggle, onSetAlerts }: { reminders: Reminder[]; categories: string[]; onSetAlerts: (changes: Record<string, boolean>) => void; onSave: (reminder: Omit<Reminder, "id">, id?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
+function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete, onToggle, onSetAlerts, onAddCategory, onRenameCategory, onDeleteCategory }: { reminders: Reminder[]; categories: string[]; onAddCategory: (name: string) => void; onRenameCategory: (oldName: string, newName: string) => void; onDeleteCategory: (name: string, moveTo: string) => void; onSetAlerts: (changes: Record<string, boolean>) => void; onSave: (reminder: Omit<Reminder, "id">, id?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
   const savedView = useSavedScreenView("reminders");
-  const [activeTab, setActiveTab] = useState<"reminders" | "notes">("reminders");
+  const [activeTab, setActiveTab] = useState<"reminders" | "notes" | "categories">("reminders");
   const notesTab = activeTab === "notes";
+  const categoriesTab = activeTab === "categories";
   const [editor, setEditor] = useState<Reminder | null | undefined>(undefined);
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [keyDataId, setKeyDataId] = useState<string | null>(null);
@@ -5460,13 +5462,14 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
     }
     return <div className={`reminder-page-list ${recordLayout === "grid" ? "reminder-grid-layout" : "reminder-list-layout"}`}>{entries.map((reminder) => <ReminderCard key={reminder.id} reminder={reminder} onConvert={() => convertToReminder(reminder)} onEdit={() => setEditor(reminder)} onView={() => setViewerId(reminder.id)} onKeyData={() => setKeyDataId(reminder.id)} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />)}</div>;
   }
-  return <><PageHeading eyebrow="Keep a note of it" title="Notes & reminders" subtitle="Quick notes on one tab, dated and repeating reminders with alerts on the other." action={<Button onClick={() => setEditor(null)}><Plus size={15} />{notesTab ? "Add note" : "Add reminder"}</Button>} />
+  return <><PageHeading eyebrow="Keep a note of it" title="Notes & reminders" subtitle="Quick notes on one tab, dated and repeating reminders with alerts on the other." action={categoriesTab ? undefined : <Button onClick={() => setEditor(null)}><Plus size={15} />{notesTab ? "Add note" : "Add reminder"}</Button>} />
     <nav className="student-profile-tabs reminder-tabs" aria-label="Notes and reminders sections">
       <Button variant={!notesTab ? "primary" : "outline"} aria-pressed={!notesTab} onClick={() => { setActiveTab("reminders"); setPage(0); }}><Bell size={14} />Reminders<Badge>{reminders.filter((entry) => !isNote(entry)).length}</Badge></Button>
       <Button variant={notesTab ? "primary" : "outline"} aria-pressed={notesTab} onClick={() => { setActiveTab("notes"); setPage(0); }}><StickyNote size={14} />Notes<Badge>{reminders.filter(isNote).length}</Badge></Button>
+      <Button variant={categoriesTab ? "primary" : "outline"} aria-pressed={categoriesTab} onClick={() => setActiveTab("categories")}><Tags size={14} />Categories<Badge>{categories.length}</Badge></Button>
       <Button variant="outline" onClick={() => setAlertsPickerOpen(true)} title="Choose which reminders alert you"><Bell size={14} />Alert popups</Button>
     </nav>
-    {<>
+    {categoriesTab ? <ReminderCategoryManager reminders={reminders} savedCategories={savedCategories} today={today()} onAdd={onAddCategory} onRename={onRenameCategory} onDelete={onDeleteCategory} onViewRecords={(category) => { setCategoryFilter([category]); setStatusFilter([]); setSearch(""); setActiveTab("reminders"); setPage(0); }} /> : <>
     <div className="toolbar filter-toolbar reminder-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search reminders" placeholder="Search title, category, date, details..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></div>
       <div className="shopping-quick-filters">
@@ -22376,6 +22379,18 @@ export default function App() {
       reminderCategories: (previous.reminderCategories ?? []).filter((entry) => entry !== category),
     }));
   }
+  function removeReminderCategory(category: string, moveTo: string) {
+    update((previous) => {
+      const isSaved = (previous.reminderCategories ?? []).some((entry) => entry === category);
+      const base = isSaved ? withArchivedRecord(previous, `Reminder category: ${category}`, { reminderCategories: [category] }) : previous;
+      return {
+        ...base,
+        reminderCategories: (previous.reminderCategories ?? []).filter((entry) => entry !== category),
+        reminders: (previous.reminders ?? []).map((reminder) =>
+          (reminder.category || "General").toLocaleLowerCase() === category.toLocaleLowerCase() ? { ...reminder, category: moveTo } : reminder),
+      };
+    });
+  }
   function addBroker(name: string) {
     update((previous) => ({ ...previous, brokers: [...(previous.brokers ?? []), name] }));
   }
@@ -23152,7 +23167,7 @@ export default function App() {
     "Price history": <PriceHistory />,
     Reports: <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Reports & Analytics": <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
-    "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} onSetAlerts={setReminderAlerts} />,
+    "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} onSetAlerts={setReminderAlerts} onAddCategory={addReminderCategory} onRenameCategory={renameReminderCategory} onDeleteCategory={removeReminderCategory} />,
     "Important dates": <ImportantDatesPage />,
     "Master data": <ExternalMasterData />,
     Stocks: <StockWorkspace stocks={data.stocks ?? []} brokers={data.brokers ?? []} quotes={data.stockQuotes ?? []} onSaveStock={saveStock} onDeleteStock={deleteStock} onAddBroker={addBroker} onRenameBroker={renameBroker} onDeleteBroker={deleteBroker} onSaveQuote={saveStockQuote} />,
