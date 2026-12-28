@@ -6961,3 +6961,11 @@ details.fleet-data-note summary{cursor:pointer;font-weight:650}
 .trl-tasks-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
 .app-shell.dark .trl-picker,.app-shell.dark .trl-linked,.app-shell.dark .trl-tasks{background:#1c211d;border-color:#2e362f}
 .app-shell.dark .trl-linked-title,.app-shell.dark .trl-linked-head{color:#e6ece6}
+
+/* Menu entries are real links (open in a new tab with Ctrl/Cmd/middle-click) */
+a.nav-item,a.nav-report-subitem,a.favorite-page-open{text-decoration:none;cursor:pointer}
+a.nav-report-subitem{display:flex;align-items:center;box-sizing:border-box}
+a.nav-item:focus-visible,a.nav-report-subitem:focus-visible,a.favorite-page-open:focus-visible{outline:2px solid var(--user-accent,#356a4a);outline-offset:2px}
+.trl-task-link{font-weight:600;color:var(--user-accent,#356a4a);text-decoration:none}
+.trl-task-link:hover{text-decoration:underline}
+.trl-task-link.is-done{text-decoration:line-through;opacity:.7}
