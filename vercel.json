@@ -18,6 +18,10 @@
       "destination": "/api/data?resource=student-trackers"
     },
     {
+      "source": "/api/task-links",
+      "destination": "/api/data?resource=task-links"
+    },
+    {
       "source": "/api/sync-bank-balances",
       "destination": "/api/data?resource=bank-balance-sync"
     },

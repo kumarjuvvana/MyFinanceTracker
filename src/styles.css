@@ -6941,3 +6941,23 @@ details.fleet-data-note summary{cursor:pointer;font-weight:650}
 .rcm-confirm-actions{display:flex;gap:8px;flex-wrap:wrap}
 .rcm-foot{display:flex;align-items:center;gap:6px;margin:0;font-size:11.5px;color:var(--muted)}
 @media(max-width:720px){.rcm-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.rcm-list{grid-template-columns:minmax(0,1fr)}.rcm-main{grid-template-columns:auto minmax(0,1fr)}.rcm-actions{grid-column:1/-1;justify-content:flex-end}}
+
+/* Tasks <-> reminders links */
+.trl-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:20px;padding:4px 9px;font-size:10px;font-weight:700;white-space:nowrap;cursor:pointer;background:var(--user-accent-soft,#edf4ee);color:var(--user-accent,#356a4a)}
+.trl-chip:hover{filter:brightness(.96)}
+.trl-picker{border:1px solid var(--line,#e5e9e3);border-radius:10px;background:var(--surface,#fff);overflow:hidden}
+.trl-picker-head{display:flex;gap:8px;align-items:center;padding:8px;border-bottom:1px solid var(--line,#e5e9e3);font-size:11px;color:var(--muted,#7a847a)}
+.trl-picker-list{max-height:180px;overflow:auto;margin:0;padding:4px;list-style:none}
+.trl-picker-row{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:8px;font-size:12px;cursor:pointer}
+.trl-picker-row:hover{background:var(--user-accent-soft,#edf4ee)}
+.trl-picker-text{display:flex;flex-direction:column;min-width:0}
+.trl-picker-text small,.trl-linked-meta,.trl-empty{font-size:10px;color:var(--muted,#7a847a)}
+.trl-linked,.trl-tasks{margin-top:12px;border:1px solid var(--line,#e5e9e3);border-radius:10px;padding:10px 12px;background:var(--surface,#fff)}
+.trl-linked-head{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;color:var(--ink,#2f372f)}
+.trl-linked-item,.trl-details{padding:8px 0;border-top:1px solid var(--line,#eef0ec);font-size:12px}
+.trl-linked-title{font-weight:700;color:var(--ink,#2f372f)}
+.trl-facts{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--muted,#7a847a)}
+.trl-link{border:0;background:none;padding:0;font-size:11px;font-weight:700;color:var(--user-accent,#356a4a);cursor:pointer}
+.trl-tasks-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.app-shell.dark .trl-picker,.app-shell.dark .trl-linked,.app-shell.dark .trl-tasks{background:#1c211d;border-color:#2e362f}
+.app-shell.dark .trl-linked-title,.app-shell.dark .trl-linked-head{color:#e6ece6}
