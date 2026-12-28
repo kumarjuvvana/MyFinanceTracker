@@ -1,0 +1,733 @@
+diff --git a/api/data.ts b/api/data.ts
+index d536cce..1735e3b 100644
+--- a/api/data.ts
++++ b/api/data.ts
+@@ -5,6 +5,7 @@ import { normalizeTrackerData, validateData } from "../src/lib/data.js";
+ import type { EncryptedVault, TrackerData } from "../src/types.js";
+ import aiToolsHandler from "../server/ai-tools.js";
+ import studentTrackersHandler from "../server/student-trackers.js";
++import taskLinksHandler from "../server/task-links.js";
+ import userProfileHandler from "../server/user-profile.js";
+ 
+ const MAX_DATA_BYTES = 2 * 1024 * 1024;
+@@ -495,6 +496,10 @@ export default async function dataHandler(request: ApiRequest, response: ApiResp
+     await studentTrackersHandler(request, response);
+     return;
+   }
++  if (requestUrl.searchParams.get("resource") === "task-links") {
++    await taskLinksHandler(request, response);
++    return;
++  }
+   if (requestUrl.searchParams.get("resource") === "bank-balance-sync") {
+     await syncBankBalances(request, response);
+     return;
+diff --git a/server/task-links.ts b/server/task-links.ts
+new file mode 100644
+index 0000000..dc66073
+--- /dev/null
++++ b/server/task-links.ts
+@@ -0,0 +1,161 @@
++import { isAuthenticated, isSameOrigin } from "../src/lib/dataAuth.js";
++
++interface ApiRequest {
++  method?: string;
++  url?: string;
++  headers: Record<string, string | string[] | undefined>;
++  body?: unknown;
++}
++
++interface ApiResponse {
++  statusCode: number;
++  setHeader(name: string, value: string): void;
++  end(body?: string): void;
++}
++
++class SupabaseApiError extends Error {
++  constructor(readonly status: number, message: string) {
++    super(message);
++  }
++}
++
++class BadRequest extends Error {}
++
++function respond(response: ApiResponse, status: number, body: Record<string, unknown>) {
++  response.statusCode = status;
++  response.setHeader("Content-Type", "application/json; charset=utf-8");
++  response.setHeader("Cache-Control", "no-store");
++  response.setHeader("X-Content-Type-Options", "nosniff");
++  response.end(JSON.stringify(body));
++}
++
++function requestBody(request: ApiRequest): unknown {
++  if (typeof request.body !== "string") return request.body;
++  try {
++    return JSON.parse(request.body) as unknown;
++  } catch {
++    return null;
++  }
++}
++
++function isRecord(value: unknown): value is Record<string, unknown> {
++  return typeof value === "object" && value !== null && !Array.isArray(value);
++}
++
++function validId(value: unknown): value is string {
++  return typeof value === "string" && value.trim().length > 0 && value.length <= 120;
++}
++
++async function supabase(path: string, init: { method?: string; body?: unknown; prefer?: string } = {}): Promise<unknown> {
++  const configuredUrl = process.env.SUPABASE_URL;
++  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
++  if (!configuredUrl || !key) {
++    throw new Error("Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in the server environment to enable task links.");
++  }
++  let url: URL;
++  try {
++    url = new URL(configuredUrl);
++  } catch {
++    throw new Error("SUPABASE_URL must be a valid Supabase project URL.");
++  }
++  if ((url.protocol !== "https:" && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") ||
++    url.pathname !== "/" || url.search || url.hash) {
++    throw new Error("SUPABASE_URL must be the HTTPS origin of your Supabase project.");
++  }
++  const result = await fetch(`${url.origin}/rest/v1/${path}`, {
++    method: init.method ?? "GET",
++    headers: {
++      Accept: "application/json",
++      "Content-Type": "application/json",
++      apikey: key,
++      Authorization: `Bearer ${key}`,
++      ...(init.prefer ? { Prefer: init.prefer } : {}),
++    },
++    body: init.body === undefined ? undefined : JSON.stringify(init.body),
++    cache: "no-store",
++  });
++  if (!result.ok) {
++    let message = `Supabase task link storage failed (HTTP ${result.status}).`;
++    try {
++      const error: unknown = await result.json();
++      if (isRecord(error) && typeof error.message === "string") message = error.message;
++    } catch {
++      // Keep the HTTP status when Supabase does not return a JSON error.
++    }
++    throw new SupabaseApiError(result.status, message);
++  }
++  const text = await result.text();
++  return text ? JSON.parse(text) as unknown : null;
++}
++
++const eq = (value: string) => `eq.${encodeURIComponent(value)}`;
++
++interface LinkRow { task_id: string; reminder_id: string }
++
++async function loadLinks() {
++  const rows = await supabase("task_reminder_links?select=task_id,reminder_id&order=created_at.asc&limit=20000") as LinkRow[];
++  return { links: rows.map((row) => ({ taskId: row.task_id, reminderId: row.reminder_id })) };
++}
++
++async function handleAction(body: Record<string, unknown>) {
++  if (body.action !== "setTaskLinks") throw new BadRequest("Unknown task link action.");
++  const reminderIds = body.reminderIds;
++  if (!validId(body.taskId) || !Array.isArray(reminderIds) || reminderIds.length > 100 || !reminderIds.every(validId)) {
++    throw new BadRequest("The task links are invalid.");
++  }
++  const unique = [...new Set(reminderIds as string[])];
++  await supabase(`task_reminder_links?task_id=${eq(body.taskId)}`, { method: "DELETE" });
++  if (unique.length) {
++    await supabase("task_reminder_links", {
++      method: "POST",
++      prefer: "return=minimal",
++      body: unique.map((reminderId) => ({ task_id: body.taskId, reminder_id: reminderId })),
++    });
++  }
++  return loadLinks();
++}
++
++function handleFailure(response: ApiResponse, caught: unknown) {
++  if (caught instanceof BadRequest) {
++    respond(response, 400, { error: caught.message });
++    return;
++  }
++  const error = caught instanceof Error ? caught : new Error("Could not use task links.");
++  const missingMigration = caught instanceof SupabaseApiError && (caught.status === 404 || /task_reminder_links/.test(caught.message));
++  if (caught instanceof SupabaseApiError) console.error("Task links failed:", caught);
++  respond(response, error.message.startsWith("Set SUPABASE_") || missingMigration ? 503 : 500, {
++    error: missingMigration
++      ? "Apply the task links SQL migration (supabase/migrations/20261228120000_add_task_reminder_links.sql), then reload."
++      : error.message,
++  });
++}
++
++export default async function taskLinksHandler(request: ApiRequest, response: ApiResponse) {
++  if (!isAuthenticated(request)) {
++    respond(response, 401, { error: "Enter the Daybook access password to continue." });
++    return;
++  }
++  if (request.method !== "GET" && !isSameOrigin(request)) {
++    respond(response, 403, { error: "This request must come from the Daybook site." });
++    return;
++  }
++  try {
++    if (request.method === "GET") {
++      respond(response, 200, await loadLinks());
++      return;
++    }
++    if (request.method !== "POST") {
++      response.setHeader("Allow", "GET, POST");
++      respond(response, 405, { error: "Only GET and POST requests are supported." });
++      return;
++    }
++    const body = requestBody(request);
++    if (!isRecord(body)) {
++      respond(response, 400, { error: "The request body must be a JSON object." });
++      return;
++    }
++    respond(response, 200, await handleAction(body));
++  } catch (caught) {
++    handleFailure(response, caught);
++  }
++}
+diff --git a/src/App.tsx b/src/App.tsx
+index f52f4d6..41a68f8 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -30,6 +30,8 @@ import { OfficeDocumentViewer } from "./components/OfficeDocumentViewer";
+ import { saveBlobAsFile } from "./lib/downloadFile";
+ import { ProfileMenu, UserProfileForm, useUserProfile } from "./components/UserProfile";
+ import { NotificationCenter } from "./components/NotificationCenter";
++import { LinkedReminderDetails, LinkedTasksList, ReminderLinkPicker } from "./components/TaskReminderLinks";
++import { reminderIdsForTask, setTaskReminderLinks, taskIdsForReminder, useTaskLinks } from "./lib/taskLinksApi";
+ import { ReminderCategoryManager } from "./components/ReminderCategoryManager";
+ import { VisionAreaChart, VisionAttention, VisionBars, VisionGauge } from "./components/DashboardVision";
+ import { ModuleSpendCard } from "./components/ModuleSpendCard";
+@@ -199,7 +201,7 @@ const DASHBOARD_WIDGET_OPTIONS: { id: DashboardWidget; label: string; descriptio
+   { id: "documents", label: "Documents", description: "Recently uploaded document records" },
+   { id: "devotional", label: "Devotional", description: "Recent devotional entries and prayer requests" },
+   { id: "cooking", label: "Cooking", description: "Recently logged dishes and cooking lessons" },
+-  { id: "issues", label: "Issues & maintenance", description: "Open issues, repairs, and tasks" },
++  { id: "issues", label: "Tasks, issues & maintenance", description: "Tasks, open issues, and repairs" },
+   { id: "career", label: "Education & careers", description: "Qualifications, experience, and skills" },
+   { id: "family", label: "Family", description: "Family directory highlights" },
+   { id: "schools", label: "Schools & Colleges", description: "Recent student education records" },
+@@ -215,6 +217,7 @@ function useCurrencyFormatter() {
+   return (amount: number) => formatMoney(amount, currency);
+ }
+ type NavigationGroup = "Overview" | "Shopping" | "Finance" | "Personal growth" | "Cooking" | "Home & family" | "Data & tools";
++const pageLabel = (name: string) => name === "Issues & maintenance" ? "Tasks, issues & maintenance" : name;
+ type NavigationItem = { name: Page; icon: typeof LayoutDashboard; group: NavigationGroup };
+ type ReportHubSection = "overview" | "shopping" | "finance" | "payments" | "income" | "externalFinance" | "investment" | "assets" | "assetAnalytics" | "subscriptions" | "forecasts" | "saved";
+ type ReportHubGroupId = "investments-assets" | "spending-cashflow";
+@@ -465,7 +468,7 @@ function FavoritesPage({ pages, saving, onNavigate, onRemove }: {
+   return <>
+     <PageHeading eyebrow="Your shortcuts" title="Favorites" subtitle="Open your most-used screens quickly. Use the star in the top bar or Data management to update this list." />
+     {favorites.length ? <div className="favorite-page-grid">{favorites.map(({ name, icon: Icon }) => <Card className="favorite-page-card" key={name}>
+-      <button type="button" className="favorite-page-open" onClick={() => onNavigate(name)}><span><Icon size={18} /><strong>{name}</strong></span><ChevronRight size={16} /></button>
++      <button type="button" className="favorite-page-open" onClick={() => onNavigate(name)}><span><Icon size={18} /><strong>{pageLabel(name)}</strong></span><ChevronRight size={16} /></button>
+       <button type="button" className="icon-button favorite-page-remove" disabled={saving} aria-label={`Remove ${name} from favorites`} title={`Remove ${name} from favorites`} onClick={() => onRemove(name)}><Star size={15} fill="currentColor" /></button>
+     </Card>)}</div> : <Card><EmptyState icon={<Star size={18} />} title="No favorite screens yet" description="Open any screen and select the star in the top bar, or choose screens in Data management." /></Card>}
+   </>;
+@@ -5098,8 +5101,9 @@ function ReminderLinkChips({ details, limit = 3 }: { details: string; limit?: nu
+   })}{links.length > limit && <span className="reminder-link-more">+{links.length - limit} more</span>}</span>;
+ }
+ 
+-function ReminderCard({ reminder, onEdit, onView, onKeyData, onSave, onDelete, onToggle, onConvert }: {
++function ReminderCard({ reminder, linkedTaskCount, onEdit, onView, onKeyData, onSave, onDelete, onToggle, onConvert }: {
+   reminder: Reminder;
++  linkedTaskCount: number;
+   onConvert?: () => void;
+   onEdit: () => void;
+   onView: () => void;
+@@ -5120,13 +5124,18 @@ function ReminderCard({ reminder, onEdit, onView, onKeyData, onSave, onDelete, o
+       {reminder.details && <ReminderLinkChips details={reminder.details} />}
+     </div>
+     <Badge className="reminder-category-badge">{reminder.category || "General"}</Badge>
++    {linkedTaskCount > 0 && <button type="button" className="trl-chip" title="Show linked tasks" onClick={onView}><Wrench size={12} />{linkedTaskCount} {linkedTaskCount === 1 ? "task" : "tasks"}</button>}
+     <Badge className="reminder-status-badge" tone={state.tone}>{state.label}</Badge>
+     <div className="table-actions"><button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={onView}><Eye size={14} /></button>{isNote(reminder) && onConvert && <button className="icon-button" aria-label={`Convert ${reminder.title} to a reminder`} title="Convert to reminder" onClick={onConvert}><Bell size={14} /></button>}<button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={onKeyData}><KeyRound size={14} /></button><button className="icon-button" aria-label={`Edit ${reminder.title}`} title="Edit" onClick={onEdit}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy ${reminder.title}`} title="Duplicate" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, title: copyLabel(copy.title, 160) }); }}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${reminder.title}`} title="Archive" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) onDelete(reminder.id); }}><Archive size={14} /></button></div>
+   </Card>;
+ }
+ 
+-function ReminderDetailModal({ reminder, onClose, onEdit, onSave, onDelete, onToggle, onConvert }: {
++function ReminderDetailModal({ reminder, linkedTasks, isClosedTask, onOpenTasks, onAddTask, onClose, onEdit, onSave, onDelete, onToggle, onConvert }: {
+   reminder: Reminder;
++  linkedTasks: IssueRecord[];
++  isClosedTask: (status: string) => boolean;
++  onOpenTasks: () => void;
++  onAddTask: () => void;
+   onConvert?: () => void;
+   onClose: () => void;
+   onEdit: () => void;
+@@ -5151,6 +5160,7 @@ function ReminderDetailModal({ reminder, onClose, onEdit, onSave, onDelete, onTo
+         <div><dt>Links</dt><dd>{links.length || "None"}</dd></div>
+       </dl>
+       <div className="reminder-detail-bodywrap"><div className="reminder-detail-body">{reminder.details ? <LinkifiedText>{reminder.details}</LinkifiedText> : <span className="reminder-detail-empty">No additional details.</span>}</div> {reminder.details && <span className="reminder-detail-bodycopy"><CopyFieldButton label="details" value={reminder.details} /></span>}</div>
++      {!isNote(reminder) && <LinkedTasksList tasks={linkedTasks} isClosed={isClosedTask} onOpenTasks={onOpenTasks} onAddTask={onAddTask} />}
+       {links.length > 0 && <div className="reminder-detail-links"><strong>Links in this note</strong>{links.map((url) => <div className="reminder-detail-linkrow" key={url}><a href={activityLinkHref(url)} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} /><span>{url}</span></a><CopyFieldButton label="link" value={url} /></div>)}</div>}
+     </div>
+     <div className="modal-actions reminder-detail-actions">
+@@ -5352,8 +5362,10 @@ function ReminderModal({ initial, categories, defaultKind = "reminder", onClose,
+   </Modal>;
+ }
+ 
+-function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete, onToggle, onSetAlerts, onAddCategory, onRenameCategory, onDeleteCategory }: { reminders: Reminder[]; categories: string[]; onAddCategory: (name: string) => void; onRenameCategory: (oldName: string, newName: string) => void; onDeleteCategory: (name: string, moveTo: string) => void; onSetAlerts: (changes: Record<string, boolean>) => void; onSave: (reminder: Omit<Reminder, "id">, id?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
++function ReminderPage({ reminders, tasks, isClosedTask, onOpenTasks, onAddTask, categories: savedCategories, onSave, onDelete, onToggle, onSetAlerts, onAddCategory, onRenameCategory, onDeleteCategory }: { reminders: Reminder[]; categories: string[]; tasks: IssueRecord[]; isClosedTask: (status: string) => boolean; onOpenTasks: () => void; onAddTask: (reminderId: string) => void; onAddCategory: (name: string) => void; onRenameCategory: (oldName: string, newName: string) => void; onDeleteCategory: (name: string, moveTo: string) => void; onSetAlerts: (changes: Record<string, boolean>) => void; onSave: (reminder: Omit<Reminder, "id">, id?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
+   const savedView = useSavedScreenView("reminders");
++  const taskLinks = useTaskLinks();
++  const linkedTasksOf = (reminderId: string) => taskIdsForReminder(taskLinks.links, reminderId).map((id) => tasks.find((task) => task.id === id)).filter((task): task is IssueRecord => Boolean(task));
+   const [activeTab, setActiveTab] = useState<"reminders" | "notes" | "categories">("reminders");
+   const notesTab = activeTab === "notes";
+   const categoriesTab = activeTab === "categories";
+@@ -5460,7 +5472,7 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
+         </tr>; })}</tbody>
+       </table></Card>;
+     }
+-    return <div className={`reminder-page-list ${recordLayout === "grid" ? "reminder-grid-layout" : "reminder-list-layout"}`}>{entries.map((reminder) => <ReminderCard key={reminder.id} reminder={reminder} onConvert={() => convertToReminder(reminder)} onEdit={() => setEditor(reminder)} onView={() => setViewerId(reminder.id)} onKeyData={() => setKeyDataId(reminder.id)} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />)}</div>;
++    return <div className={`reminder-page-list ${recordLayout === "grid" ? "reminder-grid-layout" : "reminder-list-layout"}`}>{entries.map((reminder) => <ReminderCard key={reminder.id} reminder={reminder} linkedTaskCount={linkedTasksOf(reminder.id).length} onConvert={() => convertToReminder(reminder)} onEdit={() => setEditor(reminder)} onView={() => setViewerId(reminder.id)} onKeyData={() => setKeyDataId(reminder.id)} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />)}</div>;
+   }
+   return <><PageHeading eyebrow="Keep a note of it" title="Notes & reminders" subtitle="Quick notes on one tab, dated and repeating reminders with alerts on the other." action={categoriesTab ? undefined : <Button onClick={() => setEditor(null)}><Plus size={15} />{notesTab ? "Add note" : "Add reminder"}</Button>} />
+     <nav className="student-profile-tabs reminder-tabs" aria-label="Notes and reminders sections">
+@@ -5497,7 +5509,7 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
+       { label: "Title", value: keyDataReminder.title }, { label: isNote(keyDataReminder) ? "Saved" : "Date", value: reminderDateText(keyDataReminder) },
+       { label: "Category", value: keyDataReminder.category || "General" }, { label: "Status", value: reminderState(keyDataReminder).label },
+     ]} text={keyDataReminder.details} />}
+-    {viewing && editor === undefined && <ReminderDetailModal reminder={viewing} onConvert={() => convertToReminder(viewing)} onClose={() => setViewerId(null)} onEdit={() => { setEditor(viewing); setViewerId(null); }} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />}
++    {viewing && editor === undefined && <ReminderDetailModal reminder={viewing} linkedTasks={linkedTasksOf(viewing.id)} isClosedTask={isClosedTask} onOpenTasks={onOpenTasks} onAddTask={() => onAddTask(viewing.id)} onConvert={() => convertToReminder(viewing)} onClose={() => setViewerId(null)} onEdit={() => { setEditor(viewing); setViewerId(null); }} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />}
+     {alertsPickerOpen && <ReminderAlertsModal reminders={reminders} onClose={() => setAlertsPickerOpen(false)} onApply={onSetAlerts} />}
+     {editor !== undefined && <ReminderModal key={editor?.id ?? "new-reminder"} initial={editor} defaultKind={notesTab ? "note" : "reminder"} categories={categories} onClose={() => setEditor(undefined)} onSave={(reminder, id) => { onSave(reminder, id); setEditor(undefined); }} />}
+   </>;
+@@ -16817,19 +16829,23 @@ function CookingPage({ recipes, logs, plans, onSaveRecipe, onDeleteRecipe, onSav
+   </>;
+ }
+ 
+-function IssueRecordModal({ initial, types, statuses, customAreas, onClose, onSave }: {
++function IssueRecordModal({ initial, types, statuses, customAreas, reminders, initialReminderIds, defaultKind, onClose, onSave }: {
+   initial: IssueRecord | null;
++  reminders: Reminder[];
++  initialReminderIds: string[];
++  defaultKind?: IssueKind;
+   customAreas: string[];
+   types: string[];
+   statuses: string[];
+   onClose: () => void;
+-  onSave: (record: Omit<IssueRecord, "id">) => void;
++  onSave: (record: Omit<IssueRecord, "id">, reminderIds: string[]) => void;
+ }) {
+   const currency = useContext(CurrencyContext);
++  const [reminderIds, setReminderIds] = useState<string[]>(initialReminderIds);
+   const [title, setTitle] = useState(initial?.title ?? "");
+   const [area, setArea] = useState<IssueArea>(initial?.area ?? "Personal");
+   const [customArea, setCustomArea] = useState(initial?.customArea ?? "");
+-  const [kind, setKind] = useState<IssueKind>(initial?.kind ?? "Issue");
++  const [kind, setKind] = useState<IssueKind>(initial?.kind ?? defaultKind ?? "Issue");
+   const [status, setStatus] = useState<IssueStatus>(initial?.status ?? "Open");
+   const [priority, setPriority] = useState<IssuePriority>(initial?.priority ?? "Medium");
+   const [dateReported, setDateReported] = useState(initial?.dateReported ?? today());
+@@ -16884,10 +16900,10 @@ function IssueRecordModal({ initial, types, statuses, customAreas, onClose, onSa
+       updates: updates.trim(),
+       estimatedCost: parsedEstimate,
+       actualCost: parsedActual,
+-    });
++    }, reminderIds);
+   }
+ 
+-  return <Modal title={initial ? "Edit issue or repair" : "Add issue or repair"} onClose={onClose} wide className="issue-edit-modal" inline={Boolean(initial)}>
++  return <Modal title={initial ? "Edit task, issue or repair" : "Add task, issue or repair"} onClose={onClose} wide className="issue-edit-modal" inline={Boolean(initial)}>
+     <form className="issue-edit-form" onSubmit={submit}><div className="form-grid">
+       <Field className="full" label="Title"><Input autoFocus required maxLength={160} placeholder="e.g. Leaking kitchen tap, laptop issue, or project follow-up" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
+       <Field label="Area"><Select value={area === "Other" && customAreas.includes(customArea) ? `custom:${customArea}` : area} onChange={(event) => {
+@@ -16907,6 +16923,7 @@ function IssueRecordModal({ initial, types, statuses, customAreas, onClose, onSa
+       <Field label="Repair provider / contact"><Input maxLength={120} placeholder="Mechanic, electrician, service center..." value={provider} onChange={(event) => setProvider(event.target.value)} /></Field>
+       <Field label={`Estimated cost (${currency})`}><Input type="number" min="0" step="0.01" value={estimatedCost} onChange={(event) => setEstimatedCost(event.target.value)} /></Field>
+       <Field label={`Actual cost (${currency})`}><Input type="number" min="0" step="0.01" value={actualCost} onChange={(event) => setActualCost(event.target.value)} /></Field>
++      <div className="field-wrap full"><span className="field-label">Linked reminders (optional)</span><ReminderLinkPicker reminders={reminders} value={reminderIds} onChange={setReminderIds} /></div>
+       <Field className="full" label="Description"><textarea className="field textarea" rows={3} maxLength={5000} placeholder="Describe the problem, task, or work needed" value={description} onChange={(event) => setDescription(event.target.value)} /></Field>
+       <Field className="full" label="Updates / resolution notes"><textarea className="field textarea" rows={3} maxLength={5000} placeholder="Record progress, work performed, parts used, or how it was resolved" value={updates} onChange={(event) => setUpdates(event.target.value)} /></Field>
+     </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
+@@ -17015,8 +17032,12 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, cust
+   </Card>;
+ }
+ 
+-function IssuesMaintenancePage({ records, customTypes, customStatuses, closedStatuses, customAreas, onAreasChange, onRenameOption, archivedRecords, onOptionsChange, onSave, onDelete }: {
++function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetHandled, onOpenReminders, customTypes, customStatuses, closedStatuses, customAreas, onAreasChange, onRenameOption, archivedRecords, onOptionsChange, onSave, onDelete }: {
+   records: IssueRecord[];
++  reminders: Reminder[];
++  presetReminderId: string | null;
++  onPresetHandled: () => void;
++  onOpenReminders: () => void;
+   customAreas: string[];
+   onAreasChange: (areas: string[]) => void;
+   onRenameOption: (kind: IssueOptionKind, from: string, to: string) => void;
+@@ -17025,13 +17046,25 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
+   closedStatuses: string[];
+   archivedRecords: ArchivedRecord[];
+   onOptionsChange: (types: string[], statuses: string[], closed: string[]) => void;
+-  onSave: (record: Omit<IssueRecord, "id">, id?: string) => void;
++  onSave: (record: Omit<IssueRecord, "id">, id?: string, newId?: string) => void;
+   onDelete: (record: IssueRecord) => void;
+ }) {
+   const [activeSection, setActiveSection] = useState<"records" | "options">("records");
++  const taskLinks = useTaskLinks();
++  const [linkMessage, setLinkMessage] = useState("");
++  const [presetIds, setPresetIds] = useState<string[]>([]);
++  const [reminderFilter, setReminderFilter] = useState("all");
++  const remindersById = new Map(reminders.map((reminder) => [reminder.id, reminder]));
+   const savedView = useSavedScreenView("issues-maintenance");
+   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
+   const [editor, setEditor] = useState<IssueRecord | null | undefined>(undefined);
++  useEffect(() => {
++    if (!presetReminderId) return;
++    setActiveSection("records");
++    setPresetIds([presetReminderId]);
++    setEditor(null);
++    onPresetHandled();
++  }, [presetReminderId, onPresetHandled]);
+   const [search, setSearch] = useState(() => savedView.search ?? "");
+   const [areaFilter, setAreaFilter] = useState<string[]>(() => parseMultiFilter(savedView.areaFilter, "All areas").map((entry) => entry.startsWith("custom:") ? entry.slice(7) : entry));
+   const [statusFilter, setStatusFilter] = useState<string[]>(() => parseMultiFilter(savedView.statusFilter, "All statuses"));
+@@ -17048,11 +17081,13 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
+   const activeCount = records.filter((record) => !isClosedStatus(record.status)).length;
+   const urgentCount = records.filter((record) => record.priority === "Urgent" && !isClosedStatus(record.status)).length;
+   const maintenanceCount = records.filter((record) => record.kind === "Repair" || record.kind === "Maintenance").length;
++  const linkedRemindersOf = (taskId: string) => reminderIdsForTask(taskLinks.links, taskId).map((id) => remindersById.get(id)).filter((entry): entry is Reminder => Boolean(entry));
+   const visibleRecords = [...records].filter((record) =>
+     (areaFilter.length === 0 || areaFilter.includes(record.area) || (record.area === "Other" && Boolean(record.customArea) && areaFilter.includes(record.customArea))) &&
+     (statusFilter.length === 0 || statusFilter.includes(record.status)) &&
+     (kindFilter.length === 0 || kindFilter.includes(record.kind)) &&
+     (priorityFilter.length === 0 || priorityFilter.includes(record.priority)) &&
++    (reminderFilter === "all" || (reminderFilter === "linked" ? linkedRemindersOf(record.id).length > 0 : reminderFilter === "unlinked" ? linkedRemindersOf(record.id).length === 0 : reminderIdsForTask(taskLinks.links, record.id).includes(reminderFilter))) &&
+     (!dateFrom || record.dateReported >= dateFrom) &&
+     (!dateTo || record.dateReported <= dateTo) &&
+     (!query || [
+@@ -17085,7 +17120,7 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
+       return <Card className="table-card"><table className="data-table mobile-card-table issues-table">
+         <thead><tr><th>Title</th><th>Area</th><th>Type</th><th>Priority</th><th>Status</th><th>Reported</th><th>Due</th><th><span className="sr-only">Actions</span></th></tr></thead>
+         <tbody>{entries.map((record) => <tr key={record.id}>
+-          <td data-label="Title"><strong>{record.title}</strong></td><td data-label="Area">{record.area === "Other" ? record.customArea : record.area}</td>
++          <td data-label="Title"><strong>{record.title}</strong>{linkedRemindersOf(record.id).length > 0 && <div className="table-secondary">Reminder: {linkedRemindersOf(record.id).map((entry) => entry.title).join(", ")}</div>}</td><td data-label="Area">{record.area === "Other" ? record.customArea : record.area}</td>
+           <td data-label="Type">{record.kind}</td><td data-label="Priority">{record.priority}</td>
+           <td data-label="Status"><Select aria-label={`Status for ${record.title}`} value={record.status} onChange={(event) => onSave({ ...record, status: event.target.value as IssueStatus }, record.id)}>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></td>
+           <td data-label="Reported">{dateLabel(record.dateReported)}</td><td data-label="Due">{record.dueDate ? dateLabel(record.dueDate) : "—"}</td>
+@@ -17102,7 +17137,7 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
+         <summary className="credential-card-head compact-summary">
+           <div className="credential-card-title">
+             <div className="credential-icon">{resolved ? <CheckCircle2 size={17} /> : <Wrench size={17} />}</div>
+-            <div><h2>{record.title}</h2><p>{[areaName, record.kind].filter(Boolean).join(" · ")}</p></div>
++            <div><h2>{record.title}</h2><p>{[areaName, record.kind, linkedRemindersOf(record.id).length ? `${linkedRemindersOf(record.id).length} linked ${linkedRemindersOf(record.id).length === 1 ? "reminder" : "reminders"}` : ""].filter(Boolean).join(" · ")}</p></div>
+           </div>
+           <div className="issue-summary-side">
+             <Badge tone={resolved ? "green" : overdue ? "amber" : "neutral"}>{overdue ? "Overdue" : record.status}</Badge>
+@@ -17127,13 +17162,14 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
+           </div>
+           {record.description && <p className="personal-record-notes"><strong>Details:</strong> <LinkifiedText>{record.description}</LinkifiedText></p>}
+           {record.updates && <p className="personal-record-notes"><strong>Updates:</strong> <LinkifiedText>{record.updates}</LinkifiedText></p>}
++          <LinkedReminderDetails reminders={linkedRemindersOf(record.id)} onOpenReminders={onOpenReminders} />
+         </div>
+       </details>;
+     })}</div>;
+   }
+ 
+   return <>
+-    <PageHeading eyebrow="Life admin" title="Issues & maintenance" subtitle="Keep personal and work issues, household fixes, vehicle repairs, and other tasks in one place." action={activeSection === "records" ? <Button onClick={() => setEditor(null)}><Plus size={15} /> Add issue / repair</Button> : undefined} />
++    <PageHeading eyebrow="Life admin" title="Tasks, issues & maintenance" subtitle="Keep daily tasks, personal and work issues, household fixes, and vehicle repairs in one place. Link any of them to a reminder." action={activeSection === "records" ? <Button onClick={() => { setPresetIds([]); setEditor(null); }}><Plus size={15} /> Add task / issue</Button> : undefined} />
+     <div className="asset-type-tabs" role="tablist" aria-label="Issues and maintenance sections">
+       <button type="button" role="tab" aria-selected={activeSection === "records"} onClick={() => setActiveSection("records")}>Records</button>
+       <button type="button" role="tab" aria-selected={activeSection === "options"} onClick={() => setActiveSection("options")}>Types &amp; statuses</button>
+@@ -17160,15 +17196,24 @@ function IssuesMaintenancePage({ records, customTypes, customStatuses, closedSta
+       <Field label="Status"><MultiSelect ariaLabel="Filter by status" allLabel="All statuses" options={issueStatuses} value={statusFilter} onChange={setStatusFilter} /></Field>
+       <Field label="Record type"><MultiSelect ariaLabel="Filter by issue type" allLabel="All types" options={issueTypes} value={kindFilter} onChange={setKindFilter} /></Field>
+       <Field label="Priority"><MultiSelect ariaLabel="Filter by priority" allLabel="All priorities" options={["Urgent", "High", "Medium", "Low"]} value={priorityFilter} onChange={setPriorityFilter} /></Field>
++      <Field label="Linked reminder"><Select aria-label="Filter by linked reminder" value={reminderFilter} onChange={(event) => setReminderFilter(event.target.value)}><option value="all">All records</option><option value="linked">Linked to a reminder</option><option value="unlinked">Not linked</option>{[...new Set(taskLinks.links.map((link) => link.reminderId))].filter((id) => remindersById.has(id)).map((id) => <option key={id} value={id}>{remindersById.get(id)?.title}</option>)}</Select></Field>
+       <Field label="Reported from"><DateInput aria-label="Filter issues reported from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field>
+       <Field label="Reported to"><DateInput aria-label="Filter issues reported to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
+-      {[areaFilter.length > 0, statusFilter.length > 0, kindFilter.length > 0, priorityFilter.length > 0, dateFrom, dateTo].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setAreaFilter([]); setStatusFilter([]); setKindFilter([]); setPriorityFilter([]); setDateFrom(""); setDateTo(""); }}>Clear filters</Button>}
++      {[areaFilter.length > 0, statusFilter.length > 0, kindFilter.length > 0, priorityFilter.length > 0, reminderFilter !== "all", dateFrom, dateTo].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setAreaFilter([]); setStatusFilter([]); setKindFilter([]); setPriorityFilter([]); setReminderFilter("all"); setDateFrom(""); setDateTo(""); }}>Clear filters</Button>}
+     </FilterDrawer><div className="issues-quick-filters"><Field label="Area"><MultiSelect ariaLabel="Quick filter by area" allLabel="All areas" options={[...new Set([...BUILT_IN_ISSUE_AREAS, ...customAreas, "Other"])]} value={areaFilter} onChange={setAreaFilter} /></Field><Field label="Status"><MultiSelect ariaLabel="Quick filter by status" allLabel="All statuses" options={issueStatuses} value={statusFilter} onChange={setStatusFilter} /></Field><Field className="issues-group-control" label="Group by"><Select aria-label="Group issues and maintenance records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Reported date</option><option value="status">Status</option><option value="area">Area</option><option value="type">Record type</option><option value="none">No grouping</option></Select></Field></div><RecordViewToggle value={view} onChange={setView} label="Issues and maintenance" screen="issues-maintenance" settings={{ search, areaFilter: areaFilter.length ? areaFilter.join("||") : "All areas", statusFilter: statusFilter.length ? statusFilter.join("||") : "All statuses", kindFilter: kindFilter.length ? kindFilter.join("||") : "All types", priorityFilter: priorityFilter.length ? priorityFilter.join("||") : "All priorities", dateFrom, dateTo, groupBy }} /><Badge>{visibleRecords.length} {visibleRecords.length === 1 ? "record" : "records"}</Badge></div>
+     {visibleRecords.length ? groupBy === "none" ? renderIssueCards(visibleRecords) : groupBy === "date"
+       ? <DateGroupedRecords items={visibleRecords} getDate={(record) => record.dateReported} title={(date) => `Reported · ${dateLabel(date)}`}>{renderIssueCards}</DateGroupedRecords>
+       : <div className="issue-record-groups">{issueGroups.map((group) => <section key={group.title}><h2 className="shopping-record-group-title">{group.title}<span>{group.records.length}</span></h2>{renderIssueCards(group.records)}</section>)}</div>
+       : <Card><EmptyState icon={<Wrench size={18} />} title={records.length ? "No matching records" : "Nothing to track yet"} description={records.length ? "Try changing the search or filters." : "Add a personal or work issue, household repair, vehicle service, or any task you want to follow."} /></Card>}
+-    {editor !== undefined && <IssueRecordModal key={editor?.id ?? "new-issue-record"} customAreas={customAreas} initial={editor} types={issueTypes} statuses={issueStatuses} onClose={() => setEditor(undefined)} onSave={(record) => { onSave(record, editor?.id); setEditor(undefined); }} />}
++    {linkMessage && <div className="alert alert-error" role="alert" style={{ marginTop: 10 }}>{linkMessage}</div>}
++    {editor !== undefined && <IssueRecordModal key={editor?.id ?? "new-issue-record"} customAreas={customAreas} reminders={reminders} initialReminderIds={editor ? reminderIdsForTask(taskLinks.links, editor.id) : presetIds} defaultKind={presetIds.length ? "Task" : undefined} initial={editor} types={issueTypes} statuses={issueStatuses} onClose={() => { setEditor(undefined); setPresetIds([]); }} onSave={(record, reminderIds) => {
++      const taskId = editor?.id ?? createId();
++      onSave(record, editor?.id, editor ? undefined : taskId);
++      const before = [...reminderIdsForTask(taskLinks.links, taskId)].sort().join("|");
++      if (before !== [...new Set(reminderIds)].sort().join("|")) void setTaskReminderLinks(taskId, reminderIds).then((message) => setLinkMessage(message ? `The task was saved, but its reminder links were not: ${message}` : ""));
++      setEditor(undefined);
++      setPresetIds([]);
++    }} />}
+     </>}
+   </>;
+ }
+@@ -21525,6 +21570,7 @@ export default function App() {
+   const [vehicleProfileData, setVehicleProfileData] = useState<VehicleProfileData | null>(null);
+   const [documentFileAccess, setDocumentFileAccess] = useState<{ createFileUrl: (storagePath: string, downloadName?: string) => Promise<string> } | null>(null);
+   const [page, setPage] = useState<Page>(() => readAppRoute().page);
++  const [pendingTaskReminderId, setPendingTaskReminderId] = useState<string | null>(null);
+   const [reportHubSection, setReportHubSection] = useState<ReportHubSection>(() => readAppRoute().reportSection);
+   const [reportsNavExpanded, setReportsNavExpanded] = useState(() => readAppRoute().page === "Reports & Analytics");
+   const [collapsedReportNavGroups, setCollapsedReportNavGroups] = useState<Set<ReportHubGroupId>>(
+@@ -22948,12 +22994,12 @@ export default function App() {
+       cookingPlans: (previous.cookingPlans ?? []).filter((current) => current.id !== plan.id),
+     }));
+   }
+-  function saveIssueRecord(record: Omit<IssueRecord, "id">, id?: string) {
++  function saveIssueRecord(record: Omit<IssueRecord, "id">, id?: string, newId?: string) {
+     update((previous) => ({
+       ...previous,
+       issueRecords: id
+         ? (previous.issueRecords ?? []).map((current) => current.id === id ? { ...record, id } : current)
+-        : [{ ...record, id: createId() }, ...(previous.issueRecords ?? [])],
++        : [{ ...record, id: newId ?? createId() }, ...(previous.issueRecords ?? [])],
+     }));
+   }
+   function deleteIssueRecord(record: IssueRecord) {
+@@ -23167,7 +23213,7 @@ export default function App() {
+     "Price history": <PriceHistory />,
+     Reports: <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
+     "Reports & Analytics": <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
+-    "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} onSetAlerts={setReminderAlerts} onAddCategory={addReminderCategory} onRenameCategory={renameReminderCategory} onDeleteCategory={removeReminderCategory} />,
++    "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} tasks={data.issueRecords ?? []} isClosedTask={(status) => DEFAULT_ISSUE_CLOSED_STATUSES.some((closed) => closed === status) || (data.issueClosedStatuses ?? []).includes(status)} onOpenTasks={() => changePage("Issues & maintenance")} onAddTask={(reminderId) => { setPendingTaskReminderId(reminderId); changePage("Issues & maintenance"); }} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} onSetAlerts={setReminderAlerts} onAddCategory={addReminderCategory} onRenameCategory={renameReminderCategory} onDeleteCategory={removeReminderCategory} />,
+     "Important dates": <ImportantDatesPage />,
+     "Master data": <ExternalMasterData />,
+     Stocks: <StockWorkspace stocks={data.stocks ?? []} brokers={data.brokers ?? []} quotes={data.stockQuotes ?? []} onSaveStock={saveStock} onDeleteStock={deleteStock} onAddBroker={addBroker} onRenameBroker={renameBroker} onDeleteBroker={deleteBroker} onSaveQuote={saveStockQuote} />,
+@@ -23316,6 +23362,10 @@ export default function App() {
+     Cooking: <CookingPage recipes={data.cookingRecipes ?? []} logs={data.cookingLogs ?? []} plans={data.cookingPlans ?? []} onSaveRecipe={saveCookingRecipe} onDeleteRecipe={deleteCookingRecipe} onSaveLog={saveCookingLog} onDeleteLog={deleteCookingLog} onSavePlan={saveCookingPlan} onCopyPlan={copyCookingPlan} onDeletePlan={deleteCookingPlan} />,
+     "Issues & maintenance": <IssuesMaintenancePage
+       records={data.issueRecords ?? []}
++      reminders={(data.reminders ?? []).filter((reminder) => reminder.kind !== "note")}
++      presetReminderId={pendingTaskReminderId}
++      onPresetHandled={() => setPendingTaskReminderId(null)}
++      onOpenReminders={() => changePage("Notes & reminders")}
+       customTypes={data.issueRecordTypes ?? []}
+       customStatuses={data.issueRecordStatuses ?? []}
+       closedStatuses={data.issueClosedStatuses ?? []}
+@@ -23624,7 +23674,7 @@ export default function App() {
+           })}><ChevronRight size={13} className={`nav-section-chevron ${collapsed ? "" : "expanded"}`} /><span>{group}</span><small>{entries.length}</small></button>}
+           {!collapsed && entries.map(({ name, icon: Icon }) => name === "Reports & Analytics" ? <div className="nav-report-entry" key={name}>
+             <div className="nav-report-main">
+-              <button className={`nav-item ${page === name ? "active" : ""}`} onClick={() => changePage(name)}><Icon size={16} strokeWidth={1.8} />{name}</button>
++              <button className={`nav-item ${page === name ? "active" : ""}`} onClick={() => changePage(name)}><Icon size={16} strokeWidth={1.8} />{pageLabel(name)}</button>
+               <button type="button" className="nav-report-toggle" aria-label={`${reportsNavExpanded ? "Collapse" : "Expand"} Reports & Analytics submenu`} aria-expanded={reportsNavExpanded} onClick={() => setReportsNavExpanded((expanded) => !expanded)}><ChevronRight size={14} className={reportsNavExpanded ? "expanded" : ""} /></button>
+             </div>
+             {reportsNavExpanded && <div className="nav-report-submenu" aria-label="Reports & Analytics submenu">
+@@ -23666,7 +23716,7 @@ export default function App() {
+                 onClick={() => changePage(name, entry.id)}
+               >{entry.label}</button>)}
+             </div>}
+-          </div> : <button key={name} className={`nav-item ${page === name ? "active" : ""}`} onClick={() => changePage(name)}><Icon size={16} strokeWidth={1.8} />{name}</button>)}
++          </div> : <button key={name} className={`nav-item ${page === name ? "active" : ""}`} onClick={() => changePage(name)}><Icon size={16} strokeWidth={1.8} />{pageLabel(name)}</button>)}
+         </div>;
+       })}</nav>
+       <div className="sidebar-bottom"><div className="nav-label">PREFERENCES</div><button className={`nav-item ${page === "Data management" ? "active" : ""}`} onClick={() => changePage("Data management")}><Settings2 size={16} strokeWidth={1.8} />Data management</button><div className="side-note"><strong>A little more mindful.</strong>Your everyday life, thoughtfully organized in one place.</div></div>
+diff --git a/src/components/TaskReminderLinks.tsx b/src/components/TaskReminderLinks.tsx
+new file mode 100644
+index 0000000..6800020
+--- /dev/null
++++ b/src/components/TaskReminderLinks.tsx
+@@ -0,0 +1,55 @@
++import { useMemo, useState } from "react";
++import { Bell, ChevronRight, ExternalLink, ListChecks, Plus, Search } from "lucide-react";
++import { Badge, Input } from "./ui";
++import type { IssueRecord, Reminder } from "../types";
++
++const dateText = (date: string) => date ? new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "No date";
++
++/** Searchable checklist used in the task form to choose which reminders a task belongs to. */
++export function ReminderLinkPicker({ reminders, value, onChange }: { reminders: Reminder[]; value: string[]; onChange: (ids: string[]) => void }) {
++  const [query, setQuery] = useState("");
++  const candidates = useMemo(() => reminders.filter((reminder) => reminder.kind !== "note"), [reminders]);
++  const needle = query.trim().toLocaleLowerCase();
++  const shown = candidates
++    .filter((reminder) => !needle || `${reminder.title} ${reminder.category ?? ""}`.toLocaleLowerCase().includes(needle))
++    .sort((a, b) => Number(value.includes(b.id)) - Number(value.includes(a.id)) || a.date.localeCompare(b.date));
++  const orphaned = value.filter((id) => !candidates.some((reminder) => reminder.id === id)).length;
++  return <div className="trl-picker">
++    <div className="trl-picker-head">
++      <div className="search-wrap"><Search size={14} /><Input aria-label="Search reminders to link" placeholder="Search reminders..." value={query} onChange={(event) => setQuery(event.target.value)} /></div>
++      <Badge>{value.length - orphaned} linked</Badge>
++    </div>
++    <div className="trl-picker-list" role="group" aria-label="Reminders to link">
++      {shown.length ? shown.map((reminder) => <label className={`trl-picker-row${value.includes(reminder.id) ? " is-on" : ""}`} key={reminder.id}>
++        <input type="checkbox" checked={value.includes(reminder.id)} onChange={(event) => onChange(event.target.checked ? [...value, reminder.id] : value.filter((id) => id !== reminder.id))} />
++        <span className="trl-picker-text"><strong>{reminder.title}</strong><small>{dateText(reminder.date)} · {reminder.category || "General"}{reminder.completed ? " · Done" : ""}</small></span>
++      </label>) : <p className="trl-empty">{candidates.length ? "No reminders match the search." : "No reminders yet. Add one in Notes & reminders first."}</p>}
++    </div>
++  </div>;
++}
++
++/** Shows the reminders a task is linked to, with their details, inside a task card. */
++export function LinkedReminderDetails({ reminders, onOpenReminders }: { reminders: Reminder[]; onOpenReminders: () => void }) {
++  if (!reminders.length) return null;
++  return <div className="trl-linked">
++    <div className="trl-linked-head"><strong><Bell size={13} /> Linked reminders ({reminders.length})</strong><button type="button" className="trl-link" onClick={onOpenReminders}>Open Notes & reminders<ExternalLink size={11} /></button></div>
++    {reminders.map((reminder) => <details className="trl-linked-item" key={reminder.id}>
++      <summary><ChevronRight size={13} className="trl-chevron" /><span className="trl-linked-title">{reminder.title}</span><span className="trl-linked-meta">{dateText(reminder.date)}{reminder.time ? ` · ${reminder.time}` : ""}</span><Badge tone={reminder.completed ? "green" : "neutral"}>{reminder.completed ? "Done" : "Pending"}</Badge></summary>
++      <div className="trl-linked-body">
++        <p className="trl-facts">{reminder.category || "General"}{reminder.repeat && reminder.repeat.unit !== "none" ? ` · repeats ${reminder.repeat.every > 1 ? `every ${reminder.repeat.every} ${({ daily: "days", weekly: "weeks", monthly: "months", yearly: "years" } as Record<string, string>)[reminder.repeat.unit]}` : reminder.repeat.unit}` : ""}</p>
++        {reminder.details ? <p className="trl-details">{reminder.details}</p> : <p className="trl-details trl-empty">No additional details.</p>}
++      </div>
++    </details>)}
++  </div>;
++}
++
++/** Lists the tasks linked to one reminder, with a shortcut to add another. */
++export function LinkedTasksList({ tasks, isClosed, onOpenTasks, onAddTask }: { tasks: IssueRecord[]; isClosed: (status: string) => boolean; onOpenTasks: () => void; onAddTask: () => void }) {
++  const done = tasks.filter((task) => isClosed(task.status)).length;
++  return <div className="trl-tasks">
++    <div className="trl-linked-head"><strong><ListChecks size={13} /> Linked tasks{tasks.length ? ` (${done} of ${tasks.length} done)` : ""}</strong>
++      <span className="trl-tasks-actions"><button type="button" className="trl-link" onClick={onAddTask}><Plus size={11} />Add task</button>{tasks.length > 0 && <button type="button" className="trl-link" onClick={onOpenTasks}>Open tasks<ExternalLink size={11} /></button>}</span></div>
++    {tasks.length ? <ul>{tasks.map((task) => <li key={task.id}><span className={isClosed(task.status) ? "is-done" : ""}>{task.title}</span><small>{task.kind} · {task.priority}{task.dueDate ? ` · due ${dateText(task.dueDate)}` : ""}</small><Badge tone={isClosed(task.status) ? "green" : "neutral"}>{task.status}</Badge></li>)}</ul>
++      : <p className="trl-empty">No tasks are linked to this reminder yet.</p>}
++  </div>;
++}
+diff --git a/src/lib/taskLinksApi.ts b/src/lib/taskLinksApi.ts
+new file mode 100644
+index 0000000..e038110
+--- /dev/null
++++ b/src/lib/taskLinksApi.ts
+@@ -0,0 +1,70 @@
++import { useEffect, useSyncExternalStore } from "react";
++
++/** Links between tasks (Issues & maintenance records) and reminders, stored in the task_reminder_links table. */
++export interface TaskReminderLink { taskId: string; reminderId: string }
++
++interface Snapshot { links: TaskReminderLink[]; loaded: boolean; error: string }
++
++let snapshot: Snapshot = { links: [], loaded: false, error: "" };
++let loading: Promise<void> | null = null;
++const listeners = new Set<() => void>();
++
++function publish(next: Partial<Snapshot>) {
++  snapshot = { ...snapshot, ...next };
++  listeners.forEach((listener) => listener());
++}
++
++async function request(init?: RequestInit): Promise<TaskReminderLink[]> {
++  const response = await fetch("/api/task-links", {
++    ...init,
++    headers: { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}) },
++    cache: "no-store",
++    credentials: "same-origin",
++  });
++  const body: unknown = await response.json().catch(() => null);
++  if (!response.ok) {
++    const message = typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
++      ? body.error : `Task links request failed (${response.status}).`;
++    throw new Error(message);
++  }
++  if (typeof body !== "object" || body === null || !("links" in body) || !Array.isArray(body.links)) {
++    throw new Error("The server returned an invalid task links response.");
++  }
++  return (body.links as unknown[]).filter((entry): entry is TaskReminderLink =>
++    typeof entry === "object" && entry !== null && "taskId" in entry && "reminderId" in entry &&
++    typeof entry.taskId === "string" && typeof entry.reminderId === "string");
++}
++
++export function reloadTaskLinks(): Promise<void> {
++  if (!loading) {
++    loading = request().then((links) => publish({ links, loaded: true, error: "" }))
++      .catch((caught: unknown) => publish({ loaded: true, error: caught instanceof Error ? caught.message : "Could not load task links." }))
++      .finally(() => { loading = null; });
++  }
++  return loading;
++}
++
++/** Replaces the reminders linked to one task. Returns an error message, or "" on success. */
++export async function setTaskReminderLinks(taskId: string, reminderIds: string[]): Promise<string> {
++  const previous = snapshot.links;
++  const unique = [...new Set(reminderIds)];
++  publish({ links: [...previous.filter((link) => link.taskId !== taskId), ...unique.map((reminderId) => ({ taskId, reminderId }))] });
++  try {
++    const links = await request({ method: "POST", body: JSON.stringify({ action: "setTaskLinks", taskId, reminderIds: unique }) });
++    publish({ links, error: "" });
++    return "";
++  } catch (caught) {
++    const message = caught instanceof Error ? caught.message : "Could not save the task links.";
++    publish({ links: previous, error: message });
++    return message;
++  }
++}
++
++export function useTaskLinks() {
++  const current = useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => snapshot, () => snapshot);
++  useEffect(() => { if (!snapshot.loaded) void reloadTaskLinks(); }, []);
++  return current;
++}
++
++export const reminderIdsForTask = (links: TaskReminderLink[], taskId: string) => links.filter((link) => link.taskId === taskId).map((link) => link.reminderId);
++export const taskIdsForReminder = (links: TaskReminderLink[], reminderId: string) => links.filter((link) => link.reminderId === reminderId).map((link) => link.taskId);
+diff --git a/src/styles.css b/src/styles.css
+index 4cae616..bca4bc5 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -6941,3 +6941,23 @@ details.fleet-data-note summary{cursor:pointer;font-weight:650}
+ .rcm-confirm-actions{display:flex;gap:8px;flex-wrap:wrap}
+ .rcm-foot{display:flex;align-items:center;gap:6px;margin:0;font-size:11.5px;color:var(--muted)}
+ @media(max-width:720px){.rcm-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.rcm-list{grid-template-columns:minmax(0,1fr)}.rcm-main{grid-template-columns:auto minmax(0,1fr)}.rcm-actions{grid-column:1/-1;justify-content:flex-end}}
++
++/* Tasks <-> reminders links */
++.trl-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:20px;padding:4px 9px;font-size:10px;font-weight:700;white-space:nowrap;cursor:pointer;background:var(--user-accent-soft,#edf4ee);color:var(--user-accent,#356a4a)}
++.trl-chip:hover{filter:brightness(.96)}
++.trl-picker{border:1px solid var(--line,#e5e9e3);border-radius:10px;background:var(--surface,#fff);overflow:hidden}
++.trl-picker-head{display:flex;gap:8px;align-items:center;padding:8px;border-bottom:1px solid var(--line,#e5e9e3);font-size:11px;color:var(--muted,#7a847a)}
++.trl-picker-list{max-height:180px;overflow:auto;margin:0;padding:4px;list-style:none}
++.trl-picker-row{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:8px;font-size:12px;cursor:pointer}
++.trl-picker-row:hover{background:var(--user-accent-soft,#edf4ee)}
++.trl-picker-text{display:flex;flex-direction:column;min-width:0}
++.trl-picker-text small,.trl-linked-meta,.trl-empty{font-size:10px;color:var(--muted,#7a847a)}
++.trl-linked,.trl-tasks{margin-top:12px;border:1px solid var(--line,#e5e9e3);border-radius:10px;padding:10px 12px;background:var(--surface,#fff)}
++.trl-linked-head{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;color:var(--ink,#2f372f)}
++.trl-linked-item,.trl-details{padding:8px 0;border-top:1px solid var(--line,#eef0ec);font-size:12px}
++.trl-linked-title{font-weight:700;color:var(--ink,#2f372f)}
++.trl-facts{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--muted,#7a847a)}
++.trl-link{border:0;background:none;padding:0;font-size:11px;font-weight:700;color:var(--user-accent,#356a4a);cursor:pointer}
++.trl-tasks-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
++.app-shell.dark .trl-picker,.app-shell.dark .trl-linked,.app-shell.dark .trl-tasks{background:#1c211d;border-color:#2e362f}
++.app-shell.dark .trl-linked-title,.app-shell.dark .trl-linked-head{color:#e6ece6}
+diff --git a/supabase/migrations/20261228120000_add_task_reminder_links.sql b/supabase/migrations/20261228120000_add_task_reminder_links.sql
+new file mode 100644
+index 0000000..93112b5
+--- /dev/null
++++ b/supabase/migrations/20261228120000_add_task_reminder_links.sql
+@@ -0,0 +1,24 @@
++-- Links between tasks (Issues & maintenance records) and reminders.
++-- One reminder can group many tasks, and one task can point at several reminders.
++-- Plain columns in their own table: nothing is stored inside the issue or reminder JSON.
++-- There are deliberately no foreign keys: issue_records and reminders are rewritten as a whole on
++-- every save, which would cascade-delete the links. The app ignores links whose task or reminder
++-- no longer exists.
++begin;
++
++create table if not exists public.task_reminder_links (
++  task_id text not null check (pg_catalog.length(pg_catalog.btrim(task_id)) between 1 and 120),
++  reminder_id text not null check (pg_catalog.length(pg_catalog.btrim(reminder_id)) between 1 and 120),
++  created_at timestamptz not null default pg_catalog.now(),
++  primary key (task_id, reminder_id)
++);
++
++create index if not exists task_reminder_links_reminder_idx
++  on public.task_reminder_links (reminder_id);
++
++alter table public.task_reminder_links enable row level security;
++revoke all on table public.task_reminder_links from public, anon, authenticated;
++grant select, insert, update, delete on table public.task_reminder_links to service_role;
++
++notify pgrst, 'reload schema';
++commit;
+diff --git a/vercel.json b/vercel.json
+index b40c1ff..2533d88 100644
+--- a/vercel.json
++++ b/vercel.json
+@@ -17,6 +17,10 @@
+       "source": "/api/student-trackers",
+       "destination": "/api/data?resource=student-trackers"
+     },
++    {
++      "source": "/api/task-links",
++      "destination": "/api/data?resource=task-links"
++    },
+     {
+       "source": "/api/sync-bank-balances",
+       "destination": "/api/data?resource=bank-balance-sync"
