@@ -132,10 +132,11 @@ export function NotificationCenter({ reminders, onNavigate, onCompleteReminder, 
     if (inQuietHours(current.settings, date)) return;
     const fresh: Candidate[] = [];
     const every = current.settings.digestMinutes * 60000;
-    for (const candidate of dueCandidates(reminders, importantDates, current.settings, date)) {
+    for (const candidate of dueCandidates(reminders, importantDates, current.settings, date, current.recurring)) {
       if ((current.snoozed[candidate.key] ?? 0) > ts) continue;
       const last = current.lastShown[candidate.key];
-      if (last === undefined || (every > 0 && ts - last >= every)) fresh.push(candidate);
+      const gap = candidate.repeatMinutes ? candidate.repeatMinutes * 60000 : every;
+      if (last === undefined || (gap > 0 && ts - last >= gap)) fresh.push(candidate);
     }
     let recurring = current.recurring;
     if (current.settings.sources.recurring) {

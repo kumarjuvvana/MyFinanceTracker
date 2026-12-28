@@ -1,4 +1,5 @@
 import type { ImportantDate, Reminder } from "../types";
+import { dayKey, formatTime, isNote, isRepeating, occursOn } from "./reminderSchedule";
 
 export type NotificationSource = "reminder" | "important" | "recurring" | "system";
 export type NotificationTone = "danger" | "warn" | "info";
@@ -59,6 +60,8 @@ export interface Candidate {
   title: string;
   message: string;
   tone: NotificationTone;
+  /** Re-notify interval from a linked alert; falls back to the global "Repeat due items" setting. */
+  repeatMinutes?: number;
 }
 
 export const STORAGE_KEY = "myfinance-tracker.notifications.v1";
@@ -177,18 +180,39 @@ export function relativeDay(days: number): string {
   return `Due in ${days} days`;
 }
 
-export function dueCandidates(reminders: Reminder[], importantDates: ImportantDate[], settings: NotificationSettings, now: Date): Candidate[] {
+export function dueCandidates(reminders: Reminder[], importantDates: ImportantDate[], settings: NotificationSettings, now: Date, linkedAlerts: RecurringReminder[] = []): Candidate[] {
   const out: Candidate[] = [];
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
   if (settings.sources.reminders) {
     for (const reminder of reminders) {
-      if (reminder.completed || reminder.alerts !== true) continue;
+      if (reminder.completed || reminder.alerts !== true || isNote(reminder)) continue;
+      const linked = reminder.alertId ? linkedAlerts.find((entry) => entry.id === reminder.alertId && entry.enabled) : undefined;
+      if (linked) {
+        if (linked.days.length && !linked.days.includes(now.getDay())) continue;
+        if (!inWindow(now, linked.startTime, linked.endTime)) continue;
+      }
+      const extra = linked?.message ? ` · ${linked.message}` : "";
+      const at = reminder.time ? ` at ${formatTime(reminder.time)}` : "";
+      const afterTime = !reminder.time || nowMinutes >= minutesOf(reminder.time);
+      const repeatMinutes = linked ? linked.everyMinutes : undefined;
+      if (isRepeating(reminder)) {
+        const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        if (occursOn(reminder, now)) {
+          if (!afterTime) continue;
+          out.push({ key: `reminder:${reminder.id}:${dayKey(now)}`, source: "reminder", sourceId: reminder.id, title: reminder.title || "Reminder", message: `Due today${at}${extra}`, tone: "warn", repeatMinutes });
+        } else if (occursOn(reminder, tomorrow)) {
+          out.push({ key: `reminder:${reminder.id}:${dayKey(tomorrow)}`, source: "reminder", sourceId: reminder.id, title: reminder.title || "Reminder", message: `Due tomorrow${at}${extra}`, tone: "info", repeatMinutes });
+        }
+        continue;
+      }
       const days = daysBetween(now, reminder.date);
       if (days === null || days > 1) continue;
       if (settings.maxOverdueDays > 0 && days < -settings.maxOverdueDays) continue;
+      if (days === 0 && !afterTime) continue;
       const bucket = days < 0 ? "overdue" : days === 0 ? "today" : "tomorrow";
       out.push({
         key: `reminder:${reminder.id}:${bucket}`, source: "reminder", sourceId: reminder.id, title: reminder.title || "Reminder",
-        message: relativeDay(days), tone: days < 0 ? "danger" : days === 0 ? "warn" : "info",
+        message: `${relativeDay(days)}${days >= 0 ? at : ""}${extra}`, tone: days < 0 ? "danger" : days === 0 ? "warn" : "info", repeatMinutes,
       });
     }
   }

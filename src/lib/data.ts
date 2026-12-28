@@ -497,7 +497,15 @@ export function validateData(value: unknown): value is TrackerData {
     typeof reminder.date === "string" && !Number.isNaN(Date.parse(reminder.date)) &&
     typeof reminder.details === "string" && typeof reminder.completed === "boolean" &&
     (reminder.category === undefined || typeof reminder.category === "string") &&
-    (reminder.alerts === undefined || typeof reminder.alerts === "boolean")));
+    (reminder.alerts === undefined || typeof reminder.alerts === "boolean") &&
+    (reminder.kind === undefined || reminder.kind === "note" || reminder.kind === "reminder") &&
+    (reminder.time === undefined || (typeof reminder.time === "string" && (reminder.time === "" || /^\d{2}:\d{2}$/.test(reminder.time)))) &&
+    (reminder.alertId === undefined || typeof reminder.alertId === "string") &&
+    (reminder.repeat === undefined || (isRecord(reminder.repeat) &&
+      ["none", "daily", "weekly", "monthly", "yearly"].includes(String(reminder.repeat.unit)) &&
+      typeof reminder.repeat.every === "number" && Number.isFinite(reminder.repeat.every) &&
+      (reminder.repeat.days === undefined || (Array.isArray(reminder.repeat.days) && reminder.repeat.days.every((day) => typeof day === "number"))) &&
+      (reminder.repeat.until === undefined || typeof reminder.repeat.until === "string")))));
   const reminderCategoriesOk = value.reminderCategories === undefined ||
     (Array.isArray(value.reminderCategories) && value.reminderCategories.every((category) =>
       typeof category === "string" && category.trim().length > 0 && category.trim().length <= 80) &&

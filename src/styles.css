@@ -6866,3 +6866,13 @@ details.fleet-data-note summary{cursor:pointer;font-weight:650}
 .scanner-import-row{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
 .scanner-import-row small{color:var(--muted);margin-left:6px}
 .scanner-import-bal{font-weight:700;font-variant-numeric:tabular-nums}
+
+/* Notes & reminders: kind switch, schedule, repeat */
+.reminder-kind-switch,.reminder-weekdays,.reminder-ends-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.reminder-time-row{display:flex;gap:8px;align-items:center}
+.reminder-time-row input{flex:1;min-width:0}
+.reminder-repeat-box{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface) 92%,var(--user-accent,#16a34a) 8%)}
+.reminder-repeat-box .full{grid-column:1/-1}
+.reminder-repeat-hint{margin:0;color:var(--muted);font-size:12.5px;display:flex;align-items:center;gap:6px}
+.reminder-alert-box{display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:14px}
+@media (max-width:760px){.reminder-repeat-box{grid-template-columns:1fr}}

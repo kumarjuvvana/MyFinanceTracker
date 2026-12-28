@@ -118,6 +118,23 @@ export interface Reminder {
   category?: string;
   /** Show this item in Alerts (pop-ups and inbox). Undefined counts as off. */
   alerts?: boolean;
+  /** "note" items never alert and have no schedule. Undefined counts as a reminder. */
+  kind?: "note" | "reminder";
+  /** Time of day (HH:mm) the alert should fire on the due date. */
+  time?: string;
+  repeat?: ReminderRepeat;
+  /** Id of an existing alert (Alerts > Scheduled) whose interval and window drive re-notifying. */
+  alertId?: string;
+}
+
+export interface ReminderRepeat {
+  unit: "none" | "daily" | "weekly" | "monthly" | "yearly";
+  /** Every N days/weeks/months/years. */
+  every: number;
+  /** Weekdays (0 = Sunday) for weekly repeats. */
+  days?: number[];
+  /** Last day (YYYY-MM-DD) the reminder repeats; empty or undefined means forever. */
+  until?: string;
 }
 
 export interface ImportantDateCategory {

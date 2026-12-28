@@ -15,6 +15,8 @@ import { ExternalMasterData } from "./components/ExternalMasterData";
 import { CompactPagination, PaginationControls } from "./components/PaginationControls";
 import { KeyDataModal } from "./components/KeyDataModal";
 import { BankAnalytics } from "./components/BankAnalytics";
+import { describeRepeat, describeSchedule, effectiveDate, formatTime, isNote, WEEKDAY_SHORT } from "./lib/reminderSchedule";
+import { loadNotificationState, describeRecurring } from "./lib/notifications";
 import { ScannerAccountImport } from "./components/ScannerAccountImport";
 import { CareerLinkModal, CareerLinksTab, LinkedItems, type CareerTarget } from "./components/CareerLinks";
 import { downloadReportCsv, downloadReportPdf, downloadReportWorkbook, downloadReportXlsx } from "./lib/reportExport";
@@ -5057,9 +5059,21 @@ function reminderRelativeLabel(date: string): string {
   return offset > 0 ? `In ${offset} days` : `${Math.abs(offset)} days overdue`;
 }
 
+function reminderWhen(reminder: Reminder): string {
+  if (reminder.completed) return "Completed";
+  return isNote(reminder) ? "Note" : reminderRelativeLabel(effectiveDate(reminder));
+}
+
+function reminderDateText(reminder: Reminder): string {
+  if (isNote(reminder)) return dateLabel(reminder.date);
+  const schedule = describeSchedule(reminder);
+  return `${dateLabel(effectiveDate(reminder))}${schedule ? ` · ${schedule}` : ""}`;
+}
+
 function reminderState(reminder: Reminder): { key: ReminderStateKey; label: string; tone: "neutral" | "green" | "amber" | "blue" } {
   if (reminder.completed) return { key: "done", label: "Done", tone: "neutral" };
-  const offset = reminderDayOffset(reminder.date);
+  if (isNote(reminder)) return { key: "upcoming", label: "Note", tone: "neutral" };
+  const offset = reminderDayOffset(effectiveDate(reminder));
   if (offset < 0) return { key: "overdue", label: "Overdue", tone: "amber" };
   if (offset === 0) return { key: "today", label: "Today", tone: "green" };
   return { key: "upcoming", label: "Upcoming", tone: "blue" };
@@ -5098,7 +5112,7 @@ function ReminderCard({ reminder, onEdit, onView, onKeyData, onSave, onDelete, o
     <button className={`check-button ${reminder.completed ? "checked" : ""}`} aria-label={reminder.completed ? `Mark ${reminder.title} as incomplete` : `Mark ${reminder.title} as complete`} onClick={() => onToggle(reminder)}>{reminder.completed && <Check size={12} />}</button>
     <div className="recent-info">
       <button type="button" className="recent-name reminder-title-button" title="View full details" onClick={onView}>{reminder.title}</button>
-      <div className="recent-meta">{dateLabel(reminder.date)} · <span className={`reminder-relative state-${state.key}`}>{reminder.completed ? "Completed" : reminderRelativeLabel(reminder.date)}</span>{reminder.details && <> · <button type="button" className="reminder-details-toggle" aria-label={`${expanded ? "Hide" : "Show"} details for ${reminder.title}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}><ChevronRight size={13} />{expanded ? "Hide details" : "Show details"}</button></>}</div>
+      <div className="recent-meta">{reminderDateText(reminder)} · <span className={`reminder-relative state-${state.key}`}>{reminderWhen(reminder)}</span>{reminder.details && <> · <button type="button" className="reminder-details-toggle" aria-label={`${expanded ? "Hide" : "Show"} details for ${reminder.title}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}><ChevronRight size={13} />{expanded ? "Hide details" : "Show details"}</button></>}</div>
       {reminder.details && !expanded && <div className="reminder-preview"><LinkifiedText>{reminder.details}</LinkifiedText></div>}
       {expanded && reminder.details && <div className="reminder-details"><LinkifiedText>{reminder.details}</LinkifiedText></div>}
       {reminder.details && <ReminderLinkChips details={reminder.details} />}
@@ -5129,8 +5143,8 @@ function ReminderDetailModal({ reminder, onClose, onEdit, onSave, onDelete, onTo
       <div className="reminder-detail-titlebar"><h3 className="reminder-detail-title">{reminder.title}</h3><CopyFieldButton label="title" value={reminder.title} /></div>
       <div className="reminder-detail-badges"><Badge tone={state.tone}>{state.label}</Badge><Badge>{reminder.category || "General"}</Badge><CopyFieldButton label="category" value={reminder.category || "General"} /></div>
       <dl className="reminder-detail-facts">
-        <div><dt>Date</dt><dd>{dateLabel(reminder.date)}<CopyFieldButton label="date" value={dateLabel(reminder.date)} /></dd></div>
-        <div><dt>When</dt><dd>{reminder.completed ? "Completed" : reminderRelativeLabel(reminder.date)}</dd></div>
+        <div><dt>{isNote(reminder) ? "Saved" : "Date"}</dt><dd>{reminderDateText(reminder)}<CopyFieldButton label="date" value={reminderDateText(reminder)} /></dd></div>
+        <div><dt>When</dt><dd>{reminderWhen(reminder)}</dd></div>
         <div><dt>Links</dt><dd>{links.length || "None"}</dd></div>
       </dl>
       <div className="reminder-detail-bodywrap"><div className="reminder-detail-body">{reminder.details ? <LinkifiedText>{reminder.details}</LinkifiedText> : <span className="reminder-detail-empty">No additional details.</span>}</div> {reminder.details && <span className="reminder-detail-bodycopy"><CopyFieldButton label="details" value={reminder.details} /></span>}</div>
@@ -5138,7 +5152,7 @@ function ReminderDetailModal({ reminder, onClose, onEdit, onSave, onDelete, onTo
     </div>
     <div className="modal-actions reminder-detail-actions">
       <Button type="button" variant="outline" onClick={copyText}><Copy size={14} />{copied ? "Copied" : "Copy text"}</Button>
-      <Button type="button" variant="outline" aria-pressed={reminder.alerts === true} onClick={() => { const { id, ...rest } = reminder; onSave({ ...rest, alerts: reminder.alerts !== true }, id); }}><Bell size={14} />{reminder.alerts === true ? "Alerts on" : "Alerts off"}</Button>
+      {!isNote(reminder) && <Button type="button" variant="outline" aria-pressed={reminder.alerts === true} onClick={() => { const { id, ...rest } = reminder; onSave({ ...rest, alerts: reminder.alerts !== true }, id); }}><Bell size={14} />{reminder.alerts === true ? "Alerts on" : "Alerts off"}</Button>}
       <Button type="button" variant="outline" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, completed: false, title: copyLabel(copy.title, 160) }); onClose(); }}>Duplicate</Button>
       <Button type="button" variant="outline" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) { onDelete(reminder.id); onClose(); } }}><Archive size={14} />Archive</Button>
       <Button type="button" variant="outline" onClick={() => onToggle(reminder)}><Check size={14} />{reminder.completed ? "Mark pending" : "Mark done"}</Button>
@@ -5172,20 +5186,33 @@ function ReminderAlertsModal({ reminders, onClose, onApply }: { reminders: Remin
   </Modal>;
 }
 
-function ReminderModal({ initial, categories, onClose, onSave }: {
+function ReminderModal({ initial, categories, defaultKind = "reminder", onClose, onSave }: {
   initial: Reminder | null;
   categories: string[];
+  defaultKind?: "note" | "reminder";
   onClose: () => void;
   onSave: (reminder: Omit<Reminder, "id">, id?: string) => void;
 }) {
+  const startKind: "note" | "reminder" = initial ? (isNote(initial) ? "note" : "reminder") : defaultKind;
+  const [kind, setKind] = useState<"note" | "reminder">(startKind);
   const [title, setTitle] = useState(initial?.title ?? "");
   const [date, setDate] = useState(initial?.date ?? today());
+  const [time, setTime] = useState(initial?.time ?? "");
+  const [repeatUnit, setRepeatUnit] = useState<NonNullable<Reminder["repeat"]>["unit"]>(initial?.repeat?.unit ?? "none");
+  const [repeatEvery, setRepeatEvery] = useState(String(initial?.repeat?.every ?? 1));
+  const [repeatDays, setRepeatDays] = useState<number[]>(initial?.repeat?.days ?? []);
+  const [repeatUntil, setRepeatUntil] = useState(initial?.repeat?.until ?? "");
+  const [endsForever, setEndsForever] = useState(!initial?.repeat?.until);
+  const [alertId, setAlertId] = useState(initial?.alertId ?? "");
   const [category, setCategory] = useState(initial?.category || "General");
   const [details, setDetails] = useState(initial?.details ?? "");
-  const [alerts, setAlerts] = useState(initial ? initial.alerts === true : true);
+  const [alerts, setAlerts] = useState(initial ? initial.alerts === true : startKind === "reminder");
   const [error, setError] = useState("");
-  const dirty = alerts !== (initial ? initial.alerts === true : true) || title !== (initial?.title ?? "") || date !== (initial?.date ?? today()) || category !== (initial?.category || "General") || details !== (initial?.details ?? "");
+  const savedAlerts = useMemo(() => loadNotificationState().recurring, []);
+  const dirty = kind !== startKind || alerts !== (initial ? initial.alerts === true : startKind === "reminder") || title !== (initial?.title ?? "") || date !== (initial?.date ?? today()) || time !== (initial?.time ?? "") || category !== (initial?.category || "General") || details !== (initial?.details ?? "") || repeatUnit !== (initial?.repeat?.unit ?? "none") || alertId !== (initial?.alertId ?? "") || repeatEvery !== String(initial?.repeat?.every ?? 1) || repeatUntil !== (initial?.repeat?.until ?? "") || repeatDays.join() !== (initial?.repeat?.days ?? []).join();
   const links = reminderLinks(details);
+  const isReminder = kind === "reminder";
+  const unitWord = { none: "", daily: "day(s)", weekly: "week(s)", monthly: "month(s)", yearly: "year(s)" }[repeatUnit];
   function requestClose() {
     if (dirty && !window.confirm("Discard your unsaved changes?")) return;
     onClose();
@@ -5193,41 +5220,78 @@ function ReminderModal({ initial, categories, onClose, onSave }: {
   function submit(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
     if (!title.trim() || !date || !category.trim()) {
-      setError("Enter a title, date, and category.");
+      setError(`Enter a title${isReminder ? ", date," : ""} and category.`);
       return;
     }
-    onSave({ title: title.trim(), date, category: category.trim(), details: details.trim(), completed: initial?.completed ?? false, alerts }, initial?.id);
+    if (isReminder && repeatUnit !== "none" && !endsForever && (!repeatUntil || repeatUntil < date)) {
+      setError("Pick an end date on or after the start date, or choose Forever.");
+      return;
+    }
+    const base = { title: title.trim(), date, category: category.trim(), details: details.trim(), completed: initial?.completed ?? false };
+    if (!isReminder) {
+      onSave({ ...base, kind: "note", alerts: false }, initial?.id);
+      return;
+    }
+    const every = Math.min(99, Math.max(1, Math.floor(Number(repeatEvery) || 1)));
+    onSave({
+      ...base, kind: "reminder", alerts, ...(time ? { time } : {}), ...(alertId && alerts ? { alertId } : {}),
+      ...(repeatUnit !== "none" ? { repeat: { unit: repeatUnit, every, ...(repeatUnit === "weekly" && repeatDays.length ? { days: [...repeatDays].sort() } : {}), ...(!endsForever && repeatUntil ? { until: repeatUntil } : {}) } } : {}),
+    }, initial?.id);
   }
-  return <Modal title={initial ? "Edit note or reminder" : "Add a note or reminder"} onClose={requestClose} wide className="reminder-edit-modal">
+  return <Modal title={initial ? `Edit ${isReminder ? "reminder" : "note"}` : `Add a ${isReminder ? "reminder" : "note"}`} onClose={requestClose} wide className="reminder-edit-modal">
     <form onSubmit={submit} onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") submit(); }}><div className="form-grid">
-      <Field className="full" label={`Title (${title.length}/120)`}><Input autoFocus maxLength={120} required value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
-      <Field label="Date"><DateInput required value={date} onValueChange={setDate} /></Field>
-      <Field label="Quick date"><div className="reminder-quick-dates" role="group" aria-label="Quick date">
-        {[["Today", 0], ["Tomorrow", 1], ["Next week", 7], ["Next month", 30]].map(([label, days]) => <button key={String(label)} type="button" className={`category-choice ${date === shiftedDate(Number(days)) ? "selected" : ""}`} aria-pressed={date === shiftedDate(Number(days))} onClick={() => setDate(shiftedDate(Number(days)))}>{label}</button>)}
+      <Field className="full" label="Type"><div className="reminder-kind-switch" role="group" aria-label="Note or reminder">
+        <button type="button" className={`category-choice ${isReminder ? "selected" : ""}`} aria-pressed={isReminder} onClick={() => { setKind("reminder"); if (!initial) setAlerts(true); }}><Bell size={13} /> Reminder</button>
+        <button type="button" className={`category-choice ${!isReminder ? "selected" : ""}`} aria-pressed={!isReminder} onClick={() => setKind("note")}><StickyNote size={13} /> Note</button>
       </div></Field>
+      <Field className="full" label={`Title (${title.length}/120)`}><Input autoFocus maxLength={120} required value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
+      {isReminder && <>
+        <Field label={repeatUnit === "none" ? "Date" : "Starts on"}><DateInput required value={date} onValueChange={setDate} /></Field>
+        <Field label="Alert time (optional)"><div className="reminder-time-row"><Input type="time" aria-label="Alert time" value={time} onChange={(event) => setTime(event.target.value)} />{time && <Button type="button" size="sm" variant="outline" onClick={() => setTime("")}>Clear</Button>}</div></Field>
+        <Field className="full" label="Quick date"><div className="reminder-quick-dates" role="group" aria-label="Quick date">
+          {[["Today", 0], ["Tomorrow", 1], ["Next week", 7], ["Next month", 30]].map(([label, days]) => <button key={String(label)} type="button" className={`category-choice ${date === shiftedDate(Number(days)) ? "selected" : ""}`} aria-pressed={date === shiftedDate(Number(days))} onClick={() => setDate(shiftedDate(Number(days)))}>{label}</button>)}
+        </div></Field>
+        <div className="full reminder-repeat-box">
+          <Field label="Repeat"><Select aria-label="Repeat" value={repeatUnit} onChange={(event) => setRepeatUnit(event.target.value as typeof repeatUnit)}><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></Select></Field>
+          {repeatUnit !== "none" && <>
+            <Field label={`Every (${unitWord})`}><Input type="number" min={1} max={99} aria-label="Repeat interval" value={repeatEvery} onChange={(event) => setRepeatEvery(event.target.value)} /></Field>
+            {repeatUnit === "weekly" && <Field className="full" label="On these days (defaults to the start date's weekday)"><div className="reminder-weekdays" role="group" aria-label="Repeat on weekdays">{WEEKDAY_SHORT.map((label, day) => <button key={label} type="button" className={`category-choice ${repeatDays.includes(day) ? "selected" : ""}`} aria-pressed={repeatDays.includes(day)} onClick={() => setRepeatDays((current) => current.includes(day) ? current.filter((entry) => entry !== day) : [...current, day])}>{label}</button>)}</div></Field>}
+            {repeatUnit === "monthly" && <p className="full reminder-repeat-hint">Repeats on day {parseInt(date.slice(8, 10), 10) || 1} of the month (the last day in shorter months).</p>}
+            {repeatUnit === "yearly" && <p className="full reminder-repeat-hint">Repeats every year on {dateLabel(date).replace(/,?\s*\d{4}$/, "")}.</p>}
+            <Field className="full" label="Ends"><div className="reminder-ends-row" role="group" aria-label="When the repeat ends">
+              <button type="button" className={`category-choice ${endsForever ? "selected" : ""}`} aria-pressed={endsForever} onClick={() => setEndsForever(true)}>Forever</button>
+              <button type="button" className={`category-choice ${!endsForever ? "selected" : ""}`} aria-pressed={!endsForever} onClick={() => setEndsForever(false)}>On a date</button>
+              {!endsForever && <DateInput aria-label="Repeat until" min={date} value={repeatUntil} onValueChange={setRepeatUntil} />}
+            </div></Field>
+            <p className="full reminder-repeat-hint"><Repeat size={12} /> {describeRepeat({ unit: repeatUnit, every: Math.max(1, Number(repeatEvery) || 1), days: repeatDays, ...(!endsForever && repeatUntil ? { until: repeatUntil } : {}) })}</p>
+          </>}
+        </div>
+      </>}
       <Field className="full" label="Category"><div className="reminder-category-grid" role="group" aria-label="Choose reminder category">{categories.map((entry) => <button key={entry} type="button" className={`category-choice ${category === entry ? "selected" : ""}`} aria-pressed={category === entry} onClick={() => setCategory(entry)}>{entry}</button>)}</div></Field>
-      <Field className="full" label={`Details (optional · ${details.length}/5,000) — paste links and they become clickable`}><textarea className="field textarea" rows={8} maxLength={5000} placeholder="Add notes, steps or links…" value={details} onChange={(event) => setDetails(event.target.value)} /></Field>
-      <label className="full important-date-reminder-toggle"><input type="checkbox" checked={alerts} onChange={(event) => setAlerts(event.target.checked)} /><span><strong>Show as alert popup</strong> — alerts (and is kept in InMails) when overdue, due today or due tomorrow. Switch off to keep it as a quiet note.</span></label>
+      <Field className="full" label={`Details (optional · ${details.length}/5,000) — paste links and they become clickable`}><textarea className="field textarea" rows={isReminder ? 5 : 9} maxLength={5000} placeholder="Add notes, steps or links…" value={details} onChange={(event) => setDetails(event.target.value)} /></Field>
+      {isReminder && <div className="full reminder-alert-box">
+        <label className="important-date-reminder-toggle"><input type="checkbox" checked={alerts} onChange={(event) => setAlerts(event.target.checked)} /><span><strong>Show as alert popup</strong> — alerts (and is kept in InMails) on the due date{time ? ` from ${formatTime(time)}` : ""} and the day before. Switch off to keep it quietly on this screen.</span></label>
+        {alerts && <Field label="Use an existing alert"><Select aria-label="Use an existing alert" value={alertId} onChange={(event) => setAlertId(event.target.value)}>
+          <option value="">None — use the default alert timing</option>
+          {savedAlerts.map((entry) => <option key={entry.id} value={entry.id}>{entry.title || "Untitled alert"} · {describeRecurring(entry)}{entry.enabled ? "" : " (off)"}</option>)}
+        </Select><small className="reminder-repeat-hint">{savedAlerts.length ? "The alert's re-notify interval and active hours/days decide how often this reminder pops up while it is due." : "No scheduled alerts yet. Create one in Alerts (bell icon) and it will be listed here."}</small></Field>}
+      </div>}
       {links.length > 0 && <div className="full reminder-link-preview"><strong>{links.length} {links.length === 1 ? "link" : "links"} detected</strong><ReminderLinkChips details={details} limit={6} /></div>}
     </div>{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
-      <div className="modal-actions"><span className="reminder-shortcut-hint">Ctrl/⌘ + Enter to save</span><Button type="button" variant="outline" onClick={requestClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : "Add reminder"}</Button></div>
+      <div className="modal-actions"><span className="reminder-shortcut-hint">Ctrl/⌘ + Enter to save</span><Button type="button" variant="outline" onClick={requestClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : isReminder ? "Add reminder" : "Add note"}</Button></div>
     </form>
   </Modal>;
 }
 
 function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete, onToggle, onSetAlerts }: { reminders: Reminder[]; categories: string[]; onSetAlerts: (changes: Record<string, boolean>) => void; onSave: (reminder: Omit<Reminder, "id">, id?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
   const savedView = useSavedScreenView("reminders");
-  const [activeTab, setActiveTab] = useState<"list" | "add">("list");
+  const [activeTab, setActiveTab] = useState<"reminders" | "notes">("reminders");
+  const notesTab = activeTab === "notes";
   const [editor, setEditor] = useState<Reminder | null | undefined>(undefined);
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [keyDataId, setKeyDataId] = useState<string | null>(null);
   const keyDataReminder = keyDataId ? reminders.find((entry) => entry.id === keyDataId) : undefined;
   const viewing = viewerId ? reminders.find((entry) => entry.id === viewerId) : undefined;
-  const [title, setTitle] = useState("");
-  const [date, setDate] = useState(today());
-  const [category, setCategory] = useState("General");
-  const [details, setDetails] = useState("");
-  const [alerts, setAlerts] = useState(true);
   const [alertsPickerOpen, setAlertsPickerOpen] = useState(false);
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [categoryFilter, setCategoryFilter] = useState<string[]>(() => parseMultiFilter(savedView.categoryFilter, "All categories"));
@@ -5241,29 +5305,23 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
   const [page, setPage] = useState(0);
   const [groupsExpanded, setGroupsExpanded] = useState(false);
   const [groupExpansionRevision, setGroupExpansionRevision] = useState(0);
-  const [error, setError] = useState("");
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!title.trim() || !date || !category.trim()) { setError("Enter a reminder title, date, and category."); return; }
-    onSave({ title: title.trim(), date, category: category.trim(), details: details.trim(), completed: false, alerts });
-    setTitle(""); setDate(today()); setCategory("General"); setDetails(""); setAlerts(true); setError("");
-  }
   const categories = [...new Set([...REMINDER_CATEGORIES, ...savedCategories, ...reminders.map((reminder) => reminder.category?.trim() || "General")])]
     .sort((a, b) => a.localeCompare(b));
   const query = search.trim().toLocaleLowerCase();
-  const visible = reminders
+  const scoped = reminders.filter((reminder) => notesTab === isNote(reminder));
+  const visible = scoped
     .filter((reminder) => categoryFilter.length === 0 || categoryFilter.includes(reminder.category || "General"))
     .filter((reminder) => statusFilter.length === 0 || statusFilter.includes(reminder.completed ? "Completed" : "Pending"))
-    .filter((reminder) => !dateFrom || reminder.date >= dateFrom)
-    .filter((reminder) => !dateTo || reminder.date <= dateTo)
-    .filter((reminder) => [reminder.title, reminder.category || "General", reminder.details, reminder.date, reminder.completed ? "completed done" : "pending upcoming"]
+    .filter((reminder) => !dateFrom || effectiveDate(reminder) >= dateFrom)
+    .filter((reminder) => !dateTo || effectiveDate(reminder) <= dateTo)
+    .filter((reminder) => [reminder.title, reminder.category || "General", reminder.details, reminder.date, describeSchedule(reminder), reminder.completed ? "completed done" : "pending upcoming"]
       .some((value) => value.toLocaleLowerCase().includes(query)))
     .sort((a, b) => {
       if (sortOrder === "title") return a.title.localeCompare(b.title, undefined, { sensitivity: "base" });
-      if (sortOrder === "category") return (a.category || "General").localeCompare(b.category || "General", undefined, { sensitivity: "base" }) || a.date.localeCompare(b.date);
+      if (sortOrder === "category") return (a.category || "General").localeCompare(b.category || "General", undefined, { sensitivity: "base" }) || effectiveDate(a).localeCompare(effectiveDate(b));
       const completionOrder = Number(a.completed) - Number(b.completed);
       if (completionOrder !== 0) return completionOrder;
-      return sortOrder === "date-ascending" ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date);
+      return sortOrder === "date-ascending" ? effectiveDate(a).localeCompare(effectiveDate(b)) : effectiveDate(b).localeCompare(effectiveDate(a));
     });
   const currentPage = Math.min(page, Math.max(0, Math.ceil(visible.length / pageSize) - 1));
   const pageVisible = pageRecords(visible, currentPage, pageSize);
@@ -5273,12 +5331,12 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
     const groups = new Map<string, { title: string; records: Reminder[] }>();
     for (const reminder of pageVisible) {
       const categoryName = reminder.category?.trim() || "General";
-      const group = groupBy === "date" ? reminder.date
+      const group = groupBy === "date" ? effectiveDate(reminder)
         : groupBy === "category" ? categoryName.toLocaleLowerCase()
           : groupBy === "status" ? reminder.completed ? "completed" : "pending" : "__all";
-      const title = groupBy === "date" ? `Reminders · ${dateLabel(reminder.date)}`
+      const title = groupBy === "date" ? `${notesTab ? "Notes" : "Reminders"} · ${dateLabel(effectiveDate(reminder))}`
         : groupBy === "category" ? categoryName
-          : groupBy === "status" ? reminder.completed ? "Completed" : "Pending" : "All reminders";
+          : groupBy === "status" ? reminder.completed ? "Completed" : "Pending" : notesTab ? "All notes" : "All reminders";
       const existing = groups.get(group);
       if (existing) existing.records.push(reminder);
       else groups.set(group, { title, records: [reminder] });
@@ -5307,7 +5365,7 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
       return <Card className="table-card"><table className="data-table mobile-card-table">
         <thead><tr><th>Date</th><th>Title</th><th>Category</th><th>Status</th><th>Details & links</th><th><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>{entries.map((reminder) => { const state = reminderState(reminder); return <tr key={reminder.id} className={`reminder-table-row state-${state.key}`}>
-          <td data-label="Date">{dateLabel(reminder.date)}<small className={`reminder-relative state-${state.key}`}>{reminder.completed ? "Completed" : reminderRelativeLabel(reminder.date)}</small></td>
+          <td data-label="Date">{reminderDateText(reminder)}<small className={`reminder-relative state-${state.key}`}>{reminderWhen(reminder)}</small></td>
           <td data-label="Title"><button type="button" className="reminder-title-button" title="View full details" onClick={() => setViewerId(reminder.id)}><strong>{reminder.title}</strong></button></td>
           <td data-label="Category">{reminder.category || "General"}</td>
           <td data-label="Status"><Badge tone={state.tone}>{state.label}</Badge></td>
@@ -5324,22 +5382,13 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
     }
     return <div className={`reminder-page-list ${recordLayout === "grid" ? "reminder-grid-layout" : "reminder-list-layout"}`}>{entries.map((reminder) => <ReminderCard key={reminder.id} reminder={reminder} onEdit={() => setEditor(reminder)} onView={() => setViewerId(reminder.id)} onKeyData={() => setKeyDataId(reminder.id)} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />)}</div>;
   }
-  return <><PageHeading eyebrow="Keep a note of it" title="Notes & reminders" subtitle="Keep personal notes and dated reminders organized in one place." action={activeTab === "list" ? <Button onClick={() => setActiveTab("add")}><Plus size={15} />Add reminder</Button> : undefined} />
+  return <><PageHeading eyebrow="Keep a note of it" title="Notes & reminders" subtitle="Quick notes on one tab, dated and repeating reminders with alerts on the other." action={<Button onClick={() => setEditor(null)}><Plus size={15} />{notesTab ? "Add note" : "Add reminder"}</Button>} />
     <nav className="student-profile-tabs reminder-tabs" aria-label="Notes and reminders sections">
-      <Button variant={activeTab === "list" ? "primary" : "outline"} aria-pressed={activeTab === "list"} onClick={() => setActiveTab("list")}><Bell size={14} />Notes & reminders<Badge>{reminders.length}</Badge></Button>
-      <Button variant={activeTab === "add" ? "primary" : "outline"} aria-pressed={activeTab === "add"} onClick={() => setActiveTab("add")}><Plus size={14} />Add note or reminder</Button>
-      <Button variant="outline" onClick={() => setAlertsPickerOpen(true)} title="Choose which notes alert you"><Bell size={14} />Alert popups</Button>
+      <Button variant={!notesTab ? "primary" : "outline"} aria-pressed={!notesTab} onClick={() => { setActiveTab("reminders"); setPage(0); }}><Bell size={14} />Reminders<Badge>{reminders.filter((entry) => !isNote(entry)).length}</Badge></Button>
+      <Button variant={notesTab ? "primary" : "outline"} aria-pressed={notesTab} onClick={() => { setActiveTab("notes"); setPage(0); }}><StickyNote size={14} />Notes<Badge>{reminders.filter(isNote).length}</Badge></Button>
+      <Button variant="outline" onClick={() => setAlertsPickerOpen(true)} title="Choose which reminders alert you"><Bell size={14} />Alert popups</Button>
     </nav>
-    {activeTab === "add" && <Card className="reminder-form-card"><h2 className="section-title">Add a note or reminder</h2><form className="form-grid reminder-form" onSubmit={submit}>
-      <Field label="Title"><Input autoFocus maxLength={120} required placeholder="e.g. Pick up a prescription" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
-      <Field label="Date"><DateInput required value={date} onValueChange={setDate} /></Field>
-      <Field className="full" label="Category"><div className="reminder-category-grid" role="group" aria-label="Choose reminder category">{categories.map((entry) => <button key={entry} type="button" className={`category-choice ${category === entry ? "selected" : ""}`} aria-pressed={category === entry} onClick={() => setCategory(entry)}>{entry}</button>)}</div></Field>
-      <Field className="full" label="Details (optional, up to 5,000 characters)"><textarea className="field textarea" rows={6} maxLength={5000} placeholder="Add any useful details..." value={details} onChange={(event) => setDetails(event.target.value)} /></Field>
-      <label className="full important-date-reminder-toggle"><input type="checkbox" checked={alerts} onChange={(event) => setAlerts(event.target.checked)} /><span><strong>Show as alert popup</strong> — alerts (and is kept in InMails) when overdue, due today or due tomorrow. Switch off to keep it as a quiet note.</span></label>
-      {error && <div className="alert alert-error full" role="alert">{error}</div>}
-      <div className="reminder-form-actions full"><Button type="submit"><Plus size={14} />Add reminder</Button><Button type="button" variant="outline" onClick={() => setActiveTab("list")}>Cancel</Button></div>
-    </form></Card>}
-    {activeTab === "list" && <>
+    {<>
     <div className="toolbar filter-toolbar reminder-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search reminders" placeholder="Search title, category, date, details..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></div>
       <div className="shopping-quick-filters">
@@ -5360,16 +5409,16 @@ function ReminderPage({ reminders, categories: savedCategories, onSave, onDelete
     {visible.length ? <>
       {groupBy !== "none" && <div className="record-group-actions"><Button type="button" size="sm" variant="outline" onClick={() => setAllGroupsExpanded(true)}>Show all</Button><Button type="button" size="sm" variant="outline" onClick={() => setAllGroupsExpanded(false)}>Hide all</Button></div>}
       {groupBy === "none" ? renderReminderCards(pageVisible) : <div className="record-date-groups">{groupedReminders.map(([key, group]) => <DevotionalRecordGroup key={`${groupBy}:${key}`} title={group.title} count={group.records.length} expandAll={groupsExpanded} expansionRevision={groupExpansionRevision}>{renderReminderCards(group.records)}</DevotionalRecordGroup>)}</div>}
-    </> : <div className="reminder-page-list"><Card><EmptyState icon={<Bell size={18} />} title={reminders.length ? "No matching reminders" : "No notes or reminders yet"} description={reminders.length ? "Try another search or clear the current filters." : "Add a dated reminder and it will appear here and on your dashboard when due."} /></Card></div>}
+    </> : <div className="reminder-page-list"><Card><EmptyState icon={<Bell size={18} />} title={scoped.length ? (notesTab ? "No matching notes" : "No matching reminders") : (notesTab ? "No notes yet" : "No reminders yet")} description={scoped.length ? "Try another search or clear the current filters." : (notesTab ? "Add a note to keep quick text, links and ideas in one place." : "Add a dated or repeating reminder and it will appear here, on your dashboard and in alert popups when due.")} /></Card></div>}
     {visible.length > 0 && <ReportPagination count={visible.length} page={currentPage} pageSize={pageSize} onPageChange={setPage} className="shopping-pagination" />}
     </>}
     {keyDataReminder && <KeyDataModal title={keyDataReminder.title} onClose={() => setKeyDataId(null)} fields={[
-      { label: "Title", value: keyDataReminder.title }, { label: "Date", value: dateLabel(keyDataReminder.date) },
+      { label: "Title", value: keyDataReminder.title }, { label: isNote(keyDataReminder) ? "Saved" : "Date", value: reminderDateText(keyDataReminder) },
       { label: "Category", value: keyDataReminder.category || "General" }, { label: "Status", value: reminderState(keyDataReminder).label },
     ]} text={keyDataReminder.details} />}
     {viewing && editor === undefined && <ReminderDetailModal reminder={viewing} onClose={() => setViewerId(null)} onEdit={() => { setEditor(viewing); setViewerId(null); }} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />}
-    {alertsPickerOpen && <ReminderAlertsModal reminders={reminders} onClose={() => setAlertsPickerOpen(false)} onApply={onSetAlerts} />}
-    {editor !== undefined && <ReminderModal key={editor?.id ?? "new-reminder"} initial={editor} categories={categories} onClose={() => setEditor(undefined)} onSave={(reminder, id) => { onSave(reminder, id); setEditor(undefined); }} />}
+    {alertsPickerOpen && <ReminderAlertsModal reminders={reminders.filter((entry) => !isNote(entry))} onClose={() => setAlertsPickerOpen(false)} onApply={onSetAlerts} />}
+    {editor !== undefined && <ReminderModal key={editor?.id ?? "new-reminder"} initial={editor} defaultKind={notesTab ? "note" : "reminder"} categories={categories} onClose={() => setEditor(undefined)} onSave={(reminder, id) => { onSave(reminder, id); setEditor(undefined); }} />}
   </>;
 }
 
