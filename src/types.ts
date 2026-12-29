@@ -48,6 +48,7 @@ export type Page =
   | "AI Prompts"
   | "Database manager"
   | "Database connections"
+  | "Statement Injection Tool"
   | "AI Tools & Development"
   | "Hosting & storage"
   | "Archive"
@@ -61,7 +62,7 @@ export const FAVORITABLE_PAGES: Page[] = [
   "Issues & maintenance", "Education & careers", "Family", "Schools & Colleges", "Vehicles",
   "Electricity", "Subscriptions & bills", "Personal documents", "Documents", "AI Prompts",
   "Database manager", "Database connections", "AI Tools & Development", "Hosting & storage", "Archive", "Account credentials",
-  "Data management", "R&D / Test Connectors",
+  "Statement Injection Tool", "Data management", "R&D / Test Connectors",
 ];
 
 export interface ShoppingItem {

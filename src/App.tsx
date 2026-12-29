@@ -56,6 +56,7 @@ import { DOCUMENT_SCANNER_LIMITS, parsePageSelection, scanDocument, type Documen
 import { executeDatabaseSql, executeSavedProfileDatabaseSql, loadDatabaseCatalog, loadDatabaseRows, loadSavedProfileDatabaseCatalog, loadSavedProfileDatabaseRows, loadSavedProfilesHostingUsage, reviewDatabaseSql, reviewSavedProfileDatabaseSql, testSupabaseConnection, type DatabaseCatalog, type DatabaseRows, type DocumentModulesData, type VehicleProfileData, type SavedProfileHostingUsage, type SqlExecutionResult, type SqlReview } from "./lib/databaseApi";
 import { DatabaseConnectionsPage } from "./components/DatabaseConnectionsPage";
 import { AiToolsDevelopmentPage } from "./components/AiToolsDevelopmentPage";
+import { StatementInjectionTool } from "./components/StatementInjectionTool";
 import { ExternalAppsPage } from "./components/ExternalAppsPage";
 import { VehiclesProfilePage } from "./components/VehiclesProfilePage";
 import { clearMasterKey, readMasterKey, saveMasterKey, useMasterKey } from "./lib/masterKey";
@@ -264,6 +265,7 @@ const navigation: NavigationItem[] = [
   { name: "Documents", icon: FileDown, group: "Data & tools" },
   { name: "Database manager", icon: Database, group: "Data & tools" },
   { name: "Database connections", icon: Database, group: "Data & tools" },
+  { name: "Statement Injection Tool", icon: Upload, group: "Data & tools" },
   { name: "AI Tools & Development", icon: Sparkles, group: "Data & tools" },
   { name: "Hosting & storage", icon: HardDrive, group: "Data & tools" },
   { name: "Archive", icon: Archive, group: "Data & tools" },
@@ -451,7 +453,7 @@ const PAGE_ICONS: Record<string, ReactNode> = {
   "Devotional": <Cross size={20} />, "Cooking": <CookingPot size={20} />, "Issues & maintenance": <Wrench size={20} />,
   "Education & careers": <Briefcase size={20} />, "Family": <UsersRound size={20} />, "Personal documents": <FileText size={20} />,
   "Documents": <FolderOpen size={20} />, "Bank accounts": <Landmark size={20} />, "Account credentials": <KeyRound size={20} />,
-  "Data management": <Settings2 size={20} />, "R&D / Test Connectors": <Plug size={20} />, "Test access password": <LockKeyhole size={20} />,
+  "Data management": <Settings2 size={20} />, "Statement Injection Tool": <Upload size={20} />, "R&D / Test Connectors": <Plug size={20} />, "Test access password": <LockKeyhole size={20} />,
   "AI Tools & Development": <Cpu size={20} />,
 };
 
@@ -23741,6 +23743,13 @@ export default function App() {
     }}</DocumentModulesDatabaseGate>,
     "Database manager": <DatabaseManagerPage />,
     "Database connections": <DatabaseConnectionsPage />,
+    "Statement Injection Tool": <StatementInjectionTool
+      accounts={data.bankAccounts ?? []}
+      onSaveAccount={(account) => persistUpdate((previous) => ({
+        ...previous,
+        bankAccounts: [account, ...(previous.bankAccounts ?? []).filter((entry) => entry.id !== account.id)],
+      }))}
+    />,
     "AI Tools & Development": <AiToolsDevelopmentPage />,
     "Hosting & storage": <HostingStoragePage />,
     Archive: <ArchivePage records={data.archivedRecords ?? []} onRestore={restoreArchivedRecord} onCopy={copyArchivedRecord} onDelete={permanentlyDeleteArchivedRecord} />,
