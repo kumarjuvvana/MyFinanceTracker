@@ -1,0 +1,34 @@
+diff --git a/src/components/BankAnalytics.tsx b/src/components/BankAnalytics.tsx
+--- a/src/components/BankAnalytics.tsx
++++ b/src/components/BankAnalytics.tsx
+@@ -402,0 +403,17 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
++  // Savings accounts only: totals per account from the rows currently in scope (same date / bank filters as the tiles above).
++  const accountKinds = useMemo(() => new Map<string, string>(source === "scanner"
++    ? (scanner?.accounts ?? []).map((account) => [account.id, account.kind ?? ""] as [string, string])
++    : accounts.map((account) => [account.id, account.accountType ?? ""] as [string, string])), [source, scanner, accounts]);
++  const savingsTotals = useMemo(() => {
++    const byAccount = new Map<string, { id: string; name: string; count: number; credits: number; debits: number }>();
++    for (const row of filtered) {
++      if (!/saving/i.test(accountKinds.get(row.accountId) ?? "")) continue;
++      const entry = byAccount.get(row.accountId) ?? { id: row.accountId, name: row.account, count: 0, credits: 0, debits: 0 };
++      entry.count += row.count;
++      if (row.direction === "credit") entry.credits += row.amount; else entry.debits += row.amount;
++      byAccount.set(row.accountId, entry);
++    }
++    return [...byAccount.values()].sort((first, second) => first.name.localeCompare(second.name));
++  }, [filtered, accountKinds]);
++  const savingsSum = savingsTotals.reduce((sum, entry) => ({ count: sum.count + entry.count, credits: sum.credits + entry.credits, debits: sum.debits + entry.debits }), { count: 0, credits: 0, debits: 0 });
++  const knownKinds = [...new Set([...accountKinds.values()].filter(Boolean).map(prettyKind))];
+@@ -471,0 +489,12 @@ export function BankAnalytics({ accounts }: { accounts: BankAccount[] }) {
++    <Card className="bank-an-card bank-an-savings">
++      <h2 className="bank-an-title">Savings accounts · totals per account</h2>
++      <p className="bank-an-hint">Only accounts whose type is Savings. Money in is credits, money out is debits; the date, bank and type filters above apply.{source === "scanner" ? " Card bill payments are left out." : ""}</p>
++      {savingsTotals.length === 0
++        ? <p className="bank-an-hint" role="status">{source === "scanner" && !scanner ? "Load the Scanner data above to see savings totals." : `No savings account transactions in this selection.${knownKinds.length ? ` Account types found: ${knownKinds.join(", ")}.` : ""}`}</p>
++        : <div className="bank-an-table-wrap"><table className="bank-an-table">
++          <thead><tr><th scope="col">Bank account</th><th scope="col" className="num">Transactions</th><th scope="col" className="num">Money in</th><th scope="col" className="num">Money out</th><th scope="col" className="num">Net</th></tr></thead>
++          <tbody>{savingsTotals.map((entry) => <tr key={entry.id}><th scope="row">{entry.name}</th><td className="num">{entry.count.toLocaleString("en-IN")}</td><td className="num bank-an-credit-text">{inr(entry.credits)}</td><td className="num bank-an-spend-text">{inr(entry.debits)}</td><td className={`num${entry.credits - entry.debits < 0 ? " bank-an-negative" : ""}`}>{inr(entry.credits - entry.debits)}</td></tr>)}</tbody>
++          <tfoot><tr><th scope="row">All savings accounts</th><td className="num">{savingsSum.count.toLocaleString("en-IN")}</td><td className="num bank-an-credit-text">{inr(savingsSum.credits)}</td><td className="num bank-an-spend-text">{inr(savingsSum.debits)}</td><td className={`num${savingsSum.credits - savingsSum.debits < 0 ? " bank-an-negative" : ""}`}>{inr(savingsSum.credits - savingsSum.debits)}</td></tr></tfoot>
++        </table></div>}
++    </Card>
++

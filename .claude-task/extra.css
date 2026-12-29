@@ -1,0 +1,9 @@
+
+/* Savings accounts totals (Bank analytics) */
+.bank-an-table-wrap{overflow-x:auto;border:1px solid var(--border-color,#d7e2da);border-radius:12px}
+.bank-an-table{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
+.bank-an-table th,.bank-an-table td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--border-color,#e3ebe5);white-space:nowrap}
+.bank-an-table thead th{font-size:11.5px;font-weight:700;opacity:.75;text-transform:uppercase;letter-spacing:.03em}
+.bank-an-table th[scope=row]{font-weight:600;white-space:normal}
+.bank-an-table .num{text-align:right;font-variant-numeric:tabular-nums}
+.bank-an-table tfoot th,.bank-an-table tfoot td{border-bottom:0;border-top:2px solid var(--border-color,#cfdcd2);font-weight:700;background:var(--hover-background,#f3f8f4)}
