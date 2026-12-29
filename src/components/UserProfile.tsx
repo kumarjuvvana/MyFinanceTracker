@@ -66,8 +66,76 @@ export function useUserProfile(enabled: boolean) {
   return { profile, loaded, error, save };
 }
 
+function ProfileDetailsModal({ profile, onClose }: { profile: UserProfile; onClose: () => void }) {
+  const [copiedField, setCopiedField] = useState("");
+  const [copyError, setCopyError] = useState("");
+  const copyTimer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+  }, []);
+
+  const address = [profile.addressLine, profile.city, profile.state, profile.postalCode, profile.country].filter(Boolean).join(", ");
+  const details: [string, string][] = [
+    ["Full name", profile.fullName],
+    ["Display name", profile.displayName],
+    ["Username / login ID", profile.username],
+    ["Login email", profile.email],
+    ["Recovery email", profile.recoveryEmail],
+    ["Mobile number", profile.mobileNumber],
+    ["Alternate mobile", profile.alternateMobile],
+    ["Date of birth", profile.dateOfBirth],
+    ["Gender", profile.gender],
+    ["Job title", profile.jobTitle],
+    ["Organisation", profile.organization],
+    ["PAN", profile.panNumber],
+    ["Aadhaar", profile.aadhaarNumber],
+    ["Voter ID", profile.voterIdNumber],
+    ["Driving licence", profile.drivingLicenceNumber],
+    ["Time zone", profile.timezone],
+    ["Preferred language", profile.language],
+    ["Emergency contact name", profile.emergencyContactName],
+    ["Emergency contact phone", profile.emergencyContactPhone],
+    ["About me", profile.bio],
+  ];
+
+  async function copyDetail(key: string, value: string) {
+    if (!value) return;
+    setCopyError("");
+    try {
+      await copyToClipboard(value);
+      setCopiedField(key);
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopiedField(""), 1500);
+    } catch {
+      setCopyError("Could not copy the selected profile detail.");
+    }
+  }
+
+  function detailRow(label: string, value: string) {
+    const key = label.toLowerCase();
+    return <div className="user-profile-detail-row" key={key}>
+      <div><span>{label}</span><strong>{value || "Not added"}</strong></div>
+      <Button type="button" variant="outline" size="sm" disabled={!value} aria-label={`Copy ${label}`} onClick={() => void copyDetail(key, value)}>
+        {copiedField === key ? <Check size={14} /> : <Copy size={14} />}{copiedField === key ? "Copied" : "Copy"}
+      </Button>
+    </div>;
+  }
+
+  return <Modal title="Identity & address details" onClose={onClose} wide className="user-profile-details-modal">
+    <p className="section-description">Profile details are available from the account menu on every screen.</p>
+    <div className="user-profile-detail-list">
+      {detailRow("Address", address)}
+      {details.map(([label, value]) => detailRow(label, value))}
+    </div>
+    {copyError && <p className="user-profile-copy-error" role="alert">{copyError}</p>}
+    <p className="user-profile-copy-status" role="status">{copiedField ? "Copied to clipboard." : ""}</p>
+  </Modal>;
+}
+
 export function ProfileMenu({ profile, onOpenProfile, onSignOut }: { profile: UserProfile | null; onOpenProfile: () => void; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const name = profileDisplayName(profile);
 
@@ -95,9 +163,11 @@ export function ProfileMenu({ profile, onOpenProfile, onSignOut }: { profile: Us
         {profile.mobileNumber && <li><Phone size={13} />{profile.mobileNumber}</li>}
         {(profile.city || profile.country) && <li><MapPin size={13} />{[profile.city, profile.country].filter(Boolean).join(", ")}</li>}
       </ul>}
+      {profile && <button type="button" role="menuitem" className="profile-popover-item" onClick={() => { setOpen(false); setDetailsOpen(true); }}><Eye size={14} />View identity & address</button>}
       <button type="button" role="menuitem" className="profile-popover-item" onClick={() => { setOpen(false); onOpenProfile(); }}><Pencil size={14} />{profile ? "View & edit profile" : "Add profile details"}</button>
       <button type="button" role="menuitem" className="profile-popover-item is-danger" onClick={() => { setOpen(false); onSignOut(); }}><LogOut size={14} />Sign out</button>
     </div>}
+    {detailsOpen && profile && <ProfileDetailsModal profile={profile} onClose={() => setDetailsOpen(false)} />}
   </div>;
 }
 
@@ -110,20 +180,13 @@ export function UserProfileForm({ state, onSignOut }: { state: ReturnType<typeof
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failure, setFailure] = useState("");
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const [copiedField, setCopiedField] = useState("");
-  const copyTimer = useRef<number | null>(null);
 
   useEffect(() => { setDraft(profile ?? EMPTY_PROFILE); }, [profile]);
-  useEffect(() => () => {
-    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
-  }, []);
 
   const set = (patch: Partial<UserProfile>) => { setMessage(""); setDraft((current) => ({ ...current, ...patch })); };
   const text = (key: keyof UserProfile, label: string, extra: { type?: string; placeholder?: string; autoComplete?: string; autoCapitalize?: string; max?: number } = {}) =>
     <Field label={label}><Input type={extra.type ?? "text"} aria-label={label} autoComplete={extra.autoComplete} autoCapitalize={extra.autoCapitalize} placeholder={extra.placeholder} maxLength={extra.max} value={String(draft[key] ?? "")} onChange={(event) => set({ [key]: event.target.value } as Partial<UserProfile>)} /></Field>;
   const name = profileDisplayName(draft);
-  const completeAddress = [draft.addressLine, draft.city, draft.state, draft.postalCode, draft.country].filter(Boolean).join(", ");
   const emailOk = draft.email === "" || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(draft.email.trim());
   const recoveryOk = draft.recoveryEmail === "" || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(draft.recoveryEmail.trim());
   const phoneOk = (value: string) => value === "" || /^[+0-9][0-9 ()-]{5,24}$/.test(value.trim());
@@ -140,18 +203,6 @@ export function UserProfileForm({ state, onSignOut }: { state: ReturnType<typeof
       setFailure(caught instanceof Error ? caught.message : "The profile could not be saved.");
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function copyProfileDetail(key: string, value: string) {
-    if (!value) return;
-    try {
-      await copyToClipboard(value);
-      setCopiedField(key);
-      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
-      copyTimer.current = window.setTimeout(() => setCopiedField(""), 1500);
-    } catch {
-      setFailure("Could not copy the selected profile detail.");
     }
   }
 
@@ -235,7 +286,6 @@ export function UserProfileForm({ state, onSignOut }: { state: ReturnType<typeof
         {text("voterIdNumber", "Voter ID number", { autoCapitalize: "characters", autoComplete: "off", max: 24 })}
         {text("drivingLicenceNumber", "Driving licence number", { autoCapitalize: "characters", autoComplete: "off", max: 32 })}
       </div>
-      <div><Button type="button" variant="outline" size="sm" onClick={() => setDetailsOpen(true)}><Eye size={14} />View identity & address</Button></div>
     </Card>
 
     <Card className="user-profile-section">
@@ -252,32 +302,6 @@ export function UserProfileForm({ state, onSignOut }: { state: ReturnType<typeof
       <Button type="button" variant="outline" onClick={onSignOut}><LogOut size={14} />Sign out</Button>
       <Button type="submit" disabled={!valid || busy}><Check size={14} />{busy ? "Saving…" : "Save profile"}</Button>
     </div>
-    {detailsOpen && <Modal title="Identity & address details" onClose={() => setDetailsOpen(false)} className="user-profile-details-modal">
-      <p className="section-description">Review the current profile values. Save profile first to keep edits.</p>
-      <div className="user-profile-detail-list">
-        {([
-          ["PAN", draft.panNumber],
-          ["Aadhaar", draft.aadhaarNumber],
-          ["Voter ID", draft.voterIdNumber],
-          ["Driving licence", draft.drivingLicenceNumber],
-        ] as const).map(([label, value]) => {
-          const key = label.toLowerCase();
-          return <div className="user-profile-detail-row" key={label}>
-            <div><span>{label}</span><strong>{value || "Not added"}</strong></div>
-            <Button type="button" variant="outline" size="sm" disabled={!value} aria-label={`Copy ${label}`} onClick={() => void copyProfileDetail(key, value)}>
-              {copiedField === key ? <Check size={14} /> : <Copy size={14} />}{copiedField === key ? "Copied" : "Copy"}
-            </Button>
-          </div>;
-        })}
-        <div className="user-profile-detail-row">
-          <div><span>Address</span><strong>{completeAddress || "Not added"}</strong></div>
-          <Button type="button" variant="outline" size="sm" disabled={!completeAddress} aria-label="Copy full address" onClick={() => void copyProfileDetail("address", completeAddress)}>
-            {copiedField === "address" ? <Check size={14} /> : <Copy size={14} />}{copiedField === "address" ? "Copied" : "Copy"}
-          </Button>
-        </div>
-      </div>
-      <p className="user-profile-copy-status" role="status">{copiedField ? "Copied to clipboard." : ""}</p>
-    </Modal>}
   </form>;
 }
 

@@ -6185,6 +6185,7 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 .user-profile-detail-row span{color:var(--muted,#758177);font-size:11px}
 .user-profile-detail-row strong{font-size:13px;font-weight:600;overflow-wrap:anywhere}
 .user-profile-copy-status{min-height:16px;margin:0;color:var(--muted,#758177);font-size:11px}
+.user-profile-copy-error{margin:0;color:#c5503f;font-size:11px}
 @media(max-width:700px){.user-profile-grid{grid-template-columns:1fr}.user-profile-hero{flex-direction:column;align-items:flex-start;padding:16px}}
 
 /* Vehicles / Fleet: compact redesign of tabs, notices and overview */
