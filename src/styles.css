@@ -6177,6 +6177,14 @@ nav.student-profile-tabs[aria-label="Student profile sections"] .badge{min-width
 .avatar-swatch.is-selected{box-shadow:0 0 0 2px var(--ink,#202b25)}
 .user-profile-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;position:sticky;bottom:0;padding:10px 0}
 .user-profile-saved{margin-right:auto;color:#1f8a4c;font-size:12px;font-weight:600}
+.user-profile-details-modal{display:grid;gap:12px}
+.user-profile-details-modal>.section-description{margin:0}
+.user-profile-detail-list{display:grid;gap:8px}
+.user-profile-detail-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line,#e4e9e1);border-radius:10px}
+.user-profile-detail-row>div{display:grid;gap:4px;min-width:0}
+.user-profile-detail-row span{color:var(--muted,#758177);font-size:11px}
+.user-profile-detail-row strong{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.user-profile-copy-status{min-height:16px;margin:0;color:var(--muted,#758177);font-size:11px}
 @media(max-width:700px){.user-profile-grid{grid-template-columns:1fr}.user-profile-hero{flex-direction:column;align-items:flex-start;padding:16px}}
 
 /* Vehicles / Fleet: compact redesign of tabs, notices and overview */

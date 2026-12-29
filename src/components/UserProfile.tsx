@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Award, Briefcase, Cake, Check, ChevronDown, Compass, Cat, Flame, GraduationCap, Heart, Leaf, LogOut, Mail, MapPin, Phone, Pencil, Rocket, ShieldCheck, Smile, Sparkles, Star, UserRound } from "lucide-react";
-import { Button, Card, Field, Input, Select } from "./ui";
+import { Award, Briefcase, Cake, Check, ChevronDown, Compass, Copy, Cat, Eye, Flame, GraduationCap, Heart, Leaf, LogOut, Mail, MapPin, Phone, Pencil, Rocket, ShieldCheck, Smile, Sparkles, Star, UserRound } from "lucide-react";
+import { Button, Card, Field, Input, Modal, Select } from "./ui";
 import { EMPTY_PROFILE, loadUserProfile, profileDisplayName, saveUserProfile, type UserProfile } from "../lib/userProfileApi";
+import { copyToClipboard } from "../lib/keyData";
 
 export const AVATAR_COLORS: Record<string, [string, string]> = {
   emerald: ["#2f8f5b", "#58c08a"], ocean: ["#2b6cb0", "#5aa9e6"], sunset: ["#d9822b", "#f2b25c"], rose: ["#c4558a", "#ef8fb8"],
@@ -109,13 +110,20 @@ export function UserProfileForm({ state, onSignOut }: { state: ReturnType<typeof
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failure, setFailure] = useState("");
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [copiedField, setCopiedField] = useState("");
+  const copyTimer = useRef<number | null>(null);
 
   useEffect(() => { setDraft(profile ?? EMPTY_PROFILE); }, [profile]);
+  useEffect(() => () => {
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+  }, []);
 
   const set = (patch: Partial<UserProfile>) => { setMessage(""); setDraft((current) => ({ ...current, ...patch })); };
-  const text = (key: keyof UserProfile, label: string, extra: { type?: string; placeholder?: string; autoComplete?: string; max?: number } = {}) =>
-    <Field label={label}><Input type={extra.type ?? "text"} aria-label={label} autoComplete={extra.autoComplete} placeholder={extra.placeholder} maxLength={extra.max} value={String(draft[key] ?? "")} onChange={(event) => set({ [key]: event.target.value } as Partial<UserProfile>)} /></Field>;
+  const text = (key: keyof UserProfile, label: string, extra: { type?: string; placeholder?: string; autoComplete?: string; autoCapitalize?: string; max?: number } = {}) =>
+    <Field label={label}><Input type={extra.type ?? "text"} aria-label={label} autoComplete={extra.autoComplete} autoCapitalize={extra.autoCapitalize} placeholder={extra.placeholder} maxLength={extra.max} value={String(draft[key] ?? "")} onChange={(event) => set({ [key]: event.target.value } as Partial<UserProfile>)} /></Field>;
   const name = profileDisplayName(draft);
+  const completeAddress = [draft.addressLine, draft.city, draft.state, draft.postalCode, draft.country].filter(Boolean).join(", ");
   const emailOk = draft.email === "" || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(draft.email.trim());
   const recoveryOk = draft.recoveryEmail === "" || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(draft.recoveryEmail.trim());
   const phoneOk = (value: string) => value === "" || /^[+0-9][0-9 ()-]{5,24}$/.test(value.trim());
@@ -132,6 +140,18 @@ export function UserProfileForm({ state, onSignOut }: { state: ReturnType<typeof
       setFailure(caught instanceof Error ? caught.message : "The profile could not be saved.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function copyProfileDetail(key: string, value: string) {
+    if (!value) return;
+    try {
+      await copyToClipboard(value);
+      setCopiedField(key);
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopiedField(""), 1500);
+    } catch {
+      setFailure("Could not copy the selected profile detail.");
     }
   }
 
@@ -207,6 +227,18 @@ export function UserProfileForm({ state, onSignOut }: { state: ReturnType<typeof
     </Card>
 
     <Card className="user-profile-section">
+      <h3><ShieldCheck size={15} />Identity documents</h3>
+      <p className="section-description">These values are saved with your profile without application-level encryption. Only add details you are comfortable storing in the profile database; they are not shown in the account menu.</p>
+      <div className="user-profile-grid">
+        {text("panNumber", "PAN number", { autoCapitalize: "characters", autoComplete: "off", max: 10 })}
+        {text("aadhaarNumber", "Aadhaar number", { autoComplete: "off", max: 20 })}
+        {text("voterIdNumber", "Voter ID number", { autoCapitalize: "characters", autoComplete: "off", max: 24 })}
+        {text("drivingLicenceNumber", "Driving licence number", { autoCapitalize: "characters", autoComplete: "off", max: 32 })}
+      </div>
+      <div><Button type="button" variant="outline" size="sm" onClick={() => setDetailsOpen(true)}><Eye size={14} />View identity & address</Button></div>
+    </Card>
+
+    <Card className="user-profile-section">
       <h3>Emergency contact & about you</h3>
       <div className="user-profile-grid">
         {text("emergencyContactName", "Emergency contact name", { max: 120 })}
@@ -220,6 +252,32 @@ export function UserProfileForm({ state, onSignOut }: { state: ReturnType<typeof
       <Button type="button" variant="outline" onClick={onSignOut}><LogOut size={14} />Sign out</Button>
       <Button type="submit" disabled={!valid || busy}><Check size={14} />{busy ? "Saving…" : "Save profile"}</Button>
     </div>
+    {detailsOpen && <Modal title="Identity & address details" onClose={() => setDetailsOpen(false)} className="user-profile-details-modal">
+      <p className="section-description">Review the current profile values. Save profile first to keep edits.</p>
+      <div className="user-profile-detail-list">
+        {([
+          ["PAN", draft.panNumber],
+          ["Aadhaar", draft.aadhaarNumber],
+          ["Voter ID", draft.voterIdNumber],
+          ["Driving licence", draft.drivingLicenceNumber],
+        ] as const).map(([label, value]) => {
+          const key = label.toLowerCase();
+          return <div className="user-profile-detail-row" key={label}>
+            <div><span>{label}</span><strong>{value || "Not added"}</strong></div>
+            <Button type="button" variant="outline" size="sm" disabled={!value} aria-label={`Copy ${label}`} onClick={() => void copyProfileDetail(key, value)}>
+              {copiedField === key ? <Check size={14} /> : <Copy size={14} />}{copiedField === key ? "Copied" : "Copy"}
+            </Button>
+          </div>;
+        })}
+        <div className="user-profile-detail-row">
+          <div><span>Address</span><strong>{completeAddress || "Not added"}</strong></div>
+          <Button type="button" variant="outline" size="sm" disabled={!completeAddress} aria-label="Copy full address" onClick={() => void copyProfileDetail("address", completeAddress)}>
+            {copiedField === "address" ? <Check size={14} /> : <Copy size={14} />}{copiedField === "address" ? "Copied" : "Copy"}
+          </Button>
+        </div>
+      </div>
+      <p className="user-profile-copy-status" role="status">{copiedField ? "Copied to clipboard." : ""}</p>
+    </Modal>}
   </form>;
 }
 

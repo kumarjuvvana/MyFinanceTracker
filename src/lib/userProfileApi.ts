@@ -15,6 +15,10 @@ export interface UserProfile {
   state: string;
   country: string;
   postalCode: string;
+  panNumber: string;
+  aadhaarNumber: string;
+  voterIdNumber: string;
+  drivingLicenceNumber: string;
   timezone: string;
   language: string;
   emergencyContactName: string;
@@ -28,6 +32,7 @@ export interface UserProfile {
 export const EMPTY_PROFILE: UserProfile = {
   fullName: "", displayName: "", username: "", email: "", recoveryEmail: "", mobileNumber: "", alternateMobile: "", dateOfBirth: "",
   gender: "", jobTitle: "", organization: "", addressLine: "", city: "", state: "", country: "", postalCode: "",
+  panNumber: "", aadhaarNumber: "", voterIdNumber: "", drivingLicenceNumber: "",
   timezone: "Asia/Kolkata", language: "", emergencyContactName: "", emergencyContactPhone: "", bio: "", avatarIcon: "initials", avatarColor: "emerald",
 };
 

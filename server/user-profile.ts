@@ -48,6 +48,13 @@ const TEXT_FIELDS: Record<string, [string, number, ((value: string) => boolean)?
   avatarColor: ["avatar_color", 30],
 };
 
+const ID_FIELDS: Record<string, [string, number]> = {
+  panNumber: ["pan_number", 10],
+  aadhaarNumber: ["aadhaar_number", 20],
+  voterIdNumber: ["voter_id_number", 24],
+  drivingLicenceNumber: ["driving_licence_number", 32],
+};
+
 function respond(response: ApiResponse, status: number, body: Record<string, unknown>) {
   response.statusCode = status;
   response.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -120,6 +127,7 @@ async function supabase(path: string, init: { method?: string; body?: unknown; p
 function rowOut(row: Record<string, unknown>) {
   const out: Record<string, unknown> = {};
   for (const [field, [column]] of Object.entries(TEXT_FIELDS)) out[field] = typeof row[column] === "string" ? row[column] : "";
+  for (const [field, [column]] of Object.entries(ID_FIELDS)) out[field] = typeof row[column] === "string" ? row[column] : "";
   out.dateOfBirth = typeof row.date_of_birth === "string" ? row.date_of_birth : "";
   out.updatedAt = typeof row.updated_at === "string" ? row.updated_at : "";
   return out;
@@ -131,7 +139,7 @@ function handleFailure(response: ApiResponse, caught: unknown) {
   const missing = caught instanceof SupabaseApiError && (caught.status === 404 || /user_profile/.test(caught.message));
   respond(response, missing || error.message.startsWith("Set SUPABASE_") ? 503 : 500, {
     error: missing
-      ? "Apply the user profile SQL migration (supabase/migrations/20261224130000_add_user_profile.sql), then reload."
+      ? "Apply the user profile migrations, including supabase/migrations/20261229170000_add_user_profile_identity_fields.sql, then reload."
       : error.message,
   });
 }
@@ -165,6 +173,15 @@ export default async function userProfileHandler(request: ApiRequest, response: 
     for (const [field, [column, max, check]] of Object.entries(TEXT_FIELDS)) {
       const value = body[field];
       if (typeof value !== "string" || value.length > max || (check && !check(value.trim()))) {
+        respond(response, 400, { error: `Check the ${field.replace(/([A-Z])/g, " $1").toLowerCase()} value.` });
+        return;
+      }
+      record[column] = value.trim();
+    }
+    for (const [field, [column, max]] of Object.entries(ID_FIELDS)) {
+      if (!(field in body)) continue;
+      const value = body[field];
+      if (typeof value !== "string" || value.length > max) {
         respond(response, 400, { error: `Check the ${field.replace(/([A-Z])/g, " $1").toLowerCase()} value.` });
         return;
       }
