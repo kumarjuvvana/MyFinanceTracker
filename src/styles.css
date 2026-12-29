@@ -6979,11 +6979,23 @@ a.nav-item:focus-visible,a.nav-report-subitem:focus-visible,a.favorite-page-open
 .trl-modal-list .trl-picker-text{flex:1;min-width:0}
 @media (max-width:760px){.trl-modal-filters{grid-template-columns:1fr 1fr}}
 
-/* Snooze popup */
-.reminder-snooze-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
-.reminder-snooze-grid .button{flex-direction:column;gap:2px;align-items:center}
-.reminder-snooze-grid .button:first-child{grid-column:1/-1;flex-direction:row;gap:8px}
-.reminder-snooze-wait{grid-column:1/-1;margin:0}
-.reminder-snooze-grid small{opacity:.7;font-size:11.5px}
-.reminder-snooze-custom{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
-.reminder-snooze-custom .field-wrap,.reminder-snooze-custom label{flex:1 1 180px}
+/* Remind me again popup */
+.reminder-snooze-modal{max-width:440px}
+.rsn-info{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px}
+.rsn-title{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.rsn-chips{display:flex;flex-wrap:wrap;gap:6px}
+.rsn-chips span{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:var(--user-accent-soft,#edf4ee);font-size:12.5px;font-weight:600}
+.rsn-chips small{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;opacity:.65;font-weight:700}
+.rsn-chips .rsn-repeat{background:transparent;border:1px solid var(--line);font-weight:500;color:var(--muted)}
+.rsn-done{width:100%;justify-content:center;margin-bottom:10px}
+.rsn-wait{display:flex;gap:6px;align-items:center;margin:0 0 10px;font-size:12.5px;color:var(--muted)}
+.rsn-label{display:block;margin:2px 0 6px;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.rsn-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.rsn-quick button{display:grid;gap:1px;padding:7px 4px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;cursor:pointer;text-align:center}
+.rsn-quick button:hover{border-color:var(--user-accent,#16a34a);background:var(--user-accent-soft,#edf4ee)}
+.rsn-quick strong{font-size:12px}
+.rsn-quick small{font-size:10.5px;opacity:.65}
+.rsn-custom{display:flex;gap:8px;align-items:center;margin-top:8px}
+.rsn-custom>:first-child{flex:1;min-width:0}
+.rsn-note{margin:10px 0 0;font-size:11.5px;color:var(--muted)}
+@media (max-width:480px){.rsn-quick{grid-template-columns:repeat(2,minmax(0,1fr))}}

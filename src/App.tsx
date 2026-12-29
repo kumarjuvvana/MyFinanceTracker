@@ -5403,20 +5403,21 @@ function ReminderSnoozeModal({ reminder, onClose, onDone, onSnooze }: { reminder
   const due = effectiveDate(reminder);
   const doneNow = canMarkDone(reminder);
   const nextRepeat = repeating ? nextRepeatDate(reminder) : "";
+  const shortDate = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   const options: [string, number][] = [["Tomorrow", 1], ["In 3 days", 3], ["Next week", 7], ["In 2 weeks", 14]];
-  return <Modal title={`Remind me again · ${reminder.title}`} onClose={onClose}>
-    <p className="muted">{repeating
-      ? `Next reminder: ${dateLabel(due)}${nextRepeat && nextRepeat !== due ? `, then ${dateLabel(nextRepeat)}` : ""} (${describeRepeat(reminder.repeat)}). Picking a new date moves only this one; the repeat pattern carries on.`
-      : `Currently due ${dateLabel(reminder.date)}.`}</p>
-    <div className="reminder-snooze-grid">
-      {doneNow
-        ? <Button type="button" onClick={() => { onDone(); onClose(); }}><Check size={14} />{repeating ? `Done — next reminder ${dateLabel(nextRepeat)}` : "Mark done"}</Button>
-        : <p className="reminder-repeat-hint reminder-snooze-wait"><Clock3 size={13} /> Nothing is due yet — this repeat reminds you on {dateLabel(due)}.</p>}
-      {options.map(([label, days]) => <Button key={label} type="button" variant="outline" onClick={() => { onSnooze(shiftedDate(days)); onClose(); }}>Remind me {label.toLowerCase()}<small>{dateLabel(shiftedDate(days))}</small></Button>)}
+  return <Modal title="Remind me again" onClose={onClose} className="reminder-snooze-modal">
+    <div className="rsn-info">
+      <strong className="rsn-title">{reminder.title}</strong>
+      <div className="rsn-chips"><span><small>Next</small>{shortDate(due)}</span>{nextRepeat && nextRepeat !== due && <span><small>Then</small>{shortDate(nextRepeat)}</span>}{repeating && <span className="rsn-repeat"><Repeat size={11} />{describeRepeat(reminder.repeat)}</span>}</div>
     </div>
-    <div className="reminder-snooze-custom"><Field label="Remind me on a specific date"><DateInput aria-label="Remind me on" min={today()} value={custom} onValueChange={setCustom} /></Field>
-      <Button type="button" variant="outline" disabled={!custom || custom < today()} onClick={() => { onSnooze(custom); onClose(); }}>Remind me on this date</Button></div>
-    <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button></div>
+    {doneNow
+      ? <Button type="button" className="rsn-done" onClick={() => { onDone(); onClose(); }}><Check size={14} />{repeating ? `Done · next ${shortDate(nextRepeat)}` : "Mark done"}</Button>
+      : <p className="rsn-wait"><Clock3 size={12} /> Not due yet. This repeat reminds you on {shortDate(due)}.</p>}
+    <span className="rsn-label">Remind me again</span>
+    <div className="rsn-quick">{options.map(([label, days]) => <button key={label} type="button" onClick={() => { onSnooze(shiftedDate(days)); onClose(); }}><strong>{label}</strong><small>{shortDate(shiftedDate(days))}</small></button>)}</div>
+    <div className="rsn-custom"><DateInput aria-label="Remind me on" min={today()} value={custom} onValueChange={setCustom} />
+      <Button type="button" size="sm" variant="outline" disabled={!custom || custom < today()} onClick={() => { onSnooze(custom); onClose(); }}>Remind on this date</Button></div>
+    {repeating && <p className="rsn-note">Only this reminder moves; the repeat pattern carries on.</p>}
   </Modal>;
 }
 
