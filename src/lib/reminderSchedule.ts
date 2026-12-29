@@ -106,7 +106,9 @@ export function snoozeActive(reminder: Pick<Reminder, "doneDates" | "snoozedFrom
 
 /** First occurrence on or after `from` that has not been ticked off. */
 function nextUndone(reminder: Pick<Reminder, "date" | "repeat" | "kind" | "doneDates">, from: Date): Date | null {
-  const done = doneSet(reminder);
+  // Ticks recorded for dates that have not arrived yet are ignored, so repeated clicks can never push the reminder ahead.
+  const todayKey = dayKey(new Date());
+  const done = new Set([...doneSet(reminder)].filter((day) => day <= todayKey));
   let cursor = from;
   for (let guard = 0; guard < 400; guard += 1) {
     const next = nextOccurrence(reminder, cursor);
@@ -145,6 +147,7 @@ export function lastDoneDate(reminder: Pick<Reminder, "doneDates">): string {
 export function markDone<T extends Reminder>(reminder: T, now = new Date()): T {
   if (!isRepeating(reminder)) return { ...reminder, completed: true };
   const occurrence = currentOccurrence(reminder, now);
+  if (!occurrence || occurrence > dayKey(now)) return reminder;
   const doneDates = occurrence ? [...new Set([...(reminder.doneDates ?? []), occurrence])].sort().slice(-120) : reminder.doneDates;
   const { snoozedFrom: _from, snoozedUntil: _until, ...rest } = reminder;
   void _from; void _until;
@@ -191,4 +194,22 @@ export function describeSchedule(reminder: Pick<Reminder, "time" | "repeat" | "k
 export function defaultReminderSlot(now = new Date()): { date: string; time: string } {
   if (now.getHours() >= 22) return { date: dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)), time: "09:00" };
   return { date: dayKey(now), time: `${String(now.getHours() + 1).padStart(2, "0")}:00` };
+}
+
+/** A repeating reminder can only be ticked once its occurrence has arrived; before that it just waits for its date. */
+export function canMarkDone(reminder: Reminder, now = new Date()): boolean {
+  if (reminder.completed || !isRepeating(reminder)) return true;
+  const occurrence = currentOccurrence(reminder, now);
+  return Boolean(occurrence && occurrence <= dayKey(now));
+}
+
+/** The date the reminder will come back on after the current occurrence is ticked off (ignores whether it is due yet). */
+export function nextRepeatDate(reminder: Reminder, now = new Date()): string {
+  const occurrence = currentOccurrence(reminder, now);
+  if (!occurrence) return "";
+  const done = { ...reminder, doneDates: [...(reminder.doneDates ?? []), occurrence], snoozedFrom: undefined, snoozedUntil: undefined };
+  const after = parseDay(occurrence);
+  if (!after) return "";
+  const next = nextOccurrence(done, new Date(after.getFullYear(), after.getMonth(), after.getDate() + 1));
+  return next ? dayKey(next) : "";
 }

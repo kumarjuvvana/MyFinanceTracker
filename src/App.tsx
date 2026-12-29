@@ -16,7 +16,7 @@ import { CompactPagination, PaginationControls } from "./components/PaginationCo
 import { KeyDataModal } from "./components/KeyDataModal";
 import { BankAnalytics } from "./components/BankAnalytics";
 import { DUE_RANGE_OPTIONS, matchesDueFilter } from "./lib/dueRanges";
-import { defaultReminderSlot, describeRepeat, describeSchedule, effectiveDate, formatTime, isNote, isRepeating, lastDoneDate, markDone, snoozeTo, toggleDone, WEEKDAY_SHORT } from "./lib/reminderSchedule";
+import { defaultReminderSlot, describeRepeat, describeSchedule, effectiveDate, formatTime, canMarkDone, isNote, isRepeating, lastDoneDate, markDone, nextRepeatDate, snoozeActive, snoozeTo, toggleDone, WEEKDAY_SHORT } from "./lib/reminderSchedule";
 import { loadNotificationState, describeRecurring } from "./lib/notifications";
 import { ScannerAccountImport } from "./components/ScannerAccountImport";
 import { CareerLinkModal, CareerLinksTab, LinkedItems, type CareerTarget } from "./components/CareerLinks";
@@ -5075,14 +5075,16 @@ function reminderRelativeLabel(date: string): string {
 
 function reminderTickLabel(reminder: Reminder): string {
   if (reminder.completed) return isRepeating(reminder) ? `Resume repeating ${reminder.title}` : `Mark ${reminder.title} as incomplete`;
-  return isRepeating(reminder) ? `Done for this repeat · ${reminder.title} stays active` : `Mark ${reminder.title} as complete`;
+  if (isRepeating(reminder)) return canMarkDone(reminder) ? `Done for this repeat · ${reminder.title} stays active` : `Not due yet · next reminder ${dateLabel(effectiveDate(reminder))}`;
+  return `Mark ${reminder.title} as complete`;
 }
 
 function reminderWhen(reminder: Reminder): string {
   if (reminder.completed) return isRepeating(reminder) ? "Repeat ended" : "Completed";
   if (isNote(reminder)) return "Note";
   const last = isRepeating(reminder) ? lastDoneDate(reminder) : "";
-  return `${reminderRelativeLabel(effectiveDate(reminder))}${last ? ` · last done ${dateLabel(last)}` : ""}`;
+  const moved = snoozeActive(reminder) && reminder.snoozedFrom ? ` · moved from ${dateLabel(reminder.snoozedFrom)}` : "";
+  return `${reminderRelativeLabel(effectiveDate(reminder))}${moved}${last ? ` · last done ${dateLabel(last)}` : ""}`;
 }
 
 function reminderDateText(reminder: Reminder): string {
@@ -5134,7 +5136,7 @@ function ReminderCard({ reminder, linkedTaskCount, onEdit, onView, onKeyData, on
   const bodyText = detailsWithoutLinks(reminder.details);
   const state = reminderState(reminder);
   return <Card className={`reminder-card state-${state.key} ${reminder.completed ? "completed" : ""}`}>
-    <button className={`check-button ${reminder.completed ? "checked" : ""}`} aria-label={reminderTickLabel(reminder)} title={reminderTickLabel(reminder)} onClick={() => onToggle(reminder)}>{reminder.completed && <Check size={12} />}</button>
+    <button className={`check-button ${reminder.completed ? "checked" : ""}`} aria-label={reminderTickLabel(reminder)} title={reminderTickLabel(reminder)} disabled={!canMarkDone(reminder)} onClick={() => onToggle(reminder)}>{reminder.completed && <Check size={12} />}</button>
     <div className="recent-info">
       <button type="button" className="recent-name reminder-title-button" title="View full details" onClick={onView}>{reminder.title}</button>
       <div className="recent-meta">{reminderDateText(reminder)} · <span className={`reminder-relative state-${state.key}`}>{reminderWhen(reminder)}</span>{bodyText && <> · <button type="button" className="reminder-details-toggle" aria-label={`${expanded ? "Hide" : "Show"} details for ${reminder.title}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}><ChevronRight size={13} />{expanded ? "Hide details" : "Show details"}</button></>}</div>
@@ -5145,7 +5147,7 @@ function ReminderCard({ reminder, linkedTaskCount, onEdit, onView, onKeyData, on
     <Badge className="reminder-category-badge">{reminder.category || "General"}</Badge>
     {linkedTaskCount > 0 && <button type="button" className="trl-chip" title="Show linked tasks" onClick={onView}><Wrench size={12} />{linkedTaskCount} {linkedTaskCount === 1 ? "task" : "tasks"}</button>}
     <Badge className="reminder-status-badge" tone={state.tone}>{state.label}</Badge>
-    <div className="table-actions"><button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={onView}><Eye size={14} /></button>{!isNote(reminder) && !reminder.completed && <button className="icon-button" aria-label={`Snooze ${reminder.title}`} title="Snooze or reschedule" onClick={onSnooze}><Clock3 size={14} /></button>}{isNote(reminder) && onConvert && <button className="icon-button" aria-label={`Convert ${reminder.title} to a reminder`} title="Convert to reminder" onClick={onConvert}><Bell size={14} /></button>}<button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={onKeyData}><KeyRound size={14} /></button><button className="icon-button" aria-label={`Edit ${reminder.title}`} title="Edit" onClick={onEdit}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy ${reminder.title}`} title="Duplicate" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, title: copyLabel(copy.title, 160) }); }}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${reminder.title}`} title="Archive" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) onDelete(reminder.id); }}><Archive size={14} /></button></div>
+    <div className="table-actions"><button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={onView}><Eye size={14} /></button>{!isNote(reminder) && !reminder.completed && <button className="icon-button" aria-label={`Remind me later about ${reminder.title}`} title="Remind me later (pick a new reminder date)" onClick={onSnooze}><Clock3 size={14} /></button>}{isNote(reminder) && onConvert && <button className="icon-button" aria-label={`Convert ${reminder.title} to a reminder`} title="Convert to reminder" onClick={onConvert}><Bell size={14} /></button>}<button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={onKeyData}><KeyRound size={14} /></button><button className="icon-button" aria-label={`Edit ${reminder.title}`} title="Edit" onClick={onEdit}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy ${reminder.title}`} title="Duplicate" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, title: copyLabel(copy.title, 160) }); }}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${reminder.title}`} title="Archive" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) onDelete(reminder.id); }}><Archive size={14} /></button></div>
   </Card>;
 }
 
@@ -5191,8 +5193,8 @@ function ReminderDetailModal({ reminder, onSnooze, linkedTasks, allTasks, onSetL
       {!isNote(reminder) && <Button type="button" variant="outline" aria-pressed={reminder.alerts === true} onClick={() => { const { id, ...rest } = reminder; onSave({ ...rest, alerts: reminder.alerts !== true }, id); }}><Bell size={14} />{reminder.alerts === true ? "Alerts on" : "Alerts off"}</Button>}
       <Button type="button" variant="outline" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, completed: false, title: copyLabel(copy.title, 160) }); onClose(); }}>Duplicate</Button>
       <Button type="button" variant="outline" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) { onDelete(reminder.id); onClose(); } }}><Archive size={14} />Archive</Button>
-      <Button type="button" variant="outline" onClick={() => onToggle(reminder)}><Check size={14} />{reminder.completed ? (isRepeating(reminder) ? "Resume repeat" : "Mark pending") : isRepeating(reminder) ? "Done for this repeat" : "Mark done"}</Button>
-      {!isNote(reminder) && !reminder.completed && <Button type="button" variant="outline" onClick={onSnooze}><Clock3 size={14} />Snooze…</Button>}
+      <Button type="button" variant="outline" disabled={!canMarkDone(reminder)} title={canMarkDone(reminder) ? undefined : `Not due yet · next reminder ${dateLabel(effectiveDate(reminder))}`} onClick={() => onToggle(reminder)}><Check size={14} />{reminder.completed ? (isRepeating(reminder) ? "Resume repeat" : "Mark pending") : isRepeating(reminder) ? "Done for this repeat" : "Mark done"}</Button>
+      {!isNote(reminder) && !reminder.completed && <Button type="button" variant="outline" onClick={onSnooze}><Clock3 size={14} />Remind me later…</Button>}
       {isRepeating(reminder) && !reminder.completed && <Button type="button" variant="outline" onClick={() => { if (window.confirm(`End the repeat for "${reminder.title}"? It will stop reminding you.`)) { const { id, ...rest } = reminder; onSave({ ...rest, completed: true }, id); } }}>End repeat</Button>}
       {isNote(reminder) && onConvert && <Button type="button" variant="outline" onClick={onConvert}><Bell size={14} />Convert to reminder</Button>}
       <Button type="button" onClick={onEdit}><Pencil size={14} />Edit</Button>
@@ -5398,16 +5400,22 @@ function ReminderModal({ initial, linkedTasks, allTasks, isClosedTask, onOpenTas
 function ReminderSnoozeModal({ reminder, onClose, onDone, onSnooze }: { reminder: Reminder; onClose: () => void; onDone: () => void; onSnooze: (until: string) => void }) {
   const [custom, setCustom] = useState(shiftedDate(2));
   const repeating = isRepeating(reminder);
-  const nextAfter = repeating ? (() => { const after = markDone(reminder); return effectiveDate(after); })() : "";
+  const due = effectiveDate(reminder);
+  const doneNow = canMarkDone(reminder);
+  const nextRepeat = repeating ? nextRepeatDate(reminder) : "";
   const options: [string, number][] = [["Tomorrow", 1], ["In 3 days", 3], ["Next week", 7], ["In 2 weeks", 14]];
-  return <Modal title={`Snooze · ${reminder.title}`} onClose={onClose}>
-    <p className="muted">{repeating ? `Currently due ${dateLabel(effectiveDate(reminder))}. Snoozing moves only this occurrence; the repeat carries on.` : `Currently due ${dateLabel(reminder.date)}.`}</p>
+  return <Modal title={`Remind me again · ${reminder.title}`} onClose={onClose}>
+    <p className="muted">{repeating
+      ? `Next reminder: ${dateLabel(due)}${nextRepeat && nextRepeat !== due ? `, then ${dateLabel(nextRepeat)}` : ""} (${describeRepeat(reminder.repeat)}). Picking a new date moves only this one; the repeat pattern carries on.`
+      : `Currently due ${dateLabel(reminder.date)}.`}</p>
     <div className="reminder-snooze-grid">
-      <Button type="button" onClick={() => { onDone(); onClose(); }}><Check size={14} />{repeating ? `Done — next on ${dateLabel(nextAfter)}` : "Mark done"}</Button>
-      {options.map(([label, days]) => <Button key={label} type="button" variant="outline" onClick={() => { onSnooze(shiftedDate(days)); onClose(); }}>{label}<small>{dateLabel(shiftedDate(days))}</small></Button>)}
+      {doneNow
+        ? <Button type="button" onClick={() => { onDone(); onClose(); }}><Check size={14} />{repeating ? `Done — next reminder ${dateLabel(nextRepeat)}` : "Mark done"}</Button>
+        : <p className="reminder-repeat-hint reminder-snooze-wait"><Clock3 size={13} /> Nothing is due yet — this repeat reminds you on {dateLabel(due)}.</p>}
+      {options.map(([label, days]) => <Button key={label} type="button" variant="outline" onClick={() => { onSnooze(shiftedDate(days)); onClose(); }}>Remind me {label.toLowerCase()}<small>{dateLabel(shiftedDate(days))}</small></Button>)}
     </div>
-    <div className="reminder-snooze-custom"><Field label="Remind me on a specific date"><DateInput aria-label="Snooze until" min={today()} value={custom} onValueChange={setCustom} /></Field>
-      <Button type="button" variant="outline" disabled={!custom || custom < today()} onClick={() => { onSnooze(custom); onClose(); }}>Snooze to date</Button></div>
+    <div className="reminder-snooze-custom"><Field label="Remind me on a specific date"><DateInput aria-label="Remind me on" min={today()} value={custom} onValueChange={setCustom} /></Field>
+      <Button type="button" variant="outline" disabled={!custom || custom < today()} onClick={() => { onSnooze(custom); onClose(); }}>Remind me on this date</Button></div>
     <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button></div>
   </Modal>;
 }
@@ -5540,8 +5548,8 @@ function ReminderPage({ onSnoozeReminder, reminders, tasks, isClosedTask, onOpen
           <td data-label="Status"><Badge tone={state.tone}>{state.label}</Badge>{linkedTasksOf(reminder.id).length > 0 && <div><button type="button" className="trl-chip" title="Show linked tasks" onClick={() => setViewerId(reminder.id)}><Wrench size={12} />{linkedTasksOf(reminder.id).length} {linkedTasksOf(reminder.id).length === 1 ? "task" : "tasks"}</button></div>}</td>
           <td data-label="Details">{reminder.details ? <>{detailsWithoutLinks(reminder.details) && <div className="reminder-preview"><LinkifiedText>{detailsWithoutLinks(reminder.details)}</LinkifiedText></div>}<ReminderLinkChips details={reminder.details} /></> : "—"}</td>
           <td data-label="Actions"><div className="table-actions">
-            <button className={`check-button ${reminder.completed ? "checked" : ""}`} aria-label={reminderTickLabel(reminder)} title={reminderTickLabel(reminder)} onClick={() => onToggle(reminder)}>{reminder.completed && <Check size={12} />}</button>
-            <button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={() => setViewerId(reminder.id)}><Eye size={14} /></button>{!isNote(reminder) && !reminder.completed && <button className="icon-button" aria-label={`Snooze ${reminder.title}`} title="Snooze or reschedule" onClick={() => setSnoozing(reminder)}><Clock3 size={14} /></button>}{isNote(reminder) && <button className="icon-button" aria-label={`Convert ${reminder.title} to a reminder`} title="Convert to reminder" onClick={() => convertToReminder(reminder)}><Bell size={14} /></button>}<button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={() => setKeyDataId(reminder.id)}><KeyRound size={14} /></button>
+            <button className={`check-button ${reminder.completed ? "checked" : ""}`} aria-label={reminderTickLabel(reminder)} title={reminderTickLabel(reminder)} disabled={!canMarkDone(reminder)} onClick={() => onToggle(reminder)}>{reminder.completed && <Check size={12} />}</button>
+            <button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={() => setViewerId(reminder.id)}><Eye size={14} /></button>{!isNote(reminder) && !reminder.completed && <button className="icon-button" aria-label={`Remind me later about ${reminder.title}`} title="Remind me later (pick a new reminder date)" onClick={() => setSnoozing(reminder)}><Clock3 size={14} /></button>}{isNote(reminder) && <button className="icon-button" aria-label={`Convert ${reminder.title} to a reminder`} title="Convert to reminder" onClick={() => convertToReminder(reminder)}><Bell size={14} /></button>}<button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={() => setKeyDataId(reminder.id)}><KeyRound size={14} /></button>
             <button className="icon-button" aria-label={`Edit ${reminder.title}`} title="Edit" onClick={() => setEditor(reminder)}><Pencil size={14} /></button>
             <button className="icon-button" aria-label={`Copy ${reminder.title}`} title="Duplicate" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, title: copyLabel(copy.title, 160) }); }}><Copy size={14} /></button>
             <button className="icon-button" aria-label={`Archive ${reminder.title}`} title="Archive" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) onDelete(reminder.id); }}><Archive size={14} /></button>
