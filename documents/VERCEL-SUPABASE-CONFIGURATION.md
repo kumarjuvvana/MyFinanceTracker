@@ -37,10 +37,12 @@ Configure these under **Vercel → Project → Settings → Environment Variable
 | `SUPABASE_DB_CA_CERT_BASE64` | Optional | Base64-encoded contents of the Supabase database CA certificate file. | Server-only. Used to verify the PostgreSQL server certificate while TLS verification remains enabled. |
 | `FINANCE_SOURCE_DB_URL` | Optional | Transaction-pooler PostgreSQL URI for the separate MyFinanceTracker Supabase project, using the `finance_reports_reader` role. | Secret; server-only. The role should have only the selected-column `SELECT` grants and RLS policies scoped to the intended reporting access. |
 | `FINANCE_SOURCE_DB_CA_CERT_BASE64` | Optional | Base64-encoded PEM CA certificate for the external finance source database. | Server-only. Used to verify the PostgreSQL server certificate; TLS verification remains enabled. |
-| `VITE_GOOGLE_CLIENT_ID` | Optional | Google OAuth web client ID for the Gmail connector. Transaction sync requests read-only access; the email test requests send access separately. | Browser-visible client ID; not a client secret. |
-| `GOOGLE_CLIENT_SECRET` | Required for scheduled Gmail email | Client secret for the same Google OAuth Web application as `VITE_GOOGLE_CLIENT_ID`. | Secret; server-only. Never prefix with `VITE_`, expose to the browser, or commit it. |
+| `VITE_GOOGLE_CLIENT_ID` | Required for Gmail connectors | Google OAuth web client ID for the Gmail connector. Transaction sync and Statement Injection Tool request read-only access; scheduled email requests send access separately. | Browser-visible client ID; not a client secret. |
+| `GOOGLE_CLIENT_SECRET` | Required for scheduled Gmail email and Statement Injection Tool Gmail | Client secret for the same Google OAuth Web application as `VITE_GOOGLE_CLIENT_ID`. | Secret; server-only. Never prefix with `VITE_`, expose to the browser, or commit it. |
 | `GMAIL_TOKEN_ENCRYPTION_KEY` | Required for scheduled Gmail email | Base64-encoded random 32-byte key used to encrypt the Gmail refresh token before storing it in Supabase. | Secret; server-only. Back it up securely; changing it makes the saved Gmail connection unreadable. |
 | `GMAIL_OAUTH_REDIRECT_URI` | Required for scheduled Gmail email | `https://myfinance-tracker-lac.vercel.app/api/gmail-oauth-callback` | Server-side callback URL. Register this exact URL as an Authorized redirect URI in Google Cloud. |
+| `STATEMENT_TOOL_ENCRYPTION_KEY` | Required for Statement Injection Tool secrets | A cryptographically random, Base64-encoded 32-byte key. | Secret; server-only. Encrypts statement PDF passwords and Gmail refresh credentials before database storage. Back it up securely; rotating it without re-encrypting stored rows makes them unreadable. |
+| `STATEMENT_GMAIL_OAUTH_REDIRECT_URI` | Required to connect Gmail for Statement Injection Tool | `https://myfinance-tracker-lac.vercel.app/api/statement-tool-oauth-callback` | Server-side callback URL. Register this exact URL as an Authorized redirect URI in Google Cloud. |
 | `TWELVE_DATA_API_KEY` | Optional | Twelve Data API key for stock-price requests. | Secret; server-only. |
 | `GOLDAPI_IO_API_KEY` | Required for gold refresh | GoldAPI.io API key used to fetch the 24K INR gold price. | Secret; server-only. Never prefix with `VITE_` or expose it to the browser. |
 | `SAFEGOLD_SELL_RATE_MULTIPLIER` | Optional | Estimated SafeGold sell-rate adjustment over GoldAPI.io's 24K spot quote; defaults to `1.045` and must be between `1` and `1.15`. | Server-side estimate configuration, not an official SafeGold rate. Adjust only using a verified SafeGold quote. |
@@ -52,6 +54,14 @@ Do not configure the following local-development variables in Vercel:
 | `SUPABASE_DEV_DB_URL` | Direct PostgreSQL URI for a separate Supabase development project. |
 | `SUPABASE_DEV_PROJECT_REF` | Reference used by local database scripts to ensure they target that development project. |
 | `LOCAL_AUTH_BYPASS` | Local-only troubleshooting switch. Keep it `false` or unset in Vercel; never enable it in production. |
+
+Generate `STATEMENT_TOOL_ENCRYPTION_KEY` locally with Node.js, then enter the output directly in the server environment settings. Do not commit the generated value:
+
+```powershell
+node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64') + '\n')"
+```
+
+Use the same value for Production and Preview if both deployments must read the same saved statement credentials. Changing it requires re-encrypting the stored secrets first.
 
 Reports can optionally read selected columns from the separate MyFinanceTracker Supabase project: payments, incomes, recurring transactions, budget targets, debt loans, monthly balance snapshots, shopping lists, and shopping items. The authenticated `/api/finance-source` endpoint allows only these fixed datasets, applies optional date filters, uses a read-only transaction, and never writes or copies rows. It does not filter by `user_id`; PostgreSQL RLS remains active, so the `finance_reports_reader` policies determine which rows the role can see. For single-user use, the policies can allow all rows for this dedicated read-only role while keeping the selected-table/column grants restricted. Do not disable RLS or grant `BYPASSRLS`. Notes, addresses, references, and other unneeded fields are not granted. Configure the source database URI only in server-side variables; never put it in a `VITE_` variable or share it in chat. If the source is missing or unavailable, local reports continue and the external-data screen shows the configuration error.
 
@@ -91,6 +101,8 @@ Changing the database password in Supabase is different from putting that passwo
 - The core normalized-storage setup is in `supabase/migrations/20261105010000_normalize_daybook_storage.sql`.
 - Apply `supabase/migrations/20261120100000_add_devotional_songs.sql` in the Supabase SQL Editor before deploying code that saves devotional songs. This stores songs in their own protected collection and prevents older Daybook clients that omit the collection from deleting them.
 - Apply `supabase/migrations/20261218143000_fix_ai_tools_registry_replace.sql` in the Supabase SQL Editor to enable AI Tools & Development registry saves. It replaces the save RPC with explicit predicates on its table-clearing deletes.
+- Apply `supabase/migrations/20261229120000_add_statement_tool_settings.sql` before opening Statement Injection Tool. Its normalized tables store account/date/database selections, encrypted per-account and per-document PDF passwords, and the encrypted Gmail refresh credential. The server API requires the Daybook session and uses the Supabase service role; direct browser access is denied by RLS and table grants.
+- Apply `supabase/migrations/20261229130000_add_statement_tool_review_queue.sql` after the statement settings migration to enable the configured server-side review destination. Gmail PDF search uses the saved account/date criteria; PDF attachment bytes and decryption remain in the authenticated server API. Extracted rows are compared with the current bank-account ledger before a confirmed import.
 - Private document object storage is configured by `supabase/migrations/20261106130000_add_private_document_storage.sql`; the bucket is private and named `daybook-documents`.
 - Other feature migrations are listed under `supabase/migrations/`. A migration existing in Git does not prove it has been applied to the live Supabase project.
 - The app stores records in the Supabase database and document files in Supabase Storage. Vercel's deployment filesystem is not the persistent data store.
@@ -137,6 +149,8 @@ The guarded SQL console is part of the current source changes and is available o
 ## Security checklist
 
 - Keep `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL`, and `DATA_ACCESS_PASSWORD` out of Git, screenshots, chat messages, and browser-prefixed variables.
+- Keep `STATEMENT_TOOL_ENCRYPTION_KEY` server-only and backed up. It protects Statement Injection Tool PDF and Gmail credentials with AES-256-GCM; the browser receives only the linked Gmail address and PDF-key mapping metadata, never stored secrets.
+- Statement Injection Tool keeps prompted PDF passwords only in page memory for the active review session. The server tries encrypted account/document mappings first, and does not return their plaintext to the browser. Confirmed imports update the selected bank-account records; the Review queue destination stores normalized pending rows in `statement_tool_review_transactions`.
 - Do not add `VITE_` to server secrets. Vite-prefixed variables are exposed to browser code.
 - If a secret was exposed, rotate it in its issuing service and update Vercel; redeploy afterward.
 - Limit Vercel access and protect the shared Daybook password. The app uses one shared password, not separate user accounts.

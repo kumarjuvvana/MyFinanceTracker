@@ -1,5 +1,6 @@
 import gmailOAuthHandler, { gmailOAuthCallbackHandler } from "../server/gmail-oauth.js";
 import gmailSchedulesHandler from "../server/gmail-schedules.js";
+import statementToolHandler, { statementToolOAuthCallbackHandler } from "../server/statement-tool.js";
 
 interface ApiRequest {
   method?: string;
@@ -11,7 +12,7 @@ interface ApiRequest {
 interface ApiResponse {
   statusCode: number;
   setHeader(name: string, value: string): void;
-  end(body?: string): void;
+  end(body?: string | Uint8Array): void;
 }
 
 function routeFor(request: ApiRequest): string {
@@ -24,6 +25,8 @@ function routeFor(request: ApiRequest): string {
     "/api/gmail-oauth": "oauth",
     "/api/gmail-oauth-callback": "callback",
     "/api/gmail-schedules": "schedules",
+    "/api/statement-tool": "statement-tool",
+    "/api/statement-tool-oauth-callback": "statement-tool-callback",
   }[url.pathname] ?? "";
 }
 
@@ -44,6 +47,12 @@ export default async function gmailHandler(request: ApiRequest, response: ApiRes
       return;
     case "schedules":
       await gmailSchedulesHandler(request, response);
+      return;
+    case "statement-tool":
+      await statementToolHandler(request, response);
+      return;
+    case "statement-tool-callback":
+      await statementToolOAuthCallbackHandler(request, response);
       return;
     default:
       respondNotFound(response);

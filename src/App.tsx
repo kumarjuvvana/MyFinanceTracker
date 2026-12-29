@@ -23749,6 +23749,13 @@ export default function App() {
         ...previous,
         bankAccounts: [account, ...(previous.bankAccounts ?? []).filter((entry) => entry.id !== account.id)],
       }))}
+      onImportTransactions={(updatedAccounts) => persistUpdate((previous) => {
+        const updates = new Map(updatedAccounts.map((account) => [account.id, account]));
+        return {
+          ...previous,
+          bankAccounts: (previous.bankAccounts ?? []).map((account) => updates.get(account.id) ?? account),
+        };
+      })}
     />,
     "AI Tools & Development": <AiToolsDevelopmentPage />,
     "Hosting & storage": <HostingStoragePage />,

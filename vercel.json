@@ -52,6 +52,14 @@
     {
       "source": "/api/gmail-schedules",
       "destination": "/api/gmail?handler=schedules"
+    },
+    {
+      "source": "/api/statement-tool",
+      "destination": "/api/gmail?handler=statement-tool"
+    },
+    {
+      "source": "/api/statement-tool-oauth-callback",
+      "destination": "/api/gmail?handler=statement-tool-callback"
     }
   ],
   "crons": [

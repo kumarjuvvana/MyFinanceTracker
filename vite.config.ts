@@ -13,6 +13,7 @@ import usageHandler from "./api/usage";
 import financeSourceHandler from "./api/finance-source";
 import gmailOAuthHandler, { gmailOAuthCallbackHandler } from "./server/gmail-oauth";
 import gmailSchedulesHandler from "./server/gmail-schedules";
+import statementToolHandler, { statementToolOAuthCallbackHandler } from "./server/statement-tool";
 import dataAuthHandler from "./src/lib/dataAuth";
 import aiToolsHandler from "./server/ai-tools";
 import type { ResolvedConfig } from "vite";
@@ -68,7 +69,7 @@ function hostingUsagePlugin() {
 export default defineConfig(({ command, mode }) => {
   if (command === "serve") {
     const env = loadEnv(mode, process.cwd(), "");
-    for (const key of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_DB_URL", "SUPABASE_DB_CA_CERT_BASE64", "FINANCE_SOURCE_DB_URL", "FINANCE_SOURCE_DB_CA_CERT_BASE64", "DATA_ACCESS_PASSWORD", "LOCAL_AUTH_BYPASS", "TWELVE_DATA_API_KEY", "VITE_GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GMAIL_TOKEN_ENCRYPTION_KEY", "GMAIL_OAUTH_REDIRECT_URI", "CRON_SECRET", "MY_BANKS_TRACKER_URL", "MY_BANKS_API_KEY"]) {
+    for (const key of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_DB_URL", "SUPABASE_DB_CA_CERT_BASE64", "FINANCE_SOURCE_DB_URL", "FINANCE_SOURCE_DB_CA_CERT_BASE64", "DATA_ACCESS_PASSWORD", "LOCAL_AUTH_BYPASS", "TWELVE_DATA_API_KEY", "VITE_GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GMAIL_TOKEN_ENCRYPTION_KEY", "GMAIL_OAUTH_REDIRECT_URI", "STATEMENT_TOOL_ENCRYPTION_KEY", "STATEMENT_GMAIL_OAUTH_REDIRECT_URI", "CRON_SECRET", "MY_BANKS_TRACKER_URL", "MY_BANKS_API_KEY"]) {
       if (!process.env[key] && env[key]) process.env[key] = env[key];
     }
   }
@@ -91,6 +92,8 @@ export default defineConfig(({ command, mode }) => {
           ["/api/gmail-oauth", gmailOAuthHandler],
           ["/api/gmail-oauth-callback", gmailOAuthCallbackHandler],
           ["/api/gmail-schedules", gmailSchedulesHandler],
+          ["/api/statement-tool", statementToolHandler],
+          ["/api/statement-tool-oauth-callback", statementToolOAuthCallbackHandler],
         ];
         for (const [path, handler] of routes) {
           server.middlewares.use(path, (request, response, next) => {
