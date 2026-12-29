@@ -27,6 +27,11 @@ export const ScreenViewPreferencesContext = createContext<{
   save: async () => { throw new Error("Screen view preferences are unavailable."); },
 });
 
+/** Saves screen view settings to the database (same store as the "Save default" button). */
+export function useScreenViewSaver() {
+  return useContext(ScreenViewPreferencesContext).save;
+}
+
 export function useSavedScreenView(screen: string): ScreenViewSettings {
   return useContext(ScreenViewPreferencesContext).views[screen] ?? EMPTY_SCREEN_VIEW_SETTINGS;
 }

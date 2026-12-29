@@ -9,12 +9,13 @@ import {
   FileSpreadsheet, Link2, Bot, Brain, FolderOpen, Repeat, Sunrise, Tag, Tags, LineChart as LineChartIcon, StickyNote, Cpu, School, Bookmark, Cross, Coins, Plug,
 } from "lucide-react";
 import { CheckCheck, Undo2 } from "lucide-react";
-import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView } from "./components/ui";
+import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView, useScreenViewSaver } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
 import { ExternalMasterData } from "./components/ExternalMasterData";
 import { CompactPagination, PaginationControls } from "./components/PaginationControls";
 import { KeyDataModal } from "./components/KeyDataModal";
 import { BankAnalytics } from "./components/BankAnalytics";
+import { DUE_RANGE_OPTIONS, matchesDueFilter } from "./lib/dueRanges";
 import { defaultReminderSlot, describeRepeat, describeSchedule, effectiveDate, formatTime, isNote, WEEKDAY_SHORT } from "./lib/reminderSchedule";
 import { loadNotificationState, describeRecurring } from "./lib/notifications";
 import { ScannerAccountImport } from "./components/ScannerAccountImport";
@@ -5414,11 +5415,24 @@ function ReminderPage({ reminders, tasks, isClosedTask, onOpenTask, onOpenTasks,
   const [statusFilter, setStatusFilter] = useState<string[]>(() => parseMultiFilter(savedView.statusFilter, "All reminders"));
   const [sortOrder, setSortOrder] = useState<"date-ascending" | "date-descending" | "title" | "category">(() => savedScreenSetting(savedView, "sortOrder", "date-ascending", ["date-ascending", "date-descending", "title", "category"]));
   const [groupBy, setGroupBy] = useState<"date" | "category" | "status" | "none">(() => savedScreenSetting(savedView, "groupBy", "date", ["date", "category", "status", "none"]));
+  const [dueRanges, setDueRanges] = useState<string[]>(() => parseMultiFilter(savedView.dueRanges, "Any due date").filter((entry) => (DUE_RANGE_OPTIONS as readonly string[]).includes(entry)));
   const [dateFrom, setDateFrom] = useState(() => savedView.dateFrom ?? "");
   const [dateTo, setDateTo] = useState(() => savedView.dateTo ?? "");
+  const saveScreenView = useScreenViewSaver();
+  const dueAutoSave = useRef(false);
   const [recordLayout, setRecordLayout] = useState<RecordViewMode>(() => savedViewMode(savedView));
   const [pageSize, setPageSize] = useState(() => savedPageSize(savedView));
   const [page, setPage] = useState(0);
+  const savedViewRef = useRef(savedView);
+  savedViewRef.current = savedView;
+  useEffect(() => {
+    // The due-date selection is remembered in the database as soon as it changes (other filters keep using "Save default").
+    if (!dueAutoSave.current) { dueAutoSave.current = true; return; }
+    const timer = window.setTimeout(() => {
+      void saveScreenView("reminders", { ...savedViewRef.current, dueRanges: dueRanges.join("||"), dateFrom, dateTo }).catch(() => undefined);
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [dueRanges, dateFrom, dateTo]); // eslint-disable-line react-hooks/exhaustive-deps
   const [groupsExpanded, setGroupsExpanded] = useState(false);
   const [groupExpansionRevision, setGroupExpansionRevision] = useState(0);
   const categories = [...new Set([...REMINDER_CATEGORIES, ...savedCategories, ...reminders.map((reminder) => reminder.category?.trim() || "General")])]
@@ -5428,8 +5442,7 @@ function ReminderPage({ reminders, tasks, isClosedTask, onOpenTask, onOpenTasks,
   const visible = scoped
     .filter((reminder) => categoryFilter.length === 0 || categoryFilter.includes(reminder.category || "General"))
     .filter((reminder) => statusFilter.length === 0 || statusFilter.includes(reminder.completed ? "Completed" : "Pending"))
-    .filter((reminder) => !dateFrom || effectiveDate(reminder) >= dateFrom)
-    .filter((reminder) => !dateTo || effectiveDate(reminder) <= dateTo)
+    .filter((reminder) => matchesDueFilter(effectiveDate(reminder), reminder.completed, dueRanges, dateFrom, dateTo))
     .filter((reminder) => [reminder.title, reminder.category || "General", reminder.details, reminder.date, describeSchedule(reminder), reminder.completed ? "completed done" : "pending upcoming"]
       .some((value) => value.toLocaleLowerCase().includes(query)))
     .sort((a, b) => {
@@ -5442,7 +5455,7 @@ function ReminderPage({ reminders, tasks, isClosedTask, onOpenTask, onOpenTasks,
   const currentPage = Math.min(page, Math.max(0, Math.ceil(visible.length / pageSize) - 1));
   const pageVisible = pageRecords(visible, currentPage, pageSize);
   const activeFilterCount = Number(statusFilter.length > 0) + Number(categoryFilter.length > 0) +
-    Number(Boolean(dateFrom)) + Number(Boolean(dateTo)) + Number(sortOrder !== "date-ascending") + Number(groupBy !== "date");
+    Number(dueRanges.length > 0) + Number(Boolean(dateFrom)) + Number(Boolean(dateTo)) + Number(sortOrder !== "date-ascending") + Number(groupBy !== "date");
   const groupedReminders = (() => {
     const groups = new Map<string, { title: string; records: Reminder[] }>();
     for (const reminder of pageVisible) {
@@ -5480,6 +5493,7 @@ function ReminderPage({ reminders, tasks, isClosedTask, onOpenTask, onOpenTasks,
     setSearch("");
     setCategoryFilter([]);
     setStatusFilter([]);
+    setDueRanges([]);
     setDateFrom("");
     setDateTo("");
     setSortOrder("date-ascending");
@@ -5521,15 +5535,16 @@ function ReminderPage({ reminders, tasks, isClosedTask, onOpenTask, onOpenTasks,
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search reminders" placeholder="Search title, category, date, details..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></div>
       <div className="shopping-quick-filters">
         <Field label="Status"><MultiSelect ariaLabel="Filter reminders by status" allLabel="All reminders" options={["Pending", "Completed"]} value={statusFilter} onChange={(next) => { setStatusFilter(next); setPage(0); }} /></Field>
+        <Field label="Due"><MultiSelect ariaLabel="Filter reminders by due date" allLabel="Any due date" options={[...DUE_RANGE_OPTIONS]} value={dueRanges} onChange={(next) => { setDueRanges(next); setPage(0); }} /></Field>
         <Field label="Category"><MultiSelect ariaLabel="Filter reminders by category" allLabel="All categories" options={categories} value={categoryFilter} onChange={(next) => { setCategoryFilter(next); setPage(0); }} /></Field>
         <Field className="shopping-group-control" label="Group by"><Select aria-label="Group reminders" value={groupBy} onChange={(event) => { setGroupBy(event.target.value as typeof groupBy); setAllGroupsExpanded(false); setPage(0); }}><option value="date">Date</option><option value="category">Category</option><option value="status">Status</option><option value="none">No grouping</option></Select></Field>
       </div>
-      <FilterDrawer activeCount={[Number(Boolean(dateFrom)), Number(Boolean(dateTo)), Number(sortOrder !== "date-ascending")].reduce((sum, count) => sum + count, 0)} label="Apply filters">
+      <FilterDrawer activeCount={[Number(Boolean(dateFrom) || Boolean(dateTo)), Number(sortOrder !== "date-ascending")].reduce((sum, count) => sum + count, 0)} label="Apply filters">
         <Field label="Sort by"><Select aria-label="Sort reminders" value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)}><option value="date-ascending">Due date (earliest)</option><option value="date-descending">Due date (latest)</option><option value="title">Title A–Z</option><option value="category">Category A–Z</option></Select></Field>
-        <Field label="From date"><DateInput aria-label="Filter reminders from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field>
-        <Field label="To date"><DateInput aria-label="Filter reminders to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
+        <Field label="Custom due range · from"><DateInput aria-label="Filter reminders from date" value={dateFrom} onValueChange={setDateFrom} max={dateTo || undefined} /></Field>
+        <Field label="Custom due range · to"><DateInput aria-label="Filter reminders to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
       </FilterDrawer>
-      <RecordViewToggle value={recordLayout} onChange={setRecordLayout} label="Reminders" screen="reminders" settings={{ search, categoryFilter: categoryFilter.length ? categoryFilter.join("||") : "All categories", statusFilter: statusFilter.length ? statusFilter.join("||") : "All reminders", sortOrder, groupBy, dateFrom, dateTo, pageSize: String(pageSize) }} />
+      <RecordViewToggle value={recordLayout} onChange={setRecordLayout} label="Reminders" screen="reminders" settings={{ search, categoryFilter: categoryFilter.length ? categoryFilter.join("||") : "All categories", statusFilter: statusFilter.length ? statusFilter.join("||") : "All reminders", sortOrder, groupBy, dueRanges: dueRanges.join("||"), dateFrom, dateTo, pageSize: String(pageSize) }} />
       <span title={`${visible.length} ${visible.length === 1 ? "reminder" : "reminders"}`} style={{ display: "contents" }}><Badge>{visible.length}</Badge></span>
       {(search || activeFilterCount > 0) && <Button type="button" size="sm" variant="outline" className="reminder-clear-button" title="Clear search, filters & sorting" aria-label="Clear search, filters and sorting" onClick={clearListOptions}><X size={13} />Clear</Button>}
     </div>
