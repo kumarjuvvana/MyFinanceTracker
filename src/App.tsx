@@ -16,7 +16,7 @@ import { CompactPagination, PaginationControls } from "./components/PaginationCo
 import { KeyDataModal } from "./components/KeyDataModal";
 import { BankAnalytics } from "./components/BankAnalytics";
 import { DUE_RANGE_OPTIONS, matchesDueFilter } from "./lib/dueRanges";
-import { defaultReminderSlot, describeRepeat, describeSchedule, effectiveDate, formatTime, isNote, WEEKDAY_SHORT } from "./lib/reminderSchedule";
+import { defaultReminderSlot, describeRepeat, describeSchedule, effectiveDate, formatTime, isNote, isRepeating, lastDoneDate, markDone, snoozeTo, toggleDone, WEEKDAY_SHORT } from "./lib/reminderSchedule";
 import { loadNotificationState, describeRecurring } from "./lib/notifications";
 import { ScannerAccountImport } from "./components/ScannerAccountImport";
 import { CareerLinkModal, CareerLinksTab, LinkedItems, type CareerTarget } from "./components/CareerLinks";
@@ -5073,9 +5073,16 @@ function reminderRelativeLabel(date: string): string {
   return offset > 0 ? `In ${offset} days` : `${Math.abs(offset)} days overdue`;
 }
 
+function reminderTickLabel(reminder: Reminder): string {
+  if (reminder.completed) return isRepeating(reminder) ? `Resume repeating ${reminder.title}` : `Mark ${reminder.title} as incomplete`;
+  return isRepeating(reminder) ? `Done for this repeat · ${reminder.title} stays active` : `Mark ${reminder.title} as complete`;
+}
+
 function reminderWhen(reminder: Reminder): string {
-  if (reminder.completed) return "Completed";
-  return isNote(reminder) ? "Note" : reminderRelativeLabel(effectiveDate(reminder));
+  if (reminder.completed) return isRepeating(reminder) ? "Repeat ended" : "Completed";
+  if (isNote(reminder)) return "Note";
+  const last = isRepeating(reminder) ? lastDoneDate(reminder) : "";
+  return `${reminderRelativeLabel(effectiveDate(reminder))}${last ? ` · last done ${dateLabel(last)}` : ""}`;
 }
 
 function reminderDateText(reminder: Reminder): string {
@@ -5111,8 +5118,9 @@ function ReminderLinkChips({ details, limit = 3 }: { details: string; limit?: nu
   })}{links.length > limit && <span className="reminder-link-more">+{links.length - limit} more</span>}</span>;
 }
 
-function ReminderCard({ reminder, linkedTaskCount, onEdit, onView, onKeyData, onSave, onDelete, onToggle, onConvert }: {
+function ReminderCard({ reminder, linkedTaskCount, onEdit, onView, onKeyData, onSave, onDelete, onToggle, onConvert, onSnooze }: {
   reminder: Reminder;
+  onSnooze: () => void;
   linkedTaskCount: number;
   onConvert?: () => void;
   onEdit: () => void;
@@ -5126,7 +5134,7 @@ function ReminderCard({ reminder, linkedTaskCount, onEdit, onView, onKeyData, on
   const bodyText = detailsWithoutLinks(reminder.details);
   const state = reminderState(reminder);
   return <Card className={`reminder-card state-${state.key} ${reminder.completed ? "completed" : ""}`}>
-    <button className={`check-button ${reminder.completed ? "checked" : ""}`} aria-label={reminder.completed ? `Mark ${reminder.title} as incomplete` : `Mark ${reminder.title} as complete`} onClick={() => onToggle(reminder)}>{reminder.completed && <Check size={12} />}</button>
+    <button className={`check-button ${reminder.completed ? "checked" : ""}`} aria-label={reminderTickLabel(reminder)} title={reminderTickLabel(reminder)} onClick={() => onToggle(reminder)}>{reminder.completed && <Check size={12} />}</button>
     <div className="recent-info">
       <button type="button" className="recent-name reminder-title-button" title="View full details" onClick={onView}>{reminder.title}</button>
       <div className="recent-meta">{reminderDateText(reminder)} · <span className={`reminder-relative state-${state.key}`}>{reminderWhen(reminder)}</span>{bodyText && <> · <button type="button" className="reminder-details-toggle" aria-label={`${expanded ? "Hide" : "Show"} details for ${reminder.title}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}><ChevronRight size={13} />{expanded ? "Hide details" : "Show details"}</button></>}</div>
@@ -5137,12 +5145,13 @@ function ReminderCard({ reminder, linkedTaskCount, onEdit, onView, onKeyData, on
     <Badge className="reminder-category-badge">{reminder.category || "General"}</Badge>
     {linkedTaskCount > 0 && <button type="button" className="trl-chip" title="Show linked tasks" onClick={onView}><Wrench size={12} />{linkedTaskCount} {linkedTaskCount === 1 ? "task" : "tasks"}</button>}
     <Badge className="reminder-status-badge" tone={state.tone}>{state.label}</Badge>
-    <div className="table-actions"><button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={onView}><Eye size={14} /></button>{isNote(reminder) && onConvert && <button className="icon-button" aria-label={`Convert ${reminder.title} to a reminder`} title="Convert to reminder" onClick={onConvert}><Bell size={14} /></button>}<button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={onKeyData}><KeyRound size={14} /></button><button className="icon-button" aria-label={`Edit ${reminder.title}`} title="Edit" onClick={onEdit}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy ${reminder.title}`} title="Duplicate" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, title: copyLabel(copy.title, 160) }); }}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${reminder.title}`} title="Archive" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) onDelete(reminder.id); }}><Archive size={14} /></button></div>
+    <div className="table-actions"><button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={onView}><Eye size={14} /></button>{!isNote(reminder) && !reminder.completed && <button className="icon-button" aria-label={`Snooze ${reminder.title}`} title="Snooze or reschedule" onClick={onSnooze}><Clock3 size={14} /></button>}{isNote(reminder) && onConvert && <button className="icon-button" aria-label={`Convert ${reminder.title} to a reminder`} title="Convert to reminder" onClick={onConvert}><Bell size={14} /></button>}<button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={onKeyData}><KeyRound size={14} /></button><button className="icon-button" aria-label={`Edit ${reminder.title}`} title="Edit" onClick={onEdit}><Pencil size={14} /></button><button className="icon-button" aria-label={`Copy ${reminder.title}`} title="Duplicate" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, title: copyLabel(copy.title, 160) }); }}><Copy size={14} /></button><button className="icon-button" aria-label={`Archive ${reminder.title}`} title="Archive" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) onDelete(reminder.id); }}><Archive size={14} /></button></div>
   </Card>;
 }
 
-function ReminderDetailModal({ reminder, linkedTasks, allTasks, onSetLinks, isClosedTask, onOpenTask, onOpenTasks, onAddTask, onClose, onEdit, onSave, onDelete, onToggle, onConvert }: {
+function ReminderDetailModal({ reminder, onSnooze, linkedTasks, allTasks, onSetLinks, isClosedTask, onOpenTask, onOpenTasks, onAddTask, onClose, onEdit, onSave, onDelete, onToggle, onConvert }: {
   reminder: Reminder;
+  onSnooze: () => void;
   linkedTasks: IssueRecord[];
   allTasks: IssueRecord[];
   onSetLinks: (taskIds: string[]) => void;
@@ -5182,7 +5191,9 @@ function ReminderDetailModal({ reminder, linkedTasks, allTasks, onSetLinks, isCl
       {!isNote(reminder) && <Button type="button" variant="outline" aria-pressed={reminder.alerts === true} onClick={() => { const { id, ...rest } = reminder; onSave({ ...rest, alerts: reminder.alerts !== true }, id); }}><Bell size={14} />{reminder.alerts === true ? "Alerts on" : "Alerts off"}</Button>}
       <Button type="button" variant="outline" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, completed: false, title: copyLabel(copy.title, 160) }); onClose(); }}>Duplicate</Button>
       <Button type="button" variant="outline" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) { onDelete(reminder.id); onClose(); } }}><Archive size={14} />Archive</Button>
-      <Button type="button" variant="outline" onClick={() => onToggle(reminder)}><Check size={14} />{reminder.completed ? "Mark pending" : "Mark done"}</Button>
+      <Button type="button" variant="outline" onClick={() => onToggle(reminder)}><Check size={14} />{reminder.completed ? (isRepeating(reminder) ? "Resume repeat" : "Mark pending") : isRepeating(reminder) ? "Done for this repeat" : "Mark done"}</Button>
+      {!isNote(reminder) && !reminder.completed && <Button type="button" variant="outline" onClick={onSnooze}><Clock3 size={14} />Snooze…</Button>}
+      {isRepeating(reminder) && !reminder.completed && <Button type="button" variant="outline" onClick={() => { if (window.confirm(`End the repeat for "${reminder.title}"? It will stop reminding you.`)) { const { id, ...rest } = reminder; onSave({ ...rest, completed: true }, id); } }}>End repeat</Button>}
       {isNote(reminder) && onConvert && <Button type="button" variant="outline" onClick={onConvert}><Bell size={14} />Convert to reminder</Button>}
       <Button type="button" onClick={onEdit}><Pencil size={14} />Edit</Button>
     </div>
@@ -5384,9 +5395,27 @@ function ReminderModal({ initial, linkedTasks, allTasks, isClosedTask, onOpenTas
   </Modal>;
 }
 
-function ReminderPage({ reminders, tasks, isClosedTask, onOpenTask, onOpenTasks, onAddTask, categories: savedCategories, onSave, onDelete, onToggle, onSetAlerts, onAddCategory, onRenameCategory, onDeleteCategory }: { reminders: Reminder[]; categories: string[]; tasks: IssueRecord[]; isClosedTask: (status: string) => boolean; onOpenTask: (taskId: string) => void; onOpenTasks: (reminderId: string) => void; onAddTask: (reminderId: string) => void; onAddCategory: (name: string) => void; onRenameCategory: (oldName: string, newName: string) => void; onDeleteCategory: (name: string, moveTo: string) => void; onSetAlerts: (changes: Record<string, boolean>) => void; onSave: (reminder: Omit<Reminder, "id">, id?: string, newId?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
+function ReminderSnoozeModal({ reminder, onClose, onDone, onSnooze }: { reminder: Reminder; onClose: () => void; onDone: () => void; onSnooze: (until: string) => void }) {
+  const [custom, setCustom] = useState(shiftedDate(2));
+  const repeating = isRepeating(reminder);
+  const nextAfter = repeating ? (() => { const after = markDone(reminder); return effectiveDate(after); })() : "";
+  const options: [string, number][] = [["Tomorrow", 1], ["In 3 days", 3], ["Next week", 7], ["In 2 weeks", 14]];
+  return <Modal title={`Snooze · ${reminder.title}`} onClose={onClose}>
+    <p className="muted">{repeating ? `Currently due ${dateLabel(effectiveDate(reminder))}. Snoozing moves only this occurrence; the repeat carries on.` : `Currently due ${dateLabel(reminder.date)}.`}</p>
+    <div className="reminder-snooze-grid">
+      <Button type="button" onClick={() => { onDone(); onClose(); }}><Check size={14} />{repeating ? `Done — next on ${dateLabel(nextAfter)}` : "Mark done"}</Button>
+      {options.map(([label, days]) => <Button key={label} type="button" variant="outline" onClick={() => { onSnooze(shiftedDate(days)); onClose(); }}>{label}<small>{dateLabel(shiftedDate(days))}</small></Button>)}
+    </div>
+    <div className="reminder-snooze-custom"><Field label="Remind me on a specific date"><DateInput aria-label="Snooze until" min={today()} value={custom} onValueChange={setCustom} /></Field>
+      <Button type="button" variant="outline" disabled={!custom || custom < today()} onClick={() => { onSnooze(custom); onClose(); }}>Snooze to date</Button></div>
+    <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button></div>
+  </Modal>;
+}
+
+function ReminderPage({ onSnoozeReminder, reminders, tasks, isClosedTask, onOpenTask, onOpenTasks, onAddTask, categories: savedCategories, onSave, onDelete, onToggle, onSetAlerts, onAddCategory, onRenameCategory, onDeleteCategory }: { onSnoozeReminder: (id: string, until: string) => void; reminders: Reminder[]; categories: string[]; tasks: IssueRecord[]; isClosedTask: (status: string) => boolean; onOpenTask: (taskId: string) => void; onOpenTasks: (reminderId: string) => void; onAddTask: (reminderId: string) => void; onAddCategory: (name: string) => void; onRenameCategory: (oldName: string, newName: string) => void; onDeleteCategory: (name: string, moveTo: string) => void; onSetAlerts: (changes: Record<string, boolean>) => void; onSave: (reminder: Omit<Reminder, "id">, id?: string, newId?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
   const savedView = useSavedScreenView("reminders");
   const [linkError, setLinkError] = useState("");
+  const [snoozing, setSnoozing] = useState<Reminder | null>(null);
   async function applyTaskLinks(reminderId: string, taskIds: string[]) {
     const wanted = new Set(taskIds);
     const current = new Set(taskIdsForReminder(taskLinks.links, reminderId));
@@ -5511,8 +5540,8 @@ function ReminderPage({ reminders, tasks, isClosedTask, onOpenTask, onOpenTasks,
           <td data-label="Status"><Badge tone={state.tone}>{state.label}</Badge>{linkedTasksOf(reminder.id).length > 0 && <div><button type="button" className="trl-chip" title="Show linked tasks" onClick={() => setViewerId(reminder.id)}><Wrench size={12} />{linkedTasksOf(reminder.id).length} {linkedTasksOf(reminder.id).length === 1 ? "task" : "tasks"}</button></div>}</td>
           <td data-label="Details">{reminder.details ? <>{detailsWithoutLinks(reminder.details) && <div className="reminder-preview"><LinkifiedText>{detailsWithoutLinks(reminder.details)}</LinkifiedText></div>}<ReminderLinkChips details={reminder.details} /></> : "—"}</td>
           <td data-label="Actions"><div className="table-actions">
-            <button className={`check-button ${reminder.completed ? "checked" : ""}`} aria-label={reminder.completed ? `Mark ${reminder.title} as incomplete` : `Mark ${reminder.title} as complete`} onClick={() => onToggle(reminder)}>{reminder.completed && <Check size={12} />}</button>
-            <button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={() => setViewerId(reminder.id)}><Eye size={14} /></button>{isNote(reminder) && <button className="icon-button" aria-label={`Convert ${reminder.title} to a reminder`} title="Convert to reminder" onClick={() => convertToReminder(reminder)}><Bell size={14} /></button>}<button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={() => setKeyDataId(reminder.id)}><KeyRound size={14} /></button>
+            <button className={`check-button ${reminder.completed ? "checked" : ""}`} aria-label={reminderTickLabel(reminder)} title={reminderTickLabel(reminder)} onClick={() => onToggle(reminder)}>{reminder.completed && <Check size={12} />}</button>
+            <button className="icon-button" aria-label={`View ${reminder.title}`} title="View details" onClick={() => setViewerId(reminder.id)}><Eye size={14} /></button>{!isNote(reminder) && !reminder.completed && <button className="icon-button" aria-label={`Snooze ${reminder.title}`} title="Snooze or reschedule" onClick={() => setSnoozing(reminder)}><Clock3 size={14} /></button>}{isNote(reminder) && <button className="icon-button" aria-label={`Convert ${reminder.title} to a reminder`} title="Convert to reminder" onClick={() => convertToReminder(reminder)}><Bell size={14} /></button>}<button className="icon-button key-data-trigger" aria-label={`Key data for ${reminder.title}`} title="Key data (IDs, numbers, emails, dates) with copy" onClick={() => setKeyDataId(reminder.id)}><KeyRound size={14} /></button>
             <button className="icon-button" aria-label={`Edit ${reminder.title}`} title="Edit" onClick={() => setEditor(reminder)}><Pencil size={14} /></button>
             <button className="icon-button" aria-label={`Copy ${reminder.title}`} title="Duplicate" onClick={() => { const { id, ...copy } = reminder; void id; onSave({ ...copy, title: copyLabel(copy.title, 160) }); }}><Copy size={14} /></button>
             <button className="icon-button" aria-label={`Archive ${reminder.title}`} title="Archive" onClick={() => { if (window.confirm(`Move "${reminder.title}" to the archive?`)) onDelete(reminder.id); }}><Archive size={14} /></button>
@@ -5520,7 +5549,7 @@ function ReminderPage({ reminders, tasks, isClosedTask, onOpenTask, onOpenTasks,
         </tr>; })}</tbody>
       </table></Card>;
     }
-    return <div className={`reminder-page-list ${recordLayout === "grid" ? "reminder-grid-layout" : "reminder-list-layout"}`}>{entries.map((reminder) => <ReminderCard key={reminder.id} reminder={reminder} linkedTaskCount={linkedTasksOf(reminder.id).length} onConvert={() => convertToReminder(reminder)} onEdit={() => setEditor(reminder)} onView={() => setViewerId(reminder.id)} onKeyData={() => setKeyDataId(reminder.id)} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />)}</div>;
+    return <div className={`reminder-page-list ${recordLayout === "grid" ? "reminder-grid-layout" : "reminder-list-layout"}`}>{entries.map((reminder) => <ReminderCard key={reminder.id} reminder={reminder} onSnooze={() => setSnoozing(reminder)} linkedTaskCount={linkedTasksOf(reminder.id).length} onConvert={() => convertToReminder(reminder)} onEdit={() => setEditor(reminder)} onView={() => setViewerId(reminder.id)} onKeyData={() => setKeyDataId(reminder.id)} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />)}</div>;
   }
   return <><PageHeading eyebrow="Keep a note of it" title="Notes & reminders" subtitle="Quick notes on one tab, dated and repeating reminders with alerts on the other." action={categoriesTab ? undefined : <Button onClick={() => setEditor(null)}><Plus size={15} />{notesTab ? "Add note" : "Add reminder"}</Button>} />
     <nav className="student-profile-tabs reminder-tabs" aria-label="Notes and reminders sections">
@@ -5559,7 +5588,8 @@ function ReminderPage({ reminders, tasks, isClosedTask, onOpenTask, onOpenTasks,
       { label: "Title", value: keyDataReminder.title }, { label: isNote(keyDataReminder) ? "Saved" : "Date", value: reminderDateText(keyDataReminder) },
       { label: "Category", value: keyDataReminder.category || "General" }, { label: "Status", value: reminderState(keyDataReminder).label },
     ]} text={keyDataReminder.details} />}
-    {viewing && editor === undefined && <ReminderDetailModal reminder={viewing} linkedTasks={linkedTasksOf(viewing.id)} allTasks={tasks} onSetLinks={(ids) => void applyTaskLinks(viewing.id, ids)} isClosedTask={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={() => onOpenTasks(viewing.id)} onAddTask={() => onAddTask(viewing.id)} onConvert={() => convertToReminder(viewing)} onClose={() => setViewerId(null)} onEdit={() => { setEditor(viewing); setViewerId(null); }} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />}
+    {viewing && editor === undefined && <ReminderDetailModal reminder={viewing} onSnooze={() => { setSnoozing(viewing); setViewerId(null); }} linkedTasks={linkedTasksOf(viewing.id)} allTasks={tasks} onSetLinks={(ids) => void applyTaskLinks(viewing.id, ids)} isClosedTask={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={() => onOpenTasks(viewing.id)} onAddTask={() => onAddTask(viewing.id)} onConvert={() => convertToReminder(viewing)} onClose={() => setViewerId(null)} onEdit={() => { setEditor(viewing); setViewerId(null); }} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />}
+    {snoozing && <ReminderSnoozeModal reminder={reminders.find((entry) => entry.id === snoozing.id) ?? snoozing} onClose={() => setSnoozing(null)} onDone={() => onToggle(snoozing)} onSnooze={(until) => onSnoozeReminder(snoozing.id, until)} />}
     {alertsPickerOpen && <ReminderAlertsModal reminders={reminders} onClose={() => setAlertsPickerOpen(false)} onApply={onSetAlerts} />}
     {editor !== undefined && <ReminderModal key={editor?.id ?? "new-reminder"} initial={editor} linkedTasks={editor ? linkedTasksOf(editor.id) : []} allTasks={tasks} isClosedTask={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={() => editor && onOpenTasks(editor.id)} onAddTask={() => editor && onAddTask(editor.id)} defaultKind={notesTab ? "note" : "reminder"} categories={categories} onClose={() => setEditor(undefined)} onSave={(reminder, id, taskIds) => { const targetId = id ?? createId(); onSave(reminder, id, id ? undefined : targetId); if (!isNote(reminder)) void applyTaskLinks(targetId, taskIds ?? []); setEditor(undefined); }} />}
   </>;
@@ -22453,7 +22483,10 @@ export default function App() {
     update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id in changes ? { ...entry, alerts: changes[entry.id] } : entry) }));
   }
   function toggleReminder(reminder: Reminder) {
-    update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id === reminder.id ? { ...entry, completed: !entry.completed } : entry) }));
+    update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id === reminder.id ? toggleDone(entry) : entry) }));
+  }
+  function snoozeReminder(id: string, until: string) {
+    update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id === id ? snoozeTo(entry, until) : entry) }));
   }
   function addStore(store: Omit<Store, "id">) {
     update((previous) => ({ ...previous, stores: [...(previous.stores ?? []), { ...store, id: createId() }] }));
@@ -23282,7 +23315,7 @@ export default function App() {
     "Price history": <PriceHistory />,
     Reports: <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Reports & Analytics": <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
-    "Notes & reminders": <ReminderPage reminders={data.reminders ?? []} tasks={data.issueRecords ?? []} isClosedTask={(status) => DEFAULT_ISSUE_CLOSED_STATUSES.some((closed) => closed === status) || (data.issueClosedStatuses ?? []).includes(status)} onOpenTask={(taskId) => changePage("Issues & maintenance", undefined, { id: taskId, mode: "edit" })} onOpenTasks={(reminderId) => changePage("Issues & maintenance", undefined, { reminder: reminderId })} onAddTask={(reminderId) => { setPendingTaskReminderId(reminderId); changePage("Issues & maintenance"); }} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} onSetAlerts={setReminderAlerts} onAddCategory={addReminderCategory} onRenameCategory={renameReminderCategory} onDeleteCategory={removeReminderCategory} />,
+    "Notes & reminders": <ReminderPage onSnoozeReminder={snoozeReminder} reminders={data.reminders ?? []} tasks={data.issueRecords ?? []} isClosedTask={(status) => DEFAULT_ISSUE_CLOSED_STATUSES.some((closed) => closed === status) || (data.issueClosedStatuses ?? []).includes(status)} onOpenTask={(taskId) => changePage("Issues & maintenance", undefined, { id: taskId, mode: "edit" })} onOpenTasks={(reminderId) => changePage("Issues & maintenance", undefined, { reminder: reminderId })} onAddTask={(reminderId) => { setPendingTaskReminderId(reminderId); changePage("Issues & maintenance"); }} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} onSetAlerts={setReminderAlerts} onAddCategory={addReminderCategory} onRenameCategory={renameReminderCategory} onDeleteCategory={removeReminderCategory} />,
     "Important dates": <ImportantDatesPage />,
     "Master data": <ExternalMasterData />,
     Stocks: <StockWorkspace stocks={data.stocks ?? []} brokers={data.brokers ?? []} quotes={data.stockQuotes ?? []} onSaveStock={saveStock} onDeleteStock={deleteStock} onAddBroker={addBroker} onRenameBroker={renameBroker} onDeleteBroker={deleteBroker} onSaveQuote={saveStockQuote} />,
@@ -23772,7 +23805,7 @@ export default function App() {
       })}</nav>
       <div className="sidebar-bottom"><div className="nav-label">PREFERENCES</div><AppLink className={`nav-item ${page === "Data management" ? "active" : ""}`} href={appHref("Data management")} onNavigate={() => changePage("Data management")}><Settings2 size={16} strokeWidth={1.8} />Data management</AppLink><div className="side-note"><strong>A little more mindful.</strong>Your everyday life, thoughtfully organized in one place.</div></div>
     </aside>
-    <main className={`main-area${page === "External apps" ? " external-app-hub-area" : ""}`}><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Open menu" onClick={() => setMobileMenu(true)}><Menu size={19} /></button><span className="topbar-date">{titleDate}</span></div><div className="topbar-right"><button className={`theme-toggle favorite-toggle${favoritePages.includes(page) ? " selected" : ""}`} type="button" disabled={page === "Favorites" || favoriteSavePending} aria-pressed={favoritePages.includes(page)} aria-label={page === "Favorites" ? "Favorites screen" : favoritePages.includes(page) ? `Remove ${page} from favorites` : `Add ${page} to favorites`} title={favoriteSavePending ? "Saving favorites to Supabase…" : page === "Favorites" ? "Favorites screen" : favoritePages.includes(page) ? "Remove from favorites" : "Add to favorites"} onClick={() => toggleFavoritePage(page)}>{favoritePages.includes(page) ? <Star size={15} fill="currentColor" /> : <Star size={15} />}<span>{favoriteSavePending ? "Saving…" : favoritePages.includes(page) ? "Favorited" : "Favorite"}</span></button><button className="theme-toggle navigation-toggle" type="button" aria-pressed={groupMenus} aria-label={groupMenus ? "Switch to flat menu" : "Switch to grouped menu"} title={groupMenus ? "Switch to flat menu" : "Switch to grouped menu"} onClick={() => updatePreferences((current) => ({ ...current, groupMenus: !current.groupMenus }))}><ListTree size={15} /><span>{groupMenus ? "Grouped" : "Flat menu"}</span></button><button className="theme-toggle global-search-topbar" type="button" onClick={() => changePage("Global search")}><Search size={15} /><span>Search</span></button><button className="theme-toggle" type="button" aria-pressed={darkMode} onClick={() => updatePreferences((current) => ({ ...current, darkMode: !current.darkMode }))}>{darkMode ? <Sun size={15} /> : <Moon size={15} />}<span>{darkMode ? "Light mode" : "Dark mode"}</span></button><NotificationCenter reminders={data.reminders ?? []} onNavigate={changePage} onCompleteReminder={(id) => update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id === id ? { ...entry, completed: true } : entry) }))} onMuteReminder={(id) => update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id === id ? { ...entry, alerts: false } : entry) }))} /><ProfileMenu profile={userProfile.profile} onOpenProfile={() => changePage("My profile")} onSignOut={() => void handleSignOut()} /></div></header>
+    <main className={`main-area${page === "External apps" ? " external-app-hub-area" : ""}`}><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Open menu" onClick={() => setMobileMenu(true)}><Menu size={19} /></button><span className="topbar-date">{titleDate}</span></div><div className="topbar-right"><button className={`theme-toggle favorite-toggle${favoritePages.includes(page) ? " selected" : ""}`} type="button" disabled={page === "Favorites" || favoriteSavePending} aria-pressed={favoritePages.includes(page)} aria-label={page === "Favorites" ? "Favorites screen" : favoritePages.includes(page) ? `Remove ${page} from favorites` : `Add ${page} to favorites`} title={favoriteSavePending ? "Saving favorites to Supabase…" : page === "Favorites" ? "Favorites screen" : favoritePages.includes(page) ? "Remove from favorites" : "Add to favorites"} onClick={() => toggleFavoritePage(page)}>{favoritePages.includes(page) ? <Star size={15} fill="currentColor" /> : <Star size={15} />}<span>{favoriteSavePending ? "Saving…" : favoritePages.includes(page) ? "Favorited" : "Favorite"}</span></button><button className="theme-toggle navigation-toggle" type="button" aria-pressed={groupMenus} aria-label={groupMenus ? "Switch to flat menu" : "Switch to grouped menu"} title={groupMenus ? "Switch to flat menu" : "Switch to grouped menu"} onClick={() => updatePreferences((current) => ({ ...current, groupMenus: !current.groupMenus }))}><ListTree size={15} /><span>{groupMenus ? "Grouped" : "Flat menu"}</span></button><button className="theme-toggle global-search-topbar" type="button" onClick={() => changePage("Global search")}><Search size={15} /><span>Search</span></button><button className="theme-toggle" type="button" aria-pressed={darkMode} onClick={() => updatePreferences((current) => ({ ...current, darkMode: !current.darkMode }))}>{darkMode ? <Sun size={15} /> : <Moon size={15} />}<span>{darkMode ? "Light mode" : "Dark mode"}</span></button><NotificationCenter reminders={data.reminders ?? []} onNavigate={changePage} onCompleteReminder={(id) => update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id === id ? markDone(entry) : entry) }))} onMuteReminder={(id) => update((previous) => ({ ...previous, reminders: (previous.reminders ?? []).map((entry) => entry.id === id ? { ...entry, alerts: false } : entry) }))} /><ProfileMenu profile={userProfile.profile} onOpenProfile={() => changePage("My profile")} onSignOut={() => void handleSignOut()} /></div></header>
       <div className="main-content">{error && <div className="alert alert-error" role="alert"><X size={15} style={{ flex: "none", marginTop: 1 }} /><span>{error}</span><button className="icon-button" aria-label="Dismiss error" onClick={() => setError("")}><X size={14} /></button></div>}{notice && <div className="alert alert-success" role="status"><CheckCircle2 size={15} /><span>{notice}</span><button className="icon-button" aria-label="Dismiss message" onClick={() => setNotice("")}><X size={14} /></button></div>}<div className="screen-page-content">{pageContent[page]}</div>{page === "Shopping list" && editing && <ItemModal initial={editing} products={data.products ?? []} onClose={() => setEditing(null)} onSave={editItem} />}</div>
     <footer className="app-footer">&copy; {new Date().getFullYear()} Kiran Developments</footer>
     </main>

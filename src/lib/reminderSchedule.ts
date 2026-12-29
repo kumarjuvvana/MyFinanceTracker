@@ -97,11 +97,71 @@ export function nextOccurrence(reminder: Pick<Reminder, "date" | "repeat" | "kin
   return null;
 }
 
-/** Date the list, cards and dashboards should treat as "due": the next occurrence for repeats, the date otherwise. */
-export function effectiveDate(reminder: Pick<Reminder, "date" | "repeat" | "kind">, now = new Date()): string {
+const doneSet = (reminder: Pick<Reminder, "doneDates">) => new Set(reminder.doneDates ?? []);
+
+/** True while a repeating reminder has a snoozed occurrence waiting for its new date. */
+export function snoozeActive(reminder: Pick<Reminder, "doneDates" | "snoozedFrom" | "snoozedUntil" | "repeat" | "kind">): boolean {
+  return isRepeating(reminder) && Boolean(reminder.snoozedFrom && reminder.snoozedUntil) && !doneSet(reminder).has(reminder.snoozedFrom as string);
+}
+
+/** First occurrence on or after `from` that has not been ticked off. */
+function nextUndone(reminder: Pick<Reminder, "date" | "repeat" | "kind" | "doneDates">, from: Date): Date | null {
+  const done = doneSet(reminder);
+  let cursor = from;
+  for (let guard = 0; guard < 400; guard += 1) {
+    const next = nextOccurrence(reminder, cursor);
+    if (!next) return null;
+    if (!done.has(dayKey(next))) return next;
+    cursor = new Date(next.getFullYear(), next.getMonth(), next.getDate() + 1);
+  }
+  return null;
+}
+
+/** Date the list, cards and dashboards should treat as "due": the next un-ticked occurrence (or snoozed date) for repeats. */
+export function effectiveDate(reminder: Pick<Reminder, "date" | "repeat" | "kind" | "doneDates" | "snoozedFrom" | "snoozedUntil">, now = new Date()): string {
   if (!isRepeating(reminder)) return reminder.date;
-  const next = nextOccurrence(reminder, now);
-  return next ? dayKey(next) : reminder.date;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const snoozed = snoozeActive(reminder);
+  const from = snoozed ? parseDay(reminder.snoozedFrom as string) : null;
+  const after = from ? new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1) : today;
+  const next = nextUndone(reminder, after < today ? today : after);
+  const candidates = [next ? dayKey(next) : "", snoozed ? (reminder.snoozedUntil as string) : ""].filter(Boolean).sort();
+  return candidates[0] ?? reminder.date;
+}
+
+/** The occurrence a "Done" tick applies to right now (the snoozed one, or the next un-ticked one). */
+export function currentOccurrence(reminder: Pick<Reminder, "date" | "repeat" | "kind" | "doneDates" | "snoozedFrom" | "snoozedUntil">, now = new Date()): string | null {
+  if (snoozeActive(reminder)) return reminder.snoozedFrom as string;
+  const next = nextUndone(reminder, new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+  return next ? dayKey(next) : null;
+}
+
+export function lastDoneDate(reminder: Pick<Reminder, "doneDates">): string {
+  const sorted = [...(reminder.doneDates ?? [])].sort();
+  return sorted[sorted.length - 1] ?? "";
+}
+
+/** Marks the reminder done. A repeating reminder only ticks off its current occurrence and stays active. */
+export function markDone<T extends Reminder>(reminder: T, now = new Date()): T {
+  if (!isRepeating(reminder)) return { ...reminder, completed: true };
+  const occurrence = currentOccurrence(reminder, now);
+  const doneDates = occurrence ? [...new Set([...(reminder.doneDates ?? []), occurrence])].sort().slice(-120) : reminder.doneDates;
+  const { snoozedFrom: _from, snoozedUntil: _until, ...rest } = reminder;
+  void _from; void _until;
+  return { ...rest, doneDates } as T;
+}
+
+/** Toggle used by the tick button: ticks the current occurrence, or resumes / reopens when already finished. */
+export function toggleDone<T extends Reminder>(reminder: T, now = new Date()): T {
+  if (reminder.completed) return { ...reminder, completed: false };
+  return markDone(reminder, now);
+}
+
+/** Moves the reminder to a new date. Repeating reminders only move the current occurrence. */
+export function snoozeTo<T extends Reminder>(reminder: T, until: string, now = new Date()): T {
+  if (!isRepeating(reminder)) return { ...reminder, date: until, completed: false };
+  const occurrence = currentOccurrence(reminder, now);
+  return occurrence ? { ...reminder, snoozedFrom: occurrence, snoozedUntil: until } : reminder;
 }
 
 export function formatTime(time: string | undefined): string {

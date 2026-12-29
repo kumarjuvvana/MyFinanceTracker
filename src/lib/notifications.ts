@@ -1,5 +1,5 @@
 import type { ImportantDate, Reminder } from "../types";
-import { dayKey, formatTime, isNote, isRepeating, occursOn } from "./reminderSchedule";
+import { dayKey, formatTime, isNote, isRepeating, occursOn, snoozeActive } from "./reminderSchedule";
 
 export type NotificationSource = "reminder" | "important" | "recurring" | "system";
 export type NotificationTone = "danger" | "warn" | "info";
@@ -202,12 +202,25 @@ export function dueCandidates(reminders: Reminder[], importantDates: ImportantDa
       const afterTime = !reminder.time || nowMinutes >= minutesOf(reminder.time);
       const repeatMinutes = linked ? linked.everyMinutes : undefined;
       if (isRepeating(reminder)) {
+        const done = new Set(reminder.doneDates ?? []);
+        const snoozed = snoozeActive(reminder);
         const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-        if (occursOn(reminder, now)) {
-          if (!afterTime) continue;
-          out.push({ key: `reminder:${reminder.id}:${dayKey(now)}`, source: "reminder", sourceId: reminder.id, title: reminder.title || "Reminder", message: `Due today${at}${extra}`, tone: "warn", repeatMinutes });
-        } else if (occursOn(reminder, tomorrow)) {
-          out.push({ key: `reminder:${reminder.id}:${dayKey(tomorrow)}`, source: "reminder", sourceId: reminder.id, title: reminder.title || "Reminder", message: `Due tomorrow${at}${extra}`, tone: "info", repeatMinutes });
+        const dates = new Set<string>();
+        if (snoozed) dates.add(reminder.snoozedUntil as string);
+        for (const day of [now, tomorrow]) {
+          const key = dayKey(day);
+          if (occursOn(reminder, day) && !done.has(key) && !(snoozed && reminder.snoozedFrom === key)) dates.add(key);
+        }
+        for (const date of dates) {
+          const days = daysBetween(now, date);
+          if (days === null || days > 1) continue;
+          if (days === 0 && !afterTime) continue;
+          if (days < 0 && settings.maxOverdueDays > 0 && days < -settings.maxOverdueDays) continue;
+          out.push({
+            key: `reminder:${reminder.id}:${date}`, source: "reminder", sourceId: reminder.id, title: reminder.title || "Reminder",
+            message: `${days < 0 ? relativeDay(days) : days === 0 ? "Due today" : "Due tomorrow"}${days >= 0 ? at : ""}${extra}`,
+            tone: days < 0 ? "danger" : days === 0 ? "warn" : "info", repeatMinutes,
+          });
         }
         continue;
       }

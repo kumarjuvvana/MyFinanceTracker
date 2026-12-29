@@ -125,6 +125,11 @@ export interface Reminder {
   repeat?: ReminderRepeat;
   /** Id of an existing alert (Alerts > Scheduled) whose interval and window drive re-notifying. */
   alertId?: string;
+  /** Repeating reminders: occurrence dates (YYYY-MM-DD) already ticked off. `completed` then means the series has ended. */
+  doneDates?: string[];
+  /** Repeating reminders: the occurrence that was snoozed, and the date it should remind again. */
+  snoozedFrom?: string;
+  snoozedUntil?: string;
 }
 
 export interface ReminderRepeat {

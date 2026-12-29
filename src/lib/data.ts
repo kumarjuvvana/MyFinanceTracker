@@ -501,6 +501,9 @@ export function validateData(value: unknown): value is TrackerData {
     (reminder.kind === undefined || reminder.kind === "note" || reminder.kind === "reminder") &&
     (reminder.time === undefined || (typeof reminder.time === "string" && (reminder.time === "" || /^\d{2}:\d{2}$/.test(reminder.time)))) &&
     (reminder.alertId === undefined || typeof reminder.alertId === "string") &&
+    (reminder.doneDates === undefined || (Array.isArray(reminder.doneDates) && reminder.doneDates.length <= 400 && reminder.doneDates.every((day) => typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day)))) &&
+    (reminder.snoozedFrom === undefined || typeof reminder.snoozedFrom === "string") &&
+    (reminder.snoozedUntil === undefined || typeof reminder.snoozedUntil === "string") &&
     (reminder.repeat === undefined || (isRecord(reminder.repeat) &&
       ["none", "daily", "weekly", "monthly", "yearly"].includes(String(reminder.repeat.unit)) &&
       typeof reminder.repeat.every === "number" && Number.isFinite(reminder.repeat.every) &&
