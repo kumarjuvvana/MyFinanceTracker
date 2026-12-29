@@ -7030,3 +7030,8 @@ a.nav-item:focus-visible,a.nav-report-subitem:focus-visible,a.favorite-page-open
 }
 @media(max-width:760px){.reminder-cat-inline{display:none}}
 .reminder-table-row .reminder-link-more{white-space:nowrap;flex:none}
+
+/* Remind me again: quick-date buttons stay readable on hover (light and dark) */
+.rsn-quick button:hover,.rsn-quick button:focus-visible{color:var(--ink,#2f372f)}
+.rsn-quick button:hover small,.rsn-quick button:focus-visible small{opacity:.8}
+.app-shell.dark .rsn-quick button:hover,.app-shell.dark .rsn-quick button:focus-visible{background:color-mix(in srgb,var(--user-accent,#16a34a) 24%,#1c211d);color:#f1f6f1;border-color:var(--user-accent,#16a34a)}
