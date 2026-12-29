@@ -5179,14 +5179,18 @@ function ReminderDetailModal({ reminder, onSnooze, linkedTasks, allTasks, onSetL
     <div className={`reminder-detail state-${state.key}`}>
       <div className="reminder-detail-titlebar"><h3 className="reminder-detail-title">{reminder.title}</h3><CopyFieldButton label="title" value={reminder.title} /></div>
       <div className="reminder-detail-badges"><Badge tone={state.tone}>{state.label}</Badge><Badge>{reminder.category || "General"}</Badge><CopyFieldButton label="category" value={reminder.category || "General"} /></div>
+      <div className="reminder-detail-main">
+      <div className="reminder-detail-bodywrap"><div className="reminder-detail-body">{detailsWithoutLinks(reminder.details) ? <LinkifiedText>{detailsWithoutLinks(reminder.details)}</LinkifiedText> : <span className="reminder-detail-empty">{reminder.details ? "The details only contain the links listed below." : "No additional details."}</span>}</div> {reminder.details && <span className="reminder-detail-bodycopy"><CopyFieldButton label="details" value={reminder.details} /></span>}</div>
+      {!isNote(reminder) && <LinkedTasksList reminderId={reminder.id} reminderTitle={reminder.title} tasks={linkedTasks} allTasks={allTasks} onSetLinks={onSetLinks} isClosed={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={onOpenTasks} onAddTask={onAddTask} />}
+      </div>
+      <div className="reminder-detail-side">
       <dl className="reminder-detail-facts">
         <div><dt>{isNote(reminder) ? "Saved" : "Date"}</dt><dd>{reminderDateText(reminder)}<CopyFieldButton label="date" value={reminderDateText(reminder)} /></dd></div>
         <div><dt>When</dt><dd>{reminderWhen(reminder)}</dd></div>
         <div><dt>Links</dt><dd>{links.length || "None"}</dd></div>
       </dl>
-      <div className="reminder-detail-bodywrap"><div className="reminder-detail-body">{detailsWithoutLinks(reminder.details) ? <LinkifiedText>{detailsWithoutLinks(reminder.details)}</LinkifiedText> : <span className="reminder-detail-empty">{reminder.details ? "The details only contain the links listed below." : "No additional details."}</span>}</div> {reminder.details && <span className="reminder-detail-bodycopy"><CopyFieldButton label="details" value={reminder.details} /></span>}</div>
-      {!isNote(reminder) && <LinkedTasksList reminderId={reminder.id} reminderTitle={reminder.title} tasks={linkedTasks} allTasks={allTasks} onSetLinks={onSetLinks} isClosed={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={onOpenTasks} onAddTask={onAddTask} />}
       {links.length > 0 && <div className="reminder-detail-links"><strong>Links in this note</strong>{links.map((url) => <div className="reminder-detail-linkrow" key={url}><a href={activityLinkHref(url)} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} /><span>{url}</span></a><CopyFieldButton label="link" value={url} /></div>)}</div>}
+      </div>
     </div>
     <div className="modal-actions reminder-detail-actions">
       <Button type="button" variant="outline" onClick={copyText}><Copy size={14} />{copied ? "Copied" : "Copy text"}</Button>
