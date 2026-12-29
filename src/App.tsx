@@ -5140,9 +5140,11 @@ function ReminderCard({ reminder, linkedTaskCount, onEdit, onView, onKeyData, on
   </Card>;
 }
 
-function ReminderDetailModal({ reminder, linkedTasks, isClosedTask, onOpenTask, onOpenTasks, onAddTask, onClose, onEdit, onSave, onDelete, onToggle, onConvert }: {
+function ReminderDetailModal({ reminder, linkedTasks, allTasks, onSetLinks, isClosedTask, onOpenTask, onOpenTasks, onAddTask, onClose, onEdit, onSave, onDelete, onToggle, onConvert }: {
   reminder: Reminder;
   linkedTasks: IssueRecord[];
+  allTasks: IssueRecord[];
+  onSetLinks: (taskIds: string[]) => void;
   isClosedTask: (status: string) => boolean;
   onOpenTask: (taskId: string) => void;
   onOpenTasks: () => void;
@@ -5171,7 +5173,7 @@ function ReminderDetailModal({ reminder, linkedTasks, isClosedTask, onOpenTask, 
         <div><dt>Links</dt><dd>{links.length || "None"}</dd></div>
       </dl>
       <div className="reminder-detail-bodywrap"><div className="reminder-detail-body">{detailsWithoutLinks(reminder.details) ? <LinkifiedText>{detailsWithoutLinks(reminder.details)}</LinkifiedText> : <span className="reminder-detail-empty">{reminder.details ? "The details only contain the links listed below." : "No additional details."}</span>}</div> {reminder.details && <span className="reminder-detail-bodycopy"><CopyFieldButton label="details" value={reminder.details} /></span>}</div>
-      {!isNote(reminder) && <LinkedTasksList reminderId={reminder.id} tasks={linkedTasks} isClosed={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={onOpenTasks} onAddTask={onAddTask} />}
+      {!isNote(reminder) && <LinkedTasksList reminderId={reminder.id} reminderTitle={reminder.title} tasks={linkedTasks} allTasks={allTasks} onSetLinks={onSetLinks} isClosed={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={onOpenTasks} onAddTask={onAddTask} />}
       {links.length > 0 && <div className="reminder-detail-links"><strong>Links in this note</strong>{links.map((url) => <div className="reminder-detail-linkrow" key={url}><a href={activityLinkHref(url)} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} /><span>{url}</span></a><CopyFieldButton label="link" value={url} /></div>)}</div>}
     </div>
     <div className="modal-actions reminder-detail-actions">
@@ -5225,9 +5227,10 @@ function repeatPresetOf(repeat: Reminder["repeat"], date: string): RepeatPreset 
   return days === "1,2,3,4,5" ? "weekdays" : "custom";
 }
 
-function ReminderModal({ initial, linkedTasks, isClosedTask, onOpenTask, onOpenTasks, onAddTask, categories, defaultKind = "reminder", onClose, onSave }: {
+function ReminderModal({ initial, linkedTasks, allTasks, isClosedTask, onOpenTask, onOpenTasks, onAddTask, categories, defaultKind = "reminder", onClose, onSave }: {
   initial: Reminder | null;
   linkedTasks: IssueRecord[];
+  allTasks: IssueRecord[];
   isClosedTask: (status: string) => boolean;
   onOpenTask: (taskId: string) => void;
   onOpenTasks: () => void;
@@ -5235,7 +5238,7 @@ function ReminderModal({ initial, linkedTasks, isClosedTask, onOpenTask, onOpenT
   categories: string[];
   defaultKind?: "note" | "reminder";
   onClose: () => void;
-  onSave: (reminder: Omit<Reminder, "id">, id?: string) => void;
+  onSave: (reminder: Omit<Reminder, "id">, id?: string, taskIds?: string[]) => void;
 }) {
   const startKind: "note" | "reminder" = initial ? (isNote(initial) ? "note" : "reminder") : defaultKind;
   const [kind, setKind] = useState<"note" | "reminder">(startKind);
@@ -5254,6 +5257,8 @@ function ReminderModal({ initial, linkedTasks, isClosedTask, onOpenTask, onOpenT
   const [details, setDetails] = useState(initial?.details ?? "");
   const [alerts, setAlerts] = useState(initial ? initial.alerts === true : startKind === "reminder");
   const [error, setError] = useState("");
+  const [taskIds, setTaskIds] = useState<string[]>(() => linkedTasks.map((task) => task.id));
+  const [initialTaskIds] = useState(taskIds);
   const savedAlerts = useMemo(() => loadNotificationState().recurring, []);
   const isReminder = kind === "reminder";
   const allDay = !time;
@@ -5264,7 +5269,7 @@ function ReminderModal({ initial, linkedTasks, isClosedTask, onOpenTask, onOpenT
   const repeatSnapshot = JSON.stringify([preset, customEvery, customUnit, customDays, endsMode, repeatUntil, repeatCount]);
   const [initialSnapshot] = useState(repeatSnapshot);
   const [initialTime] = useState(time);
-  const dirty = kind !== startKind || alerts !== (initial ? initial.alerts === true : startKind === "reminder") || title !== (initial?.title ?? "") || date !== (initial?.date ?? today()) || time !== (initial?.time ?? (!initial && defaultKind === "reminder" ? initialTime : "")) || category !== (initial?.category || "General") || details !== (initial?.details ?? "") || alertId !== (initial?.alertId ?? "") || repeatSnapshot !== initialSnapshot;
+  const dirty = kind !== startKind || alerts !== (initial ? initial.alerts === true : startKind === "reminder") || title !== (initial?.title ?? "") || date !== (initial?.date ?? today()) || time !== (initial?.time ?? (!initial && defaultKind === "reminder" ? initialTime : "")) || category !== (initial?.category || "General") || details !== (initial?.details ?? "") || alertId !== (initial?.alertId ?? "") || repeatSnapshot !== initialSnapshot || [...taskIds].sort().join() !== [...initialTaskIds].sort().join();
 
   function buildRepeat(): Reminder["repeat"] | undefined {
     if (preset === "none") return undefined;
@@ -5310,11 +5315,11 @@ function ReminderModal({ initial, linkedTasks, isClosedTask, onOpenTask, onOpenT
     }
     const base = { title: title.trim(), date, category: category.trim(), details: details.trim(), completed: initial?.completed ?? false };
     if (!isReminder) {
-      onSave({ ...base, kind: "note", alerts, ...(alerts && alertId ? { alertId } : {}) }, initial?.id);
+      onSave({ ...base, kind: "note", alerts, ...(alerts && alertId ? { alertId } : {}) }, initial?.id, []);
       return;
     }
     const repeat = buildRepeat();
-    onSave({ ...base, kind: "reminder", alerts, ...(time ? { time } : {}), ...(alerts && alertId ? { alertId } : {}), ...(repeat ? { repeat } : {}) }, initial?.id);
+    onSave({ ...base, kind: "reminder", alerts, ...(time ? { time } : {}), ...(alerts && alertId ? { alertId } : {}), ...(repeat ? { repeat } : {}) }, initial?.id, taskIds);
   }
   const summary = preset === "none" ? "" : describeRepeat(buildRepeat());
   return <Modal title={initial ? `Edit ${isReminder ? "reminder" : "note"}` : `Add a ${isReminder ? "reminder" : "note"}`} onClose={requestClose} wide className="reminder-edit-modal">
@@ -5372,14 +5377,26 @@ function ReminderModal({ initial, linkedTasks, isClosedTask, onOpenTask, onOpenT
         </Select><small className="reminder-repeat-hint">{savedAlerts.length ? "The alert's re-notify interval and active hours/days decide how often this pops up." : "No scheduled alerts yet. Create one in Alerts (bell icon) and it will be listed here."}</small></Field>}
       </div>
       {links.length > 0 && <div className="full reminder-link-preview"><strong>{links.length} {links.length === 1 ? "link" : "links"} detected</strong><ReminderLinkChips details={details} limit={6} /></div>}
-    </div>{initial && isReminder && <LinkedTasksList reminderId={initial.id} tasks={linkedTasks} isClosed={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={onOpenTasks} onAddTask={onAddTask} />}{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
+    </div>{isReminder && <LinkedTasksList reminderId={initial?.id ?? ""} reminderTitle={title} tasks={taskIds.map((id) => allTasks.find((task) => task.id === id)).filter((task): task is IssueRecord => Boolean(task))} allTasks={allTasks} onSetLinks={setTaskIds} isClosed={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={onOpenTasks} onAddTask={initial ? onAddTask : undefined} />}{error && <div className="alert alert-error" style={{ marginTop: 13 }} role="alert">{error}</div>}
       <div className="modal-actions"><span className="reminder-shortcut-hint">Ctrl/⌘ + Enter to save</span><Button type="button" variant="outline" onClick={requestClose}>Cancel</Button><Button type="submit">{initial ? "Save changes" : isReminder ? "Add reminder" : "Add note"}</Button></div>
     </form>
   </Modal>;
 }
 
-function ReminderPage({ reminders, tasks, isClosedTask, onOpenTask, onOpenTasks, onAddTask, categories: savedCategories, onSave, onDelete, onToggle, onSetAlerts, onAddCategory, onRenameCategory, onDeleteCategory }: { reminders: Reminder[]; categories: string[]; tasks: IssueRecord[]; isClosedTask: (status: string) => boolean; onOpenTask: (taskId: string) => void; onOpenTasks: (reminderId: string) => void; onAddTask: (reminderId: string) => void; onAddCategory: (name: string) => void; onRenameCategory: (oldName: string, newName: string) => void; onDeleteCategory: (name: string, moveTo: string) => void; onSetAlerts: (changes: Record<string, boolean>) => void; onSave: (reminder: Omit<Reminder, "id">, id?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
+function ReminderPage({ reminders, tasks, isClosedTask, onOpenTask, onOpenTasks, onAddTask, categories: savedCategories, onSave, onDelete, onToggle, onSetAlerts, onAddCategory, onRenameCategory, onDeleteCategory }: { reminders: Reminder[]; categories: string[]; tasks: IssueRecord[]; isClosedTask: (status: string) => boolean; onOpenTask: (taskId: string) => void; onOpenTasks: (reminderId: string) => void; onAddTask: (reminderId: string) => void; onAddCategory: (name: string) => void; onRenameCategory: (oldName: string, newName: string) => void; onDeleteCategory: (name: string, moveTo: string) => void; onSetAlerts: (changes: Record<string, boolean>) => void; onSave: (reminder: Omit<Reminder, "id">, id?: string, newId?: string) => void; onDelete: (id: string) => void; onToggle: (reminder: Reminder) => void }) {
   const savedView = useSavedScreenView("reminders");
+  const [linkError, setLinkError] = useState("");
+  async function applyTaskLinks(reminderId: string, taskIds: string[]) {
+    const wanted = new Set(taskIds);
+    const current = new Set(taskIdsForReminder(taskLinks.links, reminderId));
+    const changed = [...wanted].filter((id) => !current.has(id)).concat([...current].filter((id) => !wanted.has(id)));
+    for (const taskId of changed) {
+      const others = reminderIdsForTask(taskLinks.links, taskId).filter((id) => id !== reminderId);
+      const message = await setTaskReminderLinks(taskId, wanted.has(taskId) ? [...others, reminderId] : others);
+      if (message) { setLinkError(`Some task links were not saved: ${message}`); return; }
+    }
+    setLinkError("");
+  }
   const taskLinks = useTaskLinks();
   const linkedTasksOf = (reminderId: string) => taskIdsForReminder(taskLinks.links, reminderId).map((id) => tasks.find((task) => task.id === id)).filter((task): task is IssueRecord => Boolean(task));
   const [activeTab, setActiveTab] = useState<"reminders" | "notes" | "categories">("reminders");
@@ -5498,6 +5515,7 @@ function ReminderPage({ reminders, tasks, isClosedTask, onOpenTask, onOpenTasks,
       <Button variant={categoriesTab ? "primary" : "outline"} aria-pressed={categoriesTab} onClick={() => setActiveTab("categories")}><Tags size={14} />Categories<Badge>{categories.length}</Badge></Button>
       <Button variant="outline" onClick={() => setAlertsPickerOpen(true)} title="Choose which reminders alert you"><Bell size={14} />Alert popups</Button>
     </nav>
+    {linkError && <div className="alert alert-error" role="alert">{linkError}</div>}
     {categoriesTab ? <ReminderCategoryManager reminders={reminders} savedCategories={savedCategories} today={today()} onAdd={onAddCategory} onRename={onRenameCategory} onDelete={onDeleteCategory} onViewRecords={(category) => { setCategoryFilter([category]); setStatusFilter([]); setSearch(""); setActiveTab("reminders"); setPage(0); }} /> : <>
     <div className="toolbar filter-toolbar reminder-filter-toolbar">
       <div className="search-wrap"><Search size={15} /><Input aria-label="Search reminders" placeholder="Search title, category, date, details..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} /></div>
@@ -5526,9 +5544,9 @@ function ReminderPage({ reminders, tasks, isClosedTask, onOpenTask, onOpenTasks,
       { label: "Title", value: keyDataReminder.title }, { label: isNote(keyDataReminder) ? "Saved" : "Date", value: reminderDateText(keyDataReminder) },
       { label: "Category", value: keyDataReminder.category || "General" }, { label: "Status", value: reminderState(keyDataReminder).label },
     ]} text={keyDataReminder.details} />}
-    {viewing && editor === undefined && <ReminderDetailModal reminder={viewing} linkedTasks={linkedTasksOf(viewing.id)} isClosedTask={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={() => onOpenTasks(viewing.id)} onAddTask={() => onAddTask(viewing.id)} onConvert={() => convertToReminder(viewing)} onClose={() => setViewerId(null)} onEdit={() => { setEditor(viewing); setViewerId(null); }} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />}
+    {viewing && editor === undefined && <ReminderDetailModal reminder={viewing} linkedTasks={linkedTasksOf(viewing.id)} allTasks={tasks} onSetLinks={(ids) => void applyTaskLinks(viewing.id, ids)} isClosedTask={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={() => onOpenTasks(viewing.id)} onAddTask={() => onAddTask(viewing.id)} onConvert={() => convertToReminder(viewing)} onClose={() => setViewerId(null)} onEdit={() => { setEditor(viewing); setViewerId(null); }} onSave={onSave} onDelete={onDelete} onToggle={onToggle} />}
     {alertsPickerOpen && <ReminderAlertsModal reminders={reminders} onClose={() => setAlertsPickerOpen(false)} onApply={onSetAlerts} />}
-    {editor !== undefined && <ReminderModal key={editor?.id ?? "new-reminder"} initial={editor} linkedTasks={editor ? linkedTasksOf(editor.id) : []} isClosedTask={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={() => editor && onOpenTasks(editor.id)} onAddTask={() => editor && onAddTask(editor.id)} defaultKind={notesTab ? "note" : "reminder"} categories={categories} onClose={() => setEditor(undefined)} onSave={(reminder, id) => { onSave(reminder, id); setEditor(undefined); }} />}
+    {editor !== undefined && <ReminderModal key={editor?.id ?? "new-reminder"} initial={editor} linkedTasks={editor ? linkedTasksOf(editor.id) : []} allTasks={tasks} isClosedTask={isClosedTask} onOpenTask={onOpenTask} onOpenTasks={() => editor && onOpenTasks(editor.id)} onAddTask={() => editor && onAddTask(editor.id)} defaultKind={notesTab ? "note" : "reminder"} categories={categories} onClose={() => setEditor(undefined)} onSave={(reminder, id, taskIds) => { const targetId = id ?? createId(); onSave(reminder, id, id ? undefined : targetId); if (!isNote(reminder)) void applyTaskLinks(targetId, taskIds ?? []); setEditor(undefined); }} />}
   </>;
 }
 
@@ -22397,13 +22415,13 @@ export default function App() {
       };
     });
   }
-  function saveReminder(reminder: Omit<Reminder, "id">, id?: string) {
+  function saveReminder(reminder: Omit<Reminder, "id">, id?: string, newId?: string) {
     update((previous) => ({
       ...previous,
       reminderCategories: previous.reminderCategories ?? [],
       reminders: id
         ? (previous.reminders ?? []).map((entry) => entry.id === id ? { ...entry, ...reminder } : entry)
-        : [{ ...reminder, id: createId() }, ...(previous.reminders ?? [])],
+        : [{ ...reminder, id: newId ?? createId() }, ...(previous.reminders ?? [])],
     }));
   }
   function deleteReminder(id: string) {
