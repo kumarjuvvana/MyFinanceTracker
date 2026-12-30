@@ -1032,6 +1032,8 @@ export interface IssueRecord {
   updates: string;
   estimatedCost: number | null;
   actualCost: number | null;
+  /** Parent task (any depth). Stored in the database column issue_records.parent_task_id, not in the record JSON. */
+  parentTaskId?: string;
 }
 
 export interface PersonalEducationRecord {

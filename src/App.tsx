@@ -8,7 +8,8 @@ import {
   RefreshCw, RotateCcw, ScanText, Star, Sun, Trash2, TrendingUp, Upload, Wallet, Wrench, X, Zap, Heart, CookingPot, Utensils, UsersRound, HardDrive,
   FileSpreadsheet, Link2, Bot, Brain, FolderOpen, Repeat, Sunrise, Tag, Tags, LineChart as LineChartIcon, StickyNote, Cpu, School, Bookmark, Cross, Coins, Plug,
 } from "lucide-react";
-import { CheckCheck, Undo2 } from "lucide-react";
+import { CheckCheck, CornerDownRight, Undo2 } from "lucide-react";
+import { descendantIds, parentChoices, taskForest, taskRollup } from "./lib/taskTree";
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView, useScreenViewSaver } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
 import { ExternalMasterData } from "./components/ExternalMasterData";
@@ -16943,8 +16944,10 @@ function issueVariance(record: Pick<IssueRecord, "dueDate" | "completedDate">): 
   return days > 0 ? { text: `${days} day${days === 1 ? "" : "s"} late`, late: true } : { text: `${-days} day${days === -1 ? "" : "s"} early`, late: false };
 }
 
-function IssueRecordModal({ initial, types, statuses, closedStatuses, customAreas, reminders, initialReminderIds, defaultKind, onClose, onSave }: {
+function IssueRecordModal({ initial, allRecords, presetParentId, types, statuses, closedStatuses, customAreas, reminders, initialReminderIds, defaultKind, onClose, onSave }: {
   initial: IssueRecord | null;
+  allRecords: IssueRecord[];
+  presetParentId?: string;
   reminders: Reminder[];
   initialReminderIds: string[];
   defaultKind?: IssueKind;
@@ -16957,19 +16960,22 @@ function IssueRecordModal({ initial, types, statuses, closedStatuses, customArea
 }) {
   const currency = useContext(CurrencyContext);
   const [reminderIds, setReminderIds] = useState<string[]>(initialReminderIds);
+  const presetParent = !initial && presetParentId ? allRecords.find((entry) => entry.id === presetParentId) : undefined;
+  const [parentTaskId, setParentTaskId] = useState(initial?.parentTaskId ?? presetParent?.id ?? "");
+  const parentOptions = useMemo(() => parentChoices(allRecords, initial?.id), [allRecords, initial?.id]);
   const [title, setTitle] = useState(initial?.title ?? "");
-  const [area, setArea] = useState<IssueArea>(initial?.area ?? "Personal");
-  const [customArea, setCustomArea] = useState(initial?.customArea ?? "");
+  const [area, setArea] = useState<IssueArea>(initial?.area ?? presetParent?.area ?? "Personal");
+  const [customArea, setCustomArea] = useState(initial?.customArea ?? presetParent?.customArea ?? "");
   const [kind, setKind] = useState<IssueKind>(initial?.kind ?? defaultKind ?? "Issue");
   const [status, setStatus] = useState<IssueStatus>(initial?.status ?? "Open");
-  const [priority, setPriority] = useState<IssuePriority>(initial?.priority ?? "Medium");
+  const [priority, setPriority] = useState<IssuePriority>(initial?.priority ?? presetParent?.priority ?? "Medium");
   const [dateReported, setDateReported] = useState(initial?.dateReported ?? today());
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
   const [completedDate, setCompletedDate] = useState(initial?.completedDate ?? "");
-  const [assetName, setAssetName] = useState(initial?.assetName ?? "");
-  const [location, setLocation] = useState(initial?.location ?? "");
-  const [assignedTo, setAssignedTo] = useState(initial?.assignedTo ?? "");
-  const [provider, setProvider] = useState(initial?.provider ?? "");
+  const [assetName, setAssetName] = useState(initial?.assetName ?? presetParent?.assetName ?? "");
+  const [location, setLocation] = useState(initial?.location ?? presetParent?.location ?? "");
+  const [assignedTo, setAssignedTo] = useState(initial?.assignedTo ?? presetParent?.assignedTo ?? "");
+  const [provider, setProvider] = useState(initial?.provider ?? presetParent?.provider ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [updates, setUpdates] = useState(initial?.updates ?? "");
   const [estimatedCost, setEstimatedCost] = useState(initial?.estimatedCost?.toString() ?? "");
@@ -17017,10 +17023,11 @@ function IssueRecordModal({ initial, types, statuses, closedStatuses, customArea
       updates: updates.trim(),
       estimatedCost: parsedEstimate,
       actualCost: parsedActual,
+      ...(parentTaskId ? { parentTaskId } : {}),
     }, reminderIds);
   }
 
-  return <Modal title={initial ? "Edit task, issue or repair" : "Add task, issue or repair"} onClose={onClose} wide className="issue-edit-modal" inline={Boolean(initial)}>
+  return <Modal title={initial ? "Edit task, issue or repair" : presetParent ? `Add sub-task · ${presetParent.title}` : "Add task, issue or repair"} onClose={onClose} wide className="issue-edit-modal" inline={Boolean(initial)}>
     <form className="issue-edit-form" onSubmit={submit}><div className="form-grid">
       <Field className="full" label="Title"><Input autoFocus required maxLength={160} placeholder="e.g. Leaking kitchen tap, laptop issue, or project follow-up" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
       <Field label="Area"><Select value={area === "Other" && customAreas.includes(customArea) ? `custom:${customArea}` : area} onChange={(event) => {
@@ -17041,6 +17048,7 @@ function IssueRecordModal({ initial, types, statuses, closedStatuses, customArea
       <Field label="Repair provider / contact"><Input maxLength={120} placeholder="Mechanic, electrician, service center..." value={provider} onChange={(event) => setProvider(event.target.value)} /></Field>
       <Field label={`Estimated cost (${currency})`}><Input type="number" min="0" step="0.01" value={estimatedCost} onChange={(event) => setEstimatedCost(event.target.value)} /></Field>
       <Field label={`Actual cost (${currency})`}><Input type="number" min="0" step="0.01" value={actualCost} onChange={(event) => setActualCost(event.target.value)} /></Field>
+      <Field className="full" label="Parent task (optional)"><Select aria-label="Parent task" value={parentTaskId} onChange={(event) => setParentTaskId(event.target.value)}><option value="">None · top-level task</option>{parentOptions.map(({ record, depth }) => <option key={record.id} value={record.id}>{`${"\u00A0".repeat(depth * 4)}${depth ? "↳ " : ""}${record.title}`}</option>)}</Select></Field>
       <div className="field-wrap full"><span className="field-label">Linked reminders (optional)</span><ReminderLinkPicker reminders={reminders} value={reminderIds} onChange={setReminderIds} /></div>
       <Field className="full" label="Description"><textarea className="field textarea" rows={3} maxLength={5000} placeholder="Describe the problem, task, or work needed" value={description} onChange={(event) => setDescription(event.target.value)} /></Field>
       <Field className="full" label="Updates / resolution notes"><textarea className="field textarea" rows={3} maxLength={5000} placeholder="Record progress, work performed, parts used, or how it was resolved" value={updates} onChange={(event) => setUpdates(event.target.value)} /></Field>
@@ -17171,6 +17179,8 @@ function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetH
   const taskLinks = useTaskLinks();
   const [linkMessage, setLinkMessage] = useState("");
   const [presetIds, setPresetIds] = useState<string[]>([]);
+  const [presetParentId, setPresetParentId] = useState("");
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [reminderFilter, setReminderFilter] = useState("all");
   const remindersById = new Map(reminders.map((reminder) => [reminder.id, reminder]));
   const savedView = useSavedScreenView("issues-maintenance");
@@ -17237,37 +17247,52 @@ function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetH
           .map((title) => ({ title, records: visibleRecords.filter((record) => record.kind === title) }))
         : [];
 
+  const parentIdsWithKids = [...new Set(records.map((record) => record.parentTaskId).filter((id): id is string => Boolean(id) && records.some((entry) => entry.id === id)))];
+  const toggleBranch = (id: string) => setCollapsed((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  function addSubTask(parent: IssueRecord) { setPresetIds([]); setPresetParentId(parent.id); setEditor(null); }
+
   function deleteRecord(record: IssueRecord) {
-    if (window.confirm(`Move "${record.title}" to the archive?`)) onDelete(record);
+    const below = descendantIds(records, record.id).size;
+    const message = below
+      ? `Move "${record.title}" and its ${below} sub-task${below === 1 ? "" : "s"} to the archive?`
+      : `Move "${record.title}" to the archive?`;
+    if (window.confirm(message)) onDelete(record);
   }
+
+  const branchToggle = (record: IssueRecord, childCount: number) => childCount > 0
+    ? <button type="button" className="task-toggle" aria-expanded={!collapsed.has(record.id)} aria-label={`${collapsed.has(record.id) ? "Show" : "Hide"} sub-tasks of ${record.title}`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); toggleBranch(record.id); }}><ChevronRight size={14} /></button>
+    : <span className="task-toggle-spacer" aria-hidden="true" />;
 
   function renderIssueCards(entries: IssueRecord[]) {
     if (view === "table") {
       return <Card className="table-card"><table className="data-table mobile-card-table issues-table">
         <thead><tr><th>Title</th><th>Area</th><th>Type</th><th>Priority</th><th>Status</th><th>Reported</th><th>Expected</th><th>Completed</th><th><span className="sr-only">Actions</span></th></tr></thead>
-        <tbody>{entries.map((record) => <tr key={record.id}>
-          <td data-label="Title"><strong>{record.title}</strong>{linkedRemindersOf(record.id).length > 0 && <div className="table-secondary">Reminder: {linkedRemindersOf(record.id).map((entry) => entry.title).join(", ")}</div>}</td><td data-label="Area">{record.area === "Other" ? record.customArea : record.area}</td>
+        <tbody>{taskForest(entries, records, collapsed).map(({ record, depth, childCount, parentPath }) => { const roll = taskRollup(records, record.id, isClosedStatus); return <tr key={record.id} className={depth > 0 ? "is-subtask" : undefined}>
+          <td data-label="Title"><div className="task-title-cell" style={{ paddingLeft: Math.min(depth, 8) * 18 }}>{branchToggle(record, childCount)}<div>{depth > 0 && <CornerDownRight size={12} className="task-branch-icon" />}<strong>{record.title}</strong>{parentPath && <div className="table-secondary">Under {parentPath}</div>}{roll.subTaskCount > 0 && <div className="table-secondary">{roll.subTasksDone}/{roll.subTaskCount} sub-tasks done{roll.actualCost !== null ? ` · total actual ${formatCurrency(roll.actualCost)}` : ""}</div>}</div></div>{linkedRemindersOf(record.id).length > 0 && <div className="table-secondary">Reminder: {linkedRemindersOf(record.id).map((entry) => entry.title).join(", ")}</div>}</td><td data-label="Area">{record.area === "Other" ? record.customArea : record.area}</td>
           <td data-label="Type">{record.kind}</td><td data-label="Priority">{record.priority}</td>
           <td data-label="Status"><Select aria-label={`Status for ${record.title}`} value={record.status} onChange={(event) => { const next = event.target.value as IssueStatus; onSave({ ...record, status: next, completedDate: record.completedDate || (isClosedStatus(next) ? today() : "") }, record.id); }}>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></td>
           <td data-label="Reported">{dateLabel(record.dateReported)}</td><td data-label="Expected">{record.dueDate ? dateLabel(record.dueDate) : "—"}</td><td data-label="Completed">{record.completedDate ? <>{dateLabel(record.completedDate)}{issueVariance(record) && <div className={`table-secondary ${issueVariance(record)?.late ? "issue-overdue" : ""}`}>{issueVariance(record)?.text}</div>}</> : "—"}</td>
-          <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit ${record.title}`} onClick={() => setEditor(record)}><Pencil size={13} /></button><button className="icon-button" aria-label={`Copy ${record.title}`} onClick={() => { const { id, ...copy } = record; void id; onSave(copy); }}><Copy size={13} /></button><button className="icon-button" aria-label={`Archive ${record.title}`} onClick={() => deleteRecord(record)}><Archive size={13} /></button></div></td>
-        </tr>)}</tbody>
+          <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Add sub-task to ${record.title}`} title="Add sub-task" onClick={() => addSubTask(record)}><ListTree size={13} /></button><button className="icon-button" aria-label={`Edit ${record.title}`} onClick={() => setEditor(record)}><Pencil size={13} /></button><button className="icon-button" aria-label={`Copy ${record.title}`} onClick={() => { const { id, ...copy } = record; void id; onSave(copy); }}><Copy size={13} /></button><button className="icon-button" aria-label={`Archive ${record.title}`} onClick={() => deleteRecord(record)}><Archive size={13} /></button></div></td>
+        </tr>; })}</tbody>
       </table></Card>;
     }
-    return <div className={`credential-list issues-list${view === "grid" ? " record-grid-layout" : ""}`}>{entries.map((record) => {
+    return <div className={`credential-list issues-list${view === "grid" ? " record-grid-layout" : ""}`}>{taskForest(entries, records, collapsed).map(({ record, depth, childCount, parentPath }) => {
+      const roll = taskRollup(records, record.id, isClosedStatus);
       const resolved = isClosedStatus(record.status);
       const overdue = Boolean(record.dueDate && record.dueDate < today() && !resolved);
       const areaName = record.area === "Other" ? record.customArea : record.area;
       const cost = [record.estimatedCost !== null ? `Estimate ${formatCurrency(record.estimatedCost)}` : "", record.actualCost !== null ? `Actual ${formatCurrency(record.actualCost)}` : ""].filter(Boolean).join(" · ");
-      return <details className={`credential-card compact-details issue-detail-card${overdue ? " is-overdue" : ""}${resolved ? " is-resolved" : ""}`} key={record.id}>
+      return <details className={`credential-card compact-details issue-detail-card${overdue ? " is-overdue" : ""}${resolved ? " is-resolved" : ""}${depth > 0 ? " is-subtask" : ""}`} style={{ "--task-depth": Math.min(depth, 8) } as CSSProperties} key={record.id}>
         <summary className="credential-card-head compact-summary">
           <div className="credential-card-title">
-            <div className="credential-icon">{resolved ? <CheckCircle2 size={17} /> : <Wrench size={17} />}</div>
-            <div><h2>{record.title}</h2><p>{[areaName, record.kind, linkedRemindersOf(record.id).length ? `${linkedRemindersOf(record.id).length} linked ${linkedRemindersOf(record.id).length === 1 ? "reminder" : "reminders"}` : ""].filter(Boolean).join(" · ")}</p></div>
+            {branchToggle(record, childCount)}
+            <div className="credential-icon">{resolved ? <CheckCircle2 size={17} /> : depth > 0 ? <CornerDownRight size={17} /> : <Wrench size={17} />}</div>
+            <div><h2>{record.title}</h2><p>{[parentPath ? `Under ${parentPath}` : "", areaName, record.kind, roll.subTaskCount ? `${roll.subTasksDone}/${roll.subTaskCount} sub-tasks done` : "", linkedRemindersOf(record.id).length ? `${linkedRemindersOf(record.id).length} linked ${linkedRemindersOf(record.id).length === 1 ? "reminder" : "reminders"}` : ""].filter(Boolean).join(" · ")}</p></div>
           </div>
           <div className="issue-summary-side">
             <Badge tone={resolved ? "green" : overdue ? "amber" : "neutral"}>{overdue ? "Overdue" : record.status}</Badge>
             <div className="personal-record-actions">
+              <button type="button" className="icon-button" aria-label={`Add sub-task to ${record.title}`} title="Add sub-task" onClick={(event) => { event.preventDefault(); addSubTask(record); }}><ListTree size={14} /></button>
               <button type="button" className="icon-button" aria-label={`Edit ${record.title}`} onClick={(event) => { event.preventDefault(); setEditor(record); }}><Pencil size={14} /></button>
               <button type="button" className="icon-button" aria-label={`Copy ${record.title}`} title="Create a separately editable copy" onClick={(event) => { event.preventDefault(); const { id, ...copy } = record; void id; onSave(copy); }}><Copy size={14} /></button>
               <button type="button" className="icon-button" aria-label={`Archive ${record.title}`} onClick={(event) => { event.preventDefault(); deleteRecord(record); }}><Archive size={14} /></button>
@@ -17286,17 +17311,19 @@ function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetH
             {record.assignedTo && <div><span>Assigned to</span><strong>{record.assignedTo}</strong></div>}
             {record.provider && <div><span>Provider</span><strong>{record.provider}</strong></div>}
             {cost && <div><span>Cost</span><strong>{cost}</strong></div>}
+            {roll.subTaskCount > 0 && (roll.estimatedCost !== null || roll.actualCost !== null) && <div><span>Total with sub-tasks</span><strong>{[roll.estimatedCost !== null ? `Estimate ${formatCurrency(roll.estimatedCost)}` : "", roll.actualCost !== null ? `Actual ${formatCurrency(roll.actualCost)}` : ""].filter(Boolean).join(" · ")}</strong></div>}
           </div>
           {record.description && <p className="personal-record-notes"><strong>Details:</strong> <LinkifiedText>{record.description}</LinkifiedText></p>}
           {record.updates && <p className="personal-record-notes"><strong>Updates:</strong> <LinkifiedText>{record.updates}</LinkifiedText></p>}
           <LinkedReminderDetails reminders={linkedRemindersOf(record.id)} onOpenReminder={onOpenReminder} />
+          <div className="task-subtask-actions"><Button type="button" size="sm" variant="outline" onClick={() => addSubTask(record)}><ListTree size={13} /> Add sub-task</Button></div>
         </div>
       </details>;
     })}</div>;
   }
 
   return <>
-    <PageHeading eyebrow="Life admin" title="Tasks, issues & maintenance" subtitle="Keep daily tasks, personal and work issues, household fixes, and vehicle repairs in one place. Link any of them to a reminder." action={activeSection === "records" ? <Button onClick={() => { setPresetIds([]); setEditor(null); }}><Plus size={15} /> Add task / issue</Button> : undefined} />
+    <PageHeading eyebrow="Life admin" title="Tasks, issues & maintenance" subtitle="Keep daily tasks, personal and work issues, household fixes, and vehicle repairs in one place. Link any of them to a reminder." action={activeSection === "records" ? <Button onClick={() => { setPresetIds([]); setPresetParentId(""); setEditor(null); }}><Plus size={15} /> Add task / issue</Button> : undefined} />
     <div className="asset-type-tabs" role="tablist" aria-label="Issues and maintenance sections">
       <button type="button" role="tab" aria-selected={activeSection === "records"} onClick={() => setActiveSection("records")}>Records</button>
       <button type="button" role="tab" aria-selected={activeSection === "options"} onClick={() => setActiveSection("options")}>Types &amp; statuses</button>
@@ -17328,18 +17355,20 @@ function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetH
       <Field label="Reported to"><DateInput aria-label="Filter issues reported to date" value={dateTo} onValueChange={setDateTo} min={dateFrom || undefined} /></Field>
       {[areaFilter.length > 0, statusFilter.length > 0, kindFilter.length > 0, priorityFilter.length > 0, reminderFilter !== "all", dateFrom, dateTo].some(Boolean) && <Button type="button" size="sm" variant="outline" onClick={() => { setAreaFilter([]); setStatusFilter([]); setKindFilter([]); setPriorityFilter([]); setReminderFilter("all"); setDateFrom(""); setDateTo(""); }}>Clear filters</Button>}
     </FilterDrawer><div className="issues-quick-filters"><Field label="Area"><MultiSelect ariaLabel="Quick filter by area" allLabel="All areas" options={[...new Set([...BUILT_IN_ISSUE_AREAS, ...customAreas, "Other"])]} value={areaFilter} onChange={setAreaFilter} /></Field><Field label="Status"><MultiSelect ariaLabel="Quick filter by status" allLabel="All statuses" options={issueStatuses} value={statusFilter} onChange={setStatusFilter} /></Field><Field className="issues-group-control" label="Group by"><Select aria-label="Group issues and maintenance records" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}><option value="date">Reported date</option><option value="status">Status</option><option value="area">Area</option><option value="type">Record type</option><option value="none">No grouping</option></Select></Field></div><RecordViewToggle value={view} onChange={setView} label="Issues and maintenance" screen="issues-maintenance" settings={{ search, areaFilter: areaFilter.length ? areaFilter.join("||") : "All areas", statusFilter: statusFilter.length ? statusFilter.join("||") : "All statuses", kindFilter: kindFilter.length ? kindFilter.join("||") : "All types", priorityFilter: priorityFilter.length ? priorityFilter.join("||") : "All priorities", dateFrom, dateTo, groupBy }} /><Badge>{visibleRecords.length} {visibleRecords.length === 1 ? "record" : "records"}</Badge></div>
+    {parentIdsWithKids.length > 0 && <div className="task-tree-controls"><span>{parentIdsWithKids.length} task{parentIdsWithKids.length === 1 ? "" : "s"} with sub-tasks</span><Button type="button" size="sm" variant="outline" disabled={collapsed.size === 0} onClick={() => setCollapsed(new Set())}><ChevronDown size={13} />Expand all</Button><Button type="button" size="sm" variant="outline" disabled={parentIdsWithKids.every((id) => collapsed.has(id))} onClick={() => setCollapsed(new Set(parentIdsWithKids))}><ChevronRight size={13} />Collapse all</Button></div>}
     {visibleRecords.length ? groupBy === "none" ? renderIssueCards(visibleRecords) : groupBy === "date"
       ? <DateGroupedRecords items={visibleRecords} getDate={(record) => record.dateReported} title={(date) => `Reported · ${dateLabel(date)}`}>{renderIssueCards}</DateGroupedRecords>
       : <div className="issue-record-groups">{issueGroups.map((group) => <section key={group.title}><h2 className="shopping-record-group-title">{group.title}<span>{group.records.length}</span></h2>{renderIssueCards(group.records)}</section>)}</div>
       : <Card><EmptyState icon={<Wrench size={18} />} title={records.length ? "No matching records" : "Nothing to track yet"} description={records.length ? "Try changing the search or filters." : "Add a personal or work issue, household repair, vehicle service, or any task you want to follow."} /></Card>}
     {linkMessage && <div className="alert alert-error" role="alert" style={{ marginTop: 10 }}>{linkMessage}</div>}
-    {editor !== undefined && <IssueRecordModal key={editor?.id ?? "new-issue-record"} customAreas={customAreas} reminders={reminders} initialReminderIds={editor ? reminderIdsForTask(taskLinks.links, editor.id) : presetIds} defaultKind={presetIds.length ? "Task" : undefined} initial={editor} types={issueTypes} statuses={issueStatuses} closedStatuses={closedStatuses} onClose={() => { setEditor(undefined); setPresetIds([]); }} onSave={(record, reminderIds) => {
+    {editor !== undefined && <IssueRecordModal key={editor?.id ?? `new-issue-record-${presetParentId}`} allRecords={records} presetParentId={presetParentId || undefined} customAreas={customAreas} reminders={reminders} initialReminderIds={editor ? reminderIdsForTask(taskLinks.links, editor.id) : presetIds} defaultKind={presetIds.length || presetParentId ? "Task" : undefined} initial={editor} types={issueTypes} statuses={issueStatuses} closedStatuses={closedStatuses} onClose={() => { setEditor(undefined); setPresetIds([]); setPresetParentId(""); }} onSave={(record, reminderIds) => {
       const taskId = editor?.id ?? createId();
       onSave(record, editor?.id, editor ? undefined : taskId);
       const before = [...reminderIdsForTask(taskLinks.links, taskId)].sort().join("|");
       if (before !== [...new Set(reminderIds)].sort().join("|")) void setTaskReminderLinks(taskId, reminderIds).then((message) => setLinkMessage(message ? `The task was saved, but its reminder links were not: ${message}` : ""));
       setEditor(undefined);
       setPresetIds([]);
+      setPresetParentId("");
     }} />}
     </>}
   </>;
@@ -23138,10 +23167,16 @@ export default function App() {
     }));
   }
   function deleteIssueRecord(record: IssueRecord) {
-    update((previous) => ({
-      ...withArchivedRecord(previous, record.title, { issueRecords: [record] }),
-      issueRecords: (previous.issueRecords ?? []).filter((current) => current.id !== record.id),
-    }));
+    // Archiving a task archives its whole sub-task tree together, so no sub-task is left pointing at a missing parent.
+    update((previous) => {
+      const all = previous.issueRecords ?? [];
+      const below = descendantIds(all, record.id);
+      const removed = [record, ...all.filter((entry) => below.has(entry.id))];
+      return {
+        ...withArchivedRecord(previous, below.size ? `${record.title} (+${below.size} sub-task${below.size === 1 ? "" : "s"})` : record.title, { issueRecords: removed }),
+        issueRecords: all.filter((current) => current.id !== record.id && !below.has(current.id)),
+      };
+    });
   }
   function savePersonalEducation(record: Omit<PersonalEducationRecord, "id">, id?: string) {
     update((previous) => ({
