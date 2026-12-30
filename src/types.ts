@@ -1020,7 +1020,10 @@ export interface IssueRecord {
   status: IssueStatus;
   priority: IssuePriority;
   dateReported: string;
+  /** Expected completion date (planned finish). Kept under the original field name so existing records, alerts and the calendar keep working. */
   dueDate: string;
+  /** Actual completion date: when the work was really finished. */
+  completedDate?: string;
   assetName: string;
   location: string;
   assignedTo: string;

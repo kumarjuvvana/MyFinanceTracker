@@ -98,7 +98,7 @@ export function buildCalendarEvents(sources: CalendarSources, from: string, to: 
   // Issues & maintenance
   for (const issue of data.issueRecords ?? []) {
     if (!validDay(issue.dueDate)) continue;
-    push({ recordId: issue.id, mode: "edit", id: `iss:${issue.id}`, date: issue.dueDate, title: issue.title, module: "Issues & maintenance", label: `Task due · ${issue.priority}`, kind: "due", done: closed.has(issue.status), detail: [issue.status, issue.assetName, issue.assignedTo].filter(Boolean).join(" · ") || undefined, amount: money(issue.estimatedCost), page: "Issues & maintenance" });
+    push({ recordId: issue.id, mode: "edit", id: `iss:${issue.id}`, date: issue.dueDate, title: issue.title, module: "Issues & maintenance", label: `Expected completion · ${issue.priority}`, kind: "due", done: closed.has(issue.status), detail: [issue.status, issue.assetName, issue.assignedTo].filter(Boolean).join(" · ") || undefined, amount: money(issue.estimatedCost), page: "Issues & maintenance" });
   }
 
   // Vehicles

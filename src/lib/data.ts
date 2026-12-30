@@ -1046,6 +1046,7 @@ export function validateData(value: unknown): value is TrackerData {
       (entry.priority === "Low" || entry.priority === "Medium" || entry.priority === "High" || entry.priority === "Urgent") &&
       typeof entry.dateReported === "string" && !Number.isNaN(Date.parse(entry.dateReported)) &&
       typeof entry.dueDate === "string" && (entry.dueDate === "" || !Number.isNaN(Date.parse(entry.dueDate))) &&
+      (entry.completedDate === undefined || (typeof entry.completedDate === "string" && (entry.completedDate === "" || !Number.isNaN(Date.parse(entry.completedDate))))) &&
       typeof entry.assetName === "string" && typeof entry.location === "string" &&
       typeof entry.assignedTo === "string" && typeof entry.provider === "string" &&
       typeof entry.description === "string" && typeof entry.updates === "string" &&

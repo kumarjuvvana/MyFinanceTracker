@@ -16934,7 +16934,16 @@ function CookingPage({ recipes, logs, plans, onSaveRecipe, onDeleteRecipe, onSav
   </>;
 }
 
-function IssueRecordModal({ initial, types, statuses, customAreas, reminders, initialReminderIds, defaultKind, onClose, onSave }: {
+/** Schedule variance between the expected and actual completion dates. */
+function issueVariance(record: Pick<IssueRecord, "dueDate" | "completedDate">): { text: string; late: boolean } | null {
+  if (!record.dueDate || !record.completedDate) return null;
+  const days = Math.round((Date.parse(`${record.completedDate}T12:00:00`) - Date.parse(`${record.dueDate}T12:00:00`)) / 86400000);
+  if (!Number.isFinite(days)) return null;
+  if (days === 0) return { text: "On time", late: false };
+  return days > 0 ? { text: `${days} day${days === 1 ? "" : "s"} late`, late: true } : { text: `${-days} day${days === -1 ? "" : "s"} early`, late: false };
+}
+
+function IssueRecordModal({ initial, types, statuses, closedStatuses, customAreas, reminders, initialReminderIds, defaultKind, onClose, onSave }: {
   initial: IssueRecord | null;
   reminders: Reminder[];
   initialReminderIds: string[];
@@ -16942,6 +16951,7 @@ function IssueRecordModal({ initial, types, statuses, customAreas, reminders, in
   customAreas: string[];
   types: string[];
   statuses: string[];
+  closedStatuses: string[];
   onClose: () => void;
   onSave: (record: Omit<IssueRecord, "id">, reminderIds: string[]) => void;
 }) {
@@ -16955,6 +16965,7 @@ function IssueRecordModal({ initial, types, statuses, customAreas, reminders, in
   const [priority, setPriority] = useState<IssuePriority>(initial?.priority ?? "Medium");
   const [dateReported, setDateReported] = useState(initial?.dateReported ?? today());
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
+  const [completedDate, setCompletedDate] = useState(initial?.completedDate ?? "");
   const [assetName, setAssetName] = useState(initial?.assetName ?? "");
   const [location, setLocation] = useState(initial?.location ?? "");
   const [assignedTo, setAssignedTo] = useState(initial?.assignedTo ?? "");
@@ -16997,6 +17008,7 @@ function IssueRecordModal({ initial, types, statuses, customAreas, reminders, in
       priority,
       dateReported,
       dueDate,
+      completedDate,
       assetName: assetName.trim(),
       location: location.trim(),
       assignedTo: assignedTo.trim(),
@@ -17019,9 +17031,10 @@ function IssueRecordModal({ initial, types, statuses, customAreas, reminders, in
       {area === "Other" && !customAreas.includes(customArea) && <Field label="Describe the area"><Input required maxLength={80} placeholder="e.g. Community, travel" value={customArea} onChange={(event) => setCustomArea(event.target.value)} /></Field>}
       <Field label="Record type"><Select value={kind} onChange={(event) => setKind(event.target.value as IssueKind)}>{types.map((type) => <option key={type}>{type}</option>)}</Select></Field>
       <Field label="Priority"><Select value={priority} onChange={(event) => setPriority(event.target.value as IssuePriority)}><option>Low</option><option>Medium</option><option>High</option><option>Urgent</option></Select></Field>
-      <Field label="Status"><Select value={status} onChange={(event) => setStatus(event.target.value as IssueStatus)}>{statuses.map((statusOption) => <option key={statusOption}>{statusOption}</option>)}</Select></Field>
+      <Field label="Status"><Select value={status} onChange={(event) => { const next = event.target.value as IssueStatus; setStatus(next); if (!completedDate && (DEFAULT_ISSUE_CLOSED_STATUSES.some((closed) => closed === next) || closedStatuses.includes(next))) setCompletedDate(today()); }}>{statuses.map((statusOption) => <option key={statusOption}>{statusOption}</option>)}</Select></Field>
       <Field label="Date reported / identified"><DateInput required value={dateReported} onValueChange={setDateReported} /></Field>
-      <Field label="Due date (optional)"><DateInput value={dueDate} onValueChange={setDueDate} /></Field>
+      <Field label="Expected completion date (optional)"><DateInput value={dueDate} onValueChange={setDueDate} min={dateReported || undefined} /></Field>
+      <Field label="Actual completion date (optional)"><DateInput value={completedDate} onValueChange={setCompletedDate} min={dateReported || undefined} /></Field>
       <Field label="Vehicle, appliance, room, or project"><Input maxLength={120} placeholder="e.g. Honda City, washing machine, kitchen" value={assetName} onChange={(event) => setAssetName(event.target.value)} /></Field>
       <Field label="Location"><Input maxLength={160} placeholder="Address, room, office, or remote" value={location} onChange={(event) => setLocation(event.target.value)} /></Field>
       <Field label="Assigned to"><Input maxLength={120} placeholder="Person responsible" value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)} /></Field>
@@ -17231,12 +17244,12 @@ function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetH
   function renderIssueCards(entries: IssueRecord[]) {
     if (view === "table") {
       return <Card className="table-card"><table className="data-table mobile-card-table issues-table">
-        <thead><tr><th>Title</th><th>Area</th><th>Type</th><th>Priority</th><th>Status</th><th>Reported</th><th>Due</th><th><span className="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th>Title</th><th>Area</th><th>Type</th><th>Priority</th><th>Status</th><th>Reported</th><th>Expected</th><th>Completed</th><th><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>{entries.map((record) => <tr key={record.id}>
           <td data-label="Title"><strong>{record.title}</strong>{linkedRemindersOf(record.id).length > 0 && <div className="table-secondary">Reminder: {linkedRemindersOf(record.id).map((entry) => entry.title).join(", ")}</div>}</td><td data-label="Area">{record.area === "Other" ? record.customArea : record.area}</td>
           <td data-label="Type">{record.kind}</td><td data-label="Priority">{record.priority}</td>
-          <td data-label="Status"><Select aria-label={`Status for ${record.title}`} value={record.status} onChange={(event) => onSave({ ...record, status: event.target.value as IssueStatus }, record.id)}>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></td>
-          <td data-label="Reported">{dateLabel(record.dateReported)}</td><td data-label="Due">{record.dueDate ? dateLabel(record.dueDate) : "—"}</td>
+          <td data-label="Status"><Select aria-label={`Status for ${record.title}`} value={record.status} onChange={(event) => { const next = event.target.value as IssueStatus; onSave({ ...record, status: next, completedDate: record.completedDate || (isClosedStatus(next) ? today() : "") }, record.id); }}>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></td>
+          <td data-label="Reported">{dateLabel(record.dateReported)}</td><td data-label="Expected">{record.dueDate ? dateLabel(record.dueDate) : "—"}</td><td data-label="Completed">{record.completedDate ? <>{dateLabel(record.completedDate)}{issueVariance(record) && <div className={`table-secondary ${issueVariance(record)?.late ? "issue-overdue" : ""}`}>{issueVariance(record)?.text}</div>}</> : "—"}</td>
           <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit ${record.title}`} onClick={() => setEditor(record)}><Pencil size={13} /></button><button className="icon-button" aria-label={`Copy ${record.title}`} onClick={() => { const { id, ...copy } = record; void id; onSave(copy); }}><Copy size={13} /></button><button className="icon-button" aria-label={`Archive ${record.title}`} onClick={() => deleteRecord(record)}><Archive size={13} /></button></div></td>
         </tr>)}</tbody>
       </table></Card>;
@@ -17263,10 +17276,11 @@ function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetH
         </summary>
         <div className="compact-details-body">
           <div className="personal-record-details">
-            <div><span>Status</span><Select aria-label={`Status for ${record.title}`} value={record.status} onChange={(event) => onSave({ ...record, status: event.target.value as IssueStatus }, record.id)}>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></div>
+            <div><span>Status</span><Select aria-label={`Status for ${record.title}`} value={record.status} onChange={(event) => { const next = event.target.value as IssueStatus; onSave({ ...record, status: next, completedDate: record.completedDate || (isClosedStatus(next) ? today() : "") }, record.id); }}>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></div>
             <div><span>Priority</span><strong>{record.priority}</strong></div>
             <div><span>Reported</span><strong>{dateLabel(record.dateReported)}</strong></div>
-            <div><span>{overdue ? "Overdue since" : "Due"}</span><strong className={overdue ? "issue-overdue" : ""}>{record.dueDate ? dateLabel(record.dueDate) : "—"}</strong></div>
+            <div><span>{overdue ? "Overdue since" : "Expected completion"}</span><strong className={overdue ? "issue-overdue" : ""}>{record.dueDate ? dateLabel(record.dueDate) : "—"}</strong></div>
+            {record.completedDate && <div><span>Actual completion</span><strong>{dateLabel(record.completedDate)}{issueVariance(record) ? ` · ${issueVariance(record)?.text}` : ""}</strong></div>}
             {record.assetName && <div><span>Asset</span><strong>{record.assetName}</strong></div>}
             {record.location && <div><span>Location</span><strong>{record.location}</strong></div>}
             {record.assignedTo && <div><span>Assigned to</span><strong>{record.assignedTo}</strong></div>}
@@ -17319,7 +17333,7 @@ function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetH
       : <div className="issue-record-groups">{issueGroups.map((group) => <section key={group.title}><h2 className="shopping-record-group-title">{group.title}<span>{group.records.length}</span></h2>{renderIssueCards(group.records)}</section>)}</div>
       : <Card><EmptyState icon={<Wrench size={18} />} title={records.length ? "No matching records" : "Nothing to track yet"} description={records.length ? "Try changing the search or filters." : "Add a personal or work issue, household repair, vehicle service, or any task you want to follow."} /></Card>}
     {linkMessage && <div className="alert alert-error" role="alert" style={{ marginTop: 10 }}>{linkMessage}</div>}
-    {editor !== undefined && <IssueRecordModal key={editor?.id ?? "new-issue-record"} customAreas={customAreas} reminders={reminders} initialReminderIds={editor ? reminderIdsForTask(taskLinks.links, editor.id) : presetIds} defaultKind={presetIds.length ? "Task" : undefined} initial={editor} types={issueTypes} statuses={issueStatuses} onClose={() => { setEditor(undefined); setPresetIds([]); }} onSave={(record, reminderIds) => {
+    {editor !== undefined && <IssueRecordModal key={editor?.id ?? "new-issue-record"} customAreas={customAreas} reminders={reminders} initialReminderIds={editor ? reminderIdsForTask(taskLinks.links, editor.id) : presetIds} defaultKind={presetIds.length ? "Task" : undefined} initial={editor} types={issueTypes} statuses={issueStatuses} closedStatuses={closedStatuses} onClose={() => { setEditor(undefined); setPresetIds([]); }} onSave={(record, reminderIds) => {
       const taskId = editor?.id ?? createId();
       onSave(record, editor?.id, editor ? undefined : taskId);
       const before = [...reminderIdsForTask(taskLinks.links, taskId)].sort().join("|");
