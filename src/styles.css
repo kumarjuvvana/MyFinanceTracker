@@ -7098,3 +7098,75 @@ a.nav-item:focus-visible,a.nav-report-subitem:focus-visible,a.favorite-page-open
 .bank-an-table th[scope=row]{font-weight:600;white-space:normal}
 .bank-an-table .num{text-align:right;font-variant-numeric:tabular-nums}
 .bank-an-table tfoot th,.bank-an-table tfoot td{border-bottom:0;border-top:2px solid var(--border-color,#cfdcd2);font-weight:700;background:var(--hover-background,#f3f8f4)}
+
+/* ---------- Calendar ---------- */
+.calendar-page{display:grid;gap:14px}
+.cal-toolbar{display:grid;gap:12px;padding:14px 16px}
+.cal-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cal-month{margin:0 6px;font-size:1.2rem;min-width:10.5em;text-align:center}
+.cal-view-toggle{margin-left:auto;display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cal-view-toggle button{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:.85rem;font-weight:600;cursor:pointer}
+.cal-view-toggle button.active{background:var(--user-accent-soft,rgba(47,125,87,.14));color:var(--user-accent,#2f7d57)}
+.cal-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cal-filters>*{min-width:0}
+.cal-search{position:relative;flex:1 1 220px;max-width:340px;display:block}
+.cal-search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.cal-search input{padding-left:32px;width:100%}
+.cal-legend{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cal-total{font-size:.85rem;color:var(--muted);margin-right:4px}
+.cal-total strong{color:var(--ink)}
+.cal-total em{color:#c0392b;font-style:normal;font-weight:600}
+.cal-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:.76rem;cursor:pointer}
+.cal-chip i{width:8px;height:8px;border-radius:50%;background:var(--cal-color)}
+.cal-chip b{font-weight:700;color:var(--muted)}
+.cal-chip.active{border-color:var(--cal-color);background:color-mix(in srgb,var(--cal-color) 14%,transparent)}
+.cal-note{margin:0;font-size:.8rem;color:var(--muted)}
+.cal-card{padding:0;overflow:hidden}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.cal-weekday{padding:8px 6px;text-align:center;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--surface) 92%,var(--muted) 8%)}
+.cal-cell{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:4px;min-height:104px;padding:6px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-width:0}
+.cal-cell:nth-child(7n){border-right:0}
+.cal-cell:hover{background:color-mix(in srgb,var(--surface) 90%,var(--user-accent,#2f7d57) 10%)}
+.cal-cell.outside{background:color-mix(in srgb,var(--surface) 94%,var(--muted) 6%);color:var(--muted)}
+.cal-cell.outside .cal-pill{opacity:.55}
+.cal-daynum{font-size:.8rem;font-weight:600;width:24px;height:24px;display:inline-grid;place-items:center;border-radius:50%}
+.cal-cell.today .cal-daynum{background:var(--user-accent,#2f7d57);color:#fff}
+.cal-chips{display:grid;gap:2px;min-width:0}
+.cal-pill{display:block;padding:1px 6px;border-radius:5px;font-size:.7rem;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--cal-color);background:color-mix(in srgb,var(--cal-color) 14%,transparent);color:var(--ink)}
+.cal-pill.is-done{text-decoration:line-through;opacity:.55}
+.cal-pill.is-overdue{background:color-mix(in srgb,#c0392b 16%,transparent);border-left-color:#c0392b}
+.cal-more{font-size:.7rem;color:var(--muted);padding-left:4px}
+.cal-dots{display:none;gap:3px;margin-top:auto}
+.cal-dots i{width:6px;height:6px;border-radius:50%}
+.cal-events{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.cal-event{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.cal-event-bar{align-self:stretch;width:4px;border-radius:4px;background:var(--cal-color);flex:none}
+.cal-event-main{flex:1;min-width:0}
+.cal-event-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cal-event.is-done .cal-event-top strong{text-decoration:line-through;opacity:.65}
+.cal-event-meta{margin:2px 0 0;display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.76rem;color:var(--muted)}
+.cal-event-meta span:first-child{color:var(--cal-color);font-weight:700}
+.cal-event-detail{margin:3px 0 0;font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
+.cal-badge{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font-size:.68rem;font-weight:700}
+.cal-badge.ok{background:rgba(47,125,87,.15);color:#2f7d57}
+.cal-badge.bad{background:rgba(192,57,43,.15);color:#c0392b}
+.cal-empty{margin:0;color:var(--muted)}
+.cal-day-modal{max-width:560px}
+.cal-agenda{padding:6px 14px 14px}
+.cal-agenda section{padding-top:10px}
+.cal-agenda-date{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;padding:4px 0 8px;font:inherit;color:var(--ink);cursor:pointer;text-align:left}
+.cal-agenda-date span{font-size:.7rem;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--user-accent,#2f7d57);color:#fff}
+.cal-agenda-date em{margin-left:auto;font-style:normal;color:var(--muted);font-size:.8rem}
+.app-shell.dark .cal-pill{color:#f1f5f9}
+@media (max-width:760px){
+  .cal-month{min-width:0;flex:1;font-size:1.05rem}
+  .cal-view-toggle{margin-left:0}
+  .cal-search{max-width:none;flex-basis:100%}
+  .cal-cell{min-height:58px;padding:4px 2px;align-items:center}
+  .cal-chips{display:none}
+  .cal-dots{display:flex;margin-top:2px}
+  .cal-weekday{padding:6px 0;font-size:.64rem}
+  .cal-event{flex-wrap:wrap}
+}
+.cal-filters select{width:auto;min-width:150px;flex:0 0 auto}
+@media (max-width:760px){.cal-filters select{flex:1 1 140px}}

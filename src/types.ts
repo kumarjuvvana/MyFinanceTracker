@@ -24,6 +24,7 @@ export type Page =
   | "Reports"
   | "Reports & Analytics"
   | "Notes & reminders"
+  | "Calendar"
   | "Important dates"
   | "Master data"
   | "Stocks"
@@ -57,7 +58,7 @@ export type Page =
   | "R&D / Test Connectors";
 export const FAVORITABLE_PAGES: Page[] = [
   "Dashboard", "External apps", "Global search", "My profile", "Shopping list", "Shopping trips", "Purchase history",
-  "Price history", "Reports", "Reports & Analytics", "Notes & reminders", "Important dates", "Master data", "Stocks", "Asset manager", "Bank accounts",
+  "Price history", "Reports", "Reports & Analytics", "Notes & reminders", "Calendar", "Important dates", "Master data", "Stocks", "Asset manager", "Bank accounts",
   "Learning", "Mind & habits", "Activities", "Morning exercise", "Training & classes", "Devotional", "Cooking",
   "Issues & maintenance", "Education & careers", "Family", "Schools & Colleges", "Vehicles",
   "Electricity", "Subscriptions & bills", "Personal documents", "Documents", "AI Prompts",

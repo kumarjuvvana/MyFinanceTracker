@@ -18,6 +18,7 @@ import { BankAnalytics } from "./components/BankAnalytics";
 import { DUE_RANGE_OPTIONS, matchesDueFilter } from "./lib/dueRanges";
 import { defaultReminderSlot, describeRepeat, describeSchedule, effectiveDate, formatTime, canMarkDone, isNote, isRepeating, lastDoneDate, markDone, nextRepeatDate, snoozeActive, snoozeTo, toggleDone, WEEKDAY_SHORT } from "./lib/reminderSchedule";
 import { loadNotificationState, describeRecurring } from "./lib/notifications";
+import { CalendarPage } from "./components/CalendarPage";
 import { ScannerAccountImport } from "./components/ScannerAccountImport";
 import { CareerLinkModal, CareerLinksTab, LinkedItems, type CareerTarget } from "./components/CareerLinks";
 import { downloadReportCsv, downloadReportPdf, downloadReportWorkbook, downloadReportXlsx } from "./lib/reportExport";
@@ -241,6 +242,7 @@ const navigation: NavigationItem[] = [
   { name: "Price history", icon: ArrowLeftRight, group: "Shopping" },
   { name: "Reports & Analytics", icon: BarChart3, group: "Overview" },
   { name: "Notes & reminders", icon: Bell, group: "Shopping" },
+  { name: "Calendar", icon: CalendarDays, group: "Overview" },
   { name: "Important dates", icon: CalendarDays, group: "Home & family" },
   { name: "Master data", icon: Database, group: "Shopping" },
   { name: "Stocks", icon: TrendingUp, group: "Finance" },
@@ -441,7 +443,7 @@ const dateAfterDays = (days: number) => {
 const PAGE_ICONS: Record<string, ReactNode> = {
   "My profile": <UserRound size={20} />,
   "Favorites": <Star size={20} />, "Activities": <ListChecks size={20} />, "Finance overviews": <PieChart size={20} />,
-  "Important dates": <CalendarDays size={20} />, "Shopping list": <ShoppingCart size={20} />, "Shopping trips": <ShoppingBag size={20} />,
+  "Important dates": <CalendarDays size={20} />, Calendar: <CalendarDays size={20} />, "Shopping list": <ShoppingCart size={20} />, "Shopping trips": <ShoppingBag size={20} />,
   "Price logs": <Tag size={20} />, "Shopping reports": <BarChart3 size={20} />, "Finance & cashflow": <ArrowLeftRight size={20} />,
   "Subscriptions & bills": <Repeat size={20} />, "Investment & portfolio": <TrendingUp size={20} />, "Asset Coverage & Valuation": <Coins size={20} />,
   "Forecasts": <LineChartIcon size={20} />, "Saved reports": <Bookmark size={20} />, "Asset analytics": <LineChartIcon size={20} />,
@@ -23331,6 +23333,7 @@ export default function App() {
     Reports: <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Reports & Analytics": <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Notes & reminders": <ReminderPage onSnoozeReminder={snoozeReminder} reminders={data.reminders ?? []} tasks={data.issueRecords ?? []} isClosedTask={(status) => DEFAULT_ISSUE_CLOSED_STATUSES.some((closed) => closed === status) || (data.issueClosedStatuses ?? []).includes(status)} onOpenTask={(taskId) => changePage("Issues & maintenance", undefined, { id: taskId, mode: "edit" })} onOpenTasks={(reminderId) => changePage("Issues & maintenance", undefined, { reminder: reminderId })} onAddTask={(reminderId) => { setPendingTaskReminderId(reminderId); changePage("Issues & maintenance"); }} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} onSetAlerts={setReminderAlerts} onAddCategory={addReminderCategory} onRenameCategory={renameReminderCategory} onDeleteCategory={removeReminderCategory} />,
+    Calendar: <><PageHeading eyebrow="Everything by date" title="Calendar" subtitle="Reminders, bills, tasks, documents, classes, birthdays and more from every module. Pick a day to see its details." /><CalendarPage data={data} personalDocs={documentModulesData?.personalDocuments ?? null} onOpenPage={changePage} /></>,
     "Important dates": <ImportantDatesPage />,
     "Master data": <ExternalMasterData />,
     Stocks: <StockWorkspace stocks={data.stocks ?? []} brokers={data.brokers ?? []} quotes={data.stockQuotes ?? []} onSaveStock={saveStock} onDeleteStock={deleteStock} onAddBroker={addBroker} onRenameBroker={renameBroker} onDeleteBroker={deleteBroker} onSaveQuote={saveStockQuote} />,
