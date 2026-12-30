@@ -30,6 +30,9 @@ export interface CalendarEvent {
   detail?: string;
   amount?: string;
   page: Page;
+  /** Record to open in its own view/edit screen. Empty means only the module page can be opened. */
+  recordId?: string;
+  mode?: "view" | "edit";
 }
 
 export interface CalendarSources {
@@ -62,7 +65,7 @@ export function buildCalendarEvents(sources: CalendarSources, from: string, to: 
   const end = parseDay(to);
   for (const reminder of data.reminders ?? []) {
     if (isNote(reminder) || !validDay(reminder.date)) continue;
-    const base = { module: "Notes & reminders" as const, page: "Notes & reminders" as Page, kind: "due" as const, time: reminder.time || undefined, detail: [isRepeating(reminder) ? describeRepeat(reminder.repeat) : "", reminder.details?.split("\n")[0]].filter(Boolean).join(" · ") || undefined };
+    const base = { recordId: reminder.id, mode: "view" as const, module: "Notes & reminders" as const, page: "Notes & reminders" as Page, kind: "due" as const, time: reminder.time || undefined, detail: [isRepeating(reminder) ? describeRepeat(reminder.repeat) : "", reminder.details?.split("\n")[0]].filter(Boolean).join(" · ") || undefined };
     if (!isRepeating(reminder)) {
       if (within(reminder.date)) push({ ...base, id: `rem:${reminder.id}:${reminder.date}`, date: reminder.date, title: reminder.title || "Reminder", label: "Reminder", done: reminder.completed });
       continue;
@@ -81,61 +84,61 @@ export function buildCalendarEvents(sources: CalendarSources, from: string, to: 
   const categoryNames = new Map(sources.importantCategories.map((category) => [category.id, category.name]));
   for (const entry of sources.importantDates) {
     if (!validDay(entry.date)) continue;
-    push({ id: `imp:${entry.id}`, date: entry.date, title: entry.title, module: "Important dates", label: categoryNames.get(entry.categoryId) ?? "Important date", kind: "event", done: false, detail: [entry.person, entry.note].filter(Boolean).join(" · ") || undefined, page: "Important dates" });
+    push({ recordId: entry.id, mode: "view", id: `imp:${entry.id}`, date: entry.date, title: entry.title, module: "Important dates", label: categoryNames.get(entry.categoryId) ?? "Important date", kind: "event", done: false, detail: [entry.person, entry.note].filter(Boolean).join(" · ") || undefined, page: "Important dates" });
   }
 
   // Subscriptions & bills
   for (const account of data.subscriptions ?? []) {
     for (const transaction of account.transactions ?? []) {
       if (!validDay(transaction.dueDate)) continue;
-      push({ id: `sub:${transaction.id}`, date: transaction.dueDate, title: account.name, module: "Subscriptions & bills", label: transaction.paid ? "Paid" : "Bill due", kind: "due", done: transaction.paid, amount: money(transaction.amount, account.currency), detail: [account.provider, transaction.type].filter(Boolean).join(" · ") || undefined, page: "Subscriptions & bills" });
+      push({ recordId: transaction.id, mode: "edit", id: `sub:${transaction.id}`, date: transaction.dueDate, title: account.name, module: "Subscriptions & bills", label: transaction.paid ? "Paid" : "Bill due", kind: "due", done: transaction.paid, amount: money(transaction.amount, account.currency), detail: [account.provider, transaction.type].filter(Boolean).join(" · ") || undefined, page: "Subscriptions & bills" });
     }
   }
 
   // Issues & maintenance
   for (const issue of data.issueRecords ?? []) {
     if (!validDay(issue.dueDate)) continue;
-    push({ id: `iss:${issue.id}`, date: issue.dueDate, title: issue.title, module: "Issues & maintenance", label: `Task due · ${issue.priority}`, kind: "due", done: closed.has(issue.status), detail: [issue.status, issue.assetName, issue.assignedTo].filter(Boolean).join(" · ") || undefined, amount: money(issue.estimatedCost), page: "Issues & maintenance" });
+    push({ recordId: issue.id, mode: "edit", id: `iss:${issue.id}`, date: issue.dueDate, title: issue.title, module: "Issues & maintenance", label: `Task due · ${issue.priority}`, kind: "due", done: closed.has(issue.status), detail: [issue.status, issue.assetName, issue.assignedTo].filter(Boolean).join(" · ") || undefined, amount: money(issue.estimatedCost), page: "Issues & maintenance" });
   }
 
   // Vehicles
   const vehicles = new Map((data.vehicles ?? []).map((vehicle) => [vehicle.id, vehicle.name]));
   for (const job of data.vehicleMaintenance ?? []) {
     if (!validDay(job.nextDueDate)) continue;
-    push({ id: `veh:${job.id}`, date: job.nextDueDate, title: `${vehicles.get(job.vehicleId) ?? "Vehicle"} · ${job.type}`, module: "Vehicles", label: "Service due", kind: "due", done: false, detail: job.description || undefined, page: "Vehicles" });
+    push({ recordId: job.id, mode: "edit", id: `veh:${job.id}`, date: job.nextDueDate, title: `${vehicles.get(job.vehicleId) ?? "Vehicle"} · ${job.type}`, module: "Vehicles", label: "Service due", kind: "due", done: false, detail: job.description || undefined, page: "Vehicles" });
   }
 
   // Personal documents
   for (const record of sources.personalDocs ?? []) {
     if (record.isArchived === true || !validDay(record.dueDate)) continue;
-    push({ id: `doc:${record.id}`, date: record.dueDate, title: record.title, module: "Personal documents", label: "Document due", kind: "due", done: false, detail: [record.type, record.holder].filter(Boolean).join(" · ") || undefined, page: "Personal documents" });
+    push({ recordId: record.id, mode: "edit", id: `doc:${record.id}`, date: record.dueDate, title: record.title, module: "Personal documents", label: "Document due", kind: "due", done: false, detail: [record.type, record.holder].filter(Boolean).join(" · ") || undefined, page: "Personal documents" });
   }
 
   // Education & careers
   for (const qualification of data.professionalQualifications ?? []) {
     if (!validDay(qualification.expiryDate)) continue;
-    push({ id: `qual:${qualification.id}`, date: qualification.expiryDate, title: qualification.name, module: "Education & careers", label: "Expires", kind: "due", done: false, detail: qualification.issuer || undefined, page: "Education & careers" });
+    push({ recordId: qualification.id, mode: "edit", id: `qual:${qualification.id}`, date: qualification.expiryDate, title: qualification.name, module: "Education & careers", label: "Expires", kind: "due", done: false, detail: qualification.issuer || undefined, page: "Education & careers" });
   }
 
   // Schools & colleges
   for (const record of data.educationRecords ?? []) {
     const who = record.studentName || record.institution;
-    for (const exam of record.exams ?? []) if (validDay(exam.date)) push({ id: `exam:${exam.id}`, date: exam.date, title: `${exam.name || exam.subject} · ${who}`, module: "Schools & Colleges", label: "Exam", kind: "event", done: exam.marksObtained !== null && exam.marksObtained !== undefined, detail: [exam.subject, exam.assessmentType].filter(Boolean).join(" · ") || undefined, page: "Schools & Colleges" });
-    for (const work of record.assignments ?? []) if (validDay(work.date)) push({ id: `asg:${work.id}`, date: work.date, title: `${work.title || work.subject} · ${who}`, module: "Schools & Colleges", label: "Assignment", kind: "due", done: work.completed, detail: [work.subject, work.type].filter(Boolean).join(" · ") || undefined, page: "Schools & Colleges" });
-    for (const charge of record.feeCharges ?? []) if (validDay(charge.dueDate)) push({ id: `fee:${charge.id}`, date: charge.dueDate, title: `${charge.description || charge.feeType} · ${who}`, module: "Schools & Colleges", label: "Fee due", kind: "due", done: false, amount: money(charge.amount, record.currency), detail: charge.period || undefined, page: "Schools & Colleges" });
-    for (const holiday of record.schoolHolidays ?? []) if (validDay(holiday.startDate)) push({ id: `hol:${holiday.id}`, date: holiday.startDate, endDate: validDay(holiday.endDate) ? holiday.endDate : undefined, title: `${holiday.name} · ${record.institution || who}`, module: "Schools & Colleges", label: "Holiday", kind: "event", done: false, page: "Schools & Colleges" });
+    for (const exam of record.exams ?? []) if (validDay(exam.date)) push({ recordId: record.id, mode: "edit", id: `exam:${exam.id}`, date: exam.date, title: `${exam.name || exam.subject} · ${who}`, module: "Schools & Colleges", label: "Exam", kind: "event", done: exam.marksObtained !== null && exam.marksObtained !== undefined, detail: [exam.subject, exam.assessmentType].filter(Boolean).join(" · ") || undefined, page: "Schools & Colleges" });
+    for (const work of record.assignments ?? []) if (validDay(work.date)) push({ recordId: record.id, mode: "edit", id: `asg:${work.id}`, date: work.date, title: `${work.title || work.subject} · ${who}`, module: "Schools & Colleges", label: "Assignment", kind: "due", done: work.completed, detail: [work.subject, work.type].filter(Boolean).join(" · ") || undefined, page: "Schools & Colleges" });
+    for (const charge of record.feeCharges ?? []) if (validDay(charge.dueDate)) push({ recordId: record.id, mode: "edit", id: `fee:${charge.id}`, date: charge.dueDate, title: `${charge.description || charge.feeType} · ${who}`, module: "Schools & Colleges", label: "Fee due", kind: "due", done: false, amount: money(charge.amount, record.currency), detail: charge.period || undefined, page: "Schools & Colleges" });
+    for (const holiday of record.schoolHolidays ?? []) if (validDay(holiday.startDate)) push({ recordId: record.id, mode: "edit", id: `hol:${holiday.id}`, date: holiday.startDate, endDate: validDay(holiday.endDate) ? holiday.endDate : undefined, title: `${holiday.name} · ${record.institution || who}`, module: "Schools & Colleges", label: "Holiday", kind: "event", done: false, page: "Schools & Colleges" });
   }
 
   // Training & classes
   for (const session of data.trainingSessions ?? []) {
     if (!validDay(session.date)) continue;
-    push({ id: `trn:${session.id}`, date: session.date, title: session.courseName || session.topic, module: "Training & classes", label: "Class", kind: "event", done: false, time: session.startTime || undefined, detail: [session.topic, session.instructor, session.institution].filter(Boolean).join(" · ") || undefined, page: "Training & classes" });
+    push({ recordId: session.id, mode: "edit", id: `trn:${session.id}`, date: session.date, title: session.courseName || session.topic, module: "Training & classes", label: "Class", kind: "event", done: false, time: session.startTime || undefined, detail: [session.topic, session.instructor, session.institution].filter(Boolean).join(" · ") || undefined, page: "Training & classes" });
   }
 
   // Assets
   for (const asset of data.assets ?? []) {
     if (!validDay(asset.maturityDate)) continue;
-    push({ id: `ast:${asset.id}`, date: asset.maturityDate, title: asset.name, module: "Asset manager", label: "Matures", kind: "event", done: false, amount: money(asset.maturityAmount ?? asset.currentValue, asset.currency), detail: [asset.type, asset.institution].filter(Boolean).join(" · ") || undefined, page: "Asset manager" });
+    push({ recordId: asset.id, mode: "edit", id: `ast:${asset.id}`, date: asset.maturityDate, title: asset.name, module: "Asset manager", label: "Matures", kind: "event", done: false, amount: money(asset.maturityAmount ?? asset.currentValue, asset.currency), detail: [asset.type, asset.institution].filter(Boolean).join(" · ") || undefined, page: "Asset manager" });
   }
 
   // Family birthdays and anniversaries repeat every year
@@ -148,7 +151,7 @@ export function buildCalendarEvents(sources: CalendarSources, from: string, to: 
       for (const year of years) {
         const day = dayKey(new Date(year, base.getMonth(), base.getDate()));
         const age = year - base.getFullYear();
-        push({ id: `fam:${member.id}:${label}:${year}`, date: day, title: `${member.name} · ${label}`, module: "Family", label, kind: "event", done: false, detail: age > 0 ? `${age} ${label === "Birthday" ? "years old" : "years"}` : undefined, page: "Family" });
+        push({ recordId: member.id, mode: "edit", id: `fam:${member.id}:${label}:${year}`, date: day, title: `${member.name} · ${label}`, module: "Family", label, kind: "event", done: false, detail: age > 0 ? `${age} ${label === "Birthday" ? "years old" : "years"}` : undefined, page: "Family" });
       }
     }
   }

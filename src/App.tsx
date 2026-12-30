@@ -11632,6 +11632,7 @@ function EducationRecordsPage({ records, profiles, educationPlans, archivedRecor
     mode: "new" | "edit" | "copy";
   } | null>(null);
   const [profileEditor, setProfileEditor] = useState<{ profile: StudentProfile | null; existingId?: string; previousName?: string } | null>(null);
+  useDeepLinkedRecord("Schools & Colleges", records, (record) => setEditor({ record, mode: "edit" }));
   const savedEducationView = useSavedScreenView("student-education");
   const [search, setSearch] = useState(() => savedEducationView.search ?? "");
   const [levelFilter, setLevelFilter] = useState<string[]>(() => parseMultiFilter(savedEducationView.level, "All levels"));
@@ -14249,6 +14250,7 @@ function VehicleManagement({ vehicles, journeys, maintenance, onSaveVehicle, onC
   const [vehicleEditor, setVehicleEditor] = useState<{ initial: Vehicle | null } | null>(null);
   const [journeyEditor, setJourneyEditor] = useState<{ vehicle: Vehicle; initial: VehicleJourney | null } | null>(null);
   const [maintenanceEditor, setMaintenanceEditor] = useState<{ vehicle: Vehicle; initial: VehicleMaintenance | null } | null>(null);
+  useDeepLinkedRecord("Vehicles", maintenance, (record) => { const vehicle = vehicles.find((entry) => entry.id === record.vehicleId); if (vehicle) setMaintenanceEditor({ vehicle, initial: record }); });
   const [search, setSearch] = useState("");
   const [fuelType, setFuelType] = useState<string[]>([]);
   const [vehicleFilter, setVehicleFilter] = useState<string[]>([]);
@@ -14630,6 +14632,7 @@ function SubscriptionsPage({ accounts, onSaveAccount, onArchiveAccount, onSaveTr
   const currentDate = today();
   const upcomingDate = dateAfterDays(30);
   const transactions = accounts.flatMap((account) => account.transactions.map((transaction) => ({ account, transaction })));
+  useDeepLinkedRecord("Subscriptions & bills", transactions.map((entry) => ({ id: entry.transaction.id, ...entry })), (record) => setTransactionEditor({ account: record.account, transaction: record.transaction }));
   const pending = transactions.filter(({ transaction }) => !transaction.paid);
   const overdue = pending.filter(({ transaction }) => transaction.dueDate && transaction.dueDate < currentDate);
   const dueSoon = pending.filter(({ transaction }) => transaction.dueDate && transaction.dueDate >= currentDate && transaction.dueDate <= upcomingDate);
@@ -17580,6 +17583,7 @@ function EducationCareerPage({ education, qualifications, experience, skills, on
   const [skillProficiency, setSkillProficiency] = useState(() => savedView.skillProficiency ?? "All levels");
   const [editor, setEditor] = useState<{ type: "education"; record: PersonalEducationRecord | null } | { type: "qualification"; record: ProfessionalQualification | null } | { type: "experience"; record: WorkExperience | null } | { type: "skill"; record: ProfessionalSkill | null } | null>(null);
   const [linkEditor, setLinkEditor] = useState<{ section: CareerLinkSection; recordId: string } | null>(null);
+  useDeepLinkedRecord("Education & careers", qualifications, (record) => { setActiveSection("qualifications"); setEditor({ type: "qualification", record }); });
   const targets: CareerTarget[] = [
     ...education.map((entry) => ({ section: "education" as const, recordId: entry.id, title: entry.qualification, subtitle: entry.institution })),
     ...qualifications.map((entry) => ({ section: "qualification" as const, recordId: entry.id, title: entry.name, subtitle: entry.issuer })),
@@ -18773,6 +18777,7 @@ function PersonalRecordsPage({ records, archivedRecords, categories, onSave, onD
 }) {
   const savedView = useSavedScreenView("personal-documents");
   const [editor, setEditor] = useState<{ initial: PersonalRecord | null } | null>(null);
+  useDeepLinkedRecord("Personal documents", records, (record) => setEditor({ initial: record }));
   const [search, setSearch] = useState(() => savedView.search ?? "");
   const [showArchived, setShowArchived] = useState(() => savedView.showArchived === "true");
   const [view, setView] = useState<RecordViewMode>(() => savedViewMode(savedView));
@@ -23333,7 +23338,7 @@ export default function App() {
     Reports: <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Reports & Analytics": <ReportsAnalytics data={data} section={reportHubSection} onSectionChange={(section) => changePage("Reports & Analytics", section)} onSaveShoppingBudget={saveShoppingBudget} onSaveReportPreferences={saveReportPreferences} onOpenPage={changePage} />,
     "Notes & reminders": <ReminderPage onSnoozeReminder={snoozeReminder} reminders={data.reminders ?? []} tasks={data.issueRecords ?? []} isClosedTask={(status) => DEFAULT_ISSUE_CLOSED_STATUSES.some((closed) => closed === status) || (data.issueClosedStatuses ?? []).includes(status)} onOpenTask={(taskId) => changePage("Issues & maintenance", undefined, { id: taskId, mode: "edit" })} onOpenTasks={(reminderId) => changePage("Issues & maintenance", undefined, { reminder: reminderId })} onAddTask={(reminderId) => { setPendingTaskReminderId(reminderId); changePage("Issues & maintenance"); }} categories={data.reminderCategories ?? []} onSave={saveReminder} onDelete={deleteReminder} onToggle={toggleReminder} onSetAlerts={setReminderAlerts} onAddCategory={addReminderCategory} onRenameCategory={renameReminderCategory} onDeleteCategory={removeReminderCategory} />,
-    Calendar: <><PageHeading eyebrow="Everything by date" title="Calendar" subtitle="Reminders, bills, tasks, documents, classes, birthdays and more from every module. Pick a day to see its details." /><CalendarPage data={data} personalDocs={documentModulesData?.personalDocuments ?? null} onOpenPage={changePage} /></>,
+    Calendar: <><PageHeading eyebrow="Everything by date" title="Calendar" subtitle="Reminders, bills, tasks, documents, classes, birthdays and more from every module. Pick a day to see its details." /><CalendarPage data={data} personalDocs={documentModulesData?.personalDocuments ?? null} /></>,
     "Important dates": <ImportantDatesPage />,
     "Master data": <ExternalMasterData />,
     Stocks: <StockWorkspace stocks={data.stocks ?? []} brokers={data.brokers ?? []} quotes={data.stockQuotes ?? []} onSaveStock={saveStock} onDeleteStock={deleteStock} onAddBroker={addBroker} onRenameBroker={renameBroker} onDeleteBroker={deleteBroker} onSaveQuote={saveStockQuote} />,

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowUpRight, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, List, Search, TriangleAlert } from "lucide-react";
-import { Button, Card, EmptyState, Input, Modal, Select, useSavedScreenView, useScreenViewSaver } from "./ui";
+import { Button, Card, EmptyState, Input, Modal, useSavedScreenView, useScreenViewSaver } from "./ui";
 import { MultiSelect } from "./MultiSelect";
 import { buildCalendarEvents, CALENDAR_MODULES, CALENDAR_MODULE_COLORS, eventTimeText, type CalendarEvent, type CalendarModule } from "../lib/calendarEvents";
 import { loadImportantDates } from "../lib/importantDatesApi";
+import { appHref } from "../lib/appRoute";
 import { dayKey } from "../lib/reminderSchedule";
-import type { ImportantDate, ImportantDateCategory, Page, PersonalRecord, TrackerData } from "../types";
+import type { ImportantDate, ImportantDateCategory, PersonalRecord, TrackerData } from "../types";
 
-type StatusFilter = "all" | "open" | "overdue" | "done";
+const STATUS_OPTIONS = ["Open", "Overdue", "Done"];
 type CalendarView = "month" | "agenda";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MAX_CHIPS = 3;
@@ -15,14 +16,14 @@ const MAX_CHIPS = 3;
 const longDate = (key: string) => new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const shortDate = (key: string) => new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
-export function CalendarPage({ data, personalDocs, onOpenPage }: { data: TrackerData; personalDocs: PersonalRecord[] | null; onOpenPage: (page: Page) => void }) {
+export function CalendarPage({ data, personalDocs }: { data: TrackerData; personalDocs: PersonalRecord[] | null }) {
   const saved = useSavedScreenView("calendar");
   const saveScreenView = useScreenViewSaver();
   const today = dayKey(new Date());
   const [cursor, setCursor] = useState(() => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth(), 1); });
   const [view, setView] = useState<CalendarView>(() => (saved.view === "agenda" ? "agenda" : "month"));
   const [modules, setModules] = useState<string[]>(() => (saved.modules ? saved.modules.split("||").filter((name) => (CALENDAR_MODULES as readonly string[]).includes(name)) : []));
-  const [status, setStatus] = useState<StatusFilter>("all");
+  const [status, setStatus] = useState<string[]>(() => (saved.statuses ? saved.statuses.split("||").filter((name) => STATUS_OPTIONS.includes(name)) : []));
   const [query, setQuery] = useState("");
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [important, setImportant] = useState<{ dates: ImportantDate[]; categories: ImportantDateCategory[] }>({ dates: [], categories: [] });
@@ -38,10 +39,10 @@ export function CalendarPage({ data, personalDocs, onOpenPage }: { data: Tracker
   const firstRun = useRef(true);
   useEffect(() => {
     if (firstRun.current) { firstRun.current = false; return; }
-    const timer = window.setTimeout(() => { void saveScreenView("calendar", { ...saved, modules: modules.join("||"), view }).catch(() => undefined); }, 700);
+    const timer = window.setTimeout(() => { void saveScreenView("calendar", { ...saved, modules: modules.join("||"), statuses: status.join("||"), view }).catch(() => undefined); }, 700);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modules, view]);
+  }, [modules, status, view]);
 
   const gridStart = useMemo(() => { const first = new Date(cursor); first.setDate(1 - ((first.getDay() + 6) % 7)); return first; }, [cursor]);
   const cells = useMemo(() => Array.from({ length: 42 }, (_, index) => { const day = new Date(gridStart); day.setDate(gridStart.getDate() + index); return day; }), [gridStart]);
@@ -55,9 +56,7 @@ export function CalendarPage({ data, personalDocs, onOpenPage }: { data: Tracker
     const needle = query.trim().toLowerCase();
     return allEvents.filter((event) => {
       if (modules.length && !modules.includes(event.module)) return false;
-      if (status === "done" && !event.done) return false;
-      if (status === "open" && event.done) return false;
-      if (status === "overdue" && !overdue(event)) return false;
+      if (status.length && !status.some((name) => (name === "Done" ? event.done : name === "Open" ? !event.done : overdue(event)))) return false;
       if (needle && ![event.title, event.label, event.detail ?? "", event.module].join(" ").toLowerCase().includes(needle)) return false;
       return true;
     });
@@ -103,7 +102,7 @@ export function CalendarPage({ data, personalDocs, onOpenPage }: { data: Tracker
         <p className="cal-event-meta"><span>{event.module}</span><span>{event.label}</span>{eventTimeText(event) && <span>{eventTimeText(event)}</span>}{event.amount && <span>{event.amount}</span>}</p>
         {event.detail && <p className="cal-event-detail">{event.detail}</p>}
       </div>
-      <Button size="sm" variant="outline" type="button" onClick={() => onOpenPage(event.page)}>Open<ArrowUpRight size={13} /></Button>
+      <a className="button button-outline button-sm cal-open" href={appHref(event.page, event.recordId ? { id: event.recordId, mode: event.mode ?? "view" } : {})} target="_blank" rel="noopener noreferrer" title={event.recordId ? `Open this ${event.module.toLowerCase()} item in a new tab` : `Open ${event.page} in a new tab`}>Open<ArrowUpRight size={13} /></a>
     </li>;
   }
 
@@ -122,10 +121,8 @@ export function CalendarPage({ data, personalDocs, onOpenPage }: { data: Tracker
       <div className="cal-filters">
         <label className="cal-search"><Search size={14} /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search title, module, notes" aria-label="Search calendar" /></label>
         <MultiSelect options={[...CALENDAR_MODULES]} value={modules} onChange={setModules} allLabel="All modules" ariaLabel="Modules" />
-        <Select value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)} aria-label="Status">
-          <option value="all">All statuses</option><option value="open">Open</option><option value="overdue">Overdue</option><option value="done">Done</option>
-        </Select>
-        {(modules.length > 0 || status !== "all" || query) && <Button variant="ghost" size="sm" type="button" onClick={() => { setModules([]); setStatus("all"); setQuery(""); }}>Clear</Button>}
+        <MultiSelect options={STATUS_OPTIONS} value={status} onChange={setStatus} allLabel="All statuses" ariaLabel="Statuses" />
+        {(modules.length > 0 || status.length > 0 || query) && <Button variant="ghost" size="sm" type="button" onClick={() => { setModules([]); setStatus([]); setQuery(""); }}>Clear</Button>}
       </div>
       <div className="cal-legend" aria-label="Items this month">
         <span className="cal-total"><strong>{monthEvents.length}</strong> this month{overdueCount > 0 && <em> · {overdueCount} overdue</em>}</span>
@@ -159,7 +156,7 @@ export function CalendarPage({ data, personalDocs, onOpenPage }: { data: Tracker
     </Card>}
 
     {openDay && <Modal title={longDate(openDay)} onClose={() => setOpenDay(null)} className="cal-day-modal">
-      {dayEvents.length === 0 ? <p className="cal-empty">Nothing is scheduled for this day{modules.length || status !== "all" || query ? " with the current filters" : ""}.</p>
+      {dayEvents.length === 0 ? <p className="cal-empty">Nothing is scheduled for this day{modules.length || status.length || query ? " with the current filters" : ""}.</p>
         : <ul className="cal-events">{dayEvents.map((event) => <EventRow key={event.id} event={event} />)}</ul>}
     </Modal>}
   </div>;

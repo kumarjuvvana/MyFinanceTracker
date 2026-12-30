@@ -7170,3 +7170,4 @@ a.nav-item:focus-visible,a.nav-report-subitem:focus-visible,a.favorite-page-open
 }
 .cal-filters select{width:auto;min-width:150px;flex:0 0 auto}
 @media (max-width:760px){.cal-filters select{flex:1 1 140px}}
+.cal-open{display:inline-flex;align-items:center;gap:4px;text-decoration:none;flex:none}
