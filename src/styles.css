@@ -7190,3 +7190,6 @@ a.nav-item:focus-visible,a.nav-report-subitem:focus-visible,a.favorite-page-open
 .task-tree-controls span{margin-right:auto}
 .app-shell.dark .task-toggle:hover{background:#ffffff14;color:#9fdc9a}
 @media(max-width:640px){.issue-detail-card.is-subtask{margin-left:calc(var(--task-depth,0) * 12px)}}
+/* Tasks table: no empty toggle gap when no task has sub-tasks */
+.issues-table tbody:not(:has(.task-toggle)) .task-toggle-spacer{display:none}
+.issues-table .task-title-cell>div{min-width:0}
