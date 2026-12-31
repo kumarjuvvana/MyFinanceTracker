@@ -17027,7 +17027,7 @@ function IssueRecordModal({ initial, allRecords, presetParentId, types, statuses
     }, reminderIds);
   }
 
-  return <Modal title={initial ? "Edit task, issue or repair" : presetParent ? `Add sub-task · ${presetParent.title}` : "Add task, issue or repair"} onClose={onClose} wide className="issue-edit-modal" inline={Boolean(initial)}>
+  return <Modal title={initial ? "Edit task, issue or repair" : presetParent ? `Add sub-task · ${presetParent.title}` : "Add task, issue or repair"} onClose={onClose} wide className="issue-edit-modal">
     <form className="issue-edit-form" onSubmit={submit}><div className="form-grid">
       <Field className="full" label="Title"><Input autoFocus required maxLength={160} placeholder="e.g. Leaking kitchen tap, laptop issue, or project follow-up" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
       <Field label="Area"><Select value={area === "Other" && customAreas.includes(customArea) ? `custom:${customArea}` : area} onChange={(event) => {
