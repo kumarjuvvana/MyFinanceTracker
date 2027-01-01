@@ -1,0 +1,64 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index c767dd6..4b7b9e1 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -3113,10 +3113,11 @@ function savedPageSize(settings: Record<string, string>, fallback = COOKING_PAGE
+ }
+ 
+ function DevotionalTable({ headers, rows }: { headers: string[]; rows: Array<{ id: string; cells: ReactNode[] }> }) {
+-  return <Card className="table-card"><table className="data-table mobile-card-table">
+-    <thead><tr>{headers.map((header) => <th key={header}>{header}</th>)}</tr></thead>
++  const columnClass = (header: string) => `dt-${header.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
++  return <Card className="table-card devotional-table-card"><table className="data-table mobile-card-table devotional-table">
++    <thead><tr>{headers.map((header) => <th key={header} className={columnClass(header)}>{header}</th>)}</tr></thead>
+     <tbody>{rows.map((row) => <tr key={row.id}>{row.cells.map((cell, index) =>
+-      <td key={`${row.id}-${index}`} data-label={headers[index]}>{cell}</td>)}</tr>)}</tbody>
++      <td key={`${row.id}-${index}`} className={columnClass(headers[index])} data-label={headers[index]}>{typeof cell === "string" ? <span className={`dt-text${cell === "—" ? " is-empty" : ""}`} title={cell.length > 70 ? cell : undefined}>{cell}</span> : cell}</td>)}</tr>)}</tbody>
+   </table></Card>;
+ }
+ 
+@@ -15494,7 +15495,7 @@ function DevotionalPage({ entries, readings, dailyPrayerLogs, resources, songs,
+     {activeTab === "resources" && <section className="devotional-resource-section" ><div className="devotional-section-head"><div><h2><PlayCircle size={15} /> Music, media & other resources</h2><p>{visibleResources.length} {visibleResources.length === 1 ? "resource" : "resources"} · audio, video, songs, sermons, Scripture study, and more</p></div></div>
+       {visibleResources.length ? <div className="devotional-date-groups">{dateGroups(pageRecords(sortedResources, currentPage, pageSize), (resource) => resource.dateAdded, (resource) => resource.source).map(({ date, records }, index) => <DevotionalRecordGroup key={date || `all-${index}`} title={groupBy === "type" ? `${date} resources` : groupBy === "date" ? (date ? `Resources · ${dateLabel(date)}` : "Date not recorded") : "All resources"} count={records.length} expandAll={expandAllGroups} expansionRevision={groupExpansionRevision}>{view === "table" ? <DevotionalTable headers={["Added", "Title", "Source", "Description", "Link", "Actions"]} rows={records.map((resource) => ({ id: resource.id, cells: [
+         resource.dateAdded ? dateLabel(resource.dateAdded) : "—", resource.title, resource.source || "—", resource.description || "—",
+-        <a href={activityLinkHref(resource.link)} target="_blank" rel="noopener noreferrer">Open resource</a>,
++        <a className="dt-link-chip" href={activityLinkHref(resource.link)} target="_blank" rel="noopener noreferrer" title={resource.link}><ExternalLink size={12} />Open</a>,
+         <div className="table-actions"><button className="icon-button" aria-label={`Edit ${resource.title}`} onClick={() => setResourceEditor(resource)}><Pencil size={13} /></button><button className="icon-button" aria-label={`Copy ${resource.title}`} onClick={() => startCopy.resource(resource)}><Copy size={13} /></button><button className="icon-button" aria-label={`Archive ${resource.title}`} onClick={() => confirmDeleteResource(resource)}><Archive size={13} /></button></div>,
+       ] }))} /> : <div className={renderDevotionalList("devotional-resource-list")}>{records.map((resource) => <Card className="devotional-resource-card" key={resource.id}>
+       <div className="devotional-card-head"><div>{groupBy !== "date" && <span className="devotional-date">{resource.dateAdded ? dateLabel(resource.dateAdded) : "Date not recorded"}</span>}<h3>{resource.title}</h3>{resource.source && <span className="devotional-date">Source: {resource.source}</span>}</div><div className="table-actions"><button className="icon-button" aria-label={`Edit ${resource.title}`} onClick={() => setResourceEditor(resource)}><Pencil size={13} /></button><button className="icon-button" aria-label={`Copy ${resource.title}`} onClick={() => startCopy.resource(resource)}><Copy size={13} /></button><button className="icon-button" aria-label={`Archive ${resource.title}`} onClick={() => confirmDeleteResource(resource)}><Archive size={13} /></button></div></div>
+diff --git a/src/styles.css b/src/styles.css
+index 872086f..ce80762 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -7196,3 +7196,31 @@ a.nav-item:focus-visible,a.nav-report-subitem:focus-visible,a.favorite-page-open
+ /* Notifications: links inside messages become compact clickable chips */
+ .notify-link{display:inline-flex;align-items:center;gap:3px;max-width:170px;padding:0 8px;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:999px;background:color-mix(in srgb,currentColor 10%,transparent);color:inherit;font-size:11px;font-style:normal;font-weight:600;line-height:18px;text-decoration:none;vertical-align:middle;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .notify-link:hover,.notify-link:focus-visible{background:color-mix(in srgb,currentColor 20%,transparent);text-decoration:underline}
++/* Devotional tables: tidy columns, clear hierarchy, compact link button */
++.devotional-table-card{border-radius:16px}
++.devotional-table th{padding:0 16px;height:44px;white-space:nowrap}
++.devotional-table td{padding:13px 16px;vertical-align:middle;font-size:13px;line-height:1.45;color:var(--ink,#202b25)}
++.devotional-table tbody tr{transition:background .12s}
++.devotional-table tbody tr:hover{background:color-mix(in srgb,var(--user-accent,#356a4a) 7%,transparent)}
++.devotional-table .dt-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
++.devotional-table .dt-text.is-empty{color:var(--muted,#8a948c)}
++.devotional-table td.dt-title .dt-text,.devotional-table td.dt-request .dt-text{font-weight:700}
++.devotional-table td.dt-added .dt-text,.devotional-table td.dt-date .dt-text{color:var(--muted,#758177);white-space:nowrap;display:block}
++.devotional-table td.dt-source .dt-text:not(.is-empty),.devotional-table td.dt-language .dt-text:not(.is-empty),.devotional-table td.dt-status .dt-text:not(.is-empty){display:inline-block;max-width:100%;padding:2px 10px;border-radius:999px;background:var(--user-accent-soft,#edf4ee);color:var(--user-accent,#356a4a);font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
++.dt-link-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 12px;border:1px solid color-mix(in srgb,var(--user-accent,#356a4a) 40%,transparent);border-radius:999px;color:var(--user-accent,#356a4a);font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}
++.dt-link-chip:hover{background:var(--user-accent-soft,#edf4ee)}
++.devotional-table td.dt-actions,.devotional-table th.dt-actions{text-align:right}
++.devotional-table td.dt-actions .table-actions{justify-content:flex-end;flex-wrap:nowrap}
++.app-shell.dark .devotional-table td{color:#e3ebe3}
++.app-shell.dark .devotional-table .dt-text.is-empty,.app-shell.dark .devotional-table td.dt-added .dt-text,.app-shell.dark .devotional-table td.dt-date .dt-text{color:#93a395}
++.app-shell.dark .devotional-table td.dt-source .dt-text:not(.is-empty),.app-shell.dark .devotional-table td.dt-language .dt-text:not(.is-empty),.app-shell.dark .devotional-table td.dt-status .dt-text:not(.is-empty){background:#ffffff14;color:#9fdc9a}
++.app-shell.dark .dt-link-chip{color:#9fdc9a;border-color:#9fdc9a66}
++.app-shell.dark .dt-link-chip:hover{background:#ffffff14}
++.app-shell.dark .devotional-table tbody tr:hover{background:#ffffff0a}
++@media(min-width:901px){
++  .devotional-table{table-layout:fixed}
++  .devotional-table th.dt-added,.devotional-table th.dt-date{width:120px}
++  .devotional-table th.dt-link{width:110px}
++  .devotional-table th.dt-actions{width:132px}
++  .devotional-table th.dt-status,.devotional-table th.dt-answered,.devotional-table th.dt-language{width:130px}
++}
