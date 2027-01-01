@@ -3113,10 +3113,11 @@ function savedPageSize(settings: Record<string, string>, fallback = COOKING_PAGE
 }
 
 function DevotionalTable({ headers, rows }: { headers: string[]; rows: Array<{ id: string; cells: ReactNode[] }> }) {
-  return <Card className="table-card"><table className="data-table mobile-card-table">
-    <thead><tr>{headers.map((header) => <th key={header}>{header}</th>)}</tr></thead>
+  const columnClass = (header: string) => `dt-${header.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+  return <Card className="table-card devotional-table-card"><table className="data-table mobile-card-table devotional-table">
+    <thead><tr>{headers.map((header) => <th key={header} className={columnClass(header)}>{header}</th>)}</tr></thead>
     <tbody>{rows.map((row) => <tr key={row.id}>{row.cells.map((cell, index) =>
-      <td key={`${row.id}-${index}`} data-label={headers[index]}>{cell}</td>)}</tr>)}</tbody>
+      <td key={`${row.id}-${index}`} className={columnClass(headers[index])} data-label={headers[index]}>{typeof cell === "string" ? <span className={`dt-text${cell === "—" ? " is-empty" : ""}`} title={cell.length > 70 ? cell : undefined}>{cell}</span> : cell}</td>)}</tr>)}</tbody>
   </table></Card>;
 }
 
@@ -15494,7 +15495,7 @@ function DevotionalPage({ entries, readings, dailyPrayerLogs, resources, songs, 
     {activeTab === "resources" && <section className="devotional-resource-section" ><div className="devotional-section-head"><div><h2><PlayCircle size={15} /> Music, media & other resources</h2><p>{visibleResources.length} {visibleResources.length === 1 ? "resource" : "resources"} · audio, video, songs, sermons, Scripture study, and more</p></div></div>
       {visibleResources.length ? <div className="devotional-date-groups">{dateGroups(pageRecords(sortedResources, currentPage, pageSize), (resource) => resource.dateAdded, (resource) => resource.source).map(({ date, records }, index) => <DevotionalRecordGroup key={date || `all-${index}`} title={groupBy === "type" ? `${date} resources` : groupBy === "date" ? (date ? `Resources · ${dateLabel(date)}` : "Date not recorded") : "All resources"} count={records.length} expandAll={expandAllGroups} expansionRevision={groupExpansionRevision}>{view === "table" ? <DevotionalTable headers={["Added", "Title", "Source", "Description", "Link", "Actions"]} rows={records.map((resource) => ({ id: resource.id, cells: [
         resource.dateAdded ? dateLabel(resource.dateAdded) : "—", resource.title, resource.source || "—", resource.description || "—",
-        <a href={activityLinkHref(resource.link)} target="_blank" rel="noopener noreferrer">Open resource</a>,
+        <a className="dt-link-chip" href={activityLinkHref(resource.link)} target="_blank" rel="noopener noreferrer" title={resource.link}><ExternalLink size={12} />Open</a>,
         <div className="table-actions"><button className="icon-button" aria-label={`Edit ${resource.title}`} onClick={() => setResourceEditor(resource)}><Pencil size={13} /></button><button className="icon-button" aria-label={`Copy ${resource.title}`} onClick={() => startCopy.resource(resource)}><Copy size={13} /></button><button className="icon-button" aria-label={`Archive ${resource.title}`} onClick={() => confirmDeleteResource(resource)}><Archive size={13} /></button></div>,
       ] }))} /> : <div className={renderDevotionalList("devotional-resource-list")}>{records.map((resource) => <Card className="devotional-resource-card" key={resource.id}>
       <div className="devotional-card-head"><div>{groupBy !== "date" && <span className="devotional-date">{resource.dateAdded ? dateLabel(resource.dateAdded) : "Date not recorded"}</span>}<h3>{resource.title}</h3>{resource.source && <span className="devotional-date">Source: {resource.source}</span>}</div><div className="table-actions"><button className="icon-button" aria-label={`Edit ${resource.title}`} onClick={() => setResourceEditor(resource)}><Pencil size={13} /></button><button className="icon-button" aria-label={`Copy ${resource.title}`} onClick={() => startCopy.resource(resource)}><Copy size={13} /></button><button className="icon-button" aria-label={`Archive ${resource.title}`} onClick={() => confirmDeleteResource(resource)}><Archive size={13} /></button></div></div>
