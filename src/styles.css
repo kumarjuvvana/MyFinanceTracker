@@ -7193,3 +7193,6 @@ a.nav-item:focus-visible,a.nav-report-subitem:focus-visible,a.favorite-page-open
 /* Tasks table: no empty toggle gap when no task has sub-tasks */
 .issues-table tbody:not(:has(.task-toggle)) .task-toggle-spacer{display:none}
 .issues-table .task-title-cell>div{min-width:0}
+/* Notifications: links inside messages become compact clickable chips */
+.notify-link{display:inline-flex;align-items:center;gap:3px;max-width:170px;padding:0 8px;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:999px;background:color-mix(in srgb,currentColor 10%,transparent);color:inherit;font-size:11px;font-style:normal;font-weight:600;line-height:18px;text-decoration:none;vertical-align:middle;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notify-link:hover,.notify-link:focus-visible{background:color-mix(in srgb,currentColor 20%,transparent);text-decoration:underline}
