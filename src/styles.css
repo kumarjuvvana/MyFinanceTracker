@@ -7229,3 +7229,13 @@ a.nav-item:focus-visible,a.nav-report-subitem:focus-visible,a.favorite-page-open
 .personal-record-actions>.task-move{margin:0 6px 0 0}
 .task-move-btn{width:24px;height:24px}
 .task-move-btn:disabled{opacity:.3;cursor:not-allowed}
+/* Drag and drop for sub-tasks */
+.task-grip{display:inline-flex;align-items:center;gap:2px;padding:0 6px 0 2px;font-size:11px;font-weight:700;color:var(--user-accent,#356a4a);cursor:grab}
+.is-draggable{cursor:grab}
+.is-dragging{opacity:.45}
+.issues-table tr.drop-before td{box-shadow:inset 0 3px 0 var(--user-accent,#356a4a)}
+.issues-table tr.drop-after td{box-shadow:inset 0 -3px 0 var(--user-accent,#356a4a)}
+.issues-table tr.drop-inside td{background:color-mix(in srgb,var(--user-accent,#356a4a) 16%,transparent)}
+.issue-detail-card.drop-before{box-shadow:0 -3px 0 var(--user-accent,#356a4a)}
+.issue-detail-card.drop-after{box-shadow:0 3px 0 var(--user-accent,#356a4a)}
+.issue-detail-card.drop-inside{outline:2px dashed var(--user-accent,#356a4a);outline-offset:-2px}
