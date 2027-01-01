@@ -7224,3 +7224,8 @@ a.nav-item:focus-visible,a.nav-report-subitem:focus-visible,a.favorite-page-open
   .devotional-table th.dt-actions{width:132px}
   .devotional-table th.dt-status,.devotional-table th.dt-answered,.devotional-table th.dt-language{width:130px}
 }
+/* Reorder sub-tasks */
+.task-move{display:inline-flex;align-items:center;gap:2px;margin-top:6px;padding:2px;border:1px dashed color-mix(in srgb,var(--user-accent,#356a4a) 55%,transparent);border-radius:9px}
+.personal-record-actions>.task-move{margin:0 6px 0 0}
+.task-move-btn{width:24px;height:24px}
+.task-move-btn:disabled{opacity:.3;cursor:not-allowed}

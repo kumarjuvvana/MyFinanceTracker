@@ -97,6 +97,9 @@ export function taskForest<T extends TaskNode & { title: string }>(entries: T[],
       childrenOf.set(entry.parentTaskId, list);
     } else roots.push(entry);
   }
+  // Sub-tasks follow their saved (manual) order; top-level tasks keep the order the list is sorted in.
+  const savedOrder = new Map(all.map((record, index) => [record.id, index]));
+  for (const list of childrenOf.values()) list.sort((a, b) => (savedOrder.get(a.id) ?? 0) - (savedOrder.get(b.id) ?? 0));
   const rows: TaskRow<T>[] = [];
   const visited = new Set<string>();
   const walk = (record: T, depth: number) => {
@@ -147,4 +150,53 @@ export function taskRollup(records: IssueRecord[], id: string, isClosed: (status
     estimatedCost: sum((entry) => entry.estimatedCost),
     actualCost: sum((entry) => entry.actualCost),
   };
+}
+
+export type TaskMove = "up" | "down" | "outdent" | "indent";
+
+/**
+ * Moves a sub-task and returns the new record order, or null when that move is not possible.
+ * up / down   : swap places with the previous / next sibling (same parent).
+ * outdent     : becomes a sibling of its parent, placed right after it.
+ * indent      : becomes the last sub-task of the sibling above it.
+ * `visible` limits "sibling" to the tasks currently shown (filters), so a move is never lost on a hidden task.
+ * Sub-task order is the order of the records, which is what gets saved (position column).
+ */
+export function moveTask<T extends TaskNode>(records: T[], id: string, kind: TaskMove, visible?: Set<string>): T[] | null {
+  const task = records.find((record) => record.id === id);
+  if (!task || !task.parentTaskId) return null;
+  const parent = records.find((record) => record.id === task.parentTaskId);
+  if (!parent) return null;
+  const siblings = records.filter((record) => record.parentTaskId === task.parentTaskId && (!visible || visible.has(record.id) || record.id === id)).map((record) => record.id);
+  const at = siblings.indexOf(id);
+  const rest = records.filter((record) => record.id !== id);
+  const place = (moved: T, refId: string, after: boolean): T[] => {
+    const index = rest.findIndex((record) => record.id === refId);
+    if (index < 0) return null as unknown as T[];
+    const next = [...rest];
+    next.splice(after ? index + 1 : index, 0, moved);
+    return next;
+  };
+  if (kind === "up") return at > 0 ? place(task, siblings[at - 1], false) : null;
+  if (kind === "down") return at >= 0 && at < siblings.length - 1 ? place(task, siblings[at + 1], true) : null;
+  if (kind === "outdent") {
+    const { parentTaskId, ...plain } = task;
+    void parentTaskId;
+    const moved = (parent.parentTaskId ? { ...plain, parentTaskId: parent.parentTaskId } : plain) as T;
+    return place(moved, parent.id, true);
+  }
+  if (at <= 0) return null;
+  const newParentId = siblings[at - 1];
+  const moved = { ...task, parentTaskId: newParentId } as T;
+  const lastChild = [...rest].reverse().find((record) => record.parentTaskId === newParentId);
+  return place(moved, (lastChild ?? rest.find((record) => record.id === newParentId) as T).id, true);
+}
+
+/** The sibling a task would be moved under by "indent" (the visible sibling just above it). */
+export function indentTargetId<T extends TaskNode>(records: T[], id: string, visible?: Set<string>): string | null {
+  const task = records.find((record) => record.id === id);
+  if (!task?.parentTaskId) return null;
+  const siblings = records.filter((record) => record.parentTaskId === task.parentTaskId && (!visible || visible.has(record.id) || record.id === id)).map((record) => record.id);
+  const at = siblings.indexOf(id);
+  return at > 0 ? siblings[at - 1] : null;
 }
