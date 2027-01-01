@@ -200,3 +200,33 @@ export function indentTargetId<T extends TaskNode>(records: T[], id: string, vis
   const at = siblings.indexOf(id);
   return at > 0 ? siblings[at - 1] : null;
 }
+
+export type TaskDrop = "before" | "after" | "inside";
+
+/**
+ * Drag and drop: puts `dragId` before / after `targetId` (as its sibling, under the same parent)
+ * or inside it (as its last sub-task). A task can never be dropped onto itself or one of its own sub-tasks.
+ */
+export function dropTask<T extends TaskNode>(records: T[], dragId: string, targetId: string, where: TaskDrop): T[] | null {
+  if (dragId === targetId) return null;
+  const dragged = records.find((record) => record.id === dragId);
+  const target = records.find((record) => record.id === targetId);
+  if (!dragged || !target) return null;
+  if (descendantIds(records, dragId).has(targetId)) return null;
+  const rest = records.filter((record) => record.id !== dragId);
+  const newParent = where === "inside" ? target.id : target.parentTaskId;
+  const { parentTaskId, ...plain } = dragged;
+  void parentTaskId;
+  const moved = (newParent ? { ...plain, parentTaskId: newParent } : plain) as T;
+  let index: number;
+  if (where === "inside") {
+    const lastChild = [...rest].reverse().find((record) => record.parentTaskId === target.id);
+    index = rest.findIndex((record) => record.id === (lastChild ?? target).id) + 1;
+  } else {
+    const at = rest.findIndex((record) => record.id === target.id);
+    index = where === "before" ? at : at + 1;
+  }
+  const next = [...rest];
+  next.splice(index, 0, moved);
+  return next;
+}

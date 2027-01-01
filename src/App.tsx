@@ -9,7 +9,7 @@ import {
   FileSpreadsheet, Link2, Bot, Brain, FolderOpen, Repeat, Sunrise, Tag, Tags, LineChart as LineChartIcon, StickyNote, Cpu, School, Bookmark, Cross, Coins, Plug,
 } from "lucide-react";
 import { CheckCheck, CornerDownRight, Undo2 } from "lucide-react";
-import { descendantIds, indentTargetId, moveTask, parentChoices, taskForest, taskRollup, type TaskMove } from "./lib/taskTree";
+import { descendantIds, dropTask, indentTargetId, moveTask, parentChoices, taskForest, taskRollup, type TaskDrop, type TaskMove } from "./lib/taskTree";
 import { Badge, Button, Card, DateInput, EmptyState, ExternalLinkInput, Field, FilterDrawer, Input, LinkifiedText, Modal, RecordViewToggle, SaveScreenViewButton, ScreenViewPreferencesContext, Select, type RecordViewMode, useSavedScreenView, useScreenViewSaver } from "./components/ui";
 import { GlobalSearchPage } from "./components/GlobalSearchPage";
 import { ExternalMasterData } from "./components/ExternalMasterData";
@@ -17159,7 +17159,7 @@ function IssueOptionsManager({ customTypes, customStatuses, closedStatuses, cust
   </Card>;
 }
 
-function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetHandled, onOpenReminder, customTypes, customStatuses, closedStatuses, customAreas, onAreasChange, onRenameOption, archivedRecords, onOptionsChange, onSave, onMoveTask, onDelete }: {
+function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetHandled, onOpenReminder, customTypes, customStatuses, closedStatuses, customAreas, onAreasChange, onRenameOption, archivedRecords, onOptionsChange, onSave, onMoveTask, onDropTask, onDelete }: {
   records: IssueRecord[];
   reminders: Reminder[];
   presetReminderId: string | null;
@@ -17175,10 +17175,13 @@ function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetH
   onOptionsChange: (types: string[], statuses: string[], closed: string[]) => void;
   onSave: (record: Omit<IssueRecord, "id">, id?: string, newId?: string) => void;
   onMoveTask: (id: string, kind: TaskMove, visibleIds: string[]) => void;
+  onDropTask: (dragId: string, targetId: string, where: TaskDrop) => void;
   onDelete: (record: IssueRecord) => void;
 }) {
   const [activeSection, setActiveSection] = useState<"records" | "options">("records");
   const [reorderMode, setReorderMode] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropHint, setDropHint] = useState<{ id: string; where: TaskDrop } | null>(null);
   const taskLinks = useTaskLinks();
   const [linkMessage, setLinkMessage] = useState("");
   const [presetIds, setPresetIds] = useState<string[]>([]);
@@ -17273,9 +17276,34 @@ function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetH
     { kind: "outdent", label: "Move out one level", icon: <ArrowLeft size={13} /> },
     { kind: "indent", label: "Move under the sub-task above", icon: <ArrowRight size={13} /> },
   ];
+  // Drag and drop (Reorder mode): top / bottom part of a row = place before / after it, middle = make it a sub-task of it.
+  const dragHandlers = (record: IssueRecord) => !reorderMode ? {} : {
+    draggable: true,
+    onDragStart: (event: { dataTransfer: DataTransfer; stopPropagation(): void }) => { event.stopPropagation(); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", record.id); setDragId(record.id); },
+    onDragEnd: () => { setDragId(null); setDropHint(null); },
+    onDragOver: (event: { preventDefault(): void; clientY: number; currentTarget: HTMLElement; dataTransfer: DataTransfer }) => {
+      if (!dragId || dragId === record.id || descendantIds(records, dragId).has(record.id)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      const box = event.currentTarget.getBoundingClientRect();
+      const ratio = box.height ? (event.clientY - box.top) / box.height : 0.5;
+      const where: TaskDrop = ratio < 0.28 ? "before" : ratio > 0.72 ? "after" : "inside";
+      setDropHint((current) => current?.id === record.id && current.where === where ? current : { id: record.id, where });
+    },
+    onDrop: (event: { preventDefault(): void; stopPropagation(): void }) => {
+      if (!dragId || !dropHint || dropHint.id !== record.id) return;
+      event.preventDefault(); event.stopPropagation();
+      if (dropHint.where === "inside") setCollapsed((current) => { const next = new Set(current); next.delete(record.id); return next; });
+      onDropTask(dragId, record.id, dropHint.where);
+      setDragId(null); setDropHint(null);
+    },
+  };
+  const dragClass = (record: IssueRecord) => `${reorderMode ? " is-draggable" : ""}${dragId === record.id ? " is-dragging" : ""}${dropHint?.id === record.id && dragId ? ` drop-${dropHint.where}` : ""}`;
   const mover = (record: IssueRecord) => {
-    if (!reorderMode || !record.parentTaskId || !records.some((entry) => entry.id === record.parentTaskId)) return null;
-    return <span className="task-move" role="group" aria-label={`Move ${record.title}`} onClick={(event) => event.stopPropagation()}>{moveOptions.map(({ kind, label, icon }) =>
+    if (!reorderMode) return null;
+    const grip = <span className="task-grip" title="Drag this row onto another task: top or bottom edge places it before or after, the middle makes it a sub-task" aria-hidden="true"><GripVertical size={14} />Drag</span>;
+    if (!record.parentTaskId || !records.some((entry) => entry.id === record.parentTaskId)) return <span className="task-move">{grip}</span>;
+    return <span className="task-move" role="group" aria-label={`Move ${record.title}`} onClick={(event) => event.stopPropagation()}>{grip}{moveOptions.map(({ kind, label, icon }) =>
       <button key={kind} type="button" className="icon-button task-move-btn" title={label} aria-label={`${label}: ${record.title}`} disabled={moveTask(records, record.id, kind, visibleIds) === null}
         onClick={(event) => {
           event.preventDefault(); event.stopPropagation();
@@ -17288,7 +17316,7 @@ function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetH
     if (view === "table") {
       return <Card className="table-card"><table className="data-table mobile-card-table issues-table">
         <thead><tr><th>Title</th><th>Area</th><th>Type</th><th>Priority</th><th>Status</th><th>Reported</th><th>Expected</th><th>Completed</th><th><span className="sr-only">Actions</span></th></tr></thead>
-        <tbody>{taskForest(entries, records, collapsed).map(({ record, depth, childCount, parentPath }) => { const roll = taskRollup(records, record.id, isClosedStatus); return <tr key={record.id} className={depth > 0 ? "is-subtask" : undefined}>
+        <tbody>{taskForest(entries, records, collapsed).map(({ record, depth, childCount, parentPath }) => { const roll = taskRollup(records, record.id, isClosedStatus); return <tr key={record.id} className={`${depth > 0 ? "is-subtask" : ""}${dragClass(record)}`.trim() || undefined} {...dragHandlers(record)}>
           <td data-label="Title"><div className="task-title-cell" style={{ paddingLeft: Math.min(depth, 8) * 18 }}>{branchToggle(record, childCount)}<div>{depth > 0 && <CornerDownRight size={12} className="task-branch-icon" />}<strong>{record.title}</strong>{parentPath && <div className="table-secondary">Under {parentPath}</div>}{roll.subTaskCount > 0 && <div className="table-secondary">{roll.subTasksDone}/{roll.subTaskCount} sub-tasks done{roll.actualCost !== null ? ` · total actual ${formatCurrency(roll.actualCost)}` : ""}</div>}{linkedRemindersOf(record.id).length > 0 && <div className="table-secondary">Reminder: {linkedRemindersOf(record.id).map((entry) => entry.title).join(", ")}</div>}{mover(record)}</div></div></td><td data-label="Area">{record.area === "Other" ? record.customArea : record.area}</td>
           <td data-label="Type">{record.kind}</td><td data-label="Priority">{record.priority}</td>
           <td data-label="Status"><Select aria-label={`Status for ${record.title}`} value={record.status} onChange={(event) => { const next = event.target.value as IssueStatus; onSave({ ...record, status: next, completedDate: record.completedDate || (isClosedStatus(next) ? today() : "") }, record.id); }}>{issueStatuses.map((status) => <option key={status}>{status}</option>)}</Select></td>
@@ -17303,7 +17331,7 @@ function IssuesMaintenancePage({ records, reminders, presetReminderId, onPresetH
       const overdue = Boolean(record.dueDate && record.dueDate < today() && !resolved);
       const areaName = record.area === "Other" ? record.customArea : record.area;
       const cost = [record.estimatedCost !== null ? `Estimate ${formatCurrency(record.estimatedCost)}` : "", record.actualCost !== null ? `Actual ${formatCurrency(record.actualCost)}` : ""].filter(Boolean).join(" · ");
-      return <details className={`credential-card compact-details issue-detail-card${overdue ? " is-overdue" : ""}${resolved ? " is-resolved" : ""}${depth > 0 ? " is-subtask" : ""}`} style={{ "--task-depth": Math.min(depth, 8) } as CSSProperties} key={record.id}>
+      return <details className={`credential-card compact-details issue-detail-card${overdue ? " is-overdue" : ""}${resolved ? " is-resolved" : ""}${depth > 0 ? " is-subtask" : ""}${dragClass(record)}`} style={{ "--task-depth": Math.min(depth, 8) } as CSSProperties} key={record.id} {...dragHandlers(record)}>
         <summary className="credential-card-head compact-summary">
           <div className="credential-card-title">
             {branchToggle(record, childCount)}
@@ -23198,6 +23226,12 @@ export default function App() {
     }
     return [created, ...list];
   }
+  function dropIssueTask(dragId: string, targetId: string, where: TaskDrop) {
+    update((previous) => {
+      const next = dropTask(previous.issueRecords ?? [], dragId, targetId, where);
+      return next ? { ...previous, issueRecords: next } : previous;
+    });
+  }
   function moveIssueTask(id: string, kind: TaskMove, visibleIds: string[]) {
     update((previous) => {
       const next = moveTask(previous.issueRecords ?? [], id, kind, new Set(visibleIds));
@@ -23604,6 +23638,7 @@ export default function App() {
       }))}
       onSave={saveIssueRecord}
       onMoveTask={moveIssueTask}
+      onDropTask={dropIssueTask}
       onDelete={deleteIssueRecord}
     />,
     "Education & careers": <><DocumentModulesBackgroundLoader loaded={documentModulesData !== null} onDataChange={setDocumentModulesData} onFileAccess={(createFileUrl) => setDocumentFileAccess(createFileUrl ? { createFileUrl } : null)} /><EducationCareerPage education={data.personalEducation ?? []} qualifications={data.professionalQualifications ?? []} experience={data.workExperiences ?? []} skills={data.professionalSkills ?? []} onSaveEducation={savePersonalEducation} onDeleteEducation={deletePersonalEducation} onSaveQualification={saveProfessionalQualification} onDeleteQualification={deleteProfessionalQualification} onSaveExperience={saveWorkExperience} onDeleteExperience={deleteWorkExperience} onSaveSkill={saveProfessionalSkill} onDeleteSkill={deleteProfessionalSkill} careerLinks={data.careerLinks ?? []} documents={documentModulesData?.documents ?? []} documentsLoaded={documentModulesData !== null} onSaveLink={saveCareerLink} onDeleteLink={deleteCareerLink} onOpenDocuments={() => changePage("Documents")} createDocumentFileUrl={documentFileAccess?.createFileUrl} /></>,
