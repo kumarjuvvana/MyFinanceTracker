@@ -14633,6 +14633,7 @@ function SubscriptionsPage({ accounts, onSaveAccount, onArchiveAccount, onSaveTr
   const [transactionTo, setTransactionTo] = useState(() => savedView.transactionTo ?? "");
   const [transactionSort, setTransactionSort] = useState(() => savedScreenSetting(savedView, "transactionSort", "newest", ["newest", "oldest", "amount-highest"]));
   const { bySubscription: linkedPayments } = useLinkedPayments();
+  const [showLinkedPayments, setShowLinkedPayments] = useState(false);
   const query = search.trim().toLocaleLowerCase();
   const currentDate = today();
   const upcomingDate = dateAfterDays(30);
@@ -14714,6 +14715,7 @@ function SubscriptionsPage({ accounts, onSaveAccount, onArchiveAccount, onSaveTr
         <Field label="Sort transactions by"><Select aria-label="Sort subscription transactions" value={transactionSort} onChange={(event) => setTransactionSort(event.target.value)}><option value="newest">Date (newest)</option><option value="oldest">Date (oldest)</option><option value="amount-highest">Amount (highest)</option></Select></Field>
       </FilterDrawer>
       <RecordViewToggle value={view} onChange={setView} label="Subscriptions and bills" screen="subscriptions-bills" settings={{ search, categoryFilter: categoryFilter.length ? categoryFilter.join("||") : "All categories", statusFilter: statusFilter.length ? statusFilter.join("||") : "All records", serviceGroupBy, transactionGroupBy, transactionFrom, transactionTo, transactionSort }} />
+      <Button variant={showLinkedPayments ? "primary" : "outline"} aria-pressed={showLinkedPayments} onClick={() => setShowLinkedPayments((current) => !current)}>{showLinkedPayments ? "Hide" : "Show"} linked payments</Button>
       <Badge>{visible.length} {visible.length === 1 ? "service" : "services"}</Badge>
     </div>
     {visible.length ? <div className="subscription-groups">{serviceGroups.map((group) => <section className="subscription-group" key={group.key}>
@@ -14727,7 +14729,7 @@ function SubscriptionsPage({ accounts, onSaveAccount, onArchiveAccount, onSaveTr
               transactionSort === "amount-highest" ? (b.amount ?? -1) - (a.amount ?? -1) || b.transactionDate.localeCompare(a.transactionDate) :
                 b.transactionDate.localeCompare(a.transactionDate));
           const entries: (SubscriptionTransaction | null)[] = sorted.length ? sorted : [null];
-          const linkedRows = (linkedPayments.get(account.id) ?? []).filter((payment) => (!transactionFrom || payment.date >= transactionFrom) && (!transactionTo || payment.date <= transactionTo) && statusFilter.length === 0).map((payment) => <tr key={`${account.id}-payment-${payment.id}`} className="subscription-payment-row">
+          const linkedRows = (!showLinkedPayments ? [] : linkedPayments.get(account.id) ?? []).filter((payment) => (!transactionFrom || payment.date >= transactionFrom) && (!transactionTo || payment.date <= transactionTo) && statusFilter.length === 0).map((payment) => <tr key={`${account.id}-payment-${payment.id}`} className="subscription-payment-row">
             <td data-label="Service"><div className="table-primary">{account.name}</div></td>
             <td data-label="Transaction"><div className="table-primary">{payment.payee || payment.traderName || payment.category || "Payment"} <Badge tone="blue">Payments</Badge></div><div className="table-secondary">From the Payments database · not in report totals</div></td>
             <td data-label="Date / due">{dateLabel(payment.date)}</td>
