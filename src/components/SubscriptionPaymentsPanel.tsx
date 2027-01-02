@@ -72,13 +72,13 @@ export function SubscriptionPaymentsPanel({ account }: { account: { id: string; 
     {source.error ? <div className="alert alert-error" role="alert">{source.error}</div> : null}
     {links.error ? <div className="alert alert-error" role="alert">{links.error}</div> : null}
     {error ? <div className="alert alert-error" role="alert">{error}</div> : null}
-    {linked.length ? <div className="electricity-record-list">{linked.map((payment) => <div className="electricity-record" key={payment.id}>
+    {linked.length ? <details className="subscription-transactions compact-details"><summary className="subscription-transactions-summary compact-summary"><strong>Linked payments</strong><span>{linked.length} {linked.length === 1 ? "bill" : "bills"}</span></summary><div className="electricity-record-list">{linked.map((payment) => <div className="electricity-record" key={payment.id}>
       <div className="electricity-record-main">
         <strong>{paymentLabel(payment)} · {dateText(payment.date)} <Badge tone="blue">Payments</Badge></strong>
         <span>{money(payment)}{payment.method ? ` · ${payment.method}` : ""}{payment.category ? ` · ${payment.category}` : ""}</span>
       </div>
       <div className="table-actions"><button className="icon-button" aria-label="Unlink payment" title="Unlink" onClick={() => void run(unlinkPayments([payment.id]))}><Unlink size={13} /></button></div>
-    </div>)}</div> : null}
+    </div>)}</div></details> : null}
     {suggestions.length ? <div className="subscription-payments-suggest">
       <div className="subscription-payments-head"><strong>Suggested matches ({suggestions.length})</strong><Button type="button" variant="outline" onClick={() => void run(linkPaymentsToSubscription(account.id, suggestions.map((payment) => payment.id)))}>Link all</Button></div>
       <div className="electricity-record-list">{suggestions.slice(0, 12).map((payment) => <div className="electricity-record" key={payment.id}>

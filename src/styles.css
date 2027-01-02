@@ -7256,4 +7256,3 @@ a.nav-item:focus-visible,a.nav-report-subitem:focus-visible,a.favorite-page-open
 .subscription-payments { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); display: grid; gap: 8px; }
 .subscription-payments-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .subscription-payments-suggest { display: grid; gap: 6px; }
-.subscription-payment-row td { background: color-mix(in srgb, var(--user-accent-soft, #e7f3ec) 35%, transparent); }
