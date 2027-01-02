@@ -7239,3 +7239,16 @@ a.nav-item:focus-visible,a.nav-report-subitem:focus-visible,a.favorite-page-open
 .issue-detail-card.drop-before{box-shadow:0 -3px 0 var(--user-accent,#356a4a)}
 .issue-detail-card.drop-after{box-shadow:0 3px 0 var(--user-accent,#356a4a)}
 .issue-detail-card.drop-inside{outline:2px dashed var(--user-accent,#356a4a);outline-offset:-2px}
+/* Kitchen stock: clear, readable on-hand and price figures */
+.cooking-inventory-measure-list>div{grid-template-columns:minmax(70px,.5fr) repeat(2,minmax(130px,1fr)) auto;gap:14px;padding:10px 14px;font-size:13px;border-radius:10px}
+.cooking-inventory-measure-list>div>strong{font-size:14px}
+.stock-stat{display:grid;gap:2px;min-width:0}
+.stock-stat em{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#758377}
+.stock-stat b{font-size:15px;font-weight:800;line-height:1.2;color:var(--ink,#202b25);overflow-wrap:anywhere}
+.stock-on-hand.is-in-stock b{color:#1d7a46}
+.stock-on-hand.is-empty b{color:#b4690e}
+.app-shell.dark .stock-stat em{color:#9fb0a2}
+.app-shell.dark .stock-stat b{color:#eef4ee}
+.app-shell.dark .stock-on-hand.is-in-stock b{color:#7fdc9a}
+.app-shell.dark .stock-on-hand.is-empty b{color:#f0b45a}
+.app-shell.dark .cooking-inventory-measure-list>div{background:#ffffff08;border-color:#455448}
