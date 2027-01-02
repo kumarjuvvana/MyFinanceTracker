@@ -91,23 +91,38 @@ export function SubscriptionPaymentsPanel({ account }: { account: { id: string; 
   </div>;
 }
 
-/** Report card: linked payments per service, kept out of the totals above so nothing is counted twice. */
+/** Report section: linked payments per service, kept out of the totals elsewhere on the page so nothing is counted twice. */
 export function SubscriptionLinkedPaymentsReport({ accounts, accountId, from, to }: { accounts: { id: string; name: string }[]; accountId: string; from: string; to: string }) {
   const { bySubscription, source } = useLinkedPayments();
   const groups = accounts
     .filter((account) => accountId === "all" || account.id === accountId)
     .map((account) => ({ account, payments: (bySubscription.get(account.id) ?? []).filter((payment) => (!from || payment.date >= from) && (!to || payment.date <= to)) }))
     .filter((group) => group.payments.length);
+  const totals = new Map<string, { total: number; count: number }>();
+  for (const group of groups) for (const payment of group.payments) {
+    const current = totals.get(payment.currency) ?? { total: 0, count: 0 };
+    totals.set(payment.currency, { total: current.total + payment.amount, count: current.count + 1 });
+  }
+  const billCount = groups.reduce((sum, group) => sum + group.payments.length, 0);
   return <Card>
-    <div className="card-head"><div><h2 className="section-title">Paid via Payments (not included in the totals above)</h2><p className="section-description">These bills are already counted in the Payments section, so they are listed here for reference only and are not added to any total, chart or export on this page.</p></div></div>
+    <div className="card-head"><div><h2 className="section-title">Bills paid via Payments <Badge tone="blue">Info only</Badge></h2><p className="section-description">Linked from your Payments database for the selected period. They are already counted in the Payments section, so they are not added to any total, chart or export on this page.</p></div></div>
     {source.error ? <div className="alert alert-error" role="alert">{source.error}</div> : null}
     {groups.length ? <>
-      <table className="data-table"><thead><tr><th>Service</th><th>Bills</th><th>Latest</th><th>Amount (info)</th></tr></thead>
-        <tbody>{groups.map(({ account, payments }) => {
-          const sums = new Map<string, number>();
-          for (const payment of payments) sums.set(payment.currency, (sums.get(payment.currency) ?? 0) + payment.amount);
-          return <tr key={account.id}><td>{account.name}</td><td>{payments.length}</td><td>{dateText(payments[0].date)}</td><td>{[...sums].map(([currency, total]) => money({ amount: total, currency } as SourcePayment)).join(" · ")}</td></tr>;
-        })}</tbody></table>
-    </> : <p className="vehicle-empty">{source.loaded ? "No linked Payments bills in this period. Link them from Subscriptions & bills." : "Loading…"}</p>}
+      <div className="electricity-summary" style={{ marginBottom: 12 }}>
+        <Card><span>Linked bills</span><strong>{billCount}</strong></Card>
+        <Card><span>Services</span><strong>{groups.length}</strong></Card>
+        {[...totals].map(([currency, entry]) => <Card key={currency}><span>Paid ({currency}, info only)</span><strong>{money({ amount: entry.total, currency } as SourcePayment)}</strong></Card>)}
+      </div>
+      <div className="subscription-report-services">{groups.map(({ account, payments }) => {
+        const sums = new Map<string, number>();
+        for (const payment of payments) sums.set(payment.currency, (sums.get(payment.currency) ?? 0) + payment.amount);
+        return <details className="subscription-transactions compact-details" key={account.id}>
+          <summary className="subscription-transactions-summary compact-summary"><strong>{account.name}</strong><span>{payments.length} {payments.length === 1 ? "bill" : "bills"} · {[...sums].map(([currency, total]) => money({ amount: total, currency } as SourcePayment)).join(" · ")} · latest {dateText(payments[0].date)}</span></summary>
+          <div className="electricity-record-list">{payments.map((payment) => <div className="electricity-record" key={payment.id}>
+            <div className="electricity-record-main"><strong>{paymentLabel(payment)} · {dateText(payment.date)} <Badge tone="blue">Payments</Badge></strong><span>{money(payment)}{payment.method ? ` · ${payment.method}` : ""}{payment.category ? ` · ${payment.category}` : ""}</span></div>
+          </div>)}</div>
+        </details>;
+      })}</div>
+    </> : <p className="vehicle-empty">{source.loaded ? "No linked Payments bills in this period. Link them from Subscriptions & bills, or widen the date filter." : "Loading…"}</p>}
   </Card>;
 }
