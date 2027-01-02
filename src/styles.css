@@ -7256,3 +7256,17 @@ a.nav-item:focus-visible,a.nav-report-subitem:focus-visible,a.favorite-page-open
 .subscription-payments { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); display: grid; gap: 8px; }
 .subscription-payments-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .subscription-payments-suggest { display: grid; gap: 6px; }
+
+.subscription-parent-row.has-children { cursor: pointer; }
+.subscription-parent-row.has-children:hover td { background: color-mix(in srgb, var(--user-accent, #1f8a5b) 6%, transparent); }
+.subscription-parent-name { display: flex; align-items: center; gap: 8px; }
+.subscription-row-toggle, .subscription-row-toggle-spacer { width: 24px; height: 24px; flex: 0 0 24px; }
+.subscription-row-toggle { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.subscription-row-toggle svg { transition: transform .15s ease; }
+.subscription-parent-row.is-open .subscription-row-toggle svg { transform: rotate(90deg); }
+.subscription-parent-summary { font-weight: 600; }
+.subscription-child-row td { background: color-mix(in srgb, var(--line) 18%, transparent); padding-top: 9px; padding-bottom: 9px; }
+.subscription-child-row td:first-child { position: relative; }
+.subscription-child-branch { position: absolute; left: 24px; top: 0; bottom: 50%; width: 16px; border-left: 2px solid var(--line); border-bottom: 2px solid var(--line); border-bottom-left-radius: 8px; }
+.subscription-child-row td:nth-child(2) { padding-left: 14px; }
+@media (max-width: 720px) { .subscription-child-branch { display: none; } }
