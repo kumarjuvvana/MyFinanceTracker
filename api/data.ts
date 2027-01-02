@@ -6,6 +6,7 @@ import type { EncryptedVault, TrackerData } from "../src/types.js";
 import aiToolsHandler from "../server/ai-tools.js";
 import studentTrackersHandler from "../server/student-trackers.js";
 import taskLinksHandler from "../server/task-links.js";
+import subscriptionPaymentLinksHandler from "../server/subscription-payment-links.js";
 import userProfileHandler from "../server/user-profile.js";
 
 const MAX_DATA_BYTES = 2 * 1024 * 1024;
@@ -498,6 +499,10 @@ export default async function dataHandler(request: ApiRequest, response: ApiResp
   }
   if (requestUrl.searchParams.get("resource") === "task-links") {
     await taskLinksHandler(request, response);
+    return;
+  }
+  if (requestUrl.searchParams.get("resource") === "subscription-payment-links") {
+    await subscriptionPaymentLinksHandler(request, response);
     return;
   }
   if (requestUrl.searchParams.get("resource") === "bank-balance-sync") {

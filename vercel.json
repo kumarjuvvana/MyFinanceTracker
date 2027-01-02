@@ -22,6 +22,10 @@
       "destination": "/api/data?resource=task-links"
     },
     {
+      "source": "/api/subscription-payment-links",
+      "destination": "/api/data?resource=subscription-payment-links"
+    },
+    {
       "source": "/api/sync-bank-balances",
       "destination": "/api/data?resource=bank-balance-sync"
     },
