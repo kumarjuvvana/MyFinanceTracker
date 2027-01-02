@@ -14633,7 +14633,7 @@ function SubscriptionsPage({ accounts, onSaveAccount, onArchiveAccount, onSaveTr
   const [transactionTo, setTransactionTo] = useState(() => savedView.transactionTo ?? "");
   const [transactionSort, setTransactionSort] = useState(() => savedScreenSetting(savedView, "transactionSort", "newest", ["newest", "oldest", "amount-highest"]));
   const { bySubscription: linkedPayments } = useLinkedPayments();
-  const [showLinkedPayments, setShowLinkedPayments] = useState(false);
+  const [expandedServices, setExpandedServices] = useState<Set<string>>(new Set());
   const query = search.trim().toLocaleLowerCase();
   const currentDate = today();
   const upcomingDate = dateAfterDays(30);
@@ -14715,38 +14715,56 @@ function SubscriptionsPage({ accounts, onSaveAccount, onArchiveAccount, onSaveTr
         <Field label="Sort transactions by"><Select aria-label="Sort subscription transactions" value={transactionSort} onChange={(event) => setTransactionSort(event.target.value)}><option value="newest">Date (newest)</option><option value="oldest">Date (oldest)</option><option value="amount-highest">Amount (highest)</option></Select></Field>
       </FilterDrawer>
       <RecordViewToggle value={view} onChange={setView} label="Subscriptions and bills" screen="subscriptions-bills" settings={{ search, categoryFilter: categoryFilter.length ? categoryFilter.join("||") : "All categories", statusFilter: statusFilter.length ? statusFilter.join("||") : "All records", serviceGroupBy, transactionGroupBy, transactionFrom, transactionTo, transactionSort }} />
-      <Button variant={showLinkedPayments ? "primary" : "outline"} aria-pressed={showLinkedPayments} onClick={() => setShowLinkedPayments((current) => !current)}>{showLinkedPayments ? "Hide" : "Show"} linked payments</Button>
+      <Button variant="outline" onClick={() => setExpandedServices(expandedServices.size ? new Set() : new Set(accounts.map((account) => account.id)))}>{expandedServices.size ? "Collapse all" : "Expand all"}</Button>
       <Badge>{visible.length} {visible.length === 1 ? "service" : "services"}</Badge>
     </div>
     {visible.length ? <div className="subscription-groups">{serviceGroups.map((group) => <section className="subscription-group" key={group.key}>
       {group.title && <h2 className="shopping-record-group-title">{group.title}<span>{group.accounts.length}</span></h2>}
       {view === "table" ? <Card className="table-card"><table className="data-table mobile-card-table">
-        <thead><tr><th>Service</th><th>Transaction</th><th>Date / due</th><th>Amount / status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th>Service</th><th>Transactions</th><th>Date / due</th><th>Amount / status</th><th><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>{group.accounts.flatMap((account) => {
           const sorted = account.transactions.filter((entry) =>
             inTransactionDateRange(entry) && matchesTransactionStatus(entry))
             .sort((a, b) => transactionSort === "oldest" ? a.transactionDate.localeCompare(b.transactionDate) :
               transactionSort === "amount-highest" ? (b.amount ?? -1) - (a.amount ?? -1) || b.transactionDate.localeCompare(a.transactionDate) :
                 b.transactionDate.localeCompare(a.transactionDate));
-          const entries: (SubscriptionTransaction | null)[] = sorted.length ? sorted : [null];
-          const linkedRows = (!showLinkedPayments ? [] : linkedPayments.get(account.id) ?? []).filter((payment) => (!transactionFrom || payment.date >= transactionFrom) && (!transactionTo || payment.date <= transactionTo) && statusFilter.length === 0).map((payment) => <tr key={`${account.id}-payment-${payment.id}`} className="subscription-payment-row">
-            <td data-label="Service"><div className="table-primary">{account.name}</div></td>
+          const linked = (linkedPayments.get(account.id) ?? []).filter((payment) => (!transactionFrom || payment.date >= transactionFrom) && (!transactionTo || payment.date <= transactionTo) && statusFilter.length === 0);
+          const childCount = sorted.length + linked.length;
+          const open = expandedServices.has(account.id);
+          const toggle = () => setExpandedServices((current) => { const next = new Set(current); if (next.has(account.id)) next.delete(account.id); else next.add(account.id); return next; });
+          const latest = [...sorted.map((entry) => entry.transactionDate), ...linked.map((payment) => payment.date)].sort().pop();
+          const pendingCount = sorted.filter((entry) => !entry.paid).length;
+          const summary = [sorted.length ? `${sorted.length} ${sorted.length === 1 ? "transaction" : "transactions"}` : "", linked.length ? `${linked.length} linked ${linked.length === 1 ? "payment" : "payments"}` : ""].filter(Boolean).join(" · ");
+          const parent = <tr key={`${account.id}-service`} className={`subscription-parent-row${open ? " is-open" : ""}${childCount ? " has-children" : ""}`} onClick={childCount ? toggle : undefined}>
+            <td data-label="Service"><div className="subscription-parent-name">
+              {childCount ? <button type="button" className="subscription-row-toggle" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} transactions for ${account.name}`} onClick={(event) => { event.stopPropagation(); toggle(); }}><ChevronRight size={15} /></button> : <span className="subscription-row-toggle-spacer" />}
+              <div><div className="table-primary">{account.name}</div><div className="table-secondary">{[account.category, account.provider, account.billingType, account.accountReference].filter(Boolean).join(" · ") || "No service details"}</div></div>
+            </div></td>
+            <td data-label="Transactions">{childCount ? <div className="table-primary subscription-parent-summary">{summary}</div> : <div className="table-secondary">No transactions yet</div>}{account.notes ? <div className="table-secondary"><LinkifiedText>{account.notes}</LinkifiedText></div> : null}</td>
+            <td data-label="Latest">{latest ? dateLabel(latest) : "—"}</td>
+            <td data-label="Status">{pendingCount ? <Badge tone="blue">{pendingCount} pending</Badge> : childCount ? <Badge tone="green">All paid</Badge> : "—"}</td>
+            <td data-label="Actions" onClick={(event) => event.stopPropagation()}><div className="table-actions">
+              <Button size="sm" variant="outline" onClick={() => setTransactionEditor({ account, transaction: null })}><Plus size={13} /> Transaction</Button>
+              <button className="icon-button" aria-label={`Edit ${account.name}`} onClick={() => setAccountEditor(account)}><Pencil size={13} /></button>
+              <button className="icon-button" aria-label={`Archive ${account.name}`} onClick={() => archiveAccount(account)}><Archive size={13} /></button>
+            </div></td>
+          </tr>;
+          if (!open) return [parent];
+          const ownRows = sorted.map((entry) => <tr key={`${account.id}-${entry.id}`} className="subscription-child-row">
+            <td data-label="Service"><span className="subscription-child-branch" aria-hidden="true" /></td>
+            <td data-label="Transaction"><div className="table-primary">{entry.type}</div><div className="table-secondary"><LinkifiedText>{[entry.reference, entry.notes].filter(Boolean).join(" · ") || "No additional details"}</LinkifiedText></div></td>
+            <td data-label="Date / due">{dateLabel(entry.transactionDate)}{entry.dueDate ? <div className="table-secondary">Due {dateLabel(entry.dueDate)}</div> : null}</td>
+            <td data-label="Amount / status"><div>{entry.amount !== null ? formatMoney(entry.amount, account.currency) : "Amount not recorded"}</div><Badge tone={entry.paid ? "green" : entry.dueDate && entry.dueDate < currentDate ? "amber" : "blue"}>{entry.paid ? "Paid" : entry.dueDate && entry.dueDate < currentDate ? "Overdue" : "Pending"}</Badge></td>
+            <td data-label="Actions"><div className="table-actions"><button className="icon-button" aria-label={`Edit ${entry.type} for ${account.name}`} onClick={() => setTransactionEditor({ account, transaction: entry })}><Pencil size={13} /></button><button className="icon-button" aria-label={`Copy ${entry.type} for ${account.name}`} onClick={() => { const { id, ...copy } = entry; void id; onSaveTransaction(account.id, copy); }}><Copy size={13} /></button><button className="icon-button" aria-label={`Archive ${entry.type} for ${account.name}`} onClick={() => archiveTransaction(account, entry)}><Archive size={13} /></button></div></td>
+          </tr>);
+          const linkedRows = linked.map((payment) => <tr key={`${account.id}-payment-${payment.id}`} className="subscription-child-row">
+            <td data-label="Service"><span className="subscription-child-branch" aria-hidden="true" /></td>
             <td data-label="Transaction"><div className="table-primary">{payment.payee || payment.traderName || payment.category || "Payment"} <Badge tone="blue">Payments</Badge></div><div className="table-secondary">From the Payments database · not in report totals</div></td>
             <td data-label="Date / due">{dateLabel(payment.date)}</td>
             <td data-label="Amount / status"><div>{formatMoney(payment.amount, (payment.currency || account.currency) as Currency)}</div><Badge tone="green">Paid</Badge></td>
             <td data-label="Actions" />
           </tr>);
-          return [...entries.map((entry) => <tr key={`${account.id}-${entry?.id ?? "no-transaction"}`}>
-            <td data-label="Service"><div className="table-primary">{account.name}</div><div className="table-secondary">{[account.category, account.provider, account.billingType, account.accountReference].filter(Boolean).join(" · ") || "No service details"}</div></td>
-            <td data-label="Transaction"><div className="table-primary">{entry?.type ?? "No transactions"}</div><div className="table-secondary"><LinkifiedText>{[entry?.reference, entry?.notes, account.notes].filter(Boolean).join(" · ") || (entry ? "No additional details" : "")}</LinkifiedText></div></td>
-            <td data-label="Date / due">{entry ? dateLabel(entry.transactionDate) : "—"}{entry?.dueDate ? <div className="table-secondary">Due {dateLabel(entry.dueDate)}</div> : null}</td>
-            <td data-label="Amount / status">{entry ? <><div>{entry.amount !== null ? formatMoney(entry.amount, account.currency) : "Amount not recorded"}</div><Badge tone={entry.paid ? "green" : entry.dueDate && entry.dueDate < currentDate ? "amber" : "blue"}>{entry.paid ? "Paid" : entry.dueDate && entry.dueDate < currentDate ? "Overdue" : "Pending"}</Badge></> : "—"}</td>
-            <td data-label="Actions"><div className="table-actions">
-              {entry ? <><button className="icon-button" aria-label={`Edit ${entry.type} for ${account.name}`} onClick={() => setTransactionEditor({ account, transaction: entry })}><Pencil size={13} /></button><button className="icon-button" aria-label={`Copy ${entry.type} for ${account.name}`} onClick={() => { const { id, ...copy } = entry; void id; onSaveTransaction(account.id, copy); }}><Copy size={13} /></button><button className="icon-button" aria-label={`Archive ${entry.type} for ${account.name}`} onClick={() => archiveTransaction(account, entry)}><Archive size={13} /></button></> : <Button size="sm" variant="outline" onClick={() => setTransactionEditor({ account, transaction: null })}><Plus size={13} /> Transaction</Button>}
-              <button className="icon-button" aria-label={`Edit ${account.name}`} onClick={() => setAccountEditor(account)}><Pencil size={13} /></button>
-              <button className="icon-button" aria-label={`Archive ${account.name}`} onClick={() => archiveAccount(account)}><Archive size={13} /></button>
-            </div></td>
-          </tr>), ...linkedRows];
+          return [parent, ...ownRows, ...linkedRows];
         })}</tbody>
       </table></Card> : <div className={`subscription-list${view === "grid" ? " record-grid-layout" : " record-list-layout"}`}>{group.accounts.map((account) => {
       const sorted = account.transactions.filter((entry) =>
